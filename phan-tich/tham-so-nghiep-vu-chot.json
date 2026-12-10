@@ -1,0 +1,184 @@
+{
+  "generated_date": "2026-12-10",
+  "source_root_readonly": "\\\\fstvn01\\Data\\10_Production Engineering Department(製造技術部)\\02.製造技術課\\PE Dept\\13. TRAINNING-教育\\5. Tài liệu đào tạo phòng PTHTCT",
+  "archive_3d_audit": {
+    "reusable_3d_found": false,
+    "files": [
+      {"name": "KDTVN Proposed Ideals.fsl", "bytes": 68276, "format": "flexsimtree 25.0 binary", "note": "No embedded meshes; incompatible with local FlexSim 2024"},
+      {"name": "KDTVN Task Executers.fsl", "bytes": 33444, "format": "flexsimtree 25.0 binary", "note": "No embedded meshes; incompatible with local FlexSim 2024"},
+      {"name": "Tài nguyên của KDTVN.fsl", "bytes": 56148, "format": "flexsimtree 25.0 binary", "note": "No embedded meshes; incompatible with local FlexSim 2024"},
+      {"name": "Tài liệu AMM\\bản vẽ table\\BTT1+BOX 1.7z", "bytes": 3302740, "format": "7z", "note": "Exact duplicates of the 5 PNG/PDF files beside it; no 3D CAD"},
+      {"name": "Tài liệu AMM\\20251211_小箱棚搬送.zip", "bytes": 24658968, "format": "zip", "note": "Contains only video 20251211_小箱棚搬送.MP4 (24,852,380 B)"}
+    ]
+  },
+  "production_baseline": {
+    "lines": ["FUSER", "CONVEYING ASSY", "DLP", "IMAGE"],
+    "layout_topology": "2x2 independent U-lines (FUSER -> CONVEYING upper; DLP -> IMAGE lower)",
+    "operators_per_line": 20,
+    "total_operators": 80,
+    "std_racks_per_line": 20,
+    "total_std_racks": 80,
+    "takt_time_s": 115,
+    "shift_hours": 7.6,
+    "units_per_shift_per_line": 238,
+    "total_skus": 488,
+    "total_boxes_per_day": 1095.07,
+    "demand_by_fleet": {
+      "CTU": {"skus": 189, "boxes_per_day": 516.27, "boxes_per_hour": 67.93},
+      "AMM": {"skus": 75, "boxes_per_day": 35.01, "boxes_per_hour": 4.61},
+      "AGV": {"skus": 224, "boxes_per_day": 543.79, "boxes_per_hour": 71.55}
+    }
+  },
+  "fleet_parameters": {
+    "ACR": {
+      "ratio": "1-to-1",
+      "capacity_boxes": 1,
+      "shares_inbound_putaway": true,
+      "inbound_flow": "Oricon Gate -> Conveyor -> T_PARTS_RECEIVE -> HOUSE_START_FLG -> HOUSE_SHELF -> HOUSE_FINISH_FLG",
+      "baseline_cycle_s": 340,
+      "inbound_boxes_per_shift": null,
+      "sources": ["IMG_20260928_103946.jpg", "IMG_20260928_111437.jpg", "Tổng quan về AMS Flow_Inbound-Outbound-Production_20250703VN.pdf"]
+    },
+    "CTU": {
+      "ratio": "1-to-1",
+      "capacity_full_boxes": 1,
+      "capacity_empty_boxes": 1,
+      "batching_allowed": false,
+      "stop_sequence": "simultaneous_supply_and_empty_return",
+      "supply_location": "STD",
+      "empty_return_location": "STD",
+      "same_stop_for_return": true,
+      "speed_straight_m_s": 0.500,
+      "speed_straight_m_min": 30.0,
+      "speed_corner_m_s": 0.164,
+      "speed_corner_m_min": 9.87,
+      "speed_avg_measured_range_m_s": [0.428, 0.442],
+      "speed_avg_measured_m_s": 0.435,
+      "speed_excel_assumed_m_s": 0.417,
+      "charge_wait_excel_s": 20,
+      "charge_wait_rfid_map_s": 30,
+      "charge_rfid_command": "E1,30,RD,3 @ addr 73",
+      "sheet2_roundtrip_349m_s": {"go": 391.47, "return": 430.20, "handling": 39.00, "total": 860.67},
+      "trial_reliability": {
+        "total_runs": 11,
+        "ok": 3,
+        "ng": 8,
+        "ok_rate": 0.273,
+        "ng_breakdown": {
+          "qr_unreadable": 3,
+          "slider_arm_lock_incomplete": 2,
+          "ctu_arm_not_fully_open": 1,
+          "derailment": 1,
+          "front_sensor_off_collision": 1
+        }
+      },
+      "map_format": "magnetic_tape_rfid_commands (12 courses x 55 rows, no XY coordinates)",
+      "sources": [
+        "Copy of Bấm giờ Xuất kho(出庫時間計測).xlsx",
+        "PULL供給・払い出し方式検討結果(VN)_20261109.pptx (Slide 10)",
+        "tín hiệu cấp phát AGV,AMM tự động.pptx (Slide 8-9)",
+        "Atlas_CTU_MapFile.7z"
+      ]
+    },
+    "AGV": {
+      "architecture": "tandem_yellow_underride_plus_3tier_rack_and_3axis_elevator",
+      "max_dimensions_mm": {"length": 1600, "width": 800, "height": 2200},
+      "tier_heights_mm": [400, 600, 600],
+      "payload_kg": 80,
+      "docking_side_clearance_mm": 30,
+      "box_min_mm": [350, 350, 150],
+      "box_max_mm": [600, 650, 650],
+      "capacity_boxes": 3,
+      "batching_rule": "max_3_boxes_different_processes_only",
+      "same_process_max_boxes_per_trip": 1,
+      "batch_window_s": 300,
+      "axis_stroke_mm": {"vertical_x": 1900, "lateral_y": 730},
+      "stop_sequence": "supply_full_first_then_move_to_collect_empty",
+      "supply_location": "STD_or_Under_Table",
+      "empty_return_location": "Under_Table_only",
+      "same_stop_for_return": false,
+      "unit_cost_usd": {"agv_base": 5218, "auto_3tier_frame": 3639, "total": 8857},
+      "sources": [
+        "Layout\\AGV tự động.11.11.2026.pptx (Slide 3, 4, 6, 7)",
+        "PULL供給・払い出し方式検討結果(VN)_20261109.pptx (Slide 10)",
+        "tín hiệu cấp phát AGV,AMM tự động.pptx (Slide 8-9)"
+      ]
+    },
+    "AMM": {
+      "base_model": "Atlas Slim",
+      "reverse_capable_default": false,
+      "docking_side_clearance_mm": 30,
+      "usable_payload_kg": 3.5,
+      "robot_rated_kg": 5.0,
+      "gripper_kg": 1.0,
+      "camera_kg": 0.5,
+      "camera_type": "monochrome_qr_no_ai",
+      "can_lift_hancon_oricon": false,
+      "upper_tray_capacity_cellcon": 6,
+      "lower_tray_active": false,
+      "batching_rule": "dynamic_deadline_based_up_to_6_cellcon_per_hancon",
+      "stop_sequence": "collect_empty_first_then_supply_full",
+      "supply_location": "On_Table",
+      "empty_return_location": "On_Table",
+      "same_stop_for_return": true,
+      "op_time_estimated_s": {
+        "open_hancon_lid": 60,
+        "supply_one_full_cellcon": 60,
+        "collect_one_empty_cellcon": 60
+      },
+      "trigger_source": "MOM outbound table (出庫処理テーブル)",
+      "sources": [
+        "Tài liệu AMM\\Xác nhận về AMMに関して確認 の回答_20260708.xlsx",
+        "Tài liệu AMM\\Xác nhận về AMMに関して確認 の回答_20260714こはま.xlsx",
+        "tín hiệu cấp phát AGV,AMM tự động.pptx (Slide 8-13)",
+        "PULL供給・払い出し方式検討結果(VN)_20261109.pptx (Slide 10)"
+      ]
+    }
+  },
+  "hardware_dimensions_mm": {
+    "workbench_3tier": {
+      "source": "BVL-BTT-001-A 3.pdf",
+      "width_top": 1000,
+      "width_frame_outer": 930,
+      "width_frame_inner": 874,
+      "depth_total": 850,
+      "depth_frame": 715.5,
+      "height_max": 1366,
+      "foot_height": 44,
+      "under_table_bar_y": 200,
+      "esd_top_y": 891,
+      "esd_top_depth": 450,
+      "esd_top_overhang": 78.5,
+      "tier1_danpla_y": 771.5,
+      "tier2_shelf_y_range": [1019, 1050],
+      "tier3_shelf_y_range": [1237.5, 1264.5]
+    },
+    "std_rack": {
+      "source": "AGV tự động.11.11.2026.pptx image13.png",
+      "lower_deck_empty_y": 318,
+      "upper_deck_full_y": 768,
+      "upper_oricon_top_y": 1119
+    },
+    "han_c_rack": {
+      "source": "運搬設備説明資料2026.11.18.pptx Slide 3-5",
+      "length": 7000,
+      "tiers": 3,
+      "boxes_per_tier": 12,
+      "total_hancon_boxes": 36,
+      "empty_cellcon_batch_threshold": 6
+    },
+    "containers": {
+      "oricon_approx": [530, 366, 330],
+      "hancon_height": 177,
+      "cellcon_plastic_P": [190, 189, 140],
+      "cellcon_metal_S": [170, 174.5, 130]
+    }
+  },
+  "open_questions": [
+    "Inbound Oricon boxes per shift sharing ACR Block 2 & 3 (and arrival pattern).",
+    "Whether Excel conveyor 97 s is one-way or already covers both directions.",
+    "Whether AGV 300 s batching window is a hard cutoff from first request + exact X-Y-Z dwell time per box.",
+    "Target steady-state CTU availability (vs. 3/11 OK = 27.3% during trial).",
+    "Diff check on user re-saved Excel file dated 2026-12-09 10:55 (2,539,390 B vs 2,533,746 B original)."
+  ]
+}

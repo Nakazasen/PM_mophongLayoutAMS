@@ -1,0 +1,15 @@
+# Exceeds GitHub 100 MB file limit (stored on Google Drive)
+*.mp4
+
+# Local machine handoff bundle (conversation SQLite DB & transcripts)
+_handoff/
+
+# Excel temporary lock files
+~$*
+
+# Tooling & OS caches
+.ruff_cache/
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

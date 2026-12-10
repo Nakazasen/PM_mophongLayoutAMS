@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:0; font-family: inherit; color: var(--foreground); font-size: 13px; line-height: 1.5; }
+  h1 { font-size: 17px; margin: 0 0 2px; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { color: var(--muted-foreground); font-size: 11.5px; margin-bottom: 14px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-foreground); margin: 18px 0 8px; font-weight: 600; }
+  .spine { display:flex; align-items:stretch; gap:0; flex-wrap:wrap; width:100%; }
+  .node { flex:1 1 0; min-width:110px; border:1px solid var(--border); border-radius:7px; padding:7px 9px; }
+  .node .k { font-size:10px; color:var(--muted-foreground); text-transform:uppercase; letter-spacing:.05em; }
+  .node .v { font-weight:600; font-size:12.5px; margin-top:1px; }
+  .node .d { color:var(--muted-foreground); font-size:10.5px; margin-top:2px; }
+  .arrow { align-self:center; color:var(--accent); padding:0 5px; font-size:14px; font-weight:700; }
+  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(146px,1fr)); gap:8px; }
+  .card { border:1px solid var(--border); border-radius:7px; padding:8px 10px; background:var(--card); }
+  .card .n { font-size:19px; font-weight:700; letter-spacing:-0.02em; line-height:1.15; }
+  .card .n small { font-size:11px; font-weight:500; color:var(--muted-foreground); }
+  .card .l { font-size:10.5px; color:var(--muted-foreground); margin-top:3px; }
+  table { border-collapse: collapse; width:100%; font-size:11.5px; table-layout:fixed; }
+  th { text-align:left; font-weight:600; color:var(--muted-foreground); border-bottom:1px solid var(--border); padding:4px 6px 4px 0; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; }
+  td { padding:3px 6px 3px 0; border-bottom:1px solid var(--border); vertical-align:middle; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; }
+  .bar { height:7px; border-radius:3px; background:var(--accent); opacity:.5; }
+  .bar.hot { opacity:1; }
+  .tag { display:inline-block; font-size:10px; padding:0 5px; border-radius:3px; border:1px solid var(--border); color:var(--muted-foreground); white-space:nowrap; }
+  .tag.red { border-color:var(--accent); color:var(--accent); }
+  ol.gold { margin:0; padding-left:0; list-style:none; counter-reset:g; }
+  ol.gold li { counter-increment:g; position:relative; padding:6px 0 6px 26px; border-bottom:1px solid var(--border); }
+  ol.gold li:last-child { border-bottom:none; }
+  ol.gold li::before { content: counter(g); position:absolute; left:0; top:6px; width:18px; height:18px; border-radius:50%; border:1px solid var(--accent); color:var(--accent); font-size:10.5px; font-weight:700; text-align:center; line-height:16px; }
+  code { font-family: ui-monospace, monospace; font-size:11px; color:var(--accent); }
+  .flow { display:grid; grid-template-columns: 1fr auto 1fr; gap:10px; align-items:center; border:1px solid var(--border); border-radius:8px; padding:10px 12px; }
+  .flow .eq { color:var(--accent); font-weight:700; font-size:15px; }
+  .flow .big { font-size:14.5px; font-weight:650; }
+  .flow .sm { font-size:10.5px; color:var(--muted-foreground); }
+  .ycell { display:inline-block; border:1px solid #e3c000; background:#fff34d; color:#1a1a1a; padding:0 4px; border-radius:2px; font-weight:650; font-size:11px; }
+</style>
+</head>
+<body>
+
+<h1>Dữ liệu mô phỏng 4 line 1 — bản đồ liên kết</h1>
+<div class="sub">6 sheet · 488 mã linh kiện · K1–K20 · STD1–STD20 · 3 phương thức cấp · takt 115 s · 238 máy/ngày</div>
+
+<h2>1. Xương sống — chuỗi khóa của file</h2>
+<div class="spine">
+  <div class="node"><div class="k">Data!A</div><div class="v">UNIT/SUB</div><div class="d">CONVEYING 139 · FUSER 127 · DLP 125 · IMAGE 97</div></div>
+  <div class="arrow">›</div>
+  <div class="node"><div class="k">Data!J</div><div class="v">K1 → K20</div><div class="d">khóa chính của mỗi dòng</div></div>
+  <div class="arrow">›</div>
+  <div class="node"><div class="k">Data!K</div><div class="v">STD1 → STD20</div><div class="d">1:1 với K (trừ lỗi SDT19)</div></div>
+  <div class="arrow">›</div>
+  <div class="node"><div class="k">Data!G·H·I</div><div class="v">ô "o"</div><div class="d">CTU 189 · AMM 75 · AGV 246 (22 trùng)</div></div>
+  <div class="arrow">›</div>
+  <div class="node"><div class="k">Data!L→U</div><div class="v">thời gian</div><div class="d">chỉ 189 dòng ORICON có số</div></div>
+  <div class="arrow">›</div>
+  <div class="node"><div class="k">điều kiện</div><div class="v">ngưỡng tồn</div><div class="d">= tiêu thụ trong thời gian cấp</div></div>
+</div>
+
+<h2>2. Những con số vàng</h2>
+<div class="cards">
+  <div class="card"><div class="n">115 <small>s</small></div><div class="l">Takt · 238 máy/ngày · 20 người · 7,6 h</div></div>
+  <div class="card"><div class="n">313 <small>m</small></div><div class="l">Vòng khép kín AMM→STD→AMM, mọi K</div></div>
+  <div class="card"><div class="n">777 <small>s</small></div><div class="l">Vòng xe CTU = 13 + 751,2 + 13 (12,95 phút)</div></div>
+  <div class="card"><div class="n">1.311 <small>s</small></div><div class="l">Trọn chuỗi ACR + băng tải + xe = 21,9 phút</div></div>
+  <div class="card"><div class="n">1.095</div><div class="l">Thùng/ngày: AGV 544 · CTU 516 · AMM 35</div></div>
+  <div class="card"><div class="n">8,2 <small>máy</small></div><div class="l">Ngưỡng tồn ORICON = 937–958 s ≈ 15,6 phút</div></div>
+</div>
+
+<h2>3. Chuỗi thời gian ORICON — các số cộng thành một vòng</h2>
+<div class="flow">
+  <div>
+    <div class="big">ACR 340 s</div><div class="sm">cấp 1 thùng lên băng tải</div>
+    <div class="big" style="margin-top:6px">Băng tải 97 + 97 s</div><div class="sm">đến cổng xuất → vị trí chờ CTU</div>
+  </div>
+  <div class="eq">+</div>
+  <div>
+    <div class="big">Lấy 13 + P + cấp 13 + T</div><div class="sm">P = khoảng cách ÷ 25 m/phút × 60</div>
+    <div class="sm" style="margin-top:4px">58 dòng có khoảng cách: <b>P + T = 751,2 s</b> (= 313 m) ⇒ vòng xe <b>777,2 s</b><br>131 dòng còn lại: P trống, T điền cứng 751,2 (coi P = 0)</div>
+  </div>
+</div>
+<div class="sm" style="margin-top:6px; color:var(--muted-foreground)">Line trên sơ đồ chỉ dài <b>19,5 m × 5,2 m</b>, nhưng vòng xe tới kho là <b>313 m</b> — tức <b>97%</b> thời gian một vòng CTU (751,2 / 777,2 s) là chạy ngoài line. Ngưỡng tồn vì thế bị chi phối bởi quãng đường kho–line, không phải bởi nhịp lắp ráp.</div>
+
+<h2>4. Bảy điểm vàng phải nắm</h2>
+<ol class="gold">
+  <li><b>Hai ô vàng ở Total纏め là bộ sinh ra toàn bộ cờ G/H/I.</b> <span class="ycell">E2 = 50%</span> <span class="ycell">F2 = 20%</span> — kiểm chứng: CTU thực tế 43/49/57/40 so với 50%·VN = 43/48,5/56,5/40; AMM thực tế 17/19/23/16 so với 20%·VN = 17,2/19,4/22,6/16. Khớp tới 0,5 mã. Đổi 1 trong 2 ô là đổi phân loại cả 4 công đoạn.</li>
+  <li><b>B và D là hằng số gõ tay, không phải công thức.</b> B (VN) và D (Total) hiện khớp Data, nhưng thêm/bớt mã trong Data thì Total纏め <i>không</i> tự cập nhật. Đây là chỗ dễ trôi số nhất khi cập nhật BOM.</li>
+  <li><b>Takt là gốc của mọi ngưỡng.</b> Ngưỡng tồn = <code>thời_gian_cấp ÷ 115 s × 使用数量 ÷ 入数</code>. Đổi takt hoặc số máy/ngày ⇒ 488 ngưỡng phải tính lại hết.</li>
+  <li><b>Chu kỳ CTU là hằng số với 58 dòng có khoảng cách, không phải cho cả 189 dòng.</b> Ở 58 dòng có cột P, T được điền bù = 751,2 − P nên P + T luôn = 751,2 s. Còn 131 dòng P trống thì T điền cứng 751,2 (tức mô hình coi P = 0) — vòng xe vẫn ra 777,2 s nhưng là do <i>giả định</i>, không do đo. Sửa khoảng cách mà quên sửa T là tổng vòng sai ngay.</li>
+  <li><b>Nút thắt nằm ở 2 giá, không ở tổng:</b> STD6 = 120,7 thùng/ngày và STD18 = 117,1 — gấp 2,2× mức trung bình 54,8. Chia vùng CTU theo giá thì 2 giá này quyết định số xe; 18 giá còn lại đều dưới 83.</li>
+  <li><b>Quy tắc 3 thùng đúng cho 163/163 mã ORICON kiểm được — nhưng 26 mã ORICON nằm ở công đoạn không có khoảng cách (K1, K2, K3, K16, K17, K18, K20) nên <i>không kiểm được</i>.</b> Nhu cầu lớn nhất trong cửa sổ cấp là 2,74 thùng (row 42, BASE CONVEYING H ASSY). Nguy cơ thật nằm ở <code>3V2XC29011</code> (AGV, K18, 入数 = 3, 79,3 thùng/ngày): 1 thùng chỉ trụ 3 máy = 5,75 phút, trong khi AGV cần 300 s gom + đi + về — rất dễ hụt.</li>
+  <li><b>299 dòng AGV/AMM trống hoàn toàn cột thời gian.</b> Cột L→U chỉ có số ở 189 dòng ORICON. Ngưỡng tồn cho AGV và AMM <i>chưa tính được</i> từ file — mục 2 và 3 của sheet "điều kiện" mới chỉ mô tả bằng lời (300 s gom 3 thùng; ACR 340 s + băng tải 97 s).</li>
+</ol>
+
+<h2>5. Tải thùng/ngày theo giá (238 máy/ngày, đã gộp SDT19 vào STD19)</h2>
+<table>
+  <tr><th style="width:74px">Giá</th><th style="width:38px">CĐ</th><th style="width:66px" class="num">Thùng/ngày</th><th>Tỷ lệ so TB 54,8</th><th style="width:38px" class="num">Mã</th></tr>
+  <tr><td>STD6</td><td>K6</td><td class="num">120,7</td><td><div class="bar hot" style="width:100%"></div></td><td class="num">24</td></tr>
+  <tr><td>STD18</td><td>K18</td><td class="num">117,1</td><td><div class="bar hot" style="width:97%"></div></td><td class="num">28</td></tr>
+  <tr><td>STD12</td><td>K12</td><td class="num">82,3</td><td><div class="bar" style="width:68%"></div></td><td class="num">25</td></tr>
+  <tr><td>STD15</td><td>K15</td><td class="num">79,9</td><td><div class="bar" style="width:66%"></div></td><td class="num">22</td></tr>
+  <tr><td>STD3</td><td>K3</td><td class="num">74,6</td><td><div class="bar" style="width:62%"></div></td><td class="num">26</td></tr>
+  <tr><td>STD11</td><td>K11</td><td class="num">66,1</td><td><div class="bar" style="width:55%"></div></td><td class="num">24</td></tr>
+  <tr><td>STD13</td><td>K13</td><td class="num">62,1</td><td><div class="bar" style="width:51%"></div></td><td class="num">25</td></tr>
+  <tr><td>STD14</td><td>K14</td><td class="num">56,7</td><td><div class="bar" style="width:47%"></div></td><td class="num">27</td></tr>
+  <tr><td>STD4</td><td>K4</td><td class="num">53,8</td><td><div class="bar" style="width:45%"></div></td><td class="num">24</td></tr>
+  <tr><td>STD2</td><td>K2</td><td class="num">53,6</td><td><div class="bar" style="width:44%"></div></td><td class="num">26</td></tr>
+  <tr><td>STD5</td><td>K5</td><td class="num">53,5</td><td><div class="bar" style="width:44%"></div></td><td class="num">24</td></tr>
+  <tr><td>STD19</td><td>K19</td><td class="num">47,0</td><td><div class="bar" style="width:39%"></div></td><td class="num">26</td></tr>
+  <tr><td>STD1</td><td>K1</td><td class="num">46,0</td><td><div class="bar" style="width:38%"></div></td><td class="num">24</td></tr>
+  <tr><td>STD10</td><td>K10</td><td class="num">36,7</td><td><div class="bar" style="width:30%"></div></td><td class="num">24</td></tr>
+  <tr><td>STD7</td><td>K7</td><td class="num">34,6</td><td><div class="bar" style="width:29%"></div></td><td class="num">23</td></tr>
+  <tr><td>STD9</td><td>K9</td><td class="num">33,3</td><td><div class="bar" style="width:28%"></div></td><td class="num">24</td></tr>
+  <tr><td>STD16</td><td>K16</td><td class="num">24,8</td><td><div class="bar" style="width:21%"></div></td><td class="num">24</td></tr>
+  <tr><td>STD20</td><td>K20</td><td class="num">19,1</td><td><div class="bar" style="width:16%"></div></td><td class="num">19</td></tr>
+  <tr><td>STD8</td><td>K8</td><td class="num">17,1</td><td><div class="bar" style="width:14%"></div></td><td class="num">25</td></tr>
+  <tr><td>STD17</td><td>K17</td><td class="num">16,1</td><td><div class="bar" style="width:13%"></div></td><td class="num">24</td></tr>
+</table>
+
+<h2>6. Bẫy dữ liệu — kiểm trước khi đưa vào mô phỏng</h2>
+<table>
+  <tr><th style="width:118px">Chỗ vướng</th><th>Thực tế trong file</th><th style="width:42px">Mức</th></tr>
+  <tr><td>VLOOKUP ra file ngoài</td><td>45 dòng CONVEYING lấy cờ CTU bằng <code>VLOOKUP(...[14]Tuấn.All!$C:$H,6,0)</code>; file nguồn không còn. Chỉ còn cache "o" — 206 thùng/ngày (18,8% tải). Mở Excel bấm Refresh là 45 mã rơi khỏi nhóm ORICON (<code>#N/A</code>).</td><td><span class="tag red">nặng</span></td></tr>
+  <tr><td>22 dòng trùng cờ</td><td>Toàn bộ 22 dòng IMAGE đánh "o" ở <i>cả</i> CTU lẫn AGV. Ba cột này loại trừ nhau theo định nghĩa (Oricon→CTU, Cellcon→AMM, 非Oricon→AGV), nên tổng cờ AGV là 246 nhưng chỉ 224 mã là 非Oricon thuần — đúng bằng G mà Total纏め tính ra.</td><td><span class="tag red">nặng</span></td></tr>
+  <tr><td>Cột T/U lệch nghĩa</td><td>U ghi "khoảng cách" nhưng công thức cộng 2 thời gian. 131/189 dòng điền cứng T = 751,2 thay vì chỉ phần chiều về; 7/20 công đoạn (K1, K2, K3, K16, K17, K18, K20) không có cột P — tức không có khoảng cách.</td><td><span class="tag">vừa</span></td></tr>
+  <tr><td>SDT19</td><td>8 dòng gõ sai → K19 tách thành 2 giá: STD19 (18 dòng) + SDT19 (8 dòng).</td><td><span class="tag">vừa</span></td></tr>
+  <tr><td>K4 hai khoảng cách</td><td>Dòng 165 = 151 m; dòng 24/28 = 157 m. Cùng STD4 mà P lệch 6 m ⇒ lệch 14,4 s.</td><td><span class="tag">vừa</span></td></tr>
+  <tr><td>Lẫn nguồn trong 1 nhóm</td><td>AGV gồm VN 112 + HK 100 + JP 12; ORICON 167 VN + 22 trùng. Khác xứ là khác 入数 và thời gian cấp.</td><td><span class="tag">vừa</span></td></tr>
+  <tr><td>入数 lẻ</td><td>8 dòng không nguyên: 21,4 · 666,67 · 833,33 · 1.666,67 · 5.833,33 — chia thùng ra số lẻ.</td><td><span class="tag">nhẹ</span></td></tr>
+  <tr><td>Sơ đồ thiếu nhãn</td><td>Hình layout chỉ có nhãn STD 1–19; không có nhãn K5 và STD 20 dù Data dùng đủ 20 công đoạn / 20 giá.</td><td><span class="tag">nhẹ</span></td></tr>
+  <tr><td>Rác từ file gốc Nhật</td><td>196/387 defined name = #REF!; 13/14 external link trỏ file ngoài (đường mạng nội bộ hoặc ổ D: của người khác, không có trong dự án); 141 vùng merge thừa mỗi sheet layout; sheet "Detail layout" trống nhưng còn 4 ảnh.</td><td><span class="tag">nhẹ</span></td></tr>
+</table>
+
+</body>
+</html>

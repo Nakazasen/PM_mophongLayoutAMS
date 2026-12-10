@@ -1,0 +1,690 @@
+{
+  "project": "PM_mophongLayoutAMS",
+  "convention": {
+    "format": "glTF 2.0 binary (.glb)",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "ground_y": 0.0
+  },
+  "flexsim_state_colors": {
+    "LoadedTravel": "#facc15",
+    "EmptyTravel": "#f97316",
+    "Blocked": "#1d4ed8",
+    "LoadUnload": "#a855f7",
+    "Charging": "#10b981",
+    "Idle": "#94a3b8"
+  },
+  "vehicles": [
+    {
+      "file": "acr.glb",
+      "bytes": 228696,
+      "sha256": "324a5a6890b3ba6c",
+      "vertices": 6444,
+      "triangles": 4504,
+      "nodes": 7,
+      "materials": 22,
+      "size_m": {
+        "x_width": 0.814,
+        "y_height": 2.593,
+        "z_length": 1.098
+      },
+      "min_y": 0.0,
+      "role": "Autonomous Case-handling Robot (tỉ lệ 1–1, mẫu xe #42 KDTVN) — quây trắng cao, thang đai răng 4 puly, 1 cụm kẹp kéo má thép đột lỗ lấy/trả Oricon kho AMS",
+      "capacity": "1 thùng Oricon đen nắp xanh nhạt (1–1, chu kỳ 340 s lên băng tải)",
+      "reference": "IMG_20260928_103946.jpg, 111804.jpg, 111437.jpg",
+      "animatable_nodes": [
+        "telescopic_lift",
+        "fork_extend",
+        "cargo_active",
+        "beacon_led"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_active",
+          "pos_m": [
+            0.0,
+            1.202,
+            0.0
+          ],
+          "note": "Vị trí duy nhất (1–1) trên thang nâng đai răng"
+        }
+      ]
+    },
+    {
+      "file": "ctu.glb",
+      "bytes": 307480,
+      "sha256": "456b587ea1ebcfeb",
+      "vertices": 8652,
+      "triangles": 6120,
+      "nodes": 8,
+      "materials": 20,
+      "size_m": {
+        "x_width": 0.796,
+        "y_height": 1.273,
+        "z_length": 1.112
+      },
+      "min_y": 0.0,
+      "role": "Carton Transfer Unit (tỉ lệ 1–1, mẫu xe #128 KDTVN) — đế đen/trắng, khung 4 trụ mảnh, 2 tầng kẹp kéo má thép đột lỗ (trên cấp 1 Oricon đầy, dưới thu 1 vỏ rỗng)",
+      "capacity": "1 thùng đầy (tầng trên: cargo_slot_full) + 1 vị trí nhận vỏ rỗng (tầng dưới: cargo_slot_empty)",
+      "reference": "IMG_20260928_104532.jpg, 104538.jpg, 104540.jpg",
+      "animatable_nodes": [
+        "transfer_unit",
+        "cargo_slot_full",
+        "cargo_slot_empty",
+        "beacon_led"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_slot_full",
+          "pos_m": [
+            0.0,
+            0.792,
+            -0.045
+          ],
+          "note": "Tầng trên: cấp 1 thùng Oricon đầy"
+        },
+        {
+          "name": "cargo_slot_empty",
+          "pos_m": [
+            0.0,
+            0.307,
+            -0.045
+          ],
+          "note": "Tầng dưới: thu 1 vỏ Oricon rỗng"
+        }
+      ]
+    },
+    {
+      "file": "amm.glb",
+      "bytes": 239932,
+      "sha256": "1377b97549be2553",
+      "vertices": 6268,
+      "triangles": 4576,
+      "nodes": 17,
+      "materials": 20,
+      "size_m": {
+        "x_width": 0.692,
+        "y_height": 1.787,
+        "z_length": 1.336
+      },
+      "min_y": 0.0,
+      "role": "Autonomous Mobile Manipulator (đế Atlas Slim) — cánh tay 6 trục (tải tối đa 3,5 kg sau khi trừ tay gắp & camera) + 2 khay thùng lớn cấp hộp Cellcon lên 2階/3階 và thu vỏ tầng dưới",
+      "capacity": "Khay trên mở nắp chứa 1 Hancon (tối đa 6 Cellcon) + 1 hộp trên kẹp; khay dưới hiện chưa dùng/không vận hành (Q&A KDC 07/2026)",
+      "reference": "Detail layout · image6.png; Q&A AMM 20260714",
+      "animatable_nodes": [
+        "arm_j1",
+        "arm_j2",
+        "arm_j3",
+        "arm_wrist",
+        "gripper",
+        "cargo_held",
+        "beacon_led"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_slot_1",
+          "pos_m": [
+            0.0,
+            0.3,
+            -0.225
+          ],
+          "note": "Khay dưới (hiện chưa vận hành theo Q&A KDC)"
+        },
+        {
+          "name": "cargo_slot_2",
+          "pos_m": [
+            0.0,
+            0.735,
+            -0.225
+          ],
+          "note": "Khay trên mở nắp (1 Hancon / tối đa 6 Cellcon)"
+        }
+      ]
+    },
+    {
+      "file": "agv.glb",
+      "bytes": 236176,
+      "sha256": "ef770624696aede8",
+      "vertices": 6474,
+      "triangles": 4128,
+      "nodes": 11,
+      "materials": 21,
+      "size_m": {
+        "x_width": 0.843,
+        "y_height": 2.118,
+        "z_length": 1.544
+      },
+      "min_y": 0.0,
+      "role": "AGV tự động 3 tầng + khung thang nâng 3 trục X-Y-Z (kéo bằng AGV gầm vàng) — cấp thùng 非Oricon vào STD/gầm bàn và thu vỏ rỗng ở gầm bàn (Under Table)",
+      "capacity": "3 tầng dọc (tầng 1: 400 mm, tầng 2–3: 600 mm; tải ~80 kg). Quy tắc PULL: gom tối đa 3 thùng KHÁC công đoạn; CÙNG công đoạn chỉ 1 thùng/chuyến",
+      "reference": "AGV tự động.11.11.2026.pptx (Slide 3–4, image15/image20) · <= 1.600 × 800 × 2.200 mm",
+      "animatable_nodes": [
+        "agv_lift",
+        "agv_shuttle",
+        "cargo_slot_1",
+        "cargo_slot_2",
+        "cargo_slot_3",
+        "beacon_led"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_slot_1",
+          "pos_m": [
+            0.0,
+            0.285,
+            0.39
+          ],
+          "note": "Tầng 1 (1段目 · khoang cao 400 mm)"
+        },
+        {
+          "name": "cargo_slot_2",
+          "pos_m": [
+            0.0,
+            0.735,
+            0.39
+          ],
+          "note": "Tầng 2 (2段目 · khoang cao 600 mm)"
+        },
+        {
+          "name": "cargo_slot_3",
+          "pos_m": [
+            0.0,
+            1.365,
+            0.39
+          ],
+          "note": "Tầng 3 (3段目 · khoang cao 600 mm)"
+        }
+      ]
+    }
+  ],
+  "cargo": [
+    {
+      "file": "oricon_box.glb",
+      "bytes": 41064,
+      "sha256": "b5740108a131c9b0",
+      "vertices": 1200,
+      "triangles": 600,
+      "nodes": 1,
+      "materials": 7,
+      "size_m": {
+        "x_width": 0.55,
+        "y_height": 0.328,
+        "z_length": 0.386
+      },
+      "min_y": 0.0,
+      "role": "Thùng nhựa gập Oricon KDTVN/HUDSON — thân đen nhám, nắp xanh da trời nhạt (CTU / ACR)"
+    },
+    {
+      "file": "cellcon_box.glb",
+      "bytes": 9548,
+      "sha256": "28ba40e37a782c3d",
+      "vertices": 240,
+      "triangles": 120,
+      "nodes": 1,
+      "materials": 3,
+      "size_m": {
+        "x_width": 0.226,
+        "y_height": 0.14,
+        "z_length": 0.246
+      },
+      "min_y": 0.0,
+      "role": "Hộp linh kiện nhỏ Cellcon ESD (AMM)"
+    },
+    {
+      "file": "non_oricon_carton.glb",
+      "bytes": 7340,
+      "sha256": "e22a0e7e04791847",
+      "vertices": 144,
+      "triangles": 72,
+      "nodes": 1,
+      "materials": 4,
+      "size_m": {
+        "x_width": 0.456,
+        "y_height": 0.303,
+        "z_length": 0.355
+      },
+      "min_y": 0.0,
+      "role": "Thùng carton thường 非Oricon (AGV)"
+    }
+  ],
+  "environment": [
+    {
+      "file": "workbench_3tier.glb",
+      "bytes": 159916,
+      "sha256": "58a85d15b821ff57",
+      "vertices": 4376,
+      "triangles": 3012,
+      "nodes": 10,
+      "materials": 12,
+      "size_m": {
+        "x_width": 1.0,
+        "y_height": 1.384,
+        "z_length": 0.791
+      },
+      "min_y": 0.0,
+      "role": "Bàn thao tác lắp ráp 3 tầng khung ống nhôm (mặt trước +Z công nhân, mặt sau -Z xe AMM cấp/thu Cellcon, gầm y = 200 mm trả vỏ AGV Under Table)",
+      "capacity": "Tầng 1 DANPLA (y = 771,5 mm) thu vỏ Cellcon · Tầng 2 (1.019–1.050 mm) & Tầng 3 (1.237,5–1.264,5 mm) đặt hộp Cellcon 190×189×140 mm",
+      "reference": "BVL-BTT-001-A 3.pdf · BTT2+BOX.PNG · Kích thước bàn thao tác AMS.xlsx",
+      "animatable_nodes": [
+        "cargo_slot_1",
+        "cargo_slot_2",
+        "cargo_slot_3",
+        "cargo_slot_4",
+        "cargo_slot_5",
+        "cargo_slot_6",
+        "cargo_slot_empty"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_slot_empty",
+          "pos_m": [
+            -0.22,
+            0.7715,
+            -0.177
+          ],
+          "note": "Tầng 1 (DANPLA 771,5 mm): trả vỏ Cellcon rỗng cho AMM"
+        },
+        {
+          "name": "cargo_slot_1",
+          "pos_m": [
+            -0.315,
+            1.04,
+            -0.147
+          ],
+          "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"
+        },
+        {
+          "name": "cargo_slot_2",
+          "pos_m": [
+            -0.105,
+            1.04,
+            -0.147
+          ],
+          "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"
+        },
+        {
+          "name": "cargo_slot_3",
+          "pos_m": [
+            0.105,
+            1.04,
+            -0.147
+          ],
+          "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"
+        },
+        {
+          "name": "cargo_slot_4",
+          "pos_m": [
+            0.315,
+            1.04,
+            -0.147
+          ],
+          "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"
+        },
+        {
+          "name": "cargo_slot_5",
+          "pos_m": [
+            -0.22,
+            1.256,
+            -0.229
+          ],
+          "note": "Tầng 3 (MAT BAN 1): cấp Cellcon"
+        },
+        {
+          "name": "cargo_slot_6",
+          "pos_m": [
+            0.02,
+            1.256,
+            -0.229
+          ],
+          "note": "Tầng 3 (MAT BAN 1): cấp Cellcon"
+        }
+      ]
+    },
+    {
+      "file": "std_rack.glb",
+      "bytes": 135572,
+      "sha256": "6d3f0373f3240d33",
+      "vertices": 3908,
+      "triangles": 2444,
+      "nodes": 4,
+      "materials": 12,
+      "size_m": {
+        "x_width": 0.712,
+        "y_height": 1.119,
+        "z_length": 0.592
+      },
+      "min_y": 0.0,
+      "role": "Giá STD 2 tầng cạnh line (cấp/trả Oricon cho CTU hoặc cấp 非Oricon cho AGV; 20 giá/line × 4 line = 80 cụm giá)",
+      "capacity": "Tầng trên cấp thùng đầy (mặt con lăn y = 768 mm, đỉnh Oricon = 1.119 mm) · Tầng dưới trả vỏ rỗng 空ORI (y = 318 mm)",
+      "reference": "AGV tự động.11.11.2026.pptx · image13.png (318 / 768 / 1.119 mm)",
+      "animatable_nodes": [
+        "cargo_slot_full",
+        "cargo_slot_empty"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_slot_full",
+          "pos_m": [
+            0.0,
+            0.768,
+            0.0
+          ],
+          "note": "Tầng trên 768 mm: thùng đầy"
+        },
+        {
+          "name": "cargo_slot_empty",
+          "pos_m": [
+            0.0,
+            0.318,
+            0.0
+          ],
+          "note": "Tầng dưới 318 mm: vỏ rỗng 空ORI"
+        }
+      ]
+    },
+    {
+      "file": "ams_rack_5tier.glb",
+      "bytes": 633972,
+      "sha256": "546713bd3df764d8",
+      "vertices": 19120,
+      "triangles": 10320,
+      "nodes": 14,
+      "materials": 10,
+      "size_m": {
+        "x_width": 2.06,
+        "y_height": 2.348,
+        "z_length": 0.56
+      },
+      "min_y": 0.0,
+      "role": "Mô-đun kệ kho tự động AMS 5 tầng × 3 khoang khung ống nhôm khớp kẹp (Block 2 / Block 3, ghép nối tiếp cho ACR #42 gắp Oricon hai phía ±Z)",
+      "capacity": "15 vị trí thùng Oricon/mô-đun (bước tầng 450 mm, đang hiển thị 12 thùng mẫu + 3 ô trống)",
+      "reference": "IMG_20260928_111437.jpg (kho AMS thực tế KDTVN)",
+      "animatable_nodes": [
+        "cargo_slot_1",
+        "cargo_slot_2",
+        "cargo_slot_3",
+        "cargo_slot_4",
+        "cargo_slot_5",
+        "cargo_slot_6",
+        "cargo_slot_7",
+        "cargo_slot_8",
+        "cargo_slot_9",
+        "cargo_slot_10",
+        "cargo_slot_11",
+        "cargo_slot_12"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_slot_1",
+          "pos_m": [
+            -0.66,
+            0.22,
+            0.0
+          ],
+          "note": "Tầng 1 · Khoang 1"
+        },
+        {
+          "name": "cargo_slot_2",
+          "pos_m": [
+            0.0,
+            0.22,
+            0.0
+          ],
+          "note": "Tầng 1 · Khoang 2"
+        },
+        {
+          "name": "cargo_slot_3",
+          "pos_m": [
+            -0.66,
+            0.67,
+            0.0
+          ],
+          "note": "Tầng 2 · Khoang 1"
+        },
+        {
+          "name": "cargo_slot_4",
+          "pos_m": [
+            0.0,
+            0.67,
+            0.0
+          ],
+          "note": "Tầng 2 · Khoang 2"
+        },
+        {
+          "name": "cargo_slot_5",
+          "pos_m": [
+            0.66,
+            0.67,
+            0.0
+          ],
+          "note": "Tầng 2 · Khoang 3"
+        },
+        {
+          "name": "cargo_slot_6",
+          "pos_m": [
+            -0.66,
+            1.12,
+            0.0
+          ],
+          "note": "Tầng 3 · Khoang 1"
+        },
+        {
+          "name": "cargo_slot_7",
+          "pos_m": [
+            0.66,
+            1.12,
+            0.0
+          ],
+          "note": "Tầng 3 · Khoang 3"
+        },
+        {
+          "name": "cargo_slot_8",
+          "pos_m": [
+            -0.66,
+            1.57,
+            0.0
+          ],
+          "note": "Tầng 4 · Khoang 1"
+        },
+        {
+          "name": "cargo_slot_9",
+          "pos_m": [
+            0.0,
+            1.57,
+            0.0
+          ],
+          "note": "Tầng 4 · Khoang 2"
+        },
+        {
+          "name": "cargo_slot_10",
+          "pos_m": [
+            0.66,
+            1.57,
+            0.0
+          ],
+          "note": "Tầng 4 · Khoang 3"
+        },
+        {
+          "name": "cargo_slot_11",
+          "pos_m": [
+            0.0,
+            2.02,
+            0.0
+          ],
+          "note": "Tầng 5 · Khoang 2"
+        },
+        {
+          "name": "cargo_slot_12",
+          "pos_m": [
+            0.66,
+            2.02,
+            0.0
+          ],
+          "note": "Tầng 5 · Khoang 3"
+        }
+      ]
+    },
+    {
+      "file": "conveyor_seg.glb",
+      "bytes": 128064,
+      "sha256": "4533ccce4a841102",
+      "vertices": 3628,
+      "triangles": 2484,
+      "nodes": 3,
+      "materials": 15,
+      "size_m": {
+        "x_width": 2.012,
+        "y_height": 1.24,
+        "z_length": 0.705
+      },
+      "min_y": 0.0,
+      "role": "Mô-đun băng tải con lăn dẫn động dài 2,0 m kết nối kho AMS (ACR ↔ VirtualExitConveyor ↔ CTU, cao độ mặt con lăn y = 780 mm)",
+      "capacity": "3 thùng Oricon nối tiếp / đoạn 2,0 m (đang hiển thị 1 thùng mẫu + cảm biến quang đầu ra)",
+      "reference": "IMG_20260928_103946.jpg, 104036.jpg",
+      "animatable_nodes": [
+        "cargo_slot_1"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_slot_1",
+          "pos_m": [
+            -0.22,
+            0.78,
+            0.0
+          ],
+          "note": "Thùng Oricon trên băng tải"
+        }
+      ]
+    },
+    {
+      "file": "han_c_rack.glb",
+      "bytes": 611860,
+      "sha256": "fe611b0bff6e41b9",
+      "vertices": 17638,
+      "triangles": 12100,
+      "nodes": 13,
+      "materials": 17,
+      "size_m": {
+        "x_width": 7.0,
+        "y_height": 1.98,
+        "z_length": 1.18
+      },
+      "min_y": 0.0,
+      "role": "Hệ kệ trượt trọng lực HAN_C棚 dài 7,0 m + 2 tháp nâng đầu cuối xanh navy + robot 6 trục CELL-入庫 phân loại Cellcon nhựa (P) / kim loại (S)",
+      "capacity": "3 tầng × 12 thùng/tầng = 36 thùng HAN-CON (cao 177 mm) mỗi dãy + làn đáy hồi vỏ 空HAN-C (PA 2)",
+      "reference": "運搬設備説明資料2026.11.18.pptx (Slide 3–5, image17 & image19)",
+      "animatable_nodes": [
+        "cell_in_robot",
+        "cargo_slot_1",
+        "cargo_slot_2",
+        "cargo_slot_3",
+        "cargo_slot_4",
+        "cargo_slot_5",
+        "cargo_slot_6",
+        "cargo_slot_empty",
+        "cargo_slot_7",
+        "cargo_slot_8",
+        "cargo_slot_9"
+      ],
+      "cargo_slots": [
+        {
+          "name": "cargo_slot_1",
+          "pos_m": [
+            -1.75,
+            0.56,
+            0.28
+          ],
+          "note": "HAN-CON 177 mm làn cấp"
+        },
+        {
+          "name": "cargo_slot_2",
+          "pos_m": [
+            2.15,
+            0.39,
+            0.28
+          ],
+          "note": "HAN-CON 177 mm làn cấp"
+        },
+        {
+          "name": "cargo_slot_3",
+          "pos_m": [
+            -1.8,
+            1.12,
+            0.28
+          ],
+          "note": "HAN-CON 177 mm làn cấp"
+        },
+        {
+          "name": "cargo_slot_4",
+          "pos_m": [
+            0.55,
+            1.02,
+            0.28
+          ],
+          "note": "HAN-CON 177 mm làn cấp"
+        },
+        {
+          "name": "cargo_slot_5",
+          "pos_m": [
+            -1.8,
+            1.68,
+            0.28
+          ],
+          "note": "HAN-CON 177 mm làn cấp"
+        },
+        {
+          "name": "cargo_slot_6",
+          "pos_m": [
+            0.55,
+            1.58,
+            0.28
+          ],
+          "note": "HAN-CON 177 mm làn cấp"
+        },
+        {
+          "name": "cargo_slot_empty",
+          "pos_m": [
+            -0.15,
+            0.35,
+            -0.32
+          ],
+          "note": "Vỏ 空HAN-C làn hồi"
+        },
+        {
+          "name": "cargo_slot_7",
+          "pos_m": [
+            -0.65,
+            1.07,
+            -0.32
+          ],
+          "note": "HAN-CON 177 mm làn phụ"
+        },
+        {
+          "name": "cargo_slot_8",
+          "pos_m": [
+            -0.65,
+            1.63,
+            -0.32
+          ],
+          "note": "HAN-CON 177 mm làn phụ"
+        },
+        {
+          "name": "cargo_slot_9",
+          "pos_m": [
+            -2.58,
+            1.7,
+            0.28
+          ],
+          "note": "Thùng HAN-CON trên thang nạp trái"
+        }
+      ]
+    }
+  ],
+  "svg_sprites": [
+    "svg/acr_top.svg",
+    "svg/ctu_top.svg",
+    "svg/amm_top.svg",
+    "svg/agv_top.svg"
+  ]
+}
