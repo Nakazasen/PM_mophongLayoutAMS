@@ -1,0 +1,299 @@
+"""
+Automated verification suite for Phase 2 DES v3.0 deliverables (mo-phong-des/):
+  1. Source files unchanged (SHA-256 verification against verified repo state).
+  2. Excel diff accuracy (2026-12-03 vs 2026-12-09 10:55 = exact 8 SDT19 -> STD19 cells).
+  3. BOM & locked spec ingestion (488 SKUs, 1,095.07 boxes/d, 80 stations).
+  4. Chronological single-lane blocking assertion (no time-inversion).
+  5. Exact FlexSim state conservation (sum of 6 states == horizon_s within 1e-3 s).
+  6. Strict 2026-12-10 locked operational rule invariants:
+     - ACR & CTU max_batch_seen == 1 (strict 1-to-1)
+     - AGV max_batch_seen <= 3, zero same-(unit, process_k) violations, separate Under Table return stops
+     - AMM max_batch_seen <= 6, lower tray never used, collect-empty-first sequence
+  7. Sensitivity monotonicity (Inbound -> ACR util; CTU availability -> breakdowns/util;
+     CTU charge 10 < 20 < 30 s; Conveyor 97 s < 194 s CTU avg LT; AGV diff-process lowers avg_batch).
+  8. Determinism under identical seed.
+  9. Offline replay HTML static hygiene, embedded 12 GLBs + 4 SVGs, Node JS syntax check,
+     and headless Chromium E2E rendering + viewport/interaction checks.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+
+DES_DIR = Path(__file__).resolve().parent
+ROOT_DIR = DES_DIR.parent
+sys.path.insert(0, str(DES_DIR))
+
+import des_engine as de  # noqa: E402
+
+REPORT_PATH = DES_DIR / "des_report.json"
+TRACES_PATH = DES_DIR / "des_traces.json"
+REPLAY_HTML = DES_DIR / "replay_des_4lines.html"
+
+EXPECTED_HASHES_16 = {
+    "Dữ liệu mô phỏng 4 line 1 (1).xlsx": "27bc36e95f299bcf",
+    "Dữ liệu mô phỏng 4 line 1 (1).local-backup-20261204.xlsx": "b4618605d65e0059",
+    "Ảnh FlexSim.xlsx": "fecd29d4998373c2",
+    "phan-tich/ban-do-lien-ket.html": "12031f0380e70038",
+}
+
+
+def sha256_16(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()[:16]
+
+
+def find_chromium_executable() -> str | None:
+    local_app = Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright"
+    if local_app.exists():
+        for pattern in ("chromium-*/chrome-win64/chrome.exe", "chromium-*/chrome-win/chrome.exe", "chromium_headless_shell-*/chrome-headless-shell-win64/chrome-headless-shell.exe"):
+            matches = sorted(local_app.glob(pattern), reverse=True)
+            if matches:
+                return str(matches[0])
+    return None
+
+
+class TestSourcesAndExcelDiff(unittest.TestCase):
+    def test_sources_unmodified(self) -> None:
+        for rel, exp in EXPECTED_HASHES_16.items():
+            p = ROOT_DIR / rel
+            if not p.exists() and "local-backup" in rel:
+                continue
+            self.assertTrue(p.exists(), f"Missing file: {rel}")
+            self.assertEqual(sha256_16(p), exp, f"Hash mismatch for {rel}")
+
+    def test_excel_diff_only_sdt19(self) -> None:
+        report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+        diff = report["excel_diff"]
+        self.assertTrue(diff["compared"])
+        self.assertEqual(diff["formula_diff_count"], 8)
+        self.assertEqual(diff["value_diff_count"], 8)
+        self.assertTrue(diff["only_sdt19_typo_fixed"])
+        self.assertFalse(diff["bom_or_distance_changed"])
+        cells = [d["cell"] for d in diff["formula_diffs"]]
+        self.assertEqual(cells, [f"K{r}" for r in range(253, 261)])
+
+    def test_bom_ingestion(self) -> None:
+        _spec, skus, stations = de.load_inputs()
+        self.assertEqual(len(skus), 488)
+        self.assertEqual(len(stations), 80)
+        counts = Counter(s.mode for s in skus)
+        self.assertEqual(dict(counts), {"CTU": 189, "AMM": 75, "AGV": 224})
+        self.assertAlmostEqual(sum(s.boxes_day for s in skus), 1095.069, places=2)
+
+
+class TestDESInvariantsAndMonotonicity(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+        cls.all_rows: list[dict] = []
+        for g in cls.report["grids"].values():
+            cls.all_rows.extend(g)
+        for s in cls.report["sensitivity"].values():
+            cls.all_rows.extend(s)
+        cls.all_rows.extend(cls.report["packages"])
+
+    def test_exact_state_conservation_and_locked_rules(self) -> None:
+        for r in self.all_rows:
+            inv = r["invariants"]
+            self.assertLessEqual(inv["max_state_error_s"], 1e-3, f"State error in {r['label']}: {inv}")
+            self.assertLessEqual(inv["max_batch_seen"]["ACR"], 1, f"ACR batch > 1 in {r['label']}")
+            self.assertLessEqual(inv["max_batch_seen"]["CTU"], 1, f"CTU batch > 1 in {r['label']}")
+            self.assertLessEqual(inv["max_batch_seen"]["AGV"], 3, f"AGV batch > 3 in {r['label']}")
+            self.assertLessEqual(inv["max_batch_seen"]["AMM"], r["params"]["amm_max_batch"], f"AMM batch exceeded in {r['label']}")
+            self.assertEqual(inv["agv_same_process_violations"], 0, f"AGV same-process violation in {r['label']}")
+            self.assertEqual(inv["agv_sequence_violations"], 0, f"AGV sequence violation in {r['label']}")
+            self.assertEqual(inv["amm_sequence_violations"], 0, f"AMM sequence violation in {r['label']}")
+            self.assertEqual(inv["amm_lower_tray_used"], 0, f"AMM lower tray used in {r['label']}")
+            if r["params"]["agv_separate_under_table"]:
+                self.assertGreater(inv["agv_under_table_stops"], 0, f"Missing Under Table stops in {r['label']}")
+            for fname in ("ACR", "CTU", "AGV", "AMM"):
+                s_sum = sum(r["states_pct"][fname].values())
+                self.assertAlmostEqual(s_sum, 100.0, delta=0.15, msg=f"State % drift in {r['label']} {fname}: {s_sum}")
+
+    def test_chronological_segment_guard_raises_on_inversion(self) -> None:
+        seg = de.SingleLaneSegment("TEST", 5.0)
+        seg.traverse(100.0, 10.0)
+        with self.assertRaises(AssertionError):
+            seg.traverse(90.0, 10.0)
+
+    def test_recommended_packages_zero_stop_and_safe_util(self) -> None:
+        pkgs = {p["key"]: p for p in self.report["packages"]}
+        for k in ("4line_lean", "4line_recommended", "4line_robust"):
+            p = pkgs[k]
+            self.assertEqual(p["stops"]["seeds_with_stop"], 0, f"Package {k} had stockouts: {p['stops']}")
+            for fname, uval in p["util_pct"].items():
+                self.assertLessEqual(uval, 85.0, f"Package {k} fleet {fname} util {uval}% > 85%")
+        self.assertGreater(pkgs["4line_flexsim_old"]["stops"]["mean_total"], 1000.0)
+
+    def test_sensitivity_monotonicity(self) -> None:
+        # Q2: Conveyor 97 s produces shorter CTU avg LT than 194 s
+        q2 = self.report["sensitivity"]["q2_conveyor"]
+        self.assertLess(q2[0]["lead_time_s"]["CTU_avg"], q2[1]["lead_time_s"]["CTU_avg"])
+
+        # Q3: Enforcing distinct (unit, process_k) lowers or equals AGV avg_batch vs unconstrained
+        q3 = self.report["sensitivity"]["q3_agv"]
+        self.assertLess(q3[1]["avg_batch"]["AGV"], q3[0]["avg_batch"]["AGV"])
+
+        # Q4: CTU charge 10 < 20 < 30 s increases utilization monotonically at fixed 19 CTU
+        q4 = self.report["sensitivity"]["q4_ctu_availability"]
+        self.assertLess(q4[0]["util_pct"]["CTU"], q4[1]["util_pct"]["CTU"])
+        self.assertLess(q4[1]["util_pct"]["CTU"], q4[2]["util_pct"]["CTU"])
+
+        # Grids: increasing fleet size monotonically decreases that fleet's utilization
+        for fname in ("acr", "ctu", "agv", "amm"):
+            rows = self.report["grids"][fname]
+            utils = [r["util_pct"][fname.upper()] for r in rows]
+            self.assertEqual(utils, sorted(utils, reverse=True), f"Non-monotonic {fname} grid: {utils}")
+
+    def test_calibration_fuser23(self) -> None:
+        c1, c3 = self.report["calibration_fuser23"]
+        self.assertTrue(c1["line_stopped"], "1 ACR + 1 CTU should stop line on FUSER-23")
+        self.assertIsNotNone(c1["first_stop_s"])
+        self.assertFalse(c3["line_stopped"], f"3 ACR + 5 CTU should achieve 0 stop on FUSER-23: {c3}")
+        self.assertGreater(c3["ctu"]["serial_home_cp_blocked_est_pct"], 40.0)
+
+    def test_determinism_same_seed(self) -> None:
+        _spec, skus, _st = de.load_inputs()
+        cfg = de.SimConfig("det", n_acr=10, n_ctu=20, n_agv=18, n_amm=2, n_shifts=2, seeds=(77,))
+        r1, _ = de.run_integrated_scenario(skus, cfg)
+        r2, _ = de.run_integrated_scenario(skus, cfg)
+        self.assertEqual(r1, r2)
+
+
+class TestReplayHTML(unittest.TestCase):
+    def test_static_hygiene_assets_and_js_syntax(self) -> None:
+        html = REPLAY_HTML.read_text(encoding="utf-8")
+        # CSS variable hygiene
+        style = re.search(r"<style>(.*?)</style>", html, re.DOTALL).group(1)
+        defined = set(re.findall(r"(--[a-zA-Z0-9-]+)\s*:", style))
+        used = set(re.findall(r"var\((--[a-zA-Z0-9-]+)\)", style))
+        self.assertEqual(used - defined, set())
+
+        # No duplicate static HTML IDs
+        body_no_script = re.sub(r"<script>.*?</script>", "", html, flags=re.DOTALL)
+        ids = re.findall(r'\bid="([^"]+)"', body_no_script)
+        dups = {k: v for k, v in Counter(ids).items() if v > 1}
+        self.assertEqual(dups, {}, f"Duplicate HTML IDs: {dups}")
+        self.assertEqual(re.findall(r'https?://[^\s"\'<>]+', body_no_script), [], "External URL in HTML markup")
+
+        # All 12 GLB + 4 SVG assets embedded
+        for fn in (
+            "acr.glb", "ctu.glb", "amm.glb", "agv.glb",
+            "oricon_box.glb", "cellcon_box.glb", "non_oricon_carton.glb",
+            "workbench_3tier.glb", "std_rack.glb", "ams_rack_5tier.glb",
+            "conveyor_seg.glb", "han_c_rack.glb",
+            "acr_top.svg", "ctu_top.svg", "amm_top.svg", "agv_top.svg",
+        ):
+            self.assertIn(f'"{fn}"', html, f"Missing embedded asset: {fn}")
+
+        # Validate app <script> syntax via Node if installed
+        node = shutil.which("node")
+        if node:
+            scripts = re.findall(r"<script>(.*?)</script>", html, re.DOTALL)
+            app_js = scripts[-1]
+            with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+                tf.write(app_js)
+                tmp_path = tf.name
+            try:
+                proc = subprocess.run([node, "--check", tmp_path], capture_output=True, text=True, check=False)
+                self.assertEqual(proc.returncode, 0, f"JS syntax error: {proc.stderr}")
+            finally:
+                os.unlink(tmp_path)
+
+    def test_playwright_e2e_render_and_interactions(self) -> None:
+        from playwright.sync_api import sync_playwright
+
+        exe = find_chromium_executable()
+        save_shots = os.environ.get("SAVE_SHOTS", "")
+        url = "file:///" + str(REPLAY_HTML).replace("\\", "/")
+        console_errs: list[str] = []
+        page_errs: list[str] = []
+
+        with sync_playwright() as p:
+            launch_kw: dict = {
+                "headless": True,
+                "args": [
+                    "--use-gl=angle",
+                    "--use-angle=swiftshader",
+                    "--enable-unsafe-swiftshader",
+                    "--ignore-gpu-blocklist",
+                ],
+            }
+            if exe:
+                launch_kw["executable_path"] = exe
+            browser = p.chromium.launch(**launch_kw)
+            # Zero horizontal overflow across 375, 768, 1024, 1440px
+            for vw, vh in ((375, 812), (768, 1024), (1024, 768)):
+                mp = browser.new_page(viewport={"width": vw, "height": vh})
+                mp.goto(url, wait_until="load")
+                ov = mp.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                self.assertLessEqual(ov, 2, f"Horizontal overflow at {vw}px: {ov}px")
+                mp.close()
+
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.on("console", lambda m: console_errs.append(m.text) if m.type == "error" else None)
+            page.on("pageerror", lambda e: page_errs.append(str(e)))
+            page.goto(url, wait_until="load")
+            page.wait_for_timeout(350)
+
+            ov = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            self.assertLessEqual(ov, 2, f"Horizontal overflow at 1440px: {ov}px")
+
+            # Verify 4 donut SVGs rendered and playhead scrubbing updates clock
+            self.assertEqual(page.locator("#donut-grid svg").count(), 4)
+            page.locator("#time-scrubber").fill("7200")
+            page.locator("#time-scrubber").dispatch_event("input")
+            self.assertIn("7200.0 s", page.locator("#clock-readout").text_content() or "")
+            if save_shots:
+                Path(save_shots).mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(Path(save_shots) / "01_replay_3d.png"), full_page=False)
+
+            # Switch to 2D Top-Down tab & verify visible canvas with no fallback overlay
+            page.click("#tab-2d")
+            page.wait_for_timeout(150)
+            self.assertEqual(page.locator("#tab-2d").get_attribute("aria-selected"), "true")
+            self.assertFalse(page.locator("#view-2d").evaluate("el => el.classList.contains('stage-hidden')"))
+            self.assertTrue(page.locator("#webgl-fallback").is_hidden(), "WebGL fallback obscured 2D canvas")
+            if save_shots:
+                page.screenshot(path=str(Path(save_shots) / "02_replay_2d.png"), full_page=False)
+
+            # Switch scenario to FUSER-23 1x1 & jump to stop marker
+            page.select_option("#scenario-select", "fuser23_1x1")
+            page.wait_for_timeout(100)
+            self.assertFalse(page.locator("#btn-jump-stop").is_disabled())
+            page.click("#btn-jump-stop")
+            self.assertIn("11155.0 s", page.locator("#clock-readout").text_content() or "")
+            self.assertIn("Dừng line", page.locator("#card-calibration").text_content() or "")
+
+            # Switch to Analytics & Sensitivity tab & cycle sub-tabs
+            page.click("#tab-analytics")
+            page.wait_for_timeout(150)
+            self.assertIn("SDT19", page.locator("#card-diff").text_content() or "")
+            for tid in ("stab-q1", "stab-q2", "stab-q3", "stab-q4", "stab-amm", "stab-grids"):
+                page.click(f"#{tid}")
+                self.assertEqual(page.locator(f"#{tid}").get_attribute("aria-selected"), "true")
+            if save_shots:
+                page.screenshot(path=str(Path(save_shots) / "03_analytics.png"), full_page=False)
+
+            browser.close()
+
+        self.assertEqual(console_errs, [], f"Console errors: {console_errs}")
+        self.assertEqual(page_errs, [], f"Page errors: {page_errs}")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

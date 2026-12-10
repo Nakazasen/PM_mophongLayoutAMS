@@ -1,6 +1,11 @@
 # Exceeds GitHub 100 MB file limit (stored on Google Drive)
 *.mp4
 
+# Heavy archives, extracted NAS reference pack, and local pre-sync backups (stored on Google Drive)
+*.zip
+tai-lieu-trich-xuat-NAS-PTHTCT_*/
+*.local-backup-*.xlsx
+
 # Local machine handoff bundle (conversation SQLite DB & transcripts)
 _handoff/
 
