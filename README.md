@@ -31,7 +31,7 @@ PM_mophongLayoutAMS/
 │   ├── des_report.json                              # Toàn bộ số liệu đầu ra có cấu trúc (5 ca × 5 seeds)
 │   └── des_traces.json                              # Hình học layout & trace ca 1 cho 5 kịch bản trong replay
 ├── phan-tich/                                       # Phase 1: Kiểm toán BOM, tham số chốt & slide trình bày
-│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx   # Slide 12 trang 16:9 trình bày Sếp (biểu đồ 300 DPI + shape/bảng chỉnh sửa được)
+│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx   # Slide 12 trang 16:9 báo cáo phương án (biểu đồ 300 DPI + shape/bảng chỉnh sửa được)
 │   ├── build_ppt_sep.py                             # Script sinh file slide .pptx từ des_report.json, cleaned_bom_4lines.xlsx & ảnh 3D
 │   ├── ban-do-lien-ket-v2.html                      # Báo cáo kiểm toán đầy đủ (tự chứa ảnh/SVG, 19 trang A4)
 │   ├── ban-do-lien-ket.html                         # Bản v1 cũ (giữ nguyên để đối chiếu)
@@ -188,7 +188,7 @@ Các file dưới đây **không đưa lên GitHub** (đã được `.gitignore`
 - **Thư mục `assets-3d/`:** bản đầy đủ 23 file rời + file nén 1-click `assets-3d_PM_mophongLayoutAMS_2026-12-10.zip` (`2,57 MB`).
 - **Gói tài liệu trích xuất từ NAS PTHTCT (dùng đối chiếu khi không có mạng nội bộ):** `tai-lieu-trich-xuat-NAS-PTHTCT_2026-12-10.zip` (`21.264.734 B`, giải nén thành thư mục `tai-lieu-trich-xuat-NAS-PTHTCT_2026-12-10/` gồm 155 file: 12 course RFID `Atlas_Course_01..12.csv`, 11 course `C1J_Course_01..12.csv`, ảnh chụp hiện trường `ACR #42` / `CTU #128` / `Oricon`, ảnh CAD bàn thao tác `BTT1/BTT2`, contact sheet slide `AGV 11.11` & `11.18`, kích thước thùng và bản trích text tài liệu nghiệp vụ).
 
-> **Chia sẻ cho người không dùng GitHub:** Nếu cần gửi link trực tiếp cho Sếp hoặc đồng nghiệp xem không cần `git pull`, upload bản mới nhất của `phan-tich/TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx` và/hoặc `mo-phong-des/replay_des_4lines.html` lên thư mục Google Drive ở trên (không tạo GitHub Release cho file đóng gói/chia sẻ).
+> **Chia sẻ cho người không dùng GitHub:** Nếu cần gửi link trực tiếp cho đồng nghiệp xem không cần `git pull`, upload bản mới nhất của `phan-tich/TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx` và/hoặc `mo-phong-des/replay_des_4lines.html` lên thư mục Google Drive ở trên (không tạo GitHub Release cho file đóng gói/chia sẻ).
 
 ---
 
