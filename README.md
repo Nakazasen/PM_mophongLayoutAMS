@@ -10,7 +10,9 @@ Dự án phân tích dữ liệu cấp linh kiện, dựng bộ tài sản 3D t�
   - `AMM` (`Cellcon`): **75 mã** · `35,01 thùng/ngày` (`4,61 thùng/giờ`)
   - `AGV` (`非Oricon`): **224 mã** · `543,79 thùng/ngày` (`71,55 thùng/giờ`)
 
-> **Trạng thái hiện tại (cập nhật 2026-12-11):** Đã hoàn thành toàn bộ **Phase 1** (kiểm toán BOM, chốt tham số `2026-12-10`, báo cáo HTML v2), **bộ asset 3D 1:1** (12 `.glb` + 4 `.svg` + `preview.html`), **Phase 2 — DES v3.0** (đối chiếu Excel `2026-12-03` vs `2026-12-09`, đối chuẩn FlexSim 2025 `23 mã FUSER`, quét lưới & độ nhạy `Q1–Q4 + AMM`, trình phát lại offline 2D/3D `replay_des_4lines.html`) và **bộ slide 12 trang** báo cáo lãnh đạo (`.pptx`). Sang máy mới chỉ cần `git clone` / `git pull` là có trọn bộ để mở xem ngay, không cần tải thêm từ Drive.
+> **Trạng thái hiện tại (cập nhật 2026-12-11 17:19):** File Excel nguồn trên repo đã được thay bằng bản mới đã làm sạch **`Dữ liệu mô phỏng 4 line 1 (2).xlsx`** (`2.465.203 B`, SHA-256 `954482a84ecc1325`, có thêm cột quãng đường AGV `V, W`, `0` link ngoài).
+>
+> **CẦN CẬP NHẬT LẠI MÔ PHỎNG THEO FILE MỚI:** Các file đầu ra đang lưu trên repo (`phan-tich/cleaned_bom_4lines.xlsx`, `mo-phong-des/des_report.json`, `des_traces.json`, `des_summary.txt`, `replay_des_4lines.html`, `ban-do-lien-ket-v2.html` và **bộ slide 10 trang VI/JP**) **hiện vẫn đang dùng số liệu chạy từ bản `(1).xlsx` cũ (`2026-12-09`)**, lúc chưa có quãng đường đo riêng cho AGV (đang mượn tạm vòng AMM `309–372 m`). Xem mục **Việc cần làm ngay ở máy sau** cuối file trước khi gửi báo cáo mới.
 
 ---
 
@@ -20,10 +22,10 @@ Dự án phân tích dữ liệu cấp linh kiện, dựng bộ tài sản 3D t�
 PM_mophongLayoutAMS/
 ├── .gitignore                                       # Bỏ qua *.mp4, *.zip, thư mục NAS giải nén, *.local-backup-*.xlsx, ~$*, cache
 ├── README.md                                        # Tài liệu hướng dẫn này
-├── Dữ liệu mô phỏng 4 line 1 (1).xlsx               # File Excel nguồn (bản lưu 2026-12-09 10:55, SHA-256: 27bc36e95f299bcf...)
+├── Dữ liệu mô phỏng 4 line 1 (2).xlsx               # File Excel nguồn MỚI NHẤT (2026-12-11 17:19, 2.465.203 B, SHA-256: 954482a84ecc1325, đã có cột AGV V/W)
 ├── Ảnh FlexSim.xlsx                                 # 6 ảnh chụp mô hình 3D FlexSim 2025 (23 mã FUSER, SHA-256: fecd29d4998373c2...)
-├── mo-phong-des/                                    # Phase 2: Engine DES v3.0, kết quả độ nhạy & replay 2D/3D offline
-│   ├── replay_des_4lines.html                       # Trình xem 2D/3D offline tự chứa (~7,1 MiB: Three.js + 12 .glb + 4 .svg + Gantt + độ nhạy)
+├── mo-phong-des/                                    # Phase 2: Engine DES v3.0, kết quả độ nhạy & replay 2D/3D offline (chưa chạy lại theo bản (2))
+│   ├── replay_des_4lines.html                       # Trình xem 2D/3D offline tự chứa (~7,2 MiB: đã Việt hóa + tab Hướng dẫn dùng)
 │   ├── des_engine.py                                # Bộ mô phỏng DES v3.0 (Excel diff, đối chuẩn FUSER-23, quét lưới & độ nhạy, xuất trace)
 │   ├── build_replay.py                              # Script đóng gói replay_des_4lines.html từ des_report.json, des_traces.json & assets-3d/
 │   ├── test_des_engine.py                           # Bộ test tự động 11 hạng mục (bảo toàn 6 trạng thái, luật khóa, đơn điệu, Playwright E2E)
@@ -31,7 +33,8 @@ PM_mophongLayoutAMS/
 │   ├── des_report.json                              # Toàn bộ số liệu đầu ra có cấu trúc (5 ca × 5 seeds)
 │   └── des_traces.json                              # Hình học layout & trace ca 1 cho 5 kịch bản trong replay
 ├── phan-tich/                                       # Phase 1: Kiểm toán BOM, tham số chốt & slide trình bày
-│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx   # Slide 12 trang 16:9 báo cáo phương án (biểu đồ 300 DPI + shape/bảng chỉnh sửa được)
+│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx   # Slide 10 trang 16:9 tiếng Việt (chưa cập nhật số theo bản Excel (2))
+│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx # Slide 10 trang 16:9 tiếng Nhật (chưa cập nhật số theo bản Excel (2))
 │   ├── build_ppt_sep.py                             # Script sinh file slide .pptx từ des_report.json, cleaned_bom_4lines.xlsx & ảnh 3D
 │   ├── ban-do-lien-ket-v2.html                      # Báo cáo kiểm toán đầy đủ (tự chứa ảnh/SVG, 19 trang A4)
 │   ├── ban-do-lien-ket.html                         # Bản v1 cũ (giữ nguyên để đối chiếu)
@@ -79,7 +82,7 @@ Có thể nhấp đúp trực tiếp file trong File Explorer **hoặc** chạy 
 # 1. Trình phát lại DES 2D/3D offline + biểu đồ Gantt + 6 bảng độ nhạy
 start mo-phong-des\replay_des_4lines.html
 
-# 2. Slide 12 trang báo cáo lãnh đạo
+# 2. Slide 10 trang báo cáo phương án (bản VI; thêm " - JP" trước .pptx cho bản tiếng Nhật)
 start "phan-tich\TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
 
 # 3. Báo cáo kiểm toán BOM & nghiệp vụ HTML v2
@@ -124,7 +127,7 @@ py -X utf8 -m unittest discover -s mo-phong-des -p "test_*.py" -v
 # Kiểm tra lint Python bằng ruff
 py -X utf8 -m ruff check mo-phong-des\des_engine.py mo-phong-des\build_replay.py mo-phong-des\test_des_engine.py
 
-# Sinh lại slide 12 trang (.pptx) sau khi cập nhật des_report.json
+# Sinh lại slide 10 trang (.pptx) sau khi cập nhật des_report.json
 py -X utf8 phan-tich\build_ppt_sep.py
 
 # Xuất lại toàn bộ 12 .glb + 4 .svg + manifest.json + preview.html
@@ -133,12 +136,15 @@ py -X utf8 assets-3d\generate_assets.py
 
 ### 5. Lưu ý kỹ thuật khi chạy test trên máy mới
 
-- **Chạy lại `des_engine.py` khi chưa tải bản Excel gốc `2026-12-03`:** `des_engine.py` vẫn chạy bình thường mà không cần file backup, nhưng mục `excel_diff.compared` trong `des_report.json` mới ghi đè sẽ chuyển thành `false` (khiến bài test `test_excel_diff_only_sdt19` thất bại). Bản `des_report.json` đang commit sẵn trên GitHub đã có kết quả so sánh `compared: true`. Nếu muốn tái lập phép diff trên máy mới, tải bản Excel gốc `2026-12-03` (`2.533.746 B`) từ Google Drive vào thư mục gốc và đặt tên là `Dữ liệu mô phỏng 4 line 1 (1).local-backup-20261204.xlsx` (file này đã nằm trong `.gitignore`).
-- **Bộ test cũ `phan-tich\test_verification.py` (Phase 1):** Chưa được cập nhật sau khi đổi bản Excel nguồn, nên hằng số kiểm tra hash gốc trong file vẫn ghi `60e2ba1b8f9af17e` (bản trên repo là `27bc36e95f299bcf`), đồng thời gọi trực tiếp `p.chromium.launch(headless=True)` (cần khớp đúng revision Chromium mà Playwright đang trỏ tới). Dùng `mo-phong-des\test_des_engine.py` để kiểm chứng nhánh DES v3.0.
+- **Chuyển sang file Excel nguồn mới `Dữ liệu mô phỏng 4 line 1 (2).xlsx` (`2026-12-11 17:19`, SHA-256 `954482a84ecc1325`):** Bản này thay thế `Dữ liệu mô phỏng 4 line 1 (1).xlsx` (cũ `2026-12-09`, SHA-256 `27bc36e95f299bcf` — vẫn lấy lại được từ lịch sử Git tại commit `a6c8f6a`). Cấu trúc cột sheet `Data` đã đổi sang: `L–S` (CTU và sạc `R = 20 s`), `T–U` (khoảng cách AMM đi/về, m), `V–W` (khoảng cách AGV đi/về, m), `X` (thời gian thao tác AMM `127 s` cho `75/75` mã). Các script/test hiện tại (`phan-tich/audit_and_build.py`, `phan-tich/build_html_v2.py`, `mo-phong-des/des_engine.py`, `mo-phong-des/test_des_engine.py`, `phan-tich/test_verification.py`) **vẫn đang trỏ tên file và hash của bản `(1).xlsx` cũ**, nên cần cập nhật đường dẫn, ánh xạ cột và SHA-256 trước khi chạy lại.
+- **Chạy lại `des_engine.py` khi chưa tải bản Excel gốc `2026-12-03`:** `des_engine.py` vẫn chạy bình thường mà không cần file backup, nhưng mục `excel_diff.compared` trong `des_report.json` mới ghi đè sẽ chuyển thành `false` (khiến bài test `test_excel_diff_only_sdt19` thất bại). Bản `des_report.json` đang commit sẵn trên GitHub đã có kết quả so sánh `compared: true` giữa `2026-12-03` và `2026-12-09`.
+- **Bộ test cũ `phan-tich\test_verification.py` (Phase 1):** Đang giữ hash cũ `60e2ba1b8f9af17e` và gọi trực tiếp `p.chromium.launch(headless=True)` (cần khớp đúng revision Chromium mà Playwright đang trỏ tới). Dùng `mo-phong-des\test_des_engine.py` sau khi cập nhật hash/schema mới để kiểm chứng nhánh DES.
 
 ---
 
 ## Tóm tắt kết quả DES v3.0 (`mo-phong-des/des_summary.txt`)
+
+> **Lưu ý:** Toàn bộ số liệu dưới đây được chạy từ bản Excel cũ `2026-12-09` (quãng đường AGV tạm mượn vòng AMM `309–372 m`). Chưa chạy lại với quãng đường AGV đo riêng trong `Dữ liệu mô phỏng 4 line 1 (2).xlsx` (`235,0–263,3 m/vòng`, ngắn hơn đáng kể nên số xe AGV tối thiểu nhiều khả năng sẽ giảm).
 
 Cấu hình chạy: **5 ca làm việc liên tiếp = `136.850 s` thời gian chạy máy** (`5 × 238 × 115 s`, tương ứng span lịch `381.600 s` trong FlexSim 2025) × **5 random seeds (`11, 22, 33, 44, 55`)**, thời gian chạy tham chiếu `112,29 s`, bảo toàn chính xác 6 trạng thái FlexSim (`maxStateErr = 0.0 s`, `sameProcViol = 0`).
 
@@ -194,7 +200,7 @@ Các file dưới đây **không đưa lên GitHub** (đã được `.gitignore`
 
 ## Tóm tắt nhanh các ràng buộc đã chốt (chi tiết xem `phan-tich/tham-so-nghiep-vu-chot.md`)
 
-- **Không sửa đè** file nguồn gốc (`Dữ liệu mô phỏng 4 line 1 (1).xlsx`, `Ảnh FlexSim.xlsx`, `phan-tich/ban-do-lien-ket.html`).
+- **Không sửa đè** file nguồn gốc (`Dữ liệu mô phỏng 4 line 1 (2).xlsx`, `Ảnh FlexSim.xlsx`, `phan-tich/ban-do-lien-ket.html`).
 - **`ACR`:** tỉ lệ **1–1** (1 thùng `Oricon`/chuyến), **kiêm luôn nhập kho (`Inbound`)** từ `Oricon Gate` → `T_PARTS_RECEIVE`.
 - **`CTU`:** tỉ lệ **1–1** (bỏ kịch bản gom 4–6 thùng), cấp đầy + thu vỏ **đồng thời tại cùng 1 `STD`**. Tốc độ bấm giờ thực tế: thẳng `0,500 m/s` (`30 m/phút`), cua `0,164 m/s` (`9,87 m/phút`), TB tuyến `0,428–0,442 m/s`. Lệnh sạc trên map RFID: `E1,30,RD,3` (`30 s` tại địa chỉ `73`, Excel ghi `20 s`). Chạy thử thực tế: `3/11 OK (27,3%) · 8/11 NG (72,7%)`.
 - **`AGV` 3 tầng tự động:** kích thước `≤ 1.600 × 800 × 2.200 mm`, tải `~80 kg`, 3 tầng (`400 / 600 / 600 mm`) + thang nâng 3 trục X–Y–Z (`8.857 USD/xe`). **Gom tối đa 3 thùng cho các công đoạn khác nhau; cùng 1 công đoạn chỉ đi 1 thùng/chuyến.** Trình tự: cấp đầy trước (`STD`) → chạy sang điểm dừng khác thu vỏ (**chỉ trả vỏ ở gầm bàn `Under Table`**).
@@ -216,7 +222,15 @@ Các file dưới đây **không đưa lên GitHub** (đã được `.gitignore`
 
 *(Đã đóng mục #5: khác biệt giữa bản Excel `2026-12-09 10:55` và `2026-12-03` chỉ là 8 ô typo `Data!K253:K260`: `SDT19 → STD19`.)*
 
-### Việc có thể làm tiếp ở máy sau
-- Khi PTHTCT chốt 4 điểm mở trên: cập nhật tham số trong `mo-phong-des/des_engine.py` (hoặc `phan-tich/tham-so-nghiep-vu-chot.json`), chạy lại `des_engine.py` → `build_replay.py` → `build_ppt_sep.py` → `test_des_engine.py`.
-- Nếu cần làm xanh lại toàn bộ bộ test Phase 1: cập nhật hash Excel mong đợi trong `phan-tich/test_verification.py` sang `27bc36e95f299bcf` và bổ sung fallback tìm đường dẫn Chromium tương tự `mo-phong-des/test_des_engine.py`.
-- Đẩy `phan-tich/TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx` và `mo-phong-des/replay_des_4lines.html` lên Google Drive khi cần gửi cho người không dùng GitHub.
+### Việc cần làm ngay ở máy sau
+1. **Cập nhật pipeline theo `Dữ liệu mô phỏng 4 line 1 (2).xlsx` (`2026-12-11 17:19`, SHA-256 `954482a84ecc1325`):**
+   - Bản `(2).xlsx` đã được làm sạch xong: `488` mã / `1.095,069 thùng/ngày` (`189` CTU, `75` AMM, `224` AGV), `0` link ngoài / `VLOOKUP`, `0` lỗi `#`, `0` trùng CTU+AGV, `K253:K260` đã là `STD19`, `8` dòng AMM hụt cột `U` đã khôi phục, `12` ô `W` dạng chữ đã đổi sang số, đã dọn sạch ô kéo tràn ở `T–X` và bỏ `Print_Area` ở `Total layout.1` / `Total layout.2`.
+   - Tổng vòng AGV mới trên cột `V, W` (đủ `224/224` dòng, đều bước `1,7 m`, chia 2 nhánh `STD1–10` / `STD11–20`): `FUSER` `248,0 / 251,4 m`, `CONVEYING ASSY` `247,0 / 263,3 m`, `DLP` `235,0 / 241,0 m`, `IMAGE` `238,0 / 238,0 m`.
+   - Đổi tên file đầu vào và đọc đúng cột `T–U` (AMM), `V–W` (AGV), `X` (`127 s` AMM) trong `phan-tich/audit_and_build.py` (tạo lại `cleaned_bom_4lines.xlsx`) và `mo-phong-des/des_engine.py`.
+   - Chạy lại toàn bộ chuỗi: `des_engine.py` → `build_replay.py` → `build_ppt_sep.py` → cập nhật bản slide tiếng Nhật (`TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx`) → cập nhật dòng nguồn Slide 1 (`Dữ liệu mô phỏng 4 line 1 (2).xlsx`) và cập nhật số liệu trong `README.md`.
+   - Cập nhật SHA-256 Excel mong đợi (`954482a84ecc1325`) trong `mo-phong-des/test_des_engine.py` (và `phan-tich/test_verification.py` nếu chạy Phase 1), rồi chạy lại unittest.
+2. **Xác nhận thêm 3 điểm số đo thực tế còn giữ nguyên trong `(2).xlsx`:**
+   - Độ chênh giữa 2 nhánh chữ U AGV (`FUSER` `+3,4 m`, `DLP` `+6,0 m`, `CONVEYING ASSY` `+16,3 m`, `IMAGE` `0 m`).
+   - AMM `IMAGE STD18`: đang ghi `(159,5; 177,3)`, ngược chiều với `STD17 (151,0; 185,8)` và `STD19 (149,3; 187,5)` (tổng vòng vẫn `336,8 m`).
+   - AMM `FUSER STD11–STD18`: cả `T` và `U` cùng tăng nên tổng vòng lên từ `348,5 m` thành `371,9 m` (`+23,4 m`, giữ nguyên từ bản `09/12`).
+3. **Khi PTHTCT chốt 4 điểm nghiệp vụ mở ở trên:** cập nhật `phan-tich/tham-so-nghiep-vu-chot.json`, chạy lại chuỗi build và tải slide + `replay_des_4lines.html` lên Google Drive khi cần chia sẻ.
