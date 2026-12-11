@@ -31,7 +31,7 @@ PM_mophongLayoutAMS/
 │   ├── des_report.json                              # Toàn bộ số liệu đầu ra có cấu trúc (5 ca × 5 seeds)
 │   └── des_traces.json                              # Hình học layout & trace ca 1 cho 5 kịch bản trong replay
 ├── phan-tich/                                       # Phase 1: Kiểm toán BOM, tham số chốt & slide trình bày
-│   ├── Trinh-bay-Sep-Mo-phong-4-Line-AMS.pptx       # Slide 12 trang 16:9 trình bày Sếp (biểu đồ 300 DPI + shape/bảng chỉnh sửa được)
+│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx   # Slide 12 trang 16:9 trình bày Sếp (biểu đồ 300 DPI + shape/bảng chỉnh sửa được)
 │   ├── build_ppt_sep.py                             # Script sinh file slide .pptx từ des_report.json, cleaned_bom_4lines.xlsx & ảnh 3D
 │   ├── ban-do-lien-ket-v2.html                      # Báo cáo kiểm toán đầy đủ (tự chứa ảnh/SVG, 19 trang A4)
 │   ├── ban-do-lien-ket.html                         # Bản v1 cũ (giữ nguyên để đối chiếu)
@@ -80,7 +80,7 @@ Có thể nhấp đúp trực tiếp file trong File Explorer **hoặc** chạy 
 start mo-phong-des\replay_des_4lines.html
 
 # 2. Slide 12 trang báo cáo lãnh đạo
-start phan-tich\Trinh-bay-Sep-Mo-phong-4-Line-AMS.pptx
+start "phan-tich\TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
 
 # 3. Báo cáo kiểm toán BOM & nghiệp vụ HTML v2
 start phan-tich\ban-do-lien-ket-v2.html
@@ -99,7 +99,7 @@ Yêu cầu **Python 3.11+** (trên Windows dùng `py -X utf8` nếu lệnh `pyth
 # Chạy lại DES v3.0, xuất replay HTML và sinh bộ asset 3D
 pip install numpy openpyxl pillow
 
-# Bổ sung nếu muốn sinh lại slide phan-tich\Trinh-bay-Sep-Mo-phong-4-Line-AMS.pptx
+# Bổ sung nếu muốn sinh lại slide "phan-tich\TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
 pip install matplotlib python-pptx
 
 # Tùy chọn nếu muốn kiểm tra lint và chạy E2E headless browser
@@ -188,7 +188,7 @@ Các file dưới đây **không đưa lên GitHub** (đã được `.gitignore`
 - **Thư mục `assets-3d/`:** bản đầy đủ 23 file rời + file nén 1-click `assets-3d_PM_mophongLayoutAMS_2026-12-10.zip` (`2,57 MB`).
 - **Gói tài liệu trích xuất từ NAS PTHTCT (dùng đối chiếu khi không có mạng nội bộ):** `tai-lieu-trich-xuat-NAS-PTHTCT_2026-12-10.zip` (`21.264.734 B`, giải nén thành thư mục `tai-lieu-trich-xuat-NAS-PTHTCT_2026-12-10/` gồm 155 file: 12 course RFID `Atlas_Course_01..12.csv`, 11 course `C1J_Course_01..12.csv`, ảnh chụp hiện trường `ACR #42` / `CTU #128` / `Oricon`, ảnh CAD bàn thao tác `BTT1/BTT2`, contact sheet slide `AGV 11.11` & `11.18`, kích thước thùng và bản trích text tài liệu nghiệp vụ).
 
-> **Chia sẻ cho người không dùng GitHub:** Nếu cần gửi link trực tiếp cho Sếp hoặc đồng nghiệp xem không cần `git pull`, upload bản mới nhất của `phan-tich/Trinh-bay-Sep-Mo-phong-4-Line-AMS.pptx` và/hoặc `mo-phong-des/replay_des_4lines.html` lên thư mục Google Drive ở trên (không tạo GitHub Release cho file đóng gói/chia sẻ).
+> **Chia sẻ cho người không dùng GitHub:** Nếu cần gửi link trực tiếp cho Sếp hoặc đồng nghiệp xem không cần `git pull`, upload bản mới nhất của `phan-tich/TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx` và/hoặc `mo-phong-des/replay_des_4lines.html` lên thư mục Google Drive ở trên (không tạo GitHub Release cho file đóng gói/chia sẻ).
 
 ---
 
@@ -219,4 +219,4 @@ Các file dưới đây **không đưa lên GitHub** (đã được `.gitignore`
 ### Việc có thể làm tiếp ở máy sau
 - Khi PTHTCT chốt 4 điểm mở trên: cập nhật tham số trong `mo-phong-des/des_engine.py` (hoặc `phan-tich/tham-so-nghiep-vu-chot.json`), chạy lại `des_engine.py` → `build_replay.py` → `build_ppt_sep.py` → `test_des_engine.py`.
 - Nếu cần làm xanh lại toàn bộ bộ test Phase 1: cập nhật hash Excel mong đợi trong `phan-tich/test_verification.py` sang `27bc36e95f299bcf` và bổ sung fallback tìm đường dẫn Chromium tương tự `mo-phong-des/test_des_engine.py`.
-- Đẩy `phan-tich/Trinh-bay-Sep-Mo-phong-4-Line-AMS.pptx` và `mo-phong-des/replay_des_4lines.html` lên Google Drive khi cần gửi cho người không dùng GitHub.
+- Đẩy `phan-tich/TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx` và `mo-phong-des/replay_des_4lines.html` lên Google Drive khi cần gửi cho người không dùng GitHub.

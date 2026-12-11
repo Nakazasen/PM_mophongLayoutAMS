@@ -9,7 +9,7 @@ Inputs (READ-ONLY):
   - phan-tich/cleaned_bom_4lines.xlsx
 
 Output:
-  - phan-tich/Trinh-bay-Sep-Mo-phong-4-Line-AMS.pptx
+  - phan-tich/TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx
 
 Every single chart is rendered at 300 DPI matching its exact slide frame aspect ratio,
 and every slide uses editable native PowerPoint shapes, tables, text, and speaker notes.
@@ -37,7 +37,7 @@ from pptx.util import Inches, Pt
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SCRIPT_DIR.parent
-OUT_PPTX = SCRIPT_DIR / "Trinh-bay-Sep-Mo-phong-4-Line-AMS.pptx"
+OUT_PPTX = SCRIPT_DIR / "TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
 PREVIEW_VEH = ROOT_DIR / "assets-3d" / "preview_sheet.png"
 PREVIEW_ENV = ROOT_DIR / "assets-3d" / "preview_env_sheet.png"
 
