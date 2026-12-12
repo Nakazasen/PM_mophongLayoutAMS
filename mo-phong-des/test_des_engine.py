@@ -20,6 +20,7 @@ Automated verification suite for Phase 2 DES v4.0 (2.0 m ControlPoint Network) d
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import math
@@ -40,8 +41,15 @@ sys.path.insert(0, str(DES_DIR))
 import des_engine as de  # noqa: E402
 
 REPORT_PATH = DES_DIR / "des_report.json"
+TRACES_GZ_PATH = DES_DIR / "des_traces.json.gz"
 TRACES_PATH = DES_DIR / "des_traces.json"
 REPLAY_HTML = DES_DIR / "replay_des_4lines.html"
+
+
+def load_traces_json() -> dict:
+    if TRACES_GZ_PATH.exists():
+        return json.loads(gzip.decompress(TRACES_GZ_PATH.read_bytes()).decode("utf-8"))
+    return json.loads(TRACES_PATH.read_text(encoding="utf-8"))
 
 EXPECTED_HASHES_16 = {
     "Dữ liệu mô phỏng 4 line 1 (2).xlsx": "954482a84ecc1325",
@@ -158,7 +166,9 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         min_d, _pair = net.verify_min_cell_clearance(1.75)
         self.assertGreaterEqual(min_d, 1.75)
 
-        traces = json.loads(TRACES_PATH.read_text(encoding="utf-8"))
+        traces = load_traces_json()
+        self.assertEqual(len(traces["skus"]), 488)
+        self.assertGreater(len(traces.get("note_pool", [])), 50)
 
         def eval_pos(segs: list, t: float) -> tuple[float, float] | None:
             lo, hi = 0, len(segs) - 1
@@ -190,15 +200,25 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
                         tgt -= d
             return None
 
-        # Scan every 2 s across ALL 5 Shift-1 traces: 0 overlaps (< 1.50 m) and 0 corridor order inversions
+        # Scan every 2 s across Shift 1 (0..27,370 s) + every 20 s across Shifts 2..5 for ALL 5 scenarios
         for sc_key, sc in traces["scenarios"].items():
+            self.assertIn("inv", sc, f"Missing inventory events in {sc_key}")
+            if sc_key.startswith("4line_"):
+                self.assertEqual(sc["n_shifts"], 5)
+                self.assertEqual(int(sc["horizon_s"]), 136850)
+                self.assertEqual(len(sc["inv"]["sku_cfg"]), 488)
+                self.assertGreater(len(sc["inv"]["deliveries"]), 4000)
             shared = [v for v in sc["vehicles"] if v["fleet"] in ("CTU", "AGV", "AMM")]
             horizon = int(sc["horizon_s"])
+            shift1_end = min(horizon, 27370)
+            sample_ts = list(range(0, shift1_end, 2))
+            if horizon > shift1_end:
+                sample_ts.extend(range(shift1_end, horizon, 20))
             overlaps = 0
             min_seen = float("inf")
             prev_corridor_order: dict[str, list[str]] = {"UPPER": [], "LOWER": []}
             order_inversions = 0
-            for ts in range(0, horizon, 2):
+            for ts in sample_ts:
                 pos = []
                 up_in: list[tuple[float, str]] = []
                 lo_in: list[tuple[float, str]] = []
@@ -261,6 +281,23 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
             rows = self.report["grids"][fname]
             utils = [r["util_pct"][fname.upper()] for r in rows]
             self.assertEqual(utils, sorted(utils, reverse=True), f"Non-monotonic {fname} grid: {utils}")
+
+        # Q5 Day-1 Initial Stock (PULL WG-5 Slide 6): zero > one_box > steady (= 0 stops)
+        q5 = self.report["sensitivity"]["q5_init_stock"]
+        self.assertEqual(len(q5), 3)
+        self.assertEqual(q5[0].get("key"), "4line_rec_init0")
+        self.assertEqual(q5[1].get("key"), "4line_rec_init1")
+        st0 = q5[0]["aux"]["startup"]
+        st1 = q5[1]["aux"]["startup"]
+        st_s = q5[2]["aux"]["startup"]
+        self.assertGreater(st0["all_lines_ready_s"], 3600.0)
+        self.assertGreater(st0["day1_stops"], 1000.0)
+        self.assertEqual(st1["all_lines_ready_s"], 0.0)
+        self.assertGreater(st1["day1_stops"], 100.0)
+        self.assertLess(st1["day2to5_stops"], st1["day1_stops"])
+        self.assertEqual(q5[2]["stops"]["seeds_with_stop"], 0)
+        self.assertEqual(st_s["day1_stops"], 0.0)
+        self.assertEqual(st_s["day2to5_stops"], 0.0)
 
     def test_calibration_fuser23(self) -> None:
         c1, c3 = self.report["calibration_fuser23"]
@@ -339,28 +376,55 @@ class TestReplayHTML(unittest.TestCase):
             if exe:
                 launch_kw["executable_path"] = exe
             browser = p.chromium.launch(**launch_kw)
-            # Zero horizontal overflow across 375, 768, 1024, 1440px
-            for vw, vh in ((375, 812), (768, 1024), (1024, 768)):
-                mp = browser.new_page(viewport={"width": vw, "height": vh})
-                mp.goto(url, wait_until="load")
-                ov = mp.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
-                self.assertLessEqual(ov, 2, f"Horizontal overflow at {vw}px: {ov}px")
-                mp.close()
-
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.on("console", lambda m: console_errs.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: page_errs.append(str(e)))
             page.goto(url, wait_until="load")
-            page.wait_for_timeout(350)
+            page.wait_for_selector("#donut-grid svg", timeout=15000)
+            page.wait_for_timeout(300)
 
-            ov = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
-            self.assertLessEqual(ov, 2, f"Horizontal overflow at 1440px: {ov}px")
+            # Zero horizontal overflow across 375, 768, 1024, 1440px (also exercises ResizeObserver!)
+            for vw, vh in ((375, 812), (768, 1024), (1024, 768), (1440, 900)):
+                page.set_viewport_size({"width": vw, "height": vh})
+                page.wait_for_timeout(120)
+                ov = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                self.assertLessEqual(ov, 2, f"Horizontal overflow at {vw}px: {ov}px")
 
-            # Verify 4 donut SVGs rendered and playhead scrubbing updates clock
+            # Verify crisp HTML-projected 3D labels (full unclipped CONVEYING ASSY) & 4 donuts
+            lbl_texts = page.locator("#labels-3d .lbl-3d.is-line").all_text_contents()
+            self.assertTrue(any("CONVEYING ASSY" in t for t in lbl_texts), f"Missing crisp 3D CONVEYING ASSY label: {lbl_texts}")
             self.assertEqual(page.locator("#donut-grid svg").count(), 4)
-            page.locator("#time-scrubber").fill("7200")
+            # Verify live watchlist + STD inventory sawtooth chart rendered
+            self.assertGreater(page.locator("#watchlist-box .wl-row").count(), 0)
+            self.assertEqual(page.locator("#std-insp-box svg.sawtooth-svg").count(), 1)
+            # Verify Day switching (Ngày 2 -> Ngày 5 -> Ngày 1) & break-mapped wall clock (07:45-16:41)
+            page.click('#shift-group button[data-shift="1"]')
+            page.wait_for_timeout(120)
+            self.assertIn("N2(T3)", page.locator("#clock-readout").text_content() or "")
+            page.click('#shift-group button[data-shift="4"]')
+            page.wait_for_timeout(120)
+            self.assertIn("N5(T6)", page.locator("#clock-readout").text_content() or "")
+            page.click('#shift-group button[data-shift="0"]')
+            page.wait_for_timeout(120)
+            page.locator("#time-scrubber").fill("14000")
             page.locator("#time-scrubber").dispatch_event("input")
-            self.assertIn("7200.0 s", page.locator("#clock-readout").text_content() or "")
+            clk_txt = page.locator("#clock-readout").text_content() or ""
+            self.assertIn("14000.0 s", clk_txt)
+            self.assertIn("12:48:20", clk_txt)
+            self.assertIn("Takt", clk_txt)
+            # Verify Day-1 init=0 scenario starts at 07:45 (0.0 s) & displays startup-box
+            page.select_option("#scenario-select", "4line_rec_init0")
+            page.wait_for_timeout(150)
+            self.assertIn("07:45:00", page.locator("#clock-readout").text_content() or "")
+            self.assertFalse(page.locator("#startup-box").is_hidden())
+            page.select_option("#scenario-select", "4line_recommended")
+            page.wait_for_timeout(150)
+            self.assertTrue(page.locator("#startup-box").is_hidden())
+            # Verify STD color mode toggle (inv <-> heat)
+            page.click("#btn-std-heat")
+            self.assertEqual(page.locator("#btn-std-heat").get_attribute("aria-pressed"), "true")
+            page.click("#btn-std-inv")
+            self.assertEqual(page.locator("#btn-std-inv").get_attribute("aria-pressed"), "true")
             if save_shots:
                 Path(save_shots).mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(Path(save_shots) / "01_replay_3d.png"), full_page=False)
@@ -386,9 +450,12 @@ class TestReplayHTML(unittest.TestCase):
             page.click("#tab-analytics")
             page.wait_for_timeout(150)
             self.assertIn("954482a84ecc1325", page.locator("#card-diff").text_content() or "")
-            for tid in ("stab-q1", "stab-q2", "stab-q3", "stab-q4", "stab-amm", "stab-grids"):
+            for tid in ("stab-q1", "stab-q2", "stab-q3", "stab-q4", "stab-amm", "stab-init", "stab-grids"):
                 page.click(f"#{tid}")
                 self.assertEqual(page.locator(f"#{tid}").get_attribute("aria-selected"), "true")
+            page.click("#stab-init")
+            self.assertIn("PULL", page.locator("#spanel-init").text_content() or "")
+            page.click("#stab-grids")
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "03_analytics.png"), full_page=False)
 

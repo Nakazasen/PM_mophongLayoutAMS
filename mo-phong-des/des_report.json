@@ -23518,6 +23518,1245 @@
           "amm_lower_tray_used": 0
         }
       }
+    ],
+    "q5_init_stock": [
+      {
+        "label": "Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)",
+        "fleet": {
+          "ACR": 14,
+          "CTU": 27,
+          "AGV": 16,
+          "AMM": 2
+        },
+        "total_vehicles": 59,
+        "agv_capex_usd": 141712,
+        "params": {
+          "inbound_boxes_shift": 300.0,
+          "inbound_pattern": "uniform",
+          "acr_block_split": null,
+          "include_hancon_supply": true,
+          "conv_total_s": 194.0,
+          "agv_strict_window": true,
+          "agv_different_process_only": true,
+          "agv_separate_under_table": true,
+          "agv_xyz_dwell_s": 43.0,
+          "agv_rt_delta_m": 0.0,
+          "ctu_availability": 0.95,
+          "ctu_charge_s": 20.0,
+          "ctu_use_excel_speed": true,
+          "amm_max_batch": 6,
+          "amm_lid_per_stop": false,
+          "amm_open_lid_s": 12.0,
+          "amm_wh_load_per_box_s": 35.0,
+          "enable_blocking": true,
+          "rigid_buffers": false,
+          "init_stock_mode": "zero",
+          "enable_calendar": false,
+          "lunch_mode": "none"
+        },
+        "util_pct": {
+          "ACR": 69.6,
+          "CTU": 84.4,
+          "AGV": 79.3,
+          "AMM": 41.4
+        },
+        "active_no_block_pct": {
+          "ACR": 69.1,
+          "CTU": 51.6,
+          "AGV": 56.9,
+          "AMM": 29.4
+        },
+        "states_pct": {
+          "ACR": {
+            "LoadedTravel": 23.49,
+            "EmptyTravel": 19.36,
+            "Blocked": 0.46,
+            "LoadUnload": 26.25,
+            "Charging": 0.0,
+            "Idle": 30.43
+          },
+          "CTU": {
+            "LoadedTravel": 21.59,
+            "EmptyTravel": 26.26,
+            "Blocked": 32.78,
+            "LoadUnload": 2.5,
+            "Charging": 1.28,
+            "Idle": 15.59
+          },
+          "AGV": {
+            "LoadedTravel": 12.27,
+            "EmptyTravel": 21.1,
+            "Blocked": 22.41,
+            "LoadUnload": 22.47,
+            "Charging": 1.07,
+            "Idle": 20.68
+          },
+          "AMM": {
+            "LoadedTravel": 8.67,
+            "EmptyTravel": 7.58,
+            "Blocked": 12.04,
+            "LoadUnload": 12.81,
+            "Charging": 0.34,
+            "Idle": 58.58
+          }
+        },
+        "blocked_by_fleet": {
+          "ACR": {
+            "n_veh": 14,
+            "total_pct": 0.46,
+            "total_min_per_shift": 29.5,
+            "track_pct": 0.46,
+            "track_min_per_shift": 29.5,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          },
+          "CTU": {
+            "n_veh": 27,
+            "total_pct": 32.78,
+            "total_min_per_shift": 4037.1,
+            "track_pct": 30.08,
+            "track_min_per_shift": 3704.9,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 2.7,
+            "minor_stop_min_per_shift": 332.2
+          },
+          "AGV": {
+            "n_veh": 16,
+            "total_pct": 22.41,
+            "total_min_per_shift": 1635.4,
+            "track_pct": 18.28,
+            "track_min_per_shift": 1334.4,
+            "batch_wait_pct": 4.12,
+            "batch_wait_min_per_shift": 301.0,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          },
+          "AMM": {
+            "n_veh": 2,
+            "total_pct": 12.04,
+            "total_min_per_shift": 109.8,
+            "track_pct": 12.04,
+            "track_min_per_shift": 109.8,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          }
+        },
+        "blocked_by_segment": {
+          "WH_OUT": {
+            "total_s_per_shift": 17426.4,
+            "total_min_per_shift": 290.4,
+            "share_of_blocked_pct": 5.0,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 203.9,
+              "AGV": 74.5,
+              "AMM": 12.0
+            }
+          },
+          "SHUTTER_OUT": {
+            "total_s_per_shift": 10736.4,
+            "total_min_per_shift": 178.9,
+            "share_of_blocked_pct": 3.1,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 114.2,
+              "AGV": 58.5,
+              "AMM": 6.3
+            }
+          },
+          "TRUNK_OUT": {
+            "total_s_per_shift": 89095.6,
+            "total_min_per_shift": 1484.9,
+            "share_of_blocked_pct": 25.5,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 904.0,
+              "AGV": 532.0,
+              "AMM": 49.0
+            }
+          },
+          "UPPER_FUSER": {
+            "total_s_per_shift": 53689.2,
+            "total_min_per_shift": 894.8,
+            "share_of_blocked_pct": 15.4,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 667.6,
+              "AGV": 213.4,
+              "AMM": 13.7
+            }
+          },
+          "UPPER_CONVEYING": {
+            "total_s_per_shift": 38106.1,
+            "total_min_per_shift": 635.1,
+            "share_of_blocked_pct": 10.9,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 557.2,
+              "AGV": 71.6,
+              "AMM": 6.3
+            }
+          },
+          "LOWER_DLP": {
+            "total_s_per_shift": 57218.0,
+            "total_min_per_shift": 953.6,
+            "share_of_blocked_pct": 16.4,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 630.4,
+              "AGV": 306.8,
+              "AMM": 16.5
+            }
+          },
+          "LOWER_IMAGE": {
+            "total_s_per_shift": 10851.8,
+            "total_min_per_shift": 180.9,
+            "share_of_blocked_pct": 3.1,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 137.8,
+              "AGV": 42.0,
+              "AMM": 1.0
+            }
+          },
+          "TRUNK_RET": {
+            "total_s_per_shift": 9243.4,
+            "total_min_per_shift": 154.1,
+            "share_of_blocked_pct": 2.6,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 145.7,
+              "AGV": 7.6,
+              "AMM": 0.8
+            }
+          },
+          "SHUTTER_RET": {
+            "total_s_per_shift": 1610.5,
+            "total_min_per_shift": 26.8,
+            "share_of_blocked_pct": 0.5,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 25.5,
+              "AGV": 1.2,
+              "AMM": 0.1
+            }
+          },
+          "EMPTY_BAY": {
+            "total_s_per_shift": 11245.8,
+            "total_min_per_shift": 187.4,
+            "share_of_blocked_pct": 3.2,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 163.1,
+              "AGV": 23.2,
+              "AMM": 1.2
+            }
+          },
+          "WH_RET": {
+            "total_s_per_shift": 2823.3,
+            "total_min_per_shift": 47.1,
+            "share_of_blocked_pct": 0.8,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 44.6,
+              "AGV": 1.8,
+              "AMM": 0.6
+            }
+          },
+          "CTU_CHARGE_Q": {
+            "total_s_per_shift": 6901.1,
+            "total_min_per_shift": 115.0,
+            "share_of_blocked_pct": 2.0,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 110.9,
+              "AGV": 1.9,
+              "AMM": 2.2
+            }
+          },
+          "ACR_B2_EXIT": {
+            "total_s_per_shift": 895.0,
+            "total_min_per_shift": 14.9,
+            "share_of_blocked_pct": 0.3,
+            "by_fleet_min_per_shift": {
+              "ACR": 14.9,
+              "CTU": 0.0,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          },
+          "ACR_B3_EXIT": {
+            "total_s_per_shift": 876.9,
+            "total_min_per_shift": 14.6,
+            "share_of_blocked_pct": 0.2,
+            "by_fleet_min_per_shift": {
+              "ACR": 14.6,
+              "CTU": 0.0,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          },
+          "AGV_BATCH_WAIT": {
+            "total_s_per_shift": 18059.6,
+            "total_min_per_shift": 301.0,
+            "share_of_blocked_pct": 5.2,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 0.0,
+              "AGV": 301.0,
+              "AMM": 0.0
+            }
+          },
+          "CTU_MINOR_STOP": {
+            "total_s_per_shift": 19933.7,
+            "total_min_per_shift": 332.2,
+            "share_of_blocked_pct": 5.7,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 332.2,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          }
+        },
+        "trips_h": {
+          "CTU": 62.88,
+          "AGV": 31.12,
+          "AMM": 1.21
+        },
+        "avg_batch": {
+          "CTU": 1.0,
+          "AGV": 2.24,
+          "AMM": 6.0
+        },
+        "lead_time_s": {
+          "CTU_avg": 2511.0,
+          "CTU_p95": 9150.0,
+          "AGV_p95": 19479.5,
+          "AMM_p95": 31505.7
+        },
+        "stops": {
+          "mean_total": 53504.8,
+          "mean_ctu": 24765.8,
+          "mean_agv": 22587.4,
+          "mean_amm": 6151.6,
+          "seeds_with_stop": 5,
+          "n_seeds": 5,
+          "earliest_stop_s": 115.0,
+          "top_skus": {
+            "CTU": [
+              [
+                "3W2L712060",
+                1405
+              ],
+              [
+                "3W2XC39310",
+                1405
+              ],
+              [
+                "3V2ND12380",
+                1400
+              ]
+            ],
+            "AGV": [
+              [
+                "3V2XC29011",
+                1231
+              ],
+              [
+                "3V2L711100",
+                1164
+              ],
+              [
+                "3V2L712010",
+                1155
+              ]
+            ],
+            "AMM": [
+              [
+                "3V2ND29780",
+                826
+              ],
+              [
+                "3V2XC29050",
+                822
+              ],
+              [
+                "3V2XC29020",
+                820
+              ]
+            ]
+          }
+        },
+        "doorway": {
+          "passages_per_h": 187.3,
+          "peak_passages_per_h": 234.0,
+          "avg_headway_s": 19.2,
+          "avg_block_s": 8.67,
+          "max_block_s": 248.14
+        },
+        "aux": {
+          "ctu_breakdowns_per_shift": 111.24,
+          "inbound_done_per_shift": 299.2,
+          "hancon_supplied_per_shift": 9.2,
+          "hancon_rack_min_boxes": 34,
+          "hancon_baffa_recycled_per_shift": 1.64,
+          "hancon_sorted_p_per_shift": 4.8,
+          "hancon_sorted_s_per_shift": 4.2,
+          "pre_dispatches_per_day": 0.0,
+          "startup": {
+            "line_ready_s": {
+              "FUSER": 28826.1,
+              "CONVEYING ASSY": 19538.7,
+              "DLP": 32465.4,
+              "IMAGE": 15025.0
+            },
+            "all_lines_ready_s": 32465.4,
+            "day1_missed_machines": {
+              "FUSER": 238.0,
+              "CONVEYING ASSY": 238.0,
+              "DLP": 238.0,
+              "IMAGE": 238.0
+            },
+            "day1_stops": 52059.6,
+            "day2to5_stops": 1445.2,
+            "short_skus_cnt": 488.0
+          },
+          "key_buffers": {
+            "3V2L700140": 9,
+            "3V2ND29010": 6,
+            "3V2XC29011": 7,
+            "3V2L712010": 5
+          }
+        },
+        "invariants": {
+          "max_state_error_s": 0.0,
+          "max_batch_seen": {
+            "ACR": 1,
+            "CTU": 1,
+            "AGV": 3,
+            "AMM": 6
+          },
+          "agv_same_process_violations": 0,
+          "agv_under_table_stops": 2657,
+          "agv_sequence_violations": 0,
+          "amm_sequence_violations": 0,
+          "amm_lower_tray_used": 0
+        },
+        "key": "4line_rec_init0"
+      },
+      {
+        "label": "Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)",
+        "fleet": {
+          "ACR": 14,
+          "CTU": 27,
+          "AGV": 16,
+          "AMM": 2
+        },
+        "total_vehicles": 59,
+        "agv_capex_usd": 141712,
+        "params": {
+          "inbound_boxes_shift": 300.0,
+          "inbound_pattern": "uniform",
+          "acr_block_split": null,
+          "include_hancon_supply": true,
+          "conv_total_s": 194.0,
+          "agv_strict_window": true,
+          "agv_different_process_only": true,
+          "agv_separate_under_table": true,
+          "agv_xyz_dwell_s": 43.0,
+          "agv_rt_delta_m": 0.0,
+          "ctu_availability": 0.95,
+          "ctu_charge_s": 20.0,
+          "ctu_use_excel_speed": true,
+          "amm_max_batch": 6,
+          "amm_lid_per_stop": false,
+          "amm_open_lid_s": 12.0,
+          "amm_wh_load_per_box_s": 35.0,
+          "enable_blocking": true,
+          "rigid_buffers": false,
+          "init_stock_mode": "one_box",
+          "enable_calendar": false,
+          "lunch_mode": "none"
+        },
+        "util_pct": {
+          "ACR": 71.3,
+          "CTU": 81.5,
+          "AGV": 77.9,
+          "AMM": 28.9
+        },
+        "active_no_block_pct": {
+          "ACR": 70.8,
+          "CTU": 53.7,
+          "AGV": 59.3,
+          "AMM": 21.7
+        },
+        "states_pct": {
+          "ACR": {
+            "LoadedTravel": 24.07,
+            "EmptyTravel": 19.86,
+            "Blocked": 0.53,
+            "LoadUnload": 26.9,
+            "Charging": 0.0,
+            "Idle": 28.65
+          },
+          "CTU": {
+            "LoadedTravel": 22.38,
+            "EmptyTravel": 27.38,
+            "Blocked": 27.86,
+            "LoadUnload": 2.59,
+            "Charging": 1.33,
+            "Idle": 18.47
+          },
+          "AGV": {
+            "LoadedTravel": 12.88,
+            "EmptyTravel": 22.49,
+            "Blocked": 18.6,
+            "LoadUnload": 22.77,
+            "Charging": 1.14,
+            "Idle": 22.13
+          },
+          "AMM": {
+            "LoadedTravel": 6.49,
+            "EmptyTravel": 5.5,
+            "Blocked": 7.2,
+            "LoadUnload": 9.47,
+            "Charging": 0.25,
+            "Idle": 71.1
+          }
+        },
+        "blocked_by_fleet": {
+          "ACR": {
+            "n_veh": 14,
+            "total_pct": 0.53,
+            "total_min_per_shift": 33.6,
+            "track_pct": 0.53,
+            "track_min_per_shift": 33.6,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          },
+          "CTU": {
+            "n_veh": 27,
+            "total_pct": 27.86,
+            "total_min_per_shift": 3430.9,
+            "track_pct": 25.03,
+            "track_min_per_shift": 3083.4,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 2.82,
+            "minor_stop_min_per_shift": 347.5
+          },
+          "AGV": {
+            "n_veh": 16,
+            "total_pct": 18.6,
+            "total_min_per_shift": 1357.8,
+            "track_pct": 13.67,
+            "track_min_per_shift": 997.7,
+            "batch_wait_pct": 4.93,
+            "batch_wait_min_per_shift": 360.1,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          },
+          "AMM": {
+            "n_veh": 2,
+            "total_pct": 7.2,
+            "total_min_per_shift": 65.7,
+            "track_pct": 7.2,
+            "track_min_per_shift": 65.7,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          }
+        },
+        "blocked_by_segment": {
+          "WH_OUT": {
+            "total_s_per_shift": 10046.5,
+            "total_min_per_shift": 167.4,
+            "share_of_blocked_pct": 3.4,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 109.8,
+              "AGV": 55.5,
+              "AMM": 2.2
+            }
+          },
+          "SHUTTER_OUT": {
+            "total_s_per_shift": 4604.5,
+            "total_min_per_shift": 76.8,
+            "share_of_blocked_pct": 1.6,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 52.5,
+              "AGV": 21.8,
+              "AMM": 2.4
+            }
+          },
+          "TRUNK_OUT": {
+            "total_s_per_shift": 56240.6,
+            "total_min_per_shift": 937.4,
+            "share_of_blocked_pct": 19.2,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 584.0,
+              "AGV": 325.3,
+              "AMM": 28.0
+            }
+          },
+          "UPPER_FUSER": {
+            "total_s_per_shift": 45175.3,
+            "total_min_per_shift": 752.9,
+            "share_of_blocked_pct": 15.4,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 577.4,
+              "AGV": 166.9,
+              "AMM": 8.6
+            }
+          },
+          "UPPER_CONVEYING": {
+            "total_s_per_shift": 32167.7,
+            "total_min_per_shift": 536.1,
+            "share_of_blocked_pct": 11.0,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 478.9,
+              "AGV": 53.4,
+              "AMM": 3.8
+            }
+          },
+          "LOWER_DLP": {
+            "total_s_per_shift": 56139.0,
+            "total_min_per_shift": 935.7,
+            "share_of_blocked_pct": 19.2,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 630.6,
+              "AGV": 292.2,
+              "AMM": 12.9
+            }
+          },
+          "LOWER_IMAGE": {
+            "total_s_per_shift": 9714.7,
+            "total_min_per_shift": 161.9,
+            "share_of_blocked_pct": 3.3,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 118.2,
+              "AGV": 43.0,
+              "AMM": 0.7
+            }
+          },
+          "TRUNK_RET": {
+            "total_s_per_shift": 9890.1,
+            "total_min_per_shift": 164.9,
+            "share_of_blocked_pct": 3.4,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 155.4,
+              "AGV": 8.5,
+              "AMM": 1.0
+            }
+          },
+          "SHUTTER_RET": {
+            "total_s_per_shift": 1868.8,
+            "total_min_per_shift": 31.2,
+            "share_of_blocked_pct": 0.6,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 29.5,
+              "AGV": 1.5,
+              "AMM": 0.2
+            }
+          },
+          "EMPTY_BAY": {
+            "total_s_per_shift": 12435.4,
+            "total_min_per_shift": 207.3,
+            "share_of_blocked_pct": 4.3,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 181.2,
+              "AGV": 24.8,
+              "AMM": 1.2
+            }
+          },
+          "WH_RET": {
+            "total_s_per_shift": 2713.5,
+            "total_min_per_shift": 45.2,
+            "share_of_blocked_pct": 0.9,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 42.5,
+              "AGV": 2.1,
+              "AMM": 0.6
+            }
+          },
+          "CTU_CHARGE_Q": {
+            "total_s_per_shift": 7809.9,
+            "total_min_per_shift": 130.2,
+            "share_of_blocked_pct": 2.7,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 123.5,
+              "AGV": 2.7,
+              "AMM": 4.0
+            }
+          },
+          "ACR_B2_EXIT": {
+            "total_s_per_shift": 1014.2,
+            "total_min_per_shift": 16.9,
+            "share_of_blocked_pct": 0.3,
+            "by_fleet_min_per_shift": {
+              "ACR": 16.9,
+              "CTU": 0.0,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          },
+          "ACR_B3_EXIT": {
+            "total_s_per_shift": 999.1,
+            "total_min_per_shift": 16.7,
+            "share_of_blocked_pct": 0.3,
+            "by_fleet_min_per_shift": {
+              "ACR": 16.7,
+              "CTU": 0.0,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          },
+          "AGV_BATCH_WAIT": {
+            "total_s_per_shift": 21607.6,
+            "total_min_per_shift": 360.1,
+            "share_of_blocked_pct": 7.4,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 0.0,
+              "AGV": 360.1,
+              "AMM": 0.0
+            }
+          },
+          "CTU_MINOR_STOP": {
+            "total_s_per_shift": 20847.8,
+            "total_min_per_shift": 347.5,
+            "share_of_blocked_pct": 7.1,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 347.5,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          }
+        },
+        "trips_h": {
+          "CTU": 65.27,
+          "AGV": 32.99,
+          "AMM": 0.89
+        },
+        "avg_batch": {
+          "CTU": 1.0,
+          "AGV": 2.14,
+          "AMM": 6.0
+        },
+        "lead_time_s": {
+          "CTU_avg": 1365.0,
+          "CTU_p95": 2917.0,
+          "AGV_p95": 7440.0,
+          "AMM_p95": 15088.7
+        },
+        "stops": {
+          "mean_total": 3440.6,
+          "mean_ctu": 1563.2,
+          "mean_agv": 1877.4,
+          "mean_amm": 0.0,
+          "seeds_with_stop": 5,
+          "n_seeds": 5,
+          "earliest_stop_s": 460.0,
+          "top_skus": {
+            "CTU": [
+              [
+                "3V2ND11081",
+                290
+              ],
+              [
+                "3W2L712060",
+                271
+              ],
+              [
+                "3W2L714090",
+                266
+              ]
+            ],
+            "AGV": [
+              [
+                "3V2XC29011",
+                613
+              ],
+              [
+                "3V2L711100",
+                499
+              ],
+              [
+                "3V2L712010",
+                492
+              ]
+            ],
+            "AMM": []
+          }
+        },
+        "doorway": {
+          "passages_per_h": 195.6,
+          "peak_passages_per_h": 239.2,
+          "avg_headway_s": 18.4,
+          "avg_block_s": 4.36,
+          "max_block_s": 248.85
+        },
+        "aux": {
+          "ctu_breakdowns_per_shift": 116.44,
+          "inbound_done_per_shift": 297.7,
+          "hancon_supplied_per_shift": 6.8,
+          "hancon_rack_min_boxes": 34,
+          "hancon_baffa_recycled_per_shift": 0.92,
+          "hancon_sorted_p_per_shift": 3.6,
+          "hancon_sorted_s_per_shift": 3.0,
+          "pre_dispatches_per_day": 0.0,
+          "startup": {
+            "line_ready_s": {
+              "FUSER": 0.0,
+              "CONVEYING ASSY": 0.0,
+              "DLP": 0.0,
+              "IMAGE": 0.0
+            },
+            "all_lines_ready_s": 0.0,
+            "day1_missed_machines": {
+              "FUSER": 142.2,
+              "CONVEYING ASSY": 151.2,
+              "DLP": 152.6,
+              "IMAGE": 112.4
+            },
+            "day1_stops": 3438.2,
+            "day2to5_stops": 2.4,
+            "short_skus_cnt": 93.8
+          },
+          "key_buffers": {
+            "3V2L700140": 9,
+            "3V2ND29010": 6,
+            "3V2XC29011": 7,
+            "3V2L712010": 5
+          }
+        },
+        "invariants": {
+          "max_state_error_s": 0.0,
+          "max_batch_seen": {
+            "ACR": 1,
+            "CTU": 1,
+            "AGV": 3,
+            "AMM": 6
+          },
+          "agv_same_process_violations": 0,
+          "agv_under_table_stops": 2673,
+          "agv_sequence_violations": 0,
+          "amm_sequence_violations": 0,
+          "amm_lower_tray_used": 0
+        },
+        "key": "4line_rec_init1"
+      },
+      {
+        "label": "Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)",
+        "fleet": {
+          "ACR": 14,
+          "CTU": 27,
+          "AGV": 16,
+          "AMM": 2
+        },
+        "total_vehicles": 59,
+        "agv_capex_usd": 141712,
+        "params": {
+          "inbound_boxes_shift": 300.0,
+          "inbound_pattern": "uniform",
+          "acr_block_split": null,
+          "include_hancon_supply": true,
+          "conv_total_s": 194.0,
+          "agv_strict_window": true,
+          "agv_different_process_only": true,
+          "agv_separate_under_table": true,
+          "agv_xyz_dwell_s": 43.0,
+          "agv_rt_delta_m": 0.0,
+          "ctu_availability": 0.95,
+          "ctu_charge_s": 20.0,
+          "ctu_use_excel_speed": true,
+          "amm_max_batch": 6,
+          "amm_lid_per_stop": false,
+          "amm_open_lid_s": 12.0,
+          "amm_wh_load_per_box_s": 35.0,
+          "enable_blocking": true,
+          "rigid_buffers": false,
+          "init_stock_mode": "steady",
+          "enable_calendar": false,
+          "lunch_mode": "none"
+        },
+        "util_pct": {
+          "ACR": 73.3,
+          "CTU": 78.6,
+          "AGV": 72.7,
+          "AMM": 22.1
+        },
+        "active_no_block_pct": {
+          "ACR": 72.7,
+          "CTU": 56.4,
+          "AGV": 60.5,
+          "AMM": 19.4
+        },
+        "states_pct": {
+          "ACR": {
+            "LoadedTravel": 24.72,
+            "EmptyTravel": 20.38,
+            "Blocked": 0.57,
+            "LoadUnload": 27.64,
+            "Charging": 0.0,
+            "Idle": 26.69
+          },
+          "CTU": {
+            "LoadedTravel": 23.44,
+            "EmptyTravel": 28.8,
+            "Blocked": 22.24,
+            "LoadUnload": 2.72,
+            "Charging": 1.39,
+            "Idle": 21.41
+          },
+          "AGV": {
+            "LoadedTravel": 13.21,
+            "EmptyTravel": 23.17,
+            "Blocked": 12.15,
+            "LoadUnload": 23.0,
+            "Charging": 1.17,
+            "Idle": 27.31
+          },
+          "AMM": {
+            "LoadedTravel": 6.85,
+            "EmptyTravel": 4.57,
+            "Blocked": 2.71,
+            "LoadUnload": 7.75,
+            "Charging": 0.2,
+            "Idle": 77.92
+          }
+        },
+        "blocked_by_fleet": {
+          "ACR": {
+            "n_veh": 14,
+            "total_pct": 0.57,
+            "total_min_per_shift": 36.4,
+            "track_pct": 0.57,
+            "track_min_per_shift": 36.4,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          },
+          "CTU": {
+            "n_veh": 27,
+            "total_pct": 22.23,
+            "total_min_per_shift": 2738.6,
+            "track_pct": 19.26,
+            "track_min_per_shift": 2371.5,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 2.98,
+            "minor_stop_min_per_shift": 367.1
+          },
+          "AGV": {
+            "n_veh": 16,
+            "total_pct": 12.15,
+            "total_min_per_shift": 886.6,
+            "track_pct": 6.83,
+            "track_min_per_shift": 498.4,
+            "batch_wait_pct": 5.32,
+            "batch_wait_min_per_shift": 388.1,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          },
+          "AMM": {
+            "n_veh": 2,
+            "total_pct": 2.71,
+            "total_min_per_shift": 24.7,
+            "track_pct": 2.71,
+            "track_min_per_shift": 24.7,
+            "batch_wait_pct": 0.0,
+            "batch_wait_min_per_shift": 0.0,
+            "minor_stop_pct": 0.0,
+            "minor_stop_min_per_shift": 0.0
+          }
+        },
+        "blocked_by_segment": {
+          "WH_OUT": {
+            "total_s_per_shift": 5515.9,
+            "total_min_per_shift": 91.9,
+            "share_of_blocked_pct": 2.5,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 56.7,
+              "AGV": 34.7,
+              "AMM": 0.6
+            }
+          },
+          "SHUTTER_OUT": {
+            "total_s_per_shift": 59.9,
+            "total_min_per_shift": 1.0,
+            "share_of_blocked_pct": 0.0,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 0.3,
+              "AGV": 0.7,
+              "AMM": 0.0
+            }
+          },
+          "TRUNK_OUT": {
+            "total_s_per_shift": 8099.2,
+            "total_min_per_shift": 135.0,
+            "share_of_blocked_pct": 3.6,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 88.3,
+              "AGV": 44.3,
+              "AMM": 2.4
+            }
+          },
+          "UPPER_FUSER": {
+            "total_s_per_shift": 28345.9,
+            "total_min_per_shift": 472.4,
+            "share_of_blocked_pct": 12.8,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 396.9,
+              "AGV": 72.1,
+              "AMM": 3.4
+            }
+          },
+          "UPPER_CONVEYING": {
+            "total_s_per_shift": 34440.2,
+            "total_min_per_shift": 574.0,
+            "share_of_blocked_pct": 15.6,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 523.1,
+              "AGV": 45.6,
+              "AMM": 5.3
+            }
+          },
+          "LOWER_DLP": {
+            "total_s_per_shift": 53382.2,
+            "total_min_per_shift": 889.7,
+            "share_of_blocked_pct": 24.1,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 641.9,
+              "AGV": 237.6,
+              "AMM": 10.2
+            }
+          },
+          "LOWER_IMAGE": {
+            "total_s_per_shift": 9300.4,
+            "total_min_per_shift": 155.0,
+            "share_of_blocked_pct": 4.2,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 127.9,
+              "AGV": 26.6,
+              "AMM": 0.5
+            }
+          },
+          "TRUNK_RET": {
+            "total_s_per_shift": 10376.4,
+            "total_min_per_shift": 173.0,
+            "share_of_blocked_pct": 4.7,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 164.7,
+              "AGV": 7.6,
+              "AMM": 0.6
+            }
+          },
+          "SHUTTER_RET": {
+            "total_s_per_shift": 1623.9,
+            "total_min_per_shift": 27.1,
+            "share_of_blocked_pct": 0.7,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 26.1,
+              "AGV": 0.9,
+              "AMM": 0.1
+            }
+          },
+          "EMPTY_BAY": {
+            "total_s_per_shift": 12109.0,
+            "total_min_per_shift": 201.8,
+            "share_of_blocked_pct": 5.5,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 176.5,
+              "AGV": 24.5,
+              "AMM": 0.8
+            }
+          },
+          "WH_RET": {
+            "total_s_per_shift": 2581.1,
+            "total_min_per_shift": 43.0,
+            "share_of_blocked_pct": 1.1,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 40.7,
+              "AGV": 1.8,
+              "AMM": 0.5
+            }
+          },
+          "CTU_CHARGE_Q": {
+            "total_s_per_shift": 7852.0,
+            "total_min_per_shift": 130.9,
+            "share_of_blocked_pct": 3.5,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 128.5,
+              "AGV": 2.1,
+              "AMM": 0.3
+            }
+          },
+          "ACR_B2_EXIT": {
+            "total_s_per_shift": 1073.8,
+            "total_min_per_shift": 17.9,
+            "share_of_blocked_pct": 0.5,
+            "by_fleet_min_per_shift": {
+              "ACR": 17.9,
+              "CTU": 0.0,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          },
+          "ACR_B3_EXIT": {
+            "total_s_per_shift": 1108.8,
+            "total_min_per_shift": 18.5,
+            "share_of_blocked_pct": 0.5,
+            "by_fleet_min_per_shift": {
+              "ACR": 18.5,
+              "CTU": 0.0,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          },
+          "AGV_BATCH_WAIT": {
+            "total_s_per_shift": 23287.8,
+            "total_min_per_shift": 388.1,
+            "share_of_blocked_pct": 10.5,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 0.0,
+              "AGV": 388.1,
+              "AMM": 0.0
+            }
+          },
+          "CTU_MINOR_STOP": {
+            "total_s_per_shift": 22023.0,
+            "total_min_per_shift": 367.1,
+            "share_of_blocked_pct": 9.9,
+            "by_fleet_min_per_shift": {
+              "ACR": 0.0,
+              "CTU": 367.1,
+              "AGV": 0.0,
+              "AMM": 0.0
+            }
+          }
+        },
+        "trips_h": {
+          "CTU": 68.24,
+          "AGV": 33.96,
+          "AMM": 0.74
+        },
+        "avg_batch": {
+          "CTU": 1.0,
+          "AGV": 2.1,
+          "AMM": 6.0
+        },
+        "lead_time_s": {
+          "CTU_avg": 1115.9,
+          "CTU_p95": 1414.8,
+          "AGV_p95": 915.0,
+          "AMM_p95": 6363.5
+        },
+        "stops": {
+          "mean_total": 0.0,
+          "mean_ctu": 0.0,
+          "mean_agv": 0.0,
+          "mean_amm": 0.0,
+          "seeds_with_stop": 0,
+          "n_seeds": 5,
+          "earliest_stop_s": -1.0,
+          "top_skus": {
+            "CTU": [],
+            "AGV": [],
+            "AMM": []
+          }
+        },
+        "doorway": {
+          "passages_per_h": 203.6,
+          "peak_passages_per_h": 231.2,
+          "avg_headway_s": 17.7,
+          "avg_block_s": 1.09,
+          "max_block_s": 22.02
+        },
+        "aux": {
+          "ctu_breakdowns_per_shift": 122.6,
+          "inbound_done_per_shift": 299.2,
+          "hancon_supplied_per_shift": 5.56,
+          "hancon_rack_min_boxes": 35,
+          "hancon_baffa_recycled_per_shift": 0.68,
+          "hancon_sorted_p_per_shift": 2.96,
+          "hancon_sorted_s_per_shift": 2.32,
+          "pre_dispatches_per_day": 0.0,
+          "startup": {
+            "line_ready_s": {
+              "FUSER": 0.0,
+              "CONVEYING ASSY": 0.0,
+              "DLP": 0.0,
+              "IMAGE": 0.0
+            },
+            "all_lines_ready_s": 0.0,
+            "day1_missed_machines": {
+              "FUSER": 0.0,
+              "CONVEYING ASSY": 0.0,
+              "DLP": 0.0,
+              "IMAGE": 0.0
+            },
+            "day1_stops": 0.0,
+            "day2to5_stops": 0.0,
+            "short_skus_cnt": 0.0
+          },
+          "key_buffers": {
+            "3V2L700140": 9,
+            "3V2ND29010": 6,
+            "3V2XC29011": 7,
+            "3V2L712010": 5
+          }
+        },
+        "invariants": {
+          "max_state_error_s": 0.0,
+          "max_batch_seen": {
+            "ACR": 1,
+            "CTU": 1,
+            "AGV": 3,
+            "AMM": 6
+          },
+          "agv_same_process_violations": 0,
+          "agv_under_table_stops": 2708,
+          "agv_sequence_violations": 0,
+          "amm_sequence_violations": 0,
+          "amm_lower_tray_used": 0
+        }
+      }
     ]
   },
   "packages": [

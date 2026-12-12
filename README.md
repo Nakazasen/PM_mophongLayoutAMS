@@ -34,13 +34,13 @@ PM_mophongLayoutAMS/
 ├── Dữ liệu mô phỏng 4 line 1 (2).xlsx                  # File Excel nguồn DUY NHẤT (2026-12-11 17:19, 2.465.203 B, SHA-256: 954482a84ecc1325)
 ├── Ảnh FlexSim.xlsx                                    # 6 ảnh chụp mô hình 3D FlexSim 2025 (23 mã FUSER, SHA-256: fecd29d4998373c2)
 ├── mo-phong-des/                                       # Phase 2: Engine DES v4.0 (mạng ControlPoint 2,0 m không xuyên nhau & kho AMS dọc 1:1), độ nhạy & replay 2D/3D
-│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~16,0 MB: 4 tab, đổi VI | 日本語, lọc checkbox 6 trạng thái & bảng % kẹt)
-│   ├── des_engine.py                                   # Bộ mô phỏng DES v4.0 (214 ô ControlPoint 2,0 m, 0 đè xe, 16 đoạn kẹt, 5 seeds × 5 ca)
-│   ├── build_replay.py                                 # Script đóng gói replay_des_4lines.html từ des_report.json, des_traces.json & assets-3d/
-│   ├── test_des_engine.py                              # Bộ test tự động 12 hạng mục (SHA-256, quét 0 đè xe mỗi 2 s trên cả 5 kịch bản, 6 trạng thái, Playwright E2E)
-│   ├── des_summary.txt                                 # Bảng tóm tắt kết quả DES v4.0 dạng chữ (kèm mục 10 phân rã kẹt theo đội xe & 16 đoạn đường)
-│   ├── des_report.json                                 # Toàn bộ số liệu đầu ra có cấu trúc (5 ca × 5 seeds + blocked_by_fleet / blocked_by_segment)
-│   └── des_traces.json                                 # Hình học kho AMS 8 dãy dọc + 2 băng tải + EV + 3 điểm sạc + 4 line & trace ca 1 (0 đè xe)
+│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~24,5 MB, giải nén gzip tự động: 5 ngày T2–T6, tồn kho 488 mã, răng cưa, VI | 日本語, Toàn màn hình)
+│   ├── des_engine.py                                   # Bộ mô phỏng DES v4.1 (214 ô ControlPoint 2,0 m, 0 đè xe, tồn kho 488 mã × 5 ngày, Q5 tồn đầu N1, 5 seeds)
+│   ├── build_replay.py                                 # Script đóng gói replay_des_4lines.html từ des_report.json, des_traces.json.gz & assets-3d/
+│   ├── test_des_engine.py                              # Bộ test tự động 12 hạng mục (SHA-256, quét 0 đè xe 5 ngày × 7 kịch bản, Q5 PULL, 6 trạng thái, Playwright E2E)
+│   ├── des_summary.txt                                 # Bảng tóm tắt kết quả DES dạng chữ (mục 10 phân rã kẹt + mục 11 so sánh 3 kịch bản tồn đầu Ngày 1)
+│   ├── des_report.json                                 # Toàn bộ số liệu đầu ra có cấu trúc (5 ngày × 5 seeds + blocked_by_fleet/segment + q5_init_stock)
+│   └── des_traces.json.gz                              # Dữ liệu nén gzip: hình học 1:1, trace 5 ngày × 7 kịch bản (0 đè xe) & luồng tồn kho 488 mã
 ├── phan-tich/                                          # Phase 1: Kiểm toán BOM, tham số chốt & slide thuyết trình VI/JP
 │   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx      # Slide 10 trang 16:9 tiếng Việt (DES v4.0, sơ đồ kho AMS dọc + EV + 3 điểm sạc & 51/59/66 xe)
 │   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx # Slide 10 trang 16:9 tiếng Nhật tự nhiên (sinh tự động từ cùng des_report.json)
@@ -114,7 +114,7 @@ playwright install chromium
 python -X utf8 phan-tich\audit_and_build.py
 python -X utf8 phan-tich\build_html_v2.py
 
-# 2. Chạy toàn bộ mô phỏng DES v4.0 (~10 phút trên 6 nhân; dùng --traces-only nếu chỉ làm mới trace & hình học ~5 giây)
+# 2. Chạy toàn bộ mô phỏng DES (~10 phút trên 6 nhân; dùng --refresh-init-and-traces ~1 phút nếu chỉ làm mới Q5 tồn đầu N1 & 7 trace 5 ngày)
 python -X utf8 mo-phong-des\des_engine.py
 
 # 3. Đóng gói lại trình xem song ngữ mo-phong-des\replay_des_4lines.html
@@ -133,7 +133,7 @@ python -X utf8 -m ruff check --select F,E9 mo-phong-des\des_engine.py mo-phong-d
 
 ## Tóm tắt kết quả DES v4.0 (`mo-phong-des/des_summary.txt`)
 
-Cấu hình chạy: **5 ca làm việc liên tiếp = `136.850 s` thời gian chạy máy** (`5 × 238 × 115 s`) × **5 random seeds (`11, 22, 33, 44, 55`)**, mô phỏng trực tiếp trên **mạng 214 ô `ControlPoint` (~2,0 m, sức chứa 1 xe/ô, khoảng cách tối thiểu `1,960 m`)** khớp 1:1 `Total layout.2` và mặt bằng kho AMS dọc PTHTCT, bảo toàn chính xác 6 trạng thái FlexSim (`maxStateErr = 0,0 s`, `sameProcViol = 0`, `UT_stops = 2.708`) và đạt **`0` va chạm / `0` vượt xe** khi quét toàn bộ trace ca 1 mỗi `2 giây` trên cả 5 kịch bản.
+Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngày 5 (T6)`) = `136.850 s` thời gian chạy máy** (`5 × 238 × 115 s`, đồng hồ thực tế `07:45–17:15` với 3 khung nghỉ `10:00–10:10`, trưa `11:30–12:30`, `15:00–15:10` mà **line và xe cùng tạm dừng đồng bộ** theo xác nhận khách hàng) × **5 random seeds (`11, 22, 33, 44, 55`)**, mô phỏng trực tiếp trên **mạng 214 ô `ControlPoint` (~2,0 m, sức chứa 1 xe/ô, khoảng cách tối thiểu `1,960 m`)** khớp 1:1 `Total layout.2` và mặt bằng kho AMS dọc PTHTCT, bảo toàn chính xác 6 trạng thái FlexSim (`maxStateErr = 0,0 s`, `sameProcViol = 0`, `UT_stops = 2.708`) và đạt **`0` va chạm / `0` vượt xe** khi quét toàn bộ trace 5 ngày trên cả 7 kịch bản (kèm theo dõi tồn kho trực tiếp 488 mã, tia gọi xe 2D/3D và biểu đồ răng cưa).
 
 ### 1. Kiểm tra file nguồn duy nhất `Dữ liệu mô phỏng 4 line 1 (2).xlsx`
 
@@ -174,6 +174,10 @@ Cấu hình chạy: **5 ca làm việc liên tiếp = `136.850 s` thời gian ch
   - **Quy tắc gom `AGV` & vị trí sạc `A`:** xuất phát tại vòng vàng `A` sát cửa cuốn (V/W `235–263 m`), gom tối đa 3 thùng **khác công đoạn** trong `300 s`, nhận `100 s` + cấp và thu vỏ gầm bàn `100 s/thùng` cho cỡ mẻ trung bình `2,10 th/chuyến` → cần **`15–17 AGV`** (`75,4% / 70,8% / 66,6%`; bãi xa cũ cần `19 AGV`; chạy lẻ 1 thùng cần `27 AGV` và đẩy cửa cuốn lên `278,2/h`).
   - **Tỷ lệ lỗi & thời gian sạc `CTU`:** dưới tắc 1 làn sau `AGV` (`~19,3%`), độ sẵn sàng `100% → 25 CTU` (`79,2%`), `95% → 27 CTU` (`78,6%`), `90% → 29–30 CTU` (`79,1% / 76,5%`).
   - **Thao tác `AMM`:** theo điều kiện khách hàng `127 s/cellcon` kèm hành lang 1 làn, 1 `AMM` bận `42,6%` (`max 6`) / `48,1%` (`max 5`); khuyến nghị **`2 AMM`** (1 chạy + 1 dự phòng bảo trì, bận `21,3%–26,3%`).
+  - **Tồn kho đầu Ngày 1 (Q5 — đối chiếu tài liệu PTHTCT `PULL供給・払い出し方式検討結果(VN)_20261109.pptx` Slide 6 *"Bố trí ban đầu"*, thử trên Gói B `59 xe`, chọn xem trực tiếp ở ô `Phương án` & tab `Tồn đầu Ngày 1 (PULL)`):**
+    - `Đầu Ngày 1 = 0` (trống trơn 488 mã, ưu tiên phát đợt 1 đồng loạt lúc `07:45`): mất **`541,1 phút`** mới cấp đủ thùng đầu tiên cho cả 4 line (`FUSER 480 / CONVEYING 326 / DLP 541 / IMAGE 250 phút`), hụt `238` máy/line ở Ngày 1 (`52.059,6` lượt thiếu N1 + `1.445,2` lượt thiếu N2–N5, `488/488` mã).
+    - `Đầu Ngày 1 = Sẵn 1 thùng/mã`: chạy ngay `07:45` (`0 phút` chờ), nhưng `94` mã tiêu thụ nhanh vẫn cạn thùng #1 trước khi thùng #2 kịp về (`142 / 151 / 153 / 112` máy bị thiếu ở Ngày 1, `3.438,2` lượt thiếu N1), sang Ngày 2–5 gần như ổn định (`2,4` lượt thiếu).
+    - `Đầu Ngày 1 = Đủ ngưỡng PULL ổn định`: `0 phút` chờ khởi động, **`0,0` lần dừng line (`0/5` seeds)** suốt cả 5 ngày (T2–T6).
 
 ---
 

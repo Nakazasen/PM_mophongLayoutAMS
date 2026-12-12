@@ -130,3 +130,11 @@ Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box 
      * ACR_B3_EXIT       :  18.5 ph/ca ( 0.5%) | by_fleet={'ACR': 18.5, 'CTU': 0.0, 'AGV': 0.0, 'AMM': 0.0}
      * ACR_B2_EXIT       :  17.9 ph/ca ( 0.5%) | by_fleet={'ACR': 17.9, 'CTU': 0.0, 'AGV': 0.0, 'AMM': 0.0}
      * SHUTTER_OUT       :   1.0 ph/ca ( 0.0%) | by_fleet={'ACR': 0.0, 'CTU': 0.3, 'AGV': 0.7, 'AMM': 0.0}
+
+11. Q5 SENSITIVITY — DAY-1 INITIAL STOCK (PULL WG-5 SLIDE 6, GÓI B 59 XE):
+   - Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)               | (14,27,16,2) | U=69.6/84.4/79.3/41.4% (blk 32.8%) | avgB AGV=2.24 AMM=6.00 | stops=53504.8 (5/5) | door=187.3/h (pk  234/h)
+     * Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe): all4_ready=541.1ph (FUSER=480.4ph, CONVEYING ASSY=325.6ph, DLP=541.1ph, IMAGE=250.4ph) | day1_missed_machines=[FUSER=238.0, CONVEYING ASSY=238.0, DLP=238.0, IMAGE=238.0] | day1_stops=52059.6 | day2to5_stops=1445.2 | short_skus=488.0
+   - Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)                      | (14,27,16,2) | U=71.3/81.5/77.9/28.9% (blk 27.9%) | avgB AGV=2.14 AMM=6.00 | stops=3440.6 (5/5) | door=195.6/h (pk  239/h)
+     * Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe): all4_ready=0.0ph (FUSER=0.0ph, CONVEYING ASSY=0.0ph, DLP=0.0ph, IMAGE=0.0ph) | day1_missed_machines=[FUSER=142.2, CONVEYING ASSY=151.2, DLP=152.6, IMAGE=112.4] | day1_stops=3438.2 | day2to5_stops=2.4 | short_skus=93.8
+   - Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)              | (14,27,16,2) | U=73.3/78.6/72.7/22.1% (blk 22.2%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.6/h (pk  231/h)
+     * Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe): all4_ready=0.0ph (FUSER=0.0ph, CONVEYING ASSY=0.0ph, DLP=0.0ph, IMAGE=0.0ph) | day1_missed_machines=[FUSER=0.0, CONVEYING ASSY=0.0, DLP=0.0, IMAGE=0.0] | day1_stops=0.0 | day2to5_stops=0.0 | short_skus=0.0

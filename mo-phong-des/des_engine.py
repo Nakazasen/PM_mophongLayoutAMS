@@ -42,6 +42,7 @@ from __future__ import annotations
 
 from collections import Counter, deque
 from concurrent.futures import ProcessPoolExecutor
+import gzip
 import hashlib
 import heapq
 import json
@@ -72,7 +73,10 @@ EXCEL_SRC = ROOT_DIR / "Dữ liệu mô phỏng 4 line 1 (2).xlsx"
 
 OUT_REPORT_JSON = DES_DIR / "des_report.json"
 OUT_TRACES_JSON = DES_DIR / "des_traces.json"
+OUT_TRACES_GZ = DES_DIR / "des_traces.json.gz"
 OUT_SUMMARY_TXT = DES_DIR / "des_summary.txt"
+
+MODE_IDX = {"CTU": 0, "AGV": 1, "AMM": 2}
 
 UNITS_ORDER = ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE")
 CORRIDOR_OF_UNIT = {
@@ -1092,13 +1096,14 @@ class VehicleTracker:
             self.trace.append([c0, r1, st_idx, flat_pts, cargo_full, cargo_empty, note])
             self._trace_meta.append(seg_len)
 
-    def exported_segs(self) -> list[list[Any]]:
-        """Round timestamps to 0.01 s (~4 mm precision) only at final JSON export."""
-        return [
-            [round(s[0], 2), round(s[1], 2), s[2], s[3], s[4], s[5], s[6]]
-            for s in self.trace
-            if s[1] - s[0] >= 0.02
-        ]
+    def exported_segs(self, note_pool: dict[str, int] | None = None) -> list[list[Any]]:
+        """Round timestamps to 0.01 s (~4 mm precision) and optionally intern note strings."""
+        out: list[list[Any]] = []
+        for s in self.trace:
+            if s[1] - s[0] >= 0.02:
+                note_val: Any = note_pool.setdefault(s[6], len(note_pool)) if note_pool is not None else s[6]
+                out.append([round(s[0], 2), round(s[1], 2), s[2], s[3], s[4], s[5], note_val])
+        return out
 
     def finalize_idle(self, horizon_s: float) -> dict[str, float]:
         active = sum(self.busy_s[s] for s in FLEXSIM_STATES if s != "Idle")
@@ -1116,6 +1121,119 @@ def travel_time_split_s(
     cm = min(max(0.0, dist_m), corner_m)
     sm = max(0.0, dist_m - cm)
     return sm / straight_m_s + cm / corner_m_s
+
+
+# ---------------------------------------------------------------------------
+# 3-Layer Production Calendar (Cách B: 5 Working Days Mon-Fri, 07:45-17:15)
+#   Layer 1: Production Calendar (per-line breaks: 10:00-10:10, 60-min lunch, 15:00-15:10, 16:41:10-17:15 5S)
+#   Layer 2: Supply Schedule (APS T_need_wall per SKU on line's Production Calendar)
+#   Layer 3: Transport Schedule Back-Scheduling (T_dispatch_wall = T_need_wall - LeadTime_mode)
+# ---------------------------------------------------------------------------
+WORKDAY_START_S = 7 * 3600 + 45 * 60  # 07:45:00
+WORKDAY_S = 34200.0                    # 07:45:00 -> 17:15:00 = 9.5 h/day
+PROD_DAY_S = 27370.0                   # 238 machines x 115 s = 7.6028 h/day
+MORNING_BREAK = (8100.0, 8700.0)       # 10:00:00 - 10:10:00 (10 min)
+AFTERNOON_BREAK = (26100.0, 26700.0)   # 15:00:00 - 15:10:00 (10 min)
+END_OF_DAY_5S = (32170.0, 34200.0)     # 16:41:10 - 17:15:00 (33m 50s 5S/drain)
+
+LUNCH_STAGGERED: dict[str, tuple[float, float]] = {
+    "FUSER": (13500.0, 17100.0),           # 11:30 - 12:30
+    "CONVEYING ASSY": (14100.0, 17700.0),  # 11:40 - 12:40
+    "DLP": (14700.0, 18300.0),             # 11:50 - 12:50
+    "IMAGE": (15300.0, 18900.0),           # 12:00 - 13:00
+}
+LUNCH_SYNC: dict[str, tuple[float, float]] = {
+    u: (13500.0, 17100.0) for u in UNITS_ORDER  # All 4 lines 11:30 - 12:30
+}
+
+
+class ProductionCalendar:
+    """Exact O(1) bijection between cumulative line production time and 07:45-17:15 wall-clock time."""
+
+    def __init__(self, enabled: bool = False, lunch_mode: str = "staggered", n_days: int = 5) -> None:
+        self.enabled = enabled
+        self.lunch_mode = lunch_mode
+        self.n_days = n_days
+        self.day_wall_s = WORKDAY_S if enabled else PROD_DAY_S
+        self.prod_day_s = PROD_DAY_S
+        self.horizon_wall_s = n_days * self.day_wall_s
+        self.lunch_by_unit: dict[str, tuple[float, float]] = (
+            dict(LUNCH_SYNC) if lunch_mode == "sync" else dict(LUNCH_STAGGERED)
+        )
+        # Precompute 4 active production segments per day for each line: (wall_start, wall_end, prod_start, prod_end)
+        self.active_segs: dict[str, list[tuple[float, float, float, float]]] = {}
+        self.breaks_by_unit: dict[str, list[tuple[float, float, str]]] = {}
+        for u in UNITS_ORDER:
+            ls, le = self.lunch_by_unit[u]
+            raw_act = [
+                (0.0, MORNING_BREAK[0]),
+                (MORNING_BREAK[1], ls),
+                (le, AFTERNOON_BREAK[0]),
+                (AFTERNOON_BREAK[1], END_OF_DAY_5S[0]),
+            ]
+            segs = []
+            acc = 0.0
+            for ws, we in raw_act:
+                dur = we - ws
+                segs.append((ws, we, acc, acc + dur))
+                acc += dur
+            assert abs(acc - PROD_DAY_S) < 1e-6, f"Calendar sum mismatch for {u}: {acc}"
+            self.active_segs[u] = segs
+            self.breaks_by_unit[u] = [
+                (MORNING_BREAK[0], MORNING_BREAK[1], "morning_break"),
+                (ls, le, "lunch"),
+                (AFTERNOON_BREAK[0], AFTERNOON_BREAK[1], "afternoon_break"),
+                (END_OF_DAY_5S[0], END_OF_DAY_5S[1], "5s_end"),
+            ]
+
+    def prod_to_wall(self, unit: str, prod_s: float) -> float:
+        if not self.enabled or prod_s <= 0.0:
+            return max(0.0, prod_s)
+        day = int((prod_s - 1e-9) // self.prod_day_s)
+        rem = prod_s - day * self.prod_day_s
+        for ws, we, ps, pe in self.active_segs[unit]:
+            if rem <= pe + 1e-9:
+                return day * self.day_wall_s + ws + (rem - ps)
+        return day * self.day_wall_s + END_OF_DAY_5S[0]
+
+    def wall_to_prod(self, unit: str, wall_s: float) -> float:
+        if not self.enabled or wall_s <= 0.0:
+            return max(0.0, wall_s)
+        day = int(wall_s // self.day_wall_s)
+        in_day = wall_s - day * self.day_wall_s
+        acc_day = day * self.prod_day_s
+        for ws, we, ps, pe in self.active_segs[unit]:
+            if in_day < ws:
+                return acc_day + ps
+            if in_day <= we:
+                return acc_day + ps + (in_day - ws)
+        return acc_day + self.prod_day_s
+
+    def is_break(self, unit: str, wall_s: float) -> bool:
+        if not self.enabled:
+            return False
+        in_day = wall_s % self.day_wall_s
+        for bs, be, _ in self.breaks_by_unit[unit]:
+            if bs <= in_day < be:
+                return True
+        return False
+
+    def to_payload(self) -> dict[str, Any]:
+        return {
+            "enabled": self.enabled,
+            "lunch_mode": self.lunch_mode,
+            "day_wall_s": self.day_wall_s,
+            "prod_day_s": self.prod_day_s,
+            "workday_start_s": WORKDAY_START_S,
+            "breaks": {
+                u: [[s, e, k] for s, e, k in self.breaks_by_unit[u]]
+                for u in UNITS_ORDER
+            },
+            "active_segs": {
+                u: [[ws, we, ps, pe] for ws, we, ps, pe in self.active_segs[u]]
+                for u in UNITS_ORDER
+            },
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -1178,6 +1296,10 @@ class SimConfig:
     # Shared 2.0 m ControlPoint blocking & buffer policy
     enable_blocking: bool = True
     rigid_buffers: bool = False  # True -> fixed 3-box CTU / 2-box AGV stress check
+    init_stock_mode: str = "steady"  # "steady" (PULL ROP), "one_box" (1*qty_box), or "zero" (empty start)
+    # 3-Layer Production Calendar (optional back-scheduling; customer locked breaks = paused -> False)
+    enable_calendar: bool = False
+    lunch_mode: str = "staggered"  # "staggered" (11:30/11:40/11:50/12:00) or "sync" (all 11:30-12:30)
     record_trace_shift1: bool = False
 
 
@@ -1189,6 +1311,8 @@ class LiveSku:
     max_boxes: int
     rop_parts: float
     on_hand: float
+    lead_time_s: float = 0.0
+    scheduled_disp_t: float = float("inf")
     on_order: int = 0
     stockout_events: int = 0
     stockout_s: float = 0.0
@@ -1307,8 +1431,11 @@ def run_integrated_scenario(
     cfg: SimConfig,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Run integrated 4-fleet DES on 2.0 m ControlPoint network across all seeds."""
-    shift_s = cfg.machines_per_shift * cfg.takt_s
-    horizon_s = cfg.n_shifts * shift_s
+    cal = ProductionCalendar(enabled=cfg.enable_calendar, lunch_mode=cfg.lunch_mode, n_days=cfg.n_shifts)
+    prod_shift_s = cfg.machines_per_shift * cfg.takt_s
+    total_prod_s = cfg.n_shifts * prod_shift_s
+    shift_s = cal.day_wall_s
+    horizon_s = cal.horizon_wall_s
     total_ticks = cfg.n_shifts * cfg.machines_per_shift
 
     ctu_boms = [b for b in skus_bom if b.mode == "CTU"]
@@ -1350,13 +1477,19 @@ def run_integrated_scenario(
 
     for seed_i, seed in enumerate(cfg.seeds):
         rng = random.Random(seed)
-        rec_h = shift_s if (cfg.record_trace_shift1 and seed_i == 0) else 0.0
+        rec_h = horizon_s if (cfg.record_trace_shift1 and seed_i == 0) else 0.0
         net = ControlPointNetwork(enable_blocking=cfg.enable_blocking)
         homes = _make_home_positions(cfg.n_acr, cfg.n_ctu, cfg.n_agv, cfg.n_amm)
         acrs = [VehicleTracker(f"ACR_{i + 1}", "ACR", homes["ACR"][i]) for i in range(cfg.n_acr)]
         ctus = [VehicleTracker(f"CTU_{i + 1}", "CTU", homes["CTU"][i]) for i in range(cfg.n_ctu)]
         agvs = [VehicleTracker(f"AGV_{i + 1}", "AGV", homes["AGV"][i]) for i in range(cfg.n_agv)]
         amms = [VehicleTracker(f"AMM_{i + 1}", "AMM", homes["AMM"][i]) for i in range(cfg.n_amm)]
+        veh_offset = {
+            "ACR": 0,
+            "CTU": cfg.n_acr,
+            "AGV": cfg.n_acr + cfg.n_ctu,
+            "AMM": cfg.n_acr + cfg.n_ctu + cfg.n_agv,
+        }
 
         # Initialize all 488 SKUs in steady-state (s, Q) renewal phase
         live_skus: list[LiveSku] = []
@@ -1367,6 +1500,7 @@ def run_integrated_scenario(
                 base_lt = cfg.acr_cycle_s + cfg.conv_total_s + cfg.ctu_pick_s + go_s + cfg.ctu_swap_s
                 if cfg.rigid_buffers:
                     max_b = 3
+                    rop_lt_use = base_lt
                     rop = min(max_b * b.qty_box - b.usage, max(b.qty_box, math.ceil(base_lt / cfg.takt_s) * b.usage))
                     hi = min(max_b * b.qty_box, rop + b.qty_box)
                     lo = max(b.usage, min(rop, hi - b.usage))
@@ -1376,6 +1510,7 @@ def run_integrated_scenario(
                     avail_pad = 450.0 if cfg.ctu_availability < 0.999 else 0.0
                     design_lt = base_lt + 2.5 * cfg.acr_cycle_s + track_pad + avail_pad
                     rop_lt = base_lt + 1.5 * cfg.acr_cycle_s + track_pad + avail_pad
+                    rop_lt_use = rop_lt
                     rop = math.ceil(rop_lt / cfg.takt_s) * b.usage
                     max_b = max(3, math.ceil(design_lt / b.sec_per_box) + 1)
                     if rop + b.qty_box > max_b * b.qty_box:
@@ -1390,6 +1525,7 @@ def run_integrated_scenario(
                 base_lt = prep_est + go_s + cfg.agv_xyz_dwell_s + 120.0
                 if cfg.rigid_buffers:
                     max_b = 2
+                    rop_lt_use = base_lt
                     rop = min(max_b * b.qty_box - b.usage, max(b.qty_box, math.ceil(base_lt / cfg.takt_s) * b.usage))
                     hi = min(max_b * b.qty_box, rop + b.qty_box)
                     lo = max(b.usage, min(rop, hi - b.usage))
@@ -1398,6 +1534,7 @@ def run_integrated_scenario(
                     track_pad_g = 350.0 if cfg.enable_blocking else 0.0
                     design_lt = base_lt + prep_est + 550.0 + track_pad_g
                     rop_lt = base_lt + 420.0 + track_pad_g
+                    rop_lt_use = rop_lt
                     rop = max(b.qty_box, math.ceil(rop_lt / cfg.takt_s) * b.usage)
                     max_b = max(2, math.ceil(design_lt / b.sec_per_box) + 1)
                     if rop + b.qty_box > max_b * b.qty_box:
@@ -1414,10 +1551,15 @@ def run_integrated_scenario(
                     + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
                 )
                 base_lt = go_s + trip_handle_est + cfg.amm_safety_margin_s
-                rop = max(b.qty_box, math.ceil((base_lt + 1200.0) / cfg.takt_s) * b.usage)
+                rop_lt_use = base_lt + 1200.0
+                rop = max(b.qty_box, math.ceil(rop_lt_use / cfg.takt_s) * b.usage)
                 max_b = max(2, math.ceil((rop + b.qty_box) / b.qty_box))
                 init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
 
+            if cfg.init_stock_mode == "zero":
+                init_h = 0.0
+            elif cfg.init_stock_mode == "one_box":
+                init_h = float(b.qty_box)
             if seed_i == 0 and b.part_no in ("3V2L700140", "3V2ND29010", "3V2XC29011", "3V2L712010"):
                 key_buffers[b.part_no] = max_b
             live_skus.append(LiveSku(
@@ -1427,6 +1569,7 @@ def run_integrated_scenario(
                 max_boxes=max_b,
                 rop_parts=rop,
                 on_hand=init_h,
+                lead_time_s=rop_lt_use,
             ))
 
         # Event heap: (time_s, seq, kind, payload)
@@ -1473,6 +1616,23 @@ def run_integrated_scenario(
         first_stop_s: float | None = None
         first_stop_info: str = ""
         stockout_events_log: list[dict[str, Any]] = []
+        inv_sku_cfg: list[list[Any]] = (
+            [[round(sk.rop_parts, 2), int(sk.max_boxes), round(sk.on_hand, 2)] for sk in live_skus]
+            if rec_h > 0.0
+            else []
+        )
+        inv_orders: list[list[Any]] = []
+        inv_dispatches: list[list[Any]] = []
+        inv_deliveries: list[list[Any]] = []
+        inv_stockouts: list[list[Any]] = []
+        pre_dispatches_in_breaks = 0
+        first_deliv_t: list[float | None] = [None] * len(live_skus)
+        day1_line_blocked_ticks: dict[str, int] = {u: 0 for u in UNITS_ORDER}
+        day1_stops_total = 0
+        day2to5_stops_total = 0
+        skus_by_unit: dict[str, list[LiveSku]] = {u: [] for u in UNITS_ORDER}
+        for sk in live_skus:
+            skus_by_unit[sk.bom.unit].append(sk)
 
         est_ctu_cycle = 813.0
         if cfg.ctu_availability >= 0.9999:
@@ -1558,7 +1718,8 @@ def run_integrated_scenario(
                 assert mover.curr_cell is not None
                 c = net.cells[mover.curr_cell]
                 pt = (round(c.x + doff_x, 2), c.z)
-                mover.tracker.add_interval(now, now + dur, d_state, horizon_s, rec_h, [pt], dfull, dempty, dnote, blk_cause=dcause)
+                pts_d = [(c.x, c.z), pt] if (doff_x != 0.0 and d_state in ("LoadedTravel", "EmptyTravel")) else [pt]
+                mover.tracker.add_interval(now, now + dur, d_state, horizon_s, rec_h, pts_d, dfull, dempty, dnote, blk_cause=dcause)
                 if demit is not None:
                     push(now + dur, demit[0], demit[1])
                 push(now + dur, "MOVER_DWELL_NEXT", mover)
@@ -1766,6 +1927,8 @@ def run_integrated_scenario(
                         ]
                         start_acr_hops(v, now, hops, ("INBOUND_DONE", vid))
                     else:
+                        if rec_h > 0.0 and job_type == "OUTBOUND" and now <= rec_h:
+                            inv_dispatches.append([round(now, 1), sidx, veh_offset["ACR"] + vid, 0])
                         tag = f"HANC#{sidx}" if job_type == "HANCON" else live_skus[sidx].bom.part_no
                         hops = [
                             ("ACT", t_app, "EmptyTravel", [v.home_xy, bay_xy], 0, 0, f"{tag}→Shelf"),
@@ -1817,6 +1980,9 @@ def run_integrated_scenario(
                     continue
 
                 sk = live_skus[sidx]
+                ctu_gv = veh_offset["CTU"] + vid
+                if rec_h > 0.0 and now <= rec_h:
+                    inv_dispatches.append([round(now, 1), sidx, ctu_gv, 1])
                 u, sn = sk.bom.unit, sk.bom.std_num
                 seq, stop_pos = net.build_route_cells("CTU", [(sk.bom.corridor, [(u, sn)])])
                 st_idx = stop_pos[(0, u, sn)]
@@ -1839,7 +2005,7 @@ def run_integrated_scenario(
                 }
                 if down_s > 0.0 and down_on_line:
                     dwells_map[st_idx].append((down_s, "Blocked", 1, 0, f"CTU minor stop {down_s:.0f}s", None, "CTU_MINOR_STOP", 0.0))
-                dwells_map[st_idx].append((cfg.ctu_swap_s, "LoadUnload", 1, 1, f"Swap 1-1 @ {u} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "CTU")), "", 0.0))
+                dwells_map[st_idx].append((cfg.ctu_swap_s, "LoadUnload", 1, 1, f"Swap 1-1 @ {u} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "CTU", ctu_gv)), "", 0.0))
                 if cfg.ctu_charge_s > 0.0:
                     dwells_map[len(seq) - 1] = [(cfg.ctu_charge_s, "Charging", 0, 0, f"Charge {cfg.ctu_charge_s:.0f}s @C", None, "", 0.0)]
 
@@ -1885,6 +2051,8 @@ def run_integrated_scenario(
                     if cand_start > st["loader_free"] + 1e-9:
                         v.add_interval(st["loader_free"], cand_start, "Blocked", horizon_s, rec_h, [v.home_xy], len(st["items"]), 0, "Wait batch window", blk_cause="AGV_BATCH_WAIT")
                     v.add_interval(cand_start, cand_done, "LoadUnload", horizon_s, rec_h, [v.home_xy], len(st["items"]) + 1, 0, f"Pick+Scan {live_skus[sidx].bom.part_no}")
+                    if rec_h > 0.0 and cand_start <= rec_h:
+                        inv_dispatches.append([round(cand_start, 1), sidx, veh_offset["AGV"] + st["vid"], 1])
                     st["items"].append((req_t, sidx))
                     used_procs.add(proc_key)
                     st["loader_free"] = cand_done
@@ -1910,6 +2078,8 @@ def run_integrated_scenario(
                 proc_key = (live_skus[sidx].bom.unit, live_skus[sidx].bom.process_k)
                 load_end = now + cfg.agv_load_per_box_s
                 v.add_interval(now, load_end, "LoadUnload", horizon_s, rec_h, [v.home_xy], 1, 0, f"Pick+Scan {live_skus[sidx].bom.part_no}")
+                if rec_h > 0.0 and now <= rec_h:
+                    inv_dispatches.append([round(now, 1), sidx, veh_offset["AGV"] + vid, 1])
                 st_id = ev_seq + 1
                 depart_t = load_end if cfg.agv_max_batch == 1 else (now + cfg.agv_batch_window_s)
                 st_rec = {
@@ -1937,6 +2107,8 @@ def run_integrated_scenario(
                         break
                     q.pop(i)
                     v.add_interval(c_start, c_done, "LoadUnload", horizon_s, rec_h, [v.home_xy], len(st_rec["items"]) + 1, 0, f"Pick+Scan {live_skus[s2].bom.part_no}")
+                    if rec_h > 0.0 and c_start <= rec_h:
+                        inv_dispatches.append([round(c_start, 1), s2, veh_offset["AGV"] + vid, 1])
                     st_rec["items"].append((rq2, s2))
                     st_rec["used_procs"].add(pk2)
                     st_rec["loader_free"] = c_done
@@ -1985,10 +2157,11 @@ def run_integrated_scenario(
             full_cnt = nb
             empty_cnt = 0
             cargo_after_step: dict[int, tuple[int, int]] = {}
+            agv_gv = veh_offset["AGV"] + vid
             for (req_t, sidx), s_pos in zip(items, stop_indices):
                 sk = live_skus[sidx]
                 dlist = dwells_map.setdefault(s_pos, [])
-                dlist.append((cfg.agv_xyz_dwell_s, "LoadUnload", full_cnt, empty_cnt, f"Supply @ {sk.bom.unit} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "AGV")), "", 0.0))
+                dlist.append((cfg.agv_xyz_dwell_s, "LoadUnload", full_cnt, empty_cnt, f"Supply @ {sk.bom.unit} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "AGV", agv_gv)), "", 0.0))
                 full_cnt -= 1
                 if cfg.agv_separate_under_table:
                     dlist.append((cfg.agv_under_table_travel_s, "LoadedTravel" if full_cnt > 0 else "EmptyTravel", full_cnt, empty_cnt, "→Under Table", None, "", 0.18))
@@ -2101,6 +2274,10 @@ def run_integrated_scenario(
                 prev_loc: tuple[str, str] | None = None
                 mats_returned: list[str] = []
                 cargo_after_step: dict[int, tuple[int, int]] = {}
+                amm_gv = veh_offset["AMM"] + vid
+                if rec_h > 0.0 and now <= rec_h:
+                    for _, _, sidx_i in items:
+                        inv_dispatches.append([round(now, 1), sidx_i, amm_gv, 1])
                 for (_, req_t, sidx), s_pos in zip(items, stop_indices):
                     sk = live_skus[sidx]
                     loc = (sk.bom.unit, sk.bom.std)
@@ -2110,7 +2287,7 @@ def run_integrated_scenario(
                         lid_opened = True
                     dlist.append((cfg.amm_collect_empty_s, "LoadUnload", full_cnt, empty_cnt + 1, f"Collect empty Cellcon ({sk.bom.cellcon_material})", None, "", 0.0))
                     empty_cnt += 1
-                    dlist.append((cfg.amm_supply_full_s, "LoadUnload", full_cnt, empty_cnt, f"Supply {sk.bom.part_no} (On Table)", ("SKU_DELIVER", (req_t, sidx, "AMM")), "", 0.0))
+                    dlist.append((cfg.amm_supply_full_s, "LoadUnload", full_cnt, empty_cnt, f"Supply {sk.bom.part_no} (On Table)", ("SKU_DELIVER", (req_t, sidx, "AMM", amm_gv)), "", 0.0))
                     full_cnt -= 1
                     mats_returned.append(sk.bom.cellcon_material)
                     prev_loc = loc
@@ -2139,7 +2316,125 @@ def run_integrated_scenario(
                 )
                 start_mover(v, steps, now, ("AMM_FREE", (vid, mats_returned)))
 
-        push(cfg.takt_s, "TICK", 1)
+        def fire_sku_order(sk: LiveSku, now: float) -> None:
+            nonlocal cellcon_consumed_since_hancon, pre_dispatches_in_breaks
+            sk.on_order += 1
+            sk.orders_placed += 1
+            if cal.is_break(sk.bom.unit, now):
+                pre_dispatches_in_breaks += 1
+            if rec_h > 0.0 and now <= rec_h:
+                inv_orders.append([round(now, 1), sk.bom.idx])
+            if sk.bom.mode == "CTU":
+                acr_queues[sku_acr_block[sk.bom.idx]].append((now, "OUTBOUND", sk.bom.idx))
+            elif sk.bom.mode == "AGV":
+                agv_pending[sk.bom.corridor].append((now, sk.bom.idx))
+            else:
+                if cal.enabled:
+                    cur_p = cal.wall_to_prod(sk.bom.unit, now)
+                    emp_p = cur_p + (sk.on_hand / sk.bom.usage) * cfg.takt_s
+                    time_to_empty = max(0.0, cal.prod_to_wall(sk.bom.unit, emp_p) - now)
+                else:
+                    time_to_empty = (sk.on_hand / sk.bom.usage) * cfg.takt_s
+                est_service = (
+                    cfg.amm_wh_flat_swap_s
+                    + cfg.amm_max_batch * cfg.amm_wh_load_per_box_s
+                    + cfg.amm_open_lid_s * (cfg.amm_max_batch if (cfg.amm_lid_per_box or cfg.amm_lid_per_stop) else 1)
+                    + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
+                    + sk.go_s
+                    + cfg.amm_safety_margin_s
+                )
+                dl = max(now, now + time_to_empty - est_service)
+                amm_pending.append((dl, now, sk.bom.idx))
+                push(dl, "AMM_DEADLINE", None)
+                cellcon_consumed_since_hancon += 1
+                if cfg.include_hancon_supply and cellcon_consumed_since_hancon >= 6:
+                    cellcon_consumed_since_hancon -= 6
+                    acr_queues[0].append((now, "HANCON", hancon_supplied))
+
+        def schedule_sku_supply(sk: LiveSku, now: float) -> None:
+            if not cal.enabled:
+                while sk.on_hand + sk.on_order * sk.bom.qty_box <= sk.rop_parts + 1e-9:
+                    fire_sku_order(sk, now)
+                return
+            # 3-Layer APS Supply -> Transport Back-Scheduling: T_dispatch_wall = T_need_wall - LeadTime_mode
+            cur_prod = cal.wall_to_prod(sk.bom.unit, now)
+            while True:
+                i_eff = sk.on_hand + sk.on_order * sk.bom.qty_box
+                ticks_until_stockout = math.floor(i_eff / sk.bom.usage + 1e-9) + 1
+                need_prod = cur_prod + ticks_until_stockout * cfg.takt_s
+                if need_prod > total_prod_s + 1e-6:
+                    break
+                t_need_wall = cal.prod_to_wall(sk.bom.unit, need_prod)
+                t_disp_wall = t_need_wall - sk.lead_time_s
+                if t_disp_wall <= now + 1e-6:
+                    fire_sku_order(sk, now)
+                else:
+                    if t_disp_wall < sk.scheduled_disp_t - 1e-6 and t_disp_wall < horizon_s - 1e-6:
+                        sk.scheduled_disp_t = t_disp_wall
+                        push(t_disp_wall, "PRE_DISPATCH", (sk.bom.idx, t_disp_wall))
+                    break
+
+        def process_sku_tick(sk: LiveSku, now: float) -> bool:
+            nonlocal first_stop_s, first_stop_info, day1_stops_total, day2to5_stops_total
+            short = False
+            sk.on_hand -= sk.bom.usage
+            if sk.on_hand < -1e-9:
+                short = True
+                sk.stockout_events += 1
+                sk.stockout_s += cfg.takt_s
+                if now <= shift_s + 1e-6:
+                    day1_stops_total += 1
+                else:
+                    day2to5_stops_total += 1
+                stop_counter_by_mode[sk.bom.mode][sk.bom.part_no] += 1
+                if first_stop_s is None:
+                    first_stop_s = now
+                    first_stop_info = f"{sk.bom.mode}: {sk.bom.part_no} @ {sk.bom.unit} {sk.bom.std}"
+                if rec_h > 0.0 and now <= rec_h:
+                    if len(inv_stockouts) < 5000:
+                        inv_stockouts.append([round(now, 1), sk.bom.idx])
+                    if len(stockout_events_log) < 50:
+                        stockout_events_log.append({
+                            "t": round(now, 1),
+                            "mode": sk.bom.mode,
+                            "part_no": sk.bom.part_no,
+                            "unit": sk.bom.unit,
+                            "std": sk.bom.std,
+                        })
+                sk.on_hand = 0.0
+            schedule_sku_supply(sk, now)
+            return short
+
+        if cal.enabled:
+            for sk in live_skus:
+                schedule_sku_supply(sk, 0.0)
+            for u in UNITS_ORDER:
+                push(cal.prod_to_wall(u, cfg.takt_s), "LINE_TICK", (u, 1))
+        else:
+            # Fire initial PULL orders at t=0.0 in breadth-first waves (Wave 1 = Box #1 of every SKU
+            # interleaved across all 4 lines, then Wave 2..N up to ROP) so no line starves behind
+            # another line's multi-box safety stock during cold start.
+            if cfg.init_stock_mode != "steady":
+                unit_buckets = [list(skus_by_unit[u]) for u in UNITS_ORDER]
+                max_len = max((len(b) for b in unit_buckets), default=0)
+                interleaved: list[LiveSku] = []
+                for idx_i in range(max_len):
+                    for bucket in unit_buckets:
+                        if idx_i < len(bucket):
+                            interleaved.append(bucket[idx_i])
+                while True:
+                    fired_any = False
+                    for sk in interleaved:
+                        if sk.on_hand + sk.on_order * sk.bom.qty_box <= sk.rop_parts + 1e-9:
+                            fire_sku_order(sk, 0.0)
+                            fired_any = True
+                    if not fired_any:
+                        break
+                try_dispatch_acr(0.0)
+                try_dispatch_ctu(0.0)
+                assign_agv_pending(0.0)
+                try_dispatch_amm(0.0)
+            push(cfg.takt_s, "TICK", 1)
 
         while pq:
             now, _, kind, payload = heapq.heappop(pq)
@@ -2167,56 +2462,45 @@ def run_integrated_scenario(
 
             elif kind == "TICK":
                 tick_no: int = payload
+                short_units: set[str] = set()
                 for sk in live_skus:
-                    sk.on_hand -= sk.bom.usage
-                    if sk.on_hand < -1e-9:
-                        sk.stockout_events += 1
-                        sk.stockout_s += cfg.takt_s
-                        stop_counter_by_mode[sk.bom.mode][sk.bom.part_no] += 1
-                        if first_stop_s is None:
-                            first_stop_s = now
-                            first_stop_info = f"{sk.bom.mode}: {sk.bom.part_no} @ {sk.bom.unit} {sk.bom.std}"
-                        if rec_h > 0.0 and now <= rec_h and len(stockout_events_log) < 50:
-                            stockout_events_log.append({
-                                "t": round(now, 1),
-                                "mode": sk.bom.mode,
-                                "part_no": sk.bom.part_no,
-                                "unit": sk.bom.unit,
-                                "std": sk.bom.std,
-                            })
-                        sk.on_hand = 0.0
-
-                    while sk.on_hand + sk.on_order * sk.bom.qty_box <= sk.rop_parts + 1e-9:
-                        sk.on_order += 1
-                        sk.orders_placed += 1
-                        if sk.bom.mode == "CTU":
-                            acr_queues[sku_acr_block[sk.bom.idx]].append((now, "OUTBOUND", sk.bom.idx))
-                        elif sk.bom.mode == "AGV":
-                            agv_pending[sk.bom.corridor].append((now, sk.bom.idx))
-                        else:
-                            time_to_empty = (sk.on_hand / sk.bom.usage) * cfg.takt_s
-                            est_service = (
-                                cfg.amm_wh_flat_swap_s
-                                + cfg.amm_max_batch * cfg.amm_wh_load_per_box_s
-                                + cfg.amm_open_lid_s * (cfg.amm_max_batch if (cfg.amm_lid_per_box or cfg.amm_lid_per_stop) else 1)
-                                + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
-                                + sk.go_s
-                                + cfg.amm_safety_margin_s
-                            )
-                            dl = max(now, now + time_to_empty - est_service)
-                            amm_pending.append((dl, now, sk.bom.idx))
-                            push(dl, "AMM_DEADLINE", None)
-                            cellcon_consumed_since_hancon += 1
-                            if cfg.include_hancon_supply and cellcon_consumed_since_hancon >= 6:
-                                cellcon_consumed_since_hancon -= 6
-                                acr_queues[0].append((now, "HANCON", hancon_supplied))
-
+                    if process_sku_tick(sk, now):
+                        short_units.add(sk.bom.unit)
+                if tick_no <= cfg.machines_per_shift:
+                    for su in short_units:
+                        day1_line_blocked_ticks[su] += 1
                 try_dispatch_acr(now)
                 try_dispatch_ctu(now)
                 assign_agv_pending(now)
                 try_dispatch_amm(now)
                 if tick_no < total_ticks:
                     push((tick_no + 1) * cfg.takt_s, "TICK", tick_no + 1)
+
+            elif kind == "LINE_TICK":
+                u_tick, tick_no_u = payload
+                any_short = False
+                for sk in skus_by_unit[u_tick]:
+                    if process_sku_tick(sk, now):
+                        any_short = True
+                if any_short and tick_no_u <= cfg.machines_per_shift:
+                    day1_line_blocked_ticks[u_tick] += 1
+                try_dispatch_acr(now)
+                try_dispatch_ctu(now)
+                assign_agv_pending(now)
+                try_dispatch_amm(now)
+                if tick_no_u < total_ticks:
+                    push(cal.prod_to_wall(u_tick, (tick_no_u + 1) * cfg.takt_s), "LINE_TICK", (u_tick, tick_no_u + 1))
+
+            elif kind == "PRE_DISPATCH":
+                sidx_p, sched_t_p = payload
+                sk_p = live_skus[sidx_p]
+                if abs(sched_t_p - sk_p.scheduled_disp_t) < 1e-3:
+                    sk_p.scheduled_disp_t = float("inf")
+                    schedule_sku_supply(sk_p, now)
+                    try_dispatch_acr(now)
+                    try_dispatch_ctu(now)
+                    assign_agv_pending(now)
+                    try_dispatch_amm(now)
 
             elif kind == "INBOUND_ARRIVE":
                 blk, idx_in = payload
@@ -2269,12 +2553,16 @@ def run_integrated_scenario(
                 try_dispatch_amm(now)
 
             elif kind == "SKU_DELIVER":
-                req_t, sidx, mode = payload
+                req_t, sidx, mode, g_vidx = payload
                 sk = live_skus[sidx]
+                if first_deliv_t[sidx] is None:
+                    first_deliv_t[sidx] = now
                 sk.on_hand += sk.bom.qty_box
                 sk.on_order -= 1
                 sk.orders_delivered += 1
                 lead_times[mode].append(now - req_t)
+                if rec_h > 0.0 and now <= rec_h:
+                    inv_deliveries.append([round(now, 1), sidx, g_vidx, round(sk.on_hand, 2)])
 
         # Flush any still-blocked movers or batch-waiting AGVs up to horizon_s (exact state conservation)
         for m in list(net.active_movers):
@@ -2338,6 +2626,15 @@ def run_integrated_scenario(
         amm_boxes_tot = sum(v.boxes for v in amms)
 
         blk_seed = _summarize_blocking(fleet_groups, horizon_s, float(cfg.n_shifts), use_sh1=False)
+        if cfg.init_stock_mode == "zero":
+            line_ready_s = {
+                u: round(max((first_deliv_t[sk.bom.idx] if first_deliv_t[sk.bom.idx] is not None else shift_s) for sk in skus_by_unit[u]), 1)
+                for u in UNITS_ORDER
+            }
+        else:
+            line_ready_s = {u: 0.0 for u in UNITS_ORDER}
+        all_lines_ready_s = max(line_ready_s.values()) if line_ready_s else 0.0
+        short_skus_cnt = sum(1 for sk in live_skus if sk.stockout_events > 0)
 
         seed_metrics.append({
             "fleet_util_pct": fleet_util_pct,
@@ -2349,6 +2646,12 @@ def run_integrated_scenario(
             "stops_agv": stops_by_mode["AGV"],
             "stops_amm": stops_by_mode["AMM"],
             "stops_total": sum(stops_by_mode.values()),
+            "day1_stops": day1_stops_total,
+            "day2to5_stops": day2to5_stops_total,
+            "short_skus_cnt": short_skus_cnt,
+            "line_ready_s": line_ready_s,
+            "all_lines_ready_s": all_lines_ready_s,
+            "day1_missed_machines": dict(day1_line_blocked_ticks),
             "any_stop": 1 if sum(stops_by_mode.values()) > 0 else 0,
             "first_stop_s": first_stop_s,
             "ctu_trips_h": ctu_trips_tot / (horizon_s / 3600.0),
@@ -2373,6 +2676,7 @@ def run_integrated_scenario(
             "door_headway_avg_s": 3600.0 / door_total_h if door_total_h > 0 else 0.0,
             "door_avg_block_s": door_avg_blk_s,
             "door_max_block_s": door_max_blk_s,
+            "pre_dispatches_per_day": pre_dispatches_in_breaks / cfg.n_shifts,
         })
 
         if rec_h > 0.0:
@@ -2392,11 +2696,25 @@ def run_integrated_scenario(
                         "util": round(act1 / rec_h * 100.0, 1),
                         "segs": v.exported_segs(),
                     })
-            sh1_blk = _summarize_blocking(fleet_groups, rec_h, 1.0, use_sh1=True)
+            sh1_blk = _summarize_blocking(fleet_groups, rec_h, float(cfg.n_shifts), use_sh1=True)
             exported_trace = {
                 "label": cfg.label,
                 "horizon_s": rec_h,
+                "n_shifts": cfg.n_shifts,
+                "shift_s": shift_s,
+                "machines_per_shift": cfg.machines_per_shift,
                 "takt_s": cfg.takt_s,
+                "calendar": cal.to_payload(),
+                "init_stock_mode": cfg.init_stock_mode,
+                "startup": {
+                    "line_ready_s": line_ready_s,
+                    "all_lines_ready_s": round(all_lines_ready_s, 1),
+                    "day1_missed_machines": dict(day1_line_blocked_ticks),
+                    "day1_stops": day1_stops_total,
+                    "day2to5_stops": day2to5_stops_total,
+                    "short_skus_cnt": short_skus_cnt,
+                },
+                "pre_dispatches_per_day": round(pre_dispatches_in_breaks / cfg.n_shifts, 1),
                 "fleet_counts": {"ACR": cfg.n_acr, "CTU": cfg.n_ctu, "AGV": cfg.n_agv, "AMM": cfg.n_amm},
                 "first_stop_s": round(first_stop_s, 1) if first_stop_s is not None and first_stop_s <= rec_h else None,
                 "first_stop_info": first_stop_info if first_stop_s is not None and first_stop_s <= rec_h else "",
@@ -2405,6 +2723,13 @@ def run_integrated_scenario(
                 "door_peak_h": round(door_peak_h, 1),
                 "blocked_summary": sh1_blk,
                 "vehicles": veh_traces,
+                "inv": {
+                    "sku_cfg": inv_sku_cfg,
+                    "orders": inv_orders,
+                    "dispatches": inv_dispatches,
+                    "deliveries": inv_deliveries,
+                    "stockouts": inv_stockouts,
+                },
             }
 
     def avg(key: str) -> float:
@@ -2468,6 +2793,9 @@ def run_integrated_scenario(
             "amm_wh_load_per_box_s": cfg.amm_wh_load_per_box_s,
             "enable_blocking": cfg.enable_blocking,
             "rigid_buffers": cfg.rigid_buffers,
+            "init_stock_mode": cfg.init_stock_mode,
+            "enable_calendar": cfg.enable_calendar,
+            "lunch_mode": cfg.lunch_mode if cfg.enable_calendar else "none",
         },
         "util_pct": {fn: round(float(np.mean([m["fleet_util_pct"][fn] for m in seed_metrics])), 1) for fn in ("ACR", "CTU", "AGV", "AMM")},
         "active_no_block_pct": {fn: round(float(np.mean([m["fleet_active_no_blk_pct"][fn] for m in seed_metrics])), 1) for fn in ("ACR", "CTU", "AGV", "AMM")},
@@ -2507,6 +2835,21 @@ def run_integrated_scenario(
             "hancon_baffa_recycled_per_shift": round(avg("hancon_baffa_shift"), 2),
             "hancon_sorted_p_per_shift": round(avg("hancon_sorted_p_shift"), 2),
             "hancon_sorted_s_per_shift": round(avg("hancon_sorted_s_shift"), 2),
+            "pre_dispatches_per_day": round(avg("pre_dispatches_per_day"), 1),
+            "startup": {
+                "line_ready_s": {
+                    u: round(float(np.mean([m["line_ready_s"][u] for m in seed_metrics])), 1)
+                    for u in UNITS_ORDER
+                },
+                "all_lines_ready_s": round(avg("all_lines_ready_s"), 1),
+                "day1_missed_machines": {
+                    u: round(float(np.mean([m["day1_missed_machines"][u] for m in seed_metrics])), 1)
+                    for u in UNITS_ORDER
+                },
+                "day1_stops": round(avg("day1_stops"), 1),
+                "day2to5_stops": round(avg("day2to5_stops"), 1),
+                "short_skus_cnt": round(avg("short_skus_cnt"), 1),
+            },
             "key_buffers": key_buffers,
         },
         "invariants": {
@@ -2601,7 +2944,16 @@ def run_fuser23_calibration(
     trips_completed = 0
     stop_time_s: float | None = None
     stop_part: str = ""
-    rec_h = shift_s if record_trace else 0.0
+    rec_h = active_horizon_s if record_trace else 0.0
+    inv_sku_cfg = (
+        [[round(ps["rop"], 2), 3, round(ps["on_hand"], 2)] for ps in parts_state]
+        if rec_h > 0.0
+        else []
+    )
+    inv_orders: list[list[Any]] = []
+    inv_dispatches: list[list[Any]] = []
+    inv_deliveries: list[list[Any]] = []
+    inv_stockouts: list[list[Any]] = []
 
     def try_wake_cell(cid: int, now: float) -> None:
         c = net.cells[cid]
@@ -2712,6 +3064,8 @@ def run_fuser23_calibration(
                 break
             req_t, pidx = acr_q.pop(0)
             v = acrs[chosen]
+            if rec_h > 0.0 and now <= rec_h:
+                inv_dispatches.append([round(now, 1), pidx, chosen, 0])
             v.trips += 1
             v.boxes += 1
             aisle_x = v.home_xy[0]
@@ -2750,6 +3104,9 @@ def run_fuser23_calibration(
             _, req_t, pidx = ctu_q.pop(0)
             ps = parts_state[pidx]
             v = ctus[chosen]
+            ctu_gv = n_acr + chosen
+            if rec_h > 0.0 and now <= rec_h:
+                inv_dispatches.append([round(now, 1), pidx, ctu_gv, 1])
             v.trips += 1
             v.boxes += 1
             seq, stop_pos = net.build_route_cells("CTU", [("UPPER", [("FUSER", ps["std_num"])])])
@@ -2765,7 +3122,7 @@ def run_fuser23_calibration(
             bk_sc = min(1.8, max(0.55, (ps["back_s"] - line_bk) / max(1e-6, ext_bk)))
             dwells_map = {
                 0: [(ctu_pick_s, "LoadUnload", 1, 0, f"{ps['code']} pick", None, "")],
-                st_idx: [(ctu_swap_s, "LoadUnload", 1, 1, f"Swap @ STD{ps['std_num']}", ("DELIVER", pidx), "")],
+                st_idx: [(ctu_swap_s, "LoadUnload", 1, 1, f"Swap @ STD{ps['std_num']}", ("DELIVER", (pidx, ctu_gv)), "")],
                 pt32_idx: [(ctu_empty_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", None, "")],
                 n_seq - 1: [(ctu_charge_s, "Charging", 0, 0, "Charge 30s @C", None, "")],
             }
@@ -2810,6 +3167,8 @@ def run_fuser23_calibration(
             for pidx, ps in enumerate(parts_state):
                 ps["on_hand"] -= ps["usage"]
                 if ps["on_hand"] < -1e-9:
+                    if rec_h > 0.0 and now <= rec_h:
+                        inv_stockouts.append([round(now, 1), pidx])
                     if stop_time_s is None:
                         stop_time_s = now
                         stop_part = f"{ps['code']} (STD{ps['std_num']})"
@@ -2821,6 +3180,8 @@ def run_fuser23_calibration(
                 if ps["on_hand"] + ps["on_order"] * ps["qty"] <= ps["rop"] + 1e-9:
                     ps["on_order"] += 1
                     acr_q.append((now, pidx))
+                    if rec_h > 0.0 and now <= rec_h:
+                        inv_orders.append([round(now, 1), pidx])
             if stopped:
                 break
             try_acr(now)
@@ -2836,10 +3197,12 @@ def run_fuser23_calibration(
             ctu_q.append((now, req_t, pidx))
             try_ctu(now)
         elif kind == "DELIVER":
-            pidx = payload
+            pidx, g_vidx = payload
             parts_state[pidx]["on_hand"] += parts_state[pidx]["qty"]
             parts_state[pidx]["on_order"] -= 1
             trips_completed += 1
+            if rec_h > 0.0 and now <= rec_h:
+                inv_deliveries.append([round(now, 1), pidx, g_vidx, round(parts_state[pidx]["on_hand"], 2)])
         elif kind == "CTU_DONE":
             try_ctu(now)
 
@@ -2929,10 +3292,13 @@ def run_fuser23_calibration(
             else {"first_stop_s": None, "trips_5d_log": 195, "ctu_util_range_pct": [77.22, 83.16], "acr_util_range_pct": [64.50, 67.96], "source": "Ảnh FlexSim.xlsx image6 (gồm Blocked Before Home Point)"}
         ),
     }
-    cal_blk = _summarize_blocking({"ACR": acrs, "CTU": ctus, "AGV": [], "AMM": []}, trace_h, 1.0, use_sh1=True)
+    cal_blk = _summarize_blocking({"ACR": acrs, "CTU": ctus, "AGV": [], "AMM": []}, trace_h, max(1.0, trace_h / shift_s), use_sh1=True)
     trace_obj = {
         "label": label,
         "horizon_s": round(trace_h, 1),
+        "n_shifts": max(1, math.ceil(trace_h / shift_s)),
+        "shift_s": shift_s,
+        "machines_per_shift": machines_per_shift,
         "takt_s": takt_s,
         "fleet_counts": {"ACR": n_acr, "CTU": n_ctu, "AGV": 0, "AMM": 0},
         "first_stop_s": round(stop_time_s, 1) if stop_time_s is not None else None,
@@ -2942,6 +3308,17 @@ def run_fuser23_calibration(
         "door_peak_h": round((sum(v.trips for v in ctus) * 2) / (sim_end_s / 3600.0), 1),
         "blocked_summary": cal_blk,
         "vehicles": veh_traces,
+        "skus_local": [
+            [ps["code"], f"FUSER Oricon {ps['code']}", "FUSER", f"STD{ps['std_num']}", ps["std_num"], 0, round(ps["usage"], 4), round(ps["qty"], 4)]
+            for ps in parts_state
+        ],
+        "inv": {
+            "sku_cfg": inv_sku_cfg,
+            "orders": inv_orders,
+            "dispatches": inv_dispatches,
+            "deliveries": inv_deliveries,
+            "stockouts": inv_stockouts,
+        },
     }
     return summary, trace_obj
 
@@ -3169,7 +3546,14 @@ def run_all() -> dict[str, Any]:
         ("amm_sens", None, SimConfig("AMM=2 (N+1) · Chuẩn Excel (2) 127 s/cellcon, max 5", n_acr=12, n_ctu=28, n_agv=20, n_amm=2, amm_max_batch=5)),
     ])
 
-    # 4. Integrated Recommended End-to-End Packages (+ shift-1 zero-overlap replay traces!)
+    # 3b. Day-1 Initial Stock Sensitivity (PULL WG-5 Slide 6: 0 empty vs 1 box/SKU vs steady PULL ROP)
+    batch_items.extend([
+        ("q5_init_stock", "4line_rec_init0", SimConfig("Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="zero", record_trace_shift1=True)),
+        ("q5_init_stock", "4line_rec_init1", SimConfig("Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="one_box", record_trace_shift1=True)),
+        ("q5_init_stock", None, SimConfig("Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="steady")),
+    ])
+
+    # 4. Integrated Recommended End-to-End Packages (+ 5-day zero-overlap replay traces!)
     batch_items.extend([
         ("packages", "4line_flexsim_old", SimConfig("Đối chiếu: Cấu hình FlexSim cũ (3 ACR, 5 CTU, 10 AGV, 1 AMM)", n_acr=3, n_ctu=5, n_agv=10, n_amm=1)),
         ("packages", "4line_rigid_fail", SimConfig("Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 25 CTU, 16 AGV, 2 AMM)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, rigid_buffers=True)),
@@ -3185,7 +3569,7 @@ def run_all() -> dict[str, Any]:
     buckets: dict[str, list[dict[str, Any]]] = {
         "acr_grid": [], "ctu_grid": [], "agv_grid": [], "amm_grid": [],
         "q1_inbound": [], "q2_conveyor": [], "q3_agv": [], "q4_ctu": [],
-        "amm_sens": [], "packages": [],
+        "amm_sens": [], "q5_init_stock": [], "packages": [],
     }
     traces: dict[str, Any] = {
         "fuser23_1x1": tr_cal_1x1,
@@ -3207,6 +3591,7 @@ def run_all() -> dict[str, Any]:
     q3_agv = buckets["q3_agv"]
     q4_ctu = buckets["q4_ctu"]
     amm_sens = buckets["amm_sens"]
+    q5_init_stock = buckets["q5_init_stock"]
     packages = buckets["packages"]
 
     elapsed_s = round(time.perf_counter() - t0, 2)
@@ -3240,18 +3625,13 @@ def run_all() -> dict[str, Any]:
             "q3_agv": q3_agv,
             "q4_ctu_availability": q4_ctu,
             "amm_details": amm_sens,
+            "q5_init_stock": q5_init_stock,
         },
         "packages": packages,
     }
 
     OUT_REPORT_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    traces_payload = {
-        "states": list(FLEXSIM_STATES),
-        "colors": json.loads((ASSETS_DIR / "manifest.json").read_text(encoding="utf-8"))["flexsim_state_colors"],
-        "geometry": build_geometry_payload(stations),
-        "scenarios": traces,
-    }
-    OUT_TRACES_JSON.write_text(json.dumps(traces_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    _write_traces_gz(skus, stations, traces)
 
     # Write concise human-readable verification report
     lines = [
@@ -3340,39 +3720,145 @@ def run_all() -> dict[str, Any]:
         if sv["total_min_per_shift"] > 0:
             lines.append(f"     * {skey:<18s}: {sv['total_min_per_shift']:5.1f} ph/ca ({sv['share_of_blocked_pct']:4.1f}%) | by_fleet={sv['by_fleet_min_per_shift']}")
 
+    _fmt_table("11. Q5 SENSITIVITY — DAY-1 INITIAL STOCK (PULL WG-5 SLIDE 6, GÓI B 59 XE):", q5_init_stock, "CTU")
+    for r in q5_init_stock:
+        st = r["aux"]["startup"]
+        ready_str = ", ".join(f"{u}={st['line_ready_s'][u]/60:.1f}ph" for u in UNITS_ORDER)
+        miss_str = ", ".join(f"{u}={st['day1_missed_machines'][u]:.1f}" for u in UNITS_ORDER)
+        lines.append(
+            f"     * {r['label']}: all4_ready={st['all_lines_ready_s']/60:.1f}ph ({ready_str}) | "
+            f"day1_missed_machines=[{miss_str}] | day1_stops={st['day1_stops']} | day2to5_stops={st['day2to5_stops']} | short_skus={st['short_skus_cnt']}"
+        )
+
     OUT_SUMMARY_TXT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return report
 
 
-def refresh_traces_only() -> None:
-    """Fast path (~8s): re-record the 5 shift-1 replay traces & geometry without re-sweeping grids."""
+def _write_traces_gz(skus: list[BomSku], stations: list[StationMeta], traces: dict[str, Any]) -> Path:
+    """Intern repeated vehicle note strings into note_pool, attach 488-SKU catalog, and write gzip JSON."""
+    note_pool_map: dict[str, int] = {}
+    note_pool: list[str] = []
+
+    def intern(s: Any) -> int:
+        txt = str(s)
+        idx = note_pool_map.get(txt)
+        if idx is None:
+            idx = len(note_pool)
+            note_pool_map[txt] = idx
+            note_pool.append(txt)
+        return idx
+
+    for sc in traces.values():
+        for v in sc["vehicles"]:
+            for sg in v["segs"]:
+                if isinstance(sg[6], str):
+                    sg[6] = intern(sg[6])
+
+    skus_compact = [
+        [
+            b.part_no,
+            b.part_name,
+            b.unit,
+            b.std,
+            b.std_num,
+            MODE_IDX[b.mode],
+            round(b.usage, 4),
+            round(b.qty_box, 4),
+        ]
+        for b in skus
+    ]
+    traces_payload = {
+        "states": list(FLEXSIM_STATES),
+        "colors": json.loads((ASSETS_DIR / "manifest.json").read_text(encoding="utf-8"))["flexsim_state_colors"],
+        "note_pool": note_pool,
+        "skus": skus_compact,
+        "geometry": build_geometry_payload(stations),
+        "scenarios": traces,
+    }
+    raw_bytes = json.dumps(traces_payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    gz_bytes = gzip.compress(raw_bytes, compresslevel=9)
+    OUT_TRACES_GZ.write_bytes(gz_bytes)
+    if OUT_TRACES_JSON.exists():
+        OUT_TRACES_JSON.unlink()
+    return OUT_TRACES_GZ
+
+
+def refresh_traces_only(include_q5_report: bool = False) -> None:
+    """Fast path (~45s): re-record 7 5-day replay traces + 488-SKU inventory events (+ optional 5-seed Q5 init stock table)."""
     t0 = time.perf_counter()
     _spec, skus, stations = load_inputs()
     _cal_1x1, tr_cal_1x1 = run_fuser23_calibration(stations, 1, 1, "FUSER-23: 1 ACR + 1 CTU (Stop benchmark)")
     _cal_3x5, tr_cal_3x5 = run_fuser23_calibration(stations, 3, 5, "FUSER-23: 3 ACR + 5 CTU (Home-queue blocked)")
+    q5_seeds = (11, 22, 33, 44, 55) if include_q5_report else (11,)
     trace_cfgs = [
-        ("4line_lean", SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, seeds=(11,), record_trace_shift1=True)),
-        ("4line_recommended", SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, seeds=(11,), record_trace_shift1=True)),
-        ("4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=29, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, seeds=(11,), record_trace_shift1=True)),
+        ("4line_lean", False, SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, seeds=(11,), record_trace_shift1=True)),
+        ("4line_recommended", False, SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, seeds=(11,), record_trace_shift1=True)),
+        ("4line_rec_init0", True, SimConfig("Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="zero", seeds=q5_seeds, record_trace_shift1=True)),
+        ("4line_rec_init1", True, SimConfig("Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="one_box", seeds=q5_seeds, record_trace_shift1=True)),
+        ("4line_robust", False, SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=29, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, seeds=(11,), record_trace_shift1=True)),
     ]
+    if include_q5_report:
+        trace_cfgs.append(
+            ("_q5_steady", True, SimConfig("Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="steady", seeds=q5_seeds, record_trace_shift1=False))
+        )
+
+    n_workers = max(1, min(6, (os.cpu_count() or 4) - 1))
+    with ProcessPoolExecutor(max_workers=n_workers) as pool:
+        results = list(pool.map(_eval_cfg_worker, [(skus, pcfg) for _, _, pcfg in trace_cfgs]))
+
     traces: dict[str, Any] = {"fuser23_1x1": tr_cal_1x1, "fuser23_3x5": tr_cal_3x5}
-    for key, pcfg in trace_cfgs:
-        _, tr_res = run_integrated_scenario(skus, pcfg)
-        assert tr_res is not None
-        traces[key] = tr_res
-    traces_payload = {
-        "states": list(FLEXSIM_STATES),
-        "colors": json.loads((ASSETS_DIR / "manifest.json").read_text(encoding="utf-8"))["flexsim_state_colors"],
-        "geometry": build_geometry_payload(stations),
-        "scenarios": traces,
-    }
-    OUT_TRACES_JSON.write_text(json.dumps(traces_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Refreshed {OUT_TRACES_JSON.name} (5 traces + Total layout.2 charging points & EV) in {time.perf_counter() - t0:.2f} s")
+    q5_rows: list[dict[str, Any]] = []
+    for (key, is_q5, _), (s_res, tr_res) in zip(trace_cfgs, results):
+        if not key.startswith("_"):
+            s_res["key"] = key
+            assert tr_res is not None
+            traces[key] = tr_res
+        if is_q5:
+            q5_rows.append(s_res)
+
+    out_p = _write_traces_gz(skus, stations, traces)
+
+    if include_q5_report and OUT_REPORT_JSON.exists():
+        rep = json.loads(OUT_REPORT_JSON.read_text(encoding="utf-8"))
+        rep["sensitivity"]["q5_init_stock"] = q5_rows
+        OUT_REPORT_JSON.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+        if OUT_SUMMARY_TXT.exists():
+            txt = OUT_SUMMARY_TXT.read_text(encoding="utf-8")
+            marker = "\n11. Q5 SENSITIVITY — DAY-1 INITIAL STOCK"
+            if marker in txt:
+                txt = txt[: txt.index(marker)]
+            q5_lines = ["", "11. Q5 SENSITIVITY — DAY-1 INITIAL STOCK (PULL WG-5 SLIDE 6, GÓI B 59 XE):"]
+            for r in q5_rows:
+                u = r["util_pct"]
+                blk = r["states_pct"]
+                st_s = r["stops"]
+                dw = r["doorway"]
+                fl = r["fleet"]
+                q5_lines.append(
+                    f"   - {r['label']:<64s} | ({fl['ACR']:2d},{fl['CTU']:2d},{fl['AGV']:2d},{fl['AMM']:1d}) | "
+                    f"U={u['ACR']:4.1f}/{u['CTU']:4.1f}/{u['AGV']:4.1f}/{u['AMM']:4.1f}% (blk {blk['CTU']['Blocked']:4.1f}%) | "
+                    f"avgB AGV={r['avg_batch']['AGV']:.2f} AMM={r['avg_batch']['AMM']:.2f} | "
+                    f"stops={st_s['mean_total']:5.1f} ({st_s['seeds_with_stop']}/{st_s['n_seeds']}) | "
+                    f"door={dw['passages_per_h']:5.1f}/h (pk {dw['peak_passages_per_h']:4.0f}/h)"
+                )
+                st = r["aux"]["startup"]
+                ready_str = ", ".join(f"{un}={st['line_ready_s'][un]/60:.1f}ph" for un in UNITS_ORDER)
+                miss_str = ", ".join(f"{un}={st['day1_missed_machines'][un]:.1f}" for un in UNITS_ORDER)
+                q5_lines.append(
+                    f"     * {r['label']}: all4_ready={st['all_lines_ready_s']/60:.1f}ph ({ready_str}) | "
+                    f"day1_missed_machines=[{miss_str}] | day1_stops={st['day1_stops']} | day2to5_stops={st['day2to5_stops']} | short_skus={st['short_skus_cnt']}"
+                )
+            OUT_SUMMARY_TXT.write_text(txt.rstrip() + "\n" + "\n".join(q5_lines) + "\n", encoding="utf-8")
+            print("\n".join(q5_lines))
+
+    print(f"Refreshed {out_p.name} ({out_p.stat().st_size:,} B, 5 days x {len(traces)} scenarios + 488-SKU inventory) in {time.perf_counter() - t0:.2f} s")
 
 
 if __name__ == "__main__":
-    if "--traces-only" in sys.argv:
-        refresh_traces_only()
+    if "--refresh-init-and-traces" in sys.argv:
+        refresh_traces_only(include_q5_report=True)
+    elif "--traces-only" in sys.argv:
+        refresh_traces_only(include_q5_report=False)
     else:
         run_all()
         print(OUT_SUMMARY_TXT.read_text(encoding="utf-8"))
