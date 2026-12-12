@@ -1,7 +1,7 @@
 ============================================================================================
 AMS 4-LINE DES v4.0 — 2.0 m FLEXSIM CONTROLPOINT NETWORK (ZERO OVERLAP SUMMARY)
 ============================================================================================
-Runtime: 609.26 s (6 workers) | Horizon: 5 shifts = 136,850 s active x 5 seeds (11,22,33,44,55)
+Runtime: 857.59 s (7 workers) | Horizon: 5 shifts = 136,850 s active x 5 seeds (11,22,33,44,55)
 ControlPoint Network: 214 cells (~2.0 m, cap=1) | Min clearance: 1.960 m (FUSER_4<->FUSER_5)
 Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box (1-lane lock) | CTU Pt32 13 s | AMM 127 s/cellcon
 
@@ -20,7 +20,7 @@ Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box 
    - ACR=10 (Chỉ xuất hàng + HAN-CON)                                 | (10,28,20,2) | U=65.3/70.8/56.6/21.3% (blk  0.7%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
 
    BASELINE GRIDS — CTU (focus blk: CTU):
-   - CTU=20 (1-1, 25 m/ph, sạc 20s, A=100%)                           | (12,20,20,2) | U=54.4/96.8/56.6/21.2% (blk 20.8%) | avgB AGV=2.10 AMM=6.00 | stops=  9.4 (3/5) | door=203.6/h (pk  223/h)
+   - CTU=20 (1-1, 25 m/ph, sạc 20s, A=100%)                           | (12,20,20,2) | U=54.5/96.8/56.6/21.2% (blk 20.8%) | avgB AGV=2.10 AMM=6.00 | stops=  8.2 (3/5) | door=203.6/h (pk  224/h)
    - CTU=21 (1-1, 25 m/ph, sạc 20s, A=100%)                           | (12,21,20,2) | U=54.4/93.0/56.6/21.2% (blk 20.5%) | avgB AGV=2.10 AMM=6.00 | stops=  0.8 (1/5) | door=203.7/h (pk  227/h)
    - CTU=22 (1-1, 25 m/ph, sạc 20s, A=100%)                           | (12,22,20,2) | U=54.4/89.2/56.6/21.3% (blk 20.0%) | avgB AGV=2.10 AMM=6.00 | stops=  0.2 (1/5) | door=203.7/h (pk  230/h)
    - CTU=23 (1-1, 25 m/ph, sạc 20s, A=100%)                           | (12,23,20,2) | U=54.4/85.7/56.6/21.3% (blk 19.5%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
@@ -50,20 +50,24 @@ Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box 
    - Inbound 150 th/ca (đều)                                          | (11,28,20,2) | U=76.3/70.8/56.6/21.3% (blk  0.6%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
    - Inbound 300 th/ca (đều) · 13 ACR                                 | (13,28,20,2) | U=78.9/70.7/56.6/21.3% (blk  0.5%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
    - Inbound 300 th/ca (đều) · 14 ACR                                 | (14,28,20,2) | U=73.3/70.8/56.6/21.3% (blk  0.6%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
-   - Inbound 300 th/ca (2 sóng cao điểm) · 14 ACR                     | (14,28,20,2) | U=73.1/70.3/56.6/21.2% (blk  0.4%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
-   - Inbound 300 th/ca (chia Block 50:50 = 7+7)                       | (14,28,20,2) | U=73.3/70.6/56.6/21.3% (blk  0.5%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
+   - Inbound 300 th/ca (2 sóng cao điểm) · 14 ACR                     | (14,28,20,2) | U=73.2/70.3/56.6/21.2% (blk  0.4%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
+   - Inbound 300 th/ca (chia Block 50:50 = 7+7)                       | (14,28,20,2) | U=73.2/70.6/56.6/21.3% (blk  0.5%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
    - Inbound 300 th/ca (chia Block 60:40 = 9+6)                       | (15,28,20,2) | U=68.4/70.6/56.6/21.3% (blk  0.5%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
    - Inbound 516 th/ca (cân bằng 1:1) · 16 ACR                        | (16,28,20,2) | U=80.8/70.8/56.6/21.3% (blk  0.4%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
    - Inbound 516 th/ca (cân bằng 1:1) · 17 ACR                        | (17,28,20,2) | U=76.1/70.8/56.6/21.3% (blk  0.5%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
-   - Inbound 516 th/ca (2 sóng cao điểm) · 17 ACR                     | (17,28,20,2) | U=75.9/70.2/56.6/21.3% (blk  0.2%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
-   - Inbound 516 th/ca (2 sóng) · 18 ACR                              | (18,28,20,2) | U=71.7/70.3/56.6/21.3% (blk  0.2%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
+   - Inbound 516 th/ca (2 sóng cao điểm) · 17 ACR                     | (17,28,20,2) | U=76.0/70.2/56.6/21.3% (blk  0.3%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
+   - Inbound 516 th/ca (2 sóng) · 18 ACR                              | (18,28,20,2) | U=71.8/70.3/56.6/21.3% (blk  0.3%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
 
 5. Q2 SENSITIVITY — CONVEYOR 97s vs 194s & HAN-CON:
-   - Băng tải 97 s (1 chiều) · 9 ACR / 25 CTU                         | ( 9,25,16,2) | U=72.5/78.6/70.6/21.3% (blk 17.7%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.8/h (pk  229/h)
-   - Băng tải 194 s (97+97 s) · 9 ACR / 25 CTU                        | ( 9,25,16,2) | U=72.5/79.0/70.7/21.3% (blk 18.1%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
+   - Băng tải 97 s (1 chiều · đệm 20 thùng) · 9 ACR / 25 CTU          | ( 9,25,16,2) | U=72.5/78.6/70.6/21.3% (blk 17.7%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.8/h (pk  229/h)
+   - Băng tải 194 s (97+97 s · đệm 20 thùng) · 9 ACR / 25 CTU         | ( 9,25,16,2) | U=72.5/79.0/70.7/21.3% (blk 18.1%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
+   - Băng tải 194 s · đệm ra hẹp 8 thùng (chặn ngược ACR)             | ( 9,25,16,2) | U=73.1/78.8/70.7/21.3% (blk 17.9%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
+   - Băng tải 194 s · đệm không giới hạn (lý thuyết)                  | ( 9,25,16,2) | U=72.5/79.0/70.7/21.3% (blk 18.1%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
    - Băng tải 194 s (tắt tải phụ HAN-CON)                             | ( 9,25,16,2) | U=71.7/78.8/70.7/21.3% (blk 18.1%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  230/h)
-     * Băng tải 97 s (1 chiều) · 9 ACR / 25 CTU: CTU avg_LT=948.7s, p95_LT=1174.3s, HAN-CON/sh=5.56
-     * Băng tải 194 s (97+97 s) · 9 ACR / 25 CTU: CTU avg_LT=1051.0s, p95_LT=1276.4s, HAN-CON/sh=5.56
+     * Băng tải 97 s (1 chiều · đệm 20 thùng) · 9 ACR / 25 CTU: CTU avg_LT=948.7s, p95_LT=1174.3s, HAN-CON/sh=5.56
+     * Băng tải 194 s (97+97 s · đệm 20 thùng) · 9 ACR / 25 CTU: CTU avg_LT=1051.0s, p95_LT=1276.4s, HAN-CON/sh=5.56
+     * Băng tải 194 s · đệm ra hẹp 8 thùng (chặn ngược ACR): CTU avg_LT=1051.5s, p95_LT=1277.3s, HAN-CON/sh=5.56
+     * Băng tải 194 s · đệm không giới hạn (lý thuyết): CTU avg_LT=1051.0s, p95_LT=1276.4s, HAN-CON/sh=5.56
      * Băng tải 194 s (tắt tải phụ HAN-CON): CTU avg_LT=1050.6s, p95_LT=1274.6s, HAN-CON/sh=0.0
 
 6. Q3 SENSITIVITY — AGV PULL RULE / WINDOW / UNDER TABLE / XYZ:
@@ -86,8 +90,8 @@ Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box 
    - CTU A=95% · sạc 20 s (Excel 2) · 27 CTU                          | (12,27,20,2) | U=54.4/78.6/58.0/22.0% (blk 22.2%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.6/h (pk  229/h)
    - CTU A=90% · sạc 20 s (Excel 2) · 29 CTU                          | (12,29,20,2) | U=54.4/79.1/60.4/23.0% (blk 26.7%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.5/h (pk  231/h)
    - CTU A=90% · sạc 20 s (Excel 2) · 30 CTU                          | (12,30,20,2) | U=54.4/76.5/60.4/23.0% (blk 25.9%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.5/h (pk  231/h)
-   - CTU A=85% · sạc 20 s (Excel 2) · 31 CTU                          | (12,31,20,2) | U=52.8/95.8/75.7/29.5% (blk 48.5%) | avgB AGV=2.11 AMM=6.00 | stops=2488.2 (5/5) | door=198.0/h (pk  235/h)
-   - CTU A=27,3% (chạy thử 3/11 OK) · 31 CTU                          | (12,31,20,2) | U=37.1/98.7/90.6/40.8% (blk 65.9%) | avgB AGV=2.24 AMM=6.00 | stops=25842.6 (5/5) | door=150.4/h (pk  203/h)
+   - CTU A=85% · sạc 20 s (Excel 2) · 31 CTU                          | (12,31,20,2) | U=65.2/95.4/75.3/29.2% (blk 47.6%) | avgB AGV=2.11 AMM=6.00 | stops=1657.8 (5/5) | door=199.6/h (pk  237/h)
+   - CTU A=27,3% (chạy thử 3/11 OK) · 31 CTU                          | (12,31,20,2) | U=96.8/98.7/90.2/37.8% (blk 63.1%) | avgB AGV=2.20 AMM=6.00 | stops=18735.8 (5/5) | door=160.5/h (pk  208/h)
 
 8. AMM SENSITIVITY — KDC 60/60/60s / MAX BATCH / LID:
    - AMM=1 · Chuẩn Excel (2) 127 s/cellcon, max 6                     | (12,28,20,1) | U=54.4/70.9/56.6/42.6% (blk  3.8%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.7/h (pk  231/h)
@@ -98,16 +102,16 @@ Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box 
    - AMM=2 (N+1) · Chuẩn Excel (2) 127 s/cellcon, max 5               | (12,28,20,2) | U=54.4/70.9/56.6/24.2% (blk  2.8%) | avgB AGV=2.10 AMM=5.00 | stops=  0.0 (0/5) | door=204.0/h (pk  231/h)
 
 9. INTEGRATED PACKAGES (ACR, CTU, AGV, AMM):
-   - Đối chiếu: Cấu hình FlexSim cũ (3 ACR, 5 CTU, 10 AGV, 1 AMM)     | ( 3, 5,10,1) | U=71.5/99.3/96.6/41.5% (blk 15.9%) | avgB AGV=2.44 AMM=6.00 | stops=113009.0 (5/5) | door= 96.7/h (pk  106/h)
+   - Đối chiếu: Cấu hình FlexSim cũ (3 ACR, 5 CTU, 10 AGV, 1 AMM)     | ( 3, 5,10,1) | U=99.8/99.3/96.6/41.7% (blk 16.5%) | avgB AGV=2.44 AMM=6.00 | stops=68726.4 (5/5) | door= 96.0/h (pk  105/h)
    - Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 25 CTU, 16 AGV, 2 AMM) | ( 9,25,16,2) | U=70.9/76.8/70.0/21.2% (blk 17.2%) | avgB AGV=2.08 AMM=6.00 | stops=355.2 (5/5) | door=200.4/h (pk  226/h)
    - Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)      | ( 9,25,15,2) | U=72.5/79.0/75.3/21.3% (blk 18.1%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.6/h (pk  230/h)
    - Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)    | (14,27,16,2) | U=73.3/78.6/72.7/22.1% (blk 22.2%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.6/h (pk  231/h)
-   - Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2) | (18,29,17,2) | U=71.7/79.5/71.6/26.3% (blk 27.1%) | avgB AGV=2.10 AMM=5.00 | stops=  0.0 (0/5) | door=203.9/h (pk  229/h)
+   - Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2) | (18,30,17,2) | U=71.8/76.9/71.5/26.3% (blk 26.2%) | avgB AGV=2.10 AMM=5.00 | stops=  0.0 (0/5) | door=203.8/h (pk  230/h)
      * Đối chiếu: Cấu hình FlexSim cũ (3 ACR, 5 CTU, 10 AGV, 1 AMM): total=19 xe | AGV CAPEX=$88,570 | maxStateErr=0.0s | sameProcViol=0 | UT_stops=2708 | HAN_C min=35/36 baffa/sh=0.68 keyBuf={'3V2L700140': 8, '3V2ND29010': 5, '3V2XC29011': 7, '3V2L712010': 5}
      * Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 25 CTU, 16 AGV, 2 AMM): total=52 xe | AGV CAPEX=$141,712 | maxStateErr=0.0s | sameProcViol=0 | UT_stops=2678 | HAN_C min=35/36 baffa/sh=0.68 keyBuf={'3V2L700140': 3, '3V2ND29010': 3, '3V2XC29011': 2, '3V2L712010': 2}
      * Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2): total=51 xe | AGV CAPEX=$132,855 | maxStateErr=0.0s | sameProcViol=0 | UT_stops=2708 | HAN_C min=35/36 baffa/sh=0.68 keyBuf={'3V2L700140': 8, '3V2ND29010': 5, '3V2XC29011': 7, '3V2L712010': 5}
      * Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2): total=59 xe | AGV CAPEX=$141,712 | maxStateErr=0.0s | sameProcViol=0 | UT_stops=2708 | HAN_C min=35/36 baffa/sh=0.68 keyBuf={'3V2L700140': 9, '3V2ND29010': 6, '3V2XC29011': 7, '3V2L712010': 5}
-     * Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2): total=66 xe | AGV CAPEX=$150,569 | maxStateErr=0.0s | sameProcViol=0 | UT_stops=2708 | HAN_C min=34/36 baffa/sh=2.0 keyBuf={'3V2L700140': 9, '3V2ND29010': 6, '3V2XC29011': 7, '3V2L712010': 5}
+     * Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2): total=67 xe | AGV CAPEX=$150,569 | maxStateErr=0.0s | sameProcViol=0 | UT_stops=2708 | HAN_C min=34/36 baffa/sh=2.0 keyBuf={'3V2L700140': 9, '3V2ND29010': 6, '3V2XC29011': 7, '3V2L712010': 5}
 
 10. BLOCKING BREAKDOWN BY FLEET & SEGMENT (GÓI B ĐỀ XUẤT):
    - ACR (14 xe): total= 0.57% ( 36.4 ph/ca) | track= 0.57% ( 36.4 ph) | batch_wait= 0.00% (  0.0 ph) | minor_stop= 0.00% (  0.0 ph)
@@ -132,9 +136,9 @@ Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box 
      * SHUTTER_OUT       :   1.0 ph/ca ( 0.0%) | by_fleet={'ACR': 0.0, 'CTU': 0.3, 'AGV': 0.7, 'AMM': 0.0}
 
 11. Q5 SENSITIVITY — DAY-1 INITIAL STOCK (PULL WG-5 SLIDE 6, GÓI B 59 XE):
-   - Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)               | (14,27,16,2) | U=69.6/84.4/79.3/41.4% (blk 32.8%) | avgB AGV=2.24 AMM=6.00 | stops=53504.8 (5/5) | door=187.3/h (pk  234/h)
-     * Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe): all4_ready=541.1ph (FUSER=480.4ph, CONVEYING ASSY=325.6ph, DLP=541.1ph, IMAGE=250.4ph) | day1_missed_machines=[FUSER=238.0, CONVEYING ASSY=238.0, DLP=238.0, IMAGE=238.0] | day1_stops=52059.6 | day2to5_stops=1445.2 | short_skus=488.0
-   - Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)                      | (14,27,16,2) | U=71.3/81.5/77.9/28.9% (blk 27.9%) | avgB AGV=2.14 AMM=6.00 | stops=3440.6 (5/5) | door=195.6/h (pk  239/h)
-     * Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe): all4_ready=0.0ph (FUSER=0.0ph, CONVEYING ASSY=0.0ph, DLP=0.0ph, IMAGE=0.0ph) | day1_missed_machines=[FUSER=142.2, CONVEYING ASSY=151.2, DLP=152.6, IMAGE=112.4] | day1_stops=3438.2 | day2to5_stops=2.4 | short_skus=93.8
+   - Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)               | (14,27,16,2) | U=85.0/84.2/80.3/41.8% (blk 32.9%) | avgB AGV=2.21 AMM=6.00 | stops=51873.8 (5/5) | door=187.0/h (pk  232/h)
+   - Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)                      | (14,27,16,2) | U=74.4/81.7/77.4/29.1% (blk 27.9%) | avgB AGV=2.16 AMM=6.00 | stops=3221.8 (5/5) | door=195.3/h (pk  240/h)
    - Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)              | (14,27,16,2) | U=73.3/78.6/72.7/22.1% (blk 22.2%) | avgB AGV=2.10 AMM=6.00 | stops=  0.0 (0/5) | door=203.6/h (pk  231/h)
+     * Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe): all4_ready=336.5ph (FUSER=316.2ph, CONVEYING ASSY=336.5ph, DLP=307.3ph, IMAGE=277.1ph) | day1_missed_machines=[FUSER=238.0, CONVEYING ASSY=238.0, DLP=238.0, IMAGE=238.0] | day1_stops=51059.4 | day2to5_stops=814.4 | short_skus=488.0
+     * Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe): all4_ready=0.0ph (FUSER=0.0ph, CONVEYING ASSY=0.0ph, DLP=0.0ph, IMAGE=0.0ph) | day1_missed_machines=[FUSER=135.4, CONVEYING ASSY=148.8, DLP=147.2, IMAGE=108.6] | day1_stops=3218.6 | day2to5_stops=3.2 | short_skus=93.6
      * Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe): all4_ready=0.0ph (FUSER=0.0ph, CONVEYING ASSY=0.0ph, DLP=0.0ph, IMAGE=0.0ph) | day1_missed_machines=[FUSER=0.0, CONVEYING ASSY=0.0, DLP=0.0, IMAGE=0.0] | day1_stops=0.0 | day2to5_stops=0.0 | short_skus=0.0

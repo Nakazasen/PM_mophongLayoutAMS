@@ -105,6 +105,12 @@ MATERIALS: dict[str, dict[str, Any]] = {
     "portal_navy": {"color": "#1e3a8a", "metallic": 0.38, "roughness": 0.44},
     "conveyor_cream": {"color": "#e5e3db", "metallic": 0.14, "roughness": 0.44},
     "cellcon_orange": {"color": "#ea8c15", "metallic": 0.04, "roughness": 0.48},
+    "uniform_shirt": {"color": "#d6dde6", "metallic": 0.02, "roughness": 0.76},
+    "uniform_navy": {"color": "#1e293b", "metallic": 0.02, "roughness": 0.80},
+    "cap_blue": {"color": "#2563eb", "metallic": 0.02, "roughness": 0.70},
+    "skin_tone": {"color": "#eab691", "metallic": 0.01, "roughness": 0.72},
+    "gia_ori_sky": {"color": "#38bdf8", "metallic": 0.14, "roughness": 0.42},
+    "cellcon_clear": {"color": "#e0f2fe", "metallic": 0.04, "roughness": 0.26},
 }
 
 
@@ -1452,6 +1458,9 @@ def build_workbench_3tier() -> tuple[SceneNode, dict[str, Any]]:
         frame.strut("alu_frame", (-fx, hy, zc), (fx, hy, zc), pr, cylindrical=True, segments=10)
     for bx in (-0.27, -0.09, 0.09, 0.27):
         frame.strut("alu_frame", (bx, y_low, z_rear), (bx, y_low, z_front), pr * 0.90, cylindrical=True, segments=10)
+    # Red-tipped under-table AGV guide rails matching Kích thước bàn thao tác AMS.xlsx
+    for gx in (-0.27, -0.09):
+        frame.cyl("estop_red", pr * 1.05, pr * 1.05, 0.045, (gx, y_low, z_front - 0.04), rot=(math.pi * 0.5, 0.0, 0.0), segments=10)
     # Short vertical riser tying tier 3 front rail cleanly to mid cross rail on each side
     for sx_s in (-1.0, 1.0):
         frame.strut("alu_silver", (sx_s * fx, y_t3 - 0.010, z_rear + 0.215), (sx_s * fx, 1.330, z_rear + 0.215), pr * 0.78, cylindrical=True, segments=8)
@@ -1462,33 +1471,36 @@ def build_workbench_3tier() -> tuple[SceneNode, dict[str, Any]]:
     surfaces.box("alu_silver", 1.000, 0.022, 0.450, (0.0, y_desk - 0.011, desk_z))
     surfaces.box("esd_green", 0.992, 0.005, 0.442, (0.0, y_desk - 0.002, desk_z))
 
-    # Tier 1 rear dark-teal DANPLA empty Cellcon return board (y = 771.5 mm)
+    # Tier 1 rear dark empty-Cellcon return board (y = 771.5 mm, matching real photo & Slide 10)
     t1_z = (z_rear + z_mid) * 0.5
-    surfaces.box("danpla_teal", 0.900, 0.012, 0.352, (0.0, y_t1 - 0.006, t1_z))
+    surfaces.box("chassis_dark", 0.900, 0.012, 0.352, (0.0, y_t1 - 0.006, t1_z))
     empty_slot = root.child("cargo_slot_empty", translation=(-0.22, y_t1, t1_z))
     add_cellcon_box(empty_slot, sx=0.188, sy=0.132, sz=0.185, base_y=0.0, mat="cellcon_dark")
 
-    # Tier 2 rear teal shelf (MAT BAN 2 + TAM SUS 2, tilted ~4.5 deg toward operator +Z)
+    # Tier 2 rear white shelf with AMM pick-side corner cutout (tilted ~4.5 deg toward operator +Z)
     t2_tilt = (math.radians(4.5), 0.0, 0.0)
-    surfaces.box("shelf_teal", 0.900, 0.014, 0.350, (0.0, y_t2, t1_z), rot=t2_tilt)
+    surfaces.box("label_white", 0.680, 0.014, 0.350, (-0.110, y_t2, t1_z), rot=t2_tilt)
+    surfaces.box("label_white", 0.220, 0.014, 0.220, (0.340, y_t2 - 0.005, t1_z + 0.065), rot=t2_tilt)
     surfaces.box("alu_silver", 0.906, 0.028, 0.008, (0.0, y_t2 - 0.006, z_mid - 0.004))
 
-    # Tier 3 rear top teal shelf (MAT BAN 1 + TAM SUS 1, 220 mm deep)
+    # Tier 3 rear top angled KIT roller rail (matching Kích thước bàn thao tác AMS.xlsx & IMG_105930)
     t3_z = z_rear + 0.110
-    t3_tilt = (math.radians(5.0), 0.0, 0.0)
-    surfaces.box("shelf_teal", 0.900, 0.014, 0.220, (0.0, y_t3, t3_z), rot=t3_tilt)
-    surfaces.box("alu_silver", 0.906, 0.028, 0.008, (0.0, y_t3 - 0.004, z_rear + 0.218))
+    t3_tilt = (math.radians(14.0), 0.0, 0.0)
+    surfaces.box("alu_silver", 0.900, 0.020, 0.055, (0.0, y_t3 + 0.02, z_rear + 0.06), rot=t3_tilt)
+    surfaces.box("alu_silver", 0.900, 0.020, 0.055, (0.0, y_t3 - 0.02, z_rear + 0.21), rot=t3_tilt)
+    for rx in (-0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36):
+        surfaces.cyl("label_white", 0.015, 0.015, 0.035, (rx, y_t3 + 0.036, z_rear + 0.06), rot=(0.0, 0.0, math.pi * 0.5), segments=8)
 
-    # Sample Cellcon bins (190 x 189 x 140 mm official spec scale) on tiers 2 & 3
-    cargo_meta: list[dict[str, Any]] = [{"name": "cargo_slot_empty", "pos_m": [-0.22, y_t1, round(t1_z, 3)], "note": "Tầng 1 (DANPLA 771,5 mm): trả vỏ Cellcon rỗng cho AMM"}]
+    # Sample translucent Cellcon bins (190 x 189 x 140 mm official spec) on tiers 2 & 3
+    cargo_meta: list[dict[str, Any]] = [{"name": "cargo_slot_empty", "pos_m": [-0.22, y_t1, round(t1_z, 3)], "note": "Tầng 1 (mặt đen 771,5 mm): trả vỏ Cellcon rỗng cho AMM"}]
     for idx, cx in enumerate((-0.315, -0.105, 0.105, 0.315), 1):
         slot = root.child(f"cargo_slot_{idx}", translation=(cx, y_t2 + 0.008, t1_z + 0.03), euler=t2_tilt)
-        add_cellcon_box(slot, sx=0.186, sy=0.132, sz=0.184, base_y=0.0, mat="agv_blue_tote")
-        cargo_meta.append({"name": f"cargo_slot_{idx}", "pos_m": [cx, round(y_t2 + 0.008, 3), round(t1_z + 0.03, 3)], "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"})
+        add_cellcon_box(slot, sx=0.186, sy=0.132, sz=0.184, base_y=0.0, mat="cellcon_clear")
+        cargo_meta.append({"name": f"cargo_slot_{idx}", "pos_m": [cx, round(y_t2 + 0.008, 3), round(t1_z + 0.03, 3)], "note": "Tầng 2 (mặt trắng): cấp Cellcon"})
     for idx, (cx, cmat) in enumerate(((-0.22, "cellcon_teal"), (0.02, "cellcon_orange")), 5):
-        slot = root.child(f"cargo_slot_{idx}", translation=(cx, y_t3 + 0.008, t3_z + 0.005), euler=t3_tilt)
+        slot = root.child(f"cargo_slot_{idx}", translation=(cx, y_t3 + 0.018, t3_z + 0.005), euler=t3_tilt)
         add_cellcon_box(slot, sx=0.184, sy=0.128, sz=0.172, base_y=0.0, mat=cmat)
-        cargo_meta.append({"name": f"cargo_slot_{idx}", "pos_m": [cx, round(y_t3 + 0.008, 3), round(t3_z + 0.005, 3)], "note": "Tầng 3 (MAT BAN 1): cấp Cellcon"})
+        cargo_meta.append({"name": f"cargo_slot_{idx}", "pos_m": [cx, round(y_t3 + 0.018, 3), round(t3_z + 0.005, 3)], "note": "Tầng 3 (thanh con lăn nghiêng): khay KIT"})
 
     meta = {
         "role": "Bàn thao tác lắp ráp 3 tầng khung ống nhôm (mặt trước +Z công nhân, mặt sau -Z xe AMM cấp/thu Cellcon, gầm y = 200 mm trả vỏ AGV Under Table)",
@@ -1834,6 +1846,135 @@ def build_han_c_rack() -> tuple[SceneNode, dict[str, Any]]:
     return root, meta
 
 
+def build_oricon_gate() -> tuple[SceneNode, dict[str, Any]]:
+    """
+    KDTVN AMS OriconGate1 inbound QR/EDI + weight scanning tunnel matching field photo
+    IMG_20260928_104035.jpg and FlexSim image5 (1.15 x 1.05 x 1.85 m + signal tower).
+    """
+    root = SceneNode("Oricon_Gate_Root")
+    body = root.child("gate_housing")
+    # Support frame legs & roller conveyor bed at y = 0.78 m
+    for sx_s in (-0.52, 0.52):
+        for sz_s in (-0.42, 0.42):
+            body.box("alu_frame", 0.05, 0.76, 0.05, (sx_s, 0.38, sz_s))
+    body.box("conveyor_cream", 1.18, 0.07, 0.04, (0.0, 0.76, -0.34))
+    body.box("conveyor_cream", 1.18, 0.07, 0.04, (0.0, 0.76, 0.34))
+    for rx in (-0.46, -0.31, -0.15, 0.0, 0.15, 0.31, 0.46):
+        body.cyl("alu_silver", 0.020, 0.020, 0.62, (rx, 0.77, 0.0), rot=(math.pi * 0.5, 0.0, 0.0), segments=8)
+
+    # Matte black scanning hood (open along X so Oricon glides straight East->West through it)
+    body.box("chassis_dark", 1.04, 0.74, 0.08, (0.0, 1.18, -0.42))
+    body.box("chassis_dark", 1.04, 0.74, 0.08, (0.0, 1.18, 0.42))
+    body.box("chassis_dark", 1.04, 0.14, 0.92, (0.0, 1.56, 0.0))
+    # Internal camera bar + white status strip
+    body.box("hmi_screen", 0.22, 0.04, 0.42, (0.0, 1.48, 0.0))
+    body.box("label_white", 0.46, 0.08, 0.01, (0.0, 1.42, 0.465))
+
+    # Top angled HMI monitor (matching IMG_20260928_104035.jpg)
+    body.cyl("steel_dark", 0.025, 0.025, 0.22, (0.10, 1.72, 0.12), segments=8)
+    body.box("chassis_dark", 0.50, 0.32, 0.04, (0.10, 1.88, 0.16), rot=(math.radians(-12), 0.0, 0.0))
+    body.box("hmi_screen", 0.45, 0.27, 0.01, (0.10, 1.88, 0.182), rot=(math.radians(-12), 0.0, 0.0))
+
+    # Vertical signal tower on corner (-0.44, 0.38) with toggleable beacon_led
+    body.cyl("alu_silver", 0.016, 0.016, 0.34, (-0.44, 1.78, 0.38), segments=8)
+    beacon = root.child("beacon_led", translation=(-0.44, 2.02, 0.38))
+    beacon.cyl("beacon_green", 0.036, 0.036, 0.075, (0.0, 0.07, 0.0), segments=10)
+    beacon.cyl("led_amber", 0.036, 0.036, 0.065, (0.0, 0.0, 0.0), segments=10)
+    beacon.cyl("estop_red", 0.036, 0.036, 0.065, (0.0, -0.07, 0.0), segments=10)
+
+    meta = {
+        "role": "Cổng quét nhập kho OriconGate1 (đọc QR + phiếu hiện vật EDI + cân kiểm tra trọng lượng trước khi phân nhánh vào Block 2 / Block 3)",
+        "capacity": "1 thùng Oricon đi xuyên hướng Đông → Tây ở cao độ con lăn 780 mm",
+        "reference": "IMG_20260928_104035.jpg · Ảnh FlexSim.xlsx (image5)",
+        "animatable_nodes": ["beacon_led"],
+        "cargo_slots": [],
+    }
+    return root, meta
+
+
+def build_gia_ori_rack() -> tuple[SceneNode, dict[str, Any]]:
+    """
+    Line-side 2-bay Oricon working stand (Giá Ori) placed next to each operator on CTU stations
+    matching Detail layout (xl2_image9.png — light-blue 'Giá Ori' twin stand).
+    """
+    root = SceneNode("Gia_Ori_Root")
+    frame = root.child("pipe_frame")
+    pr = 0.014
+    fx, fz = 0.42, 0.22
+    deck_y = 0.64
+    for sx_s in (-1.0, 1.0):
+        x = sx_s * fx
+        for sz_s in (-1.0, 1.0):
+            z = sz_s * fz
+            frame.box("steel_dark", 0.06, 0.010, 0.06, (x, 0.005, z))
+            frame.cyl("alu_frame", pr, pr, deck_y, (x, deck_y * 0.5, z), segments=10)
+        frame.strut("alu_frame", (x, 0.18, -fz), (x, 0.18, fz), pr * 0.85, cylindrical=True, segments=8)
+        frame.strut("alu_frame", (x, deck_y - 0.015, -fz), (x, deck_y - 0.015, fz), pr, cylindrical=True, segments=8)
+    for hy in (0.18, deck_y - 0.015):
+        for sz_s in (-1.0, 1.0):
+            frame.strut("alu_frame", (-fx, hy, sz_s * fz), (fx, hy, sz_s * fz), pr, cylindrical=True, segments=8)
+    # Sky-blue side identification bands + twin working surface for active open Oricon boxes
+    frame.box("gia_ori_sky", fx * 2.02, 0.026, 0.014, (0.0, deck_y - 0.012, fz + 0.012))
+    frame.box("gia_ori_sky", fx * 2.02, 0.026, 0.014, (0.0, deck_y - 0.012, -fz - 0.012))
+    frame.box("alu_silver", fx * 1.92, 0.014, fz * 1.88, (0.0, deck_y - 0.007, 0.0))
+    frame.box("gia_ori_sky", 0.02, 0.04, fz * 1.88, (0.0, deck_y + 0.015, 0.0))
+
+    meta = {
+        "role": "Giá Ori phụ cạnh công nhân (đặt 1–2 thùng Oricon đang mở nắp lấy linh kiện lắp ráp; công nhân nhấc từ STD sang)",
+        "capacity": "2 khoang đặt Oricon cao 640 mm (phối hợp với STD 2 tầng)",
+        "reference": "Dữ liệu mô phỏng 4 line 1 (2).xlsx (Detail layout · xl2_image9.png)",
+        "animatable_nodes": [],
+        "cargo_slots": [
+            {"name": "ori_bay_left", "pos_m": [-0.21, deck_y, 0.0], "note": "Khoang Oricon đang dùng #1"},
+            {"name": "ori_bay_right", "pos_m": [0.21, deck_y, 0.0], "note": "Khoang Oricon đang dùng #2"},
+        ],
+    }
+    return root, meta
+
+
+def build_operator() -> tuple[SceneNode, dict[str, Any]]:
+    """
+    Compact stylized Kyocera factory operator (1.68 m tall, light-gray polo uniform,
+    navy trousers, royal-blue cleanroom cap) facing +Z toward the workbench.
+    """
+    root = SceneNode("Operator_Root")
+    body = root.child("body")
+    # Shoes & navy trousers
+    for sx_s in (-0.095, 0.095):
+        body.box("chassis_dark", 0.095, 0.06, 0.19, (sx_s, 0.03, 0.03))
+        body.cyl("uniform_navy", 0.062, 0.050, 0.78, (sx_s, 0.45, 0.0), segments=10)
+    body.box("uniform_navy", 0.30, 0.14, 0.18, (0.0, 0.87, 0.0))
+
+    # Torso: light-gray Kyocera short-sleeve uniform with navy shoulder/collar accent & ID badge
+    torso = root.child("torso", translation=(0.0, 0.94, 0.0))
+    torso.box("uniform_shirt", 0.34, 0.44, 0.20, (0.0, 0.22, 0.0))
+    torso.box("uniform_navy", 0.35, 0.055, 0.21, (0.0, 0.415, 0.0))
+    torso.box("label_white", 0.065, 0.085, 0.012, (0.08, 0.28, 0.105))  # chest ID badge
+    torso.box("cap_blue", 0.04, 0.018, 0.014, (0.08, 0.315, 0.107))
+
+    # Neck, head & royal-blue cleanroom cap (facing +Z)
+    torso.cyl("skin_tone", 0.046, 0.048, 0.08, (0.0, 0.48, 0.0), segments=10)
+    torso.sphere("skin_tone", 0.105, (0.0, 0.60, 0.01))
+    torso.sphere("cap_blue", 0.114, (0.0, 0.635, -0.01))
+    torso.box("cap_blue", 0.15, 0.025, 0.11, (0.0, 0.65, 0.085))  # cap brim facing +Z
+
+    # Animated arms reaching forward (+Z) over green ESD tabletop
+    arms = torso.child("arms_group", translation=(0.0, 0.36, 0.02))
+    for sx_s in (-0.21, 0.21):
+        arms.cyl("uniform_shirt", 0.048, 0.042, 0.22, (sx_s, -0.09, 0.04), rot=(math.radians(-28), 0.0, 0.0), segments=8)
+        arms.cyl("skin_tone", 0.036, 0.032, 0.24, (sx_s * 0.85, -0.17, 0.19), rot=(math.radians(-78), 0.0, 0.0), segments=8)
+        arms.sphere("skin_tone", 0.036, (sx_s * 0.72, -0.18, 0.31))
+
+    meta = {
+        "role": "Công nhân lắp ráp trên line AMS (80 người = 20 người/line, đứng phía ngoài bàn thao tác, tách biệt hoàn toàn với hành lang xe)",
+        "capacity": "Thao tác theo nhịp Takt 115 s; nhấc thùng Oricon đầy từ tầng trên STD sang Giá Ori và đặt vỏ rỗng vào tầng dưới STD",
+        "reference": "IMG_20260928_105307.jpg · Dữ liệu mô phỏng 4 line 1 (2).xlsx (Detail layout)",
+        "animatable_nodes": ["torso", "arms_group"],
+        "cargo_slots": [],
+    }
+    return root, meta
+
+
 def build_env_assets() -> list[tuple[str, Any]]:
     return [
         ("workbench_3tier.glb", build_workbench_3tier),
@@ -1841,20 +1982,35 @@ def build_env_assets() -> list[tuple[str, Any]]:
         ("ams_rack_5tier.glb", build_ams_rack_5tier),
         ("conveyor_seg.glb", build_conveyor_seg),
         ("han_c_rack.glb", build_han_c_rack),
+        ("oricon_gate.glb", build_oricon_gate),
+        ("gia_ori_rack.glb", build_gia_ori_rack),
+        ("operator.glb", build_operator),
     ]
 
 
 def build_cargo_assets() -> list[tuple[str, SceneNode, str]]:
     ori = SceneNode("Oricon_Box_Root")
     add_oricon_tote(ori, sx=0.53, sy=0.31, sz=0.366, base_y=0.0, closed_lid=True, hudson_tags=True)
+    ori_emp = SceneNode("Oricon_Empty_Box_Root")
+    add_oricon_tote(ori_emp, sx=0.53, sy=0.25, sz=0.366, base_y=0.0, closed_lid=False, hudson_tags=False)
+    ori_emp.box("safety_yellow", 0.38, 0.055, 0.008, (0.0, 0.14, 0.186))
+    ori_emp.box("safety_yellow", 0.38, 0.055, 0.008, (0.0, 0.14, -0.186))
     cell = SceneNode("Cellcon_Box_Root")
-    add_cellcon_box(cell, sx=0.22, sy=0.14, sz=0.24, base_y=0.0, mat="cellcon_teal")
+    add_cellcon_box(cell, sx=0.20, sy=0.14, sz=0.20, base_y=0.0, mat="cellcon_clear")
+    cell.box("oricon_sky", 0.204, 0.018, 0.204, (0.0, 0.135, 0.0))
     ctn = SceneNode("NonOricon_Carton_Root")
     add_non_oricon_carton(ctn, sx=0.45, sy=0.30, sz=0.35, base_y=0.0)
+    agv_blue = SceneNode("Agv_Blue_Box_Root")
+    agv_blue.box("agv_blue_tote", 0.48, 0.30, 0.36, (0.0, 0.15, 0.0))
+    agv_blue.box("agv_blue_lid", 0.495, 0.024, 0.375, (0.0, 0.312, 0.0))
+    agv_blue.box("label_white", 0.14, 0.09, 0.006, (0.0, 0.17, 0.182))
+    agv_blue.box("label_white", 0.14, 0.09, 0.006, (0.0, 0.17, -0.182))
     return [
-        ("oricon_box.glb", ori, "Thùng nhựa gập Oricon KDTVN/HUDSON — thân đen nhám, nắp xanh da trời nhạt (CTU / ACR)"),
-        ("cellcon_box.glb", cell, "Hộp linh kiện nhỏ Cellcon ESD (AMM)"),
+        ("oricon_box.glb", ori, "Thùng nhựa gập Oricon đầy KDTVN/HUDSON — thân đen nhám, nắp xanh da trời nhạt (CTU / ACR)"),
+        ("oricon_empty_box.glb", ori_emp, "Vỏ thùng Oricon rỗng — mở nắp + dải vàng nhận diện trả về tầng dưới STD & điểm 32"),
+        ("cellcon_box.glb", cell, "Hộp linh kiện nhỏ Cellcon nhựa trong nắp xanh (AMM)"),
         ("non_oricon_carton.glb", ctn, "Thùng carton thường 非Oricon (AGV)"),
+        ("agv_blue_box.glb", agv_blue, "Thùng nhựa xanh dương lớn 非Oricon đặt gầm bàn / STD (AGV)"),
     ]
 
 

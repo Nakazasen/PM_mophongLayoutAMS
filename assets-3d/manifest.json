@@ -213,23 +213,39 @@
         "z_length": 0.386
       },
       "min_y": 0.0,
-      "role": "Thùng nhựa gập Oricon KDTVN/HUDSON — thân đen nhám, nắp xanh da trời nhạt (CTU / ACR)"
+      "role": "Thùng nhựa gập Oricon đầy KDTVN/HUDSON — thân đen nhám, nắp xanh da trời nhạt (CTU / ACR)"
+    },
+    {
+      "file": "oricon_empty_box.glb",
+      "bytes": 25260,
+      "sha256": "7a6b8ed481ea31c6",
+      "vertices": 696,
+      "triangles": 348,
+      "nodes": 1,
+      "materials": 6,
+      "size_m": {
+        "x_width": 0.546,
+        "y_height": 0.25,
+        "z_length": 0.385
+      },
+      "min_y": 0.0,
+      "role": "Vỏ thùng Oricon rỗng — mở nắp + dải vàng nhận diện trả về tầng dưới STD & điểm 32"
     },
     {
       "file": "cellcon_box.glb",
-      "bytes": 9548,
-      "sha256": "28ba40e37a782c3d",
-      "vertices": 240,
-      "triangles": 120,
+      "bytes": 10928,
+      "sha256": "418efb3baef08cc8",
+      "vertices": 264,
+      "triangles": 132,
       "nodes": 1,
-      "materials": 3,
+      "materials": 4,
       "size_m": {
-        "x_width": 0.226,
-        "y_height": 0.14,
-        "z_length": 0.246
+        "x_width": 0.206,
+        "y_height": 0.144,
+        "z_length": 0.206
       },
       "min_y": 0.0,
-      "role": "Hộp linh kiện nhỏ Cellcon ESD (AMM)"
+      "role": "Hộp linh kiện nhỏ Cellcon nhựa trong nắp xanh (AMM)"
     },
     {
       "file": "non_oricon_carton.glb",
@@ -246,20 +262,36 @@
       },
       "min_y": 0.0,
       "role": "Thùng carton thường 非Oricon (AGV)"
+    },
+    {
+      "file": "agv_blue_box.glb",
+      "bytes": 5220,
+      "sha256": "8f70b91db1f31eab",
+      "vertices": 96,
+      "triangles": 48,
+      "nodes": 1,
+      "materials": 3,
+      "size_m": {
+        "x_width": 0.495,
+        "y_height": 0.324,
+        "z_length": 0.375
+      },
+      "min_y": 0.0,
+      "role": "Thùng nhựa xanh dương lớn 非Oricon đặt gầm bàn / STD (AGV)"
     }
   ],
   "environment": [
     {
       "file": "workbench_3tier.glb",
-      "bytes": 159916,
-      "sha256": "58a85d15b821ff57",
-      "vertices": 4376,
-      "triangles": 3012,
+      "bytes": 173008,
+      "sha256": "1a085cba717bfcf8",
+      "vertices": 4740,
+      "triangles": 3328,
       "nodes": 10,
       "materials": 12,
       "size_m": {
         "x_width": 1.0,
-        "y_height": 1.384,
+        "y_height": 1.394,
         "z_length": 0.791
       },
       "min_y": 0.0,
@@ -283,7 +315,7 @@
             0.7715,
             -0.177
           ],
-          "note": "Tầng 1 (DANPLA 771,5 mm): trả vỏ Cellcon rỗng cho AMM"
+          "note": "Tầng 1 (mặt đen 771,5 mm): trả vỏ Cellcon rỗng cho AMM"
         },
         {
           "name": "cargo_slot_1",
@@ -292,7 +324,7 @@
             1.04,
             -0.147
           ],
-          "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"
+          "note": "Tầng 2 (mặt trắng): cấp Cellcon"
         },
         {
           "name": "cargo_slot_2",
@@ -301,7 +333,7 @@
             1.04,
             -0.147
           ],
-          "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"
+          "note": "Tầng 2 (mặt trắng): cấp Cellcon"
         },
         {
           "name": "cargo_slot_3",
@@ -310,7 +342,7 @@
             1.04,
             -0.147
           ],
-          "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"
+          "note": "Tầng 2 (mặt trắng): cấp Cellcon"
         },
         {
           "name": "cargo_slot_4",
@@ -319,25 +351,25 @@
             1.04,
             -0.147
           ],
-          "note": "Tầng 2 (MAT BAN 2): cấp Cellcon"
+          "note": "Tầng 2 (mặt trắng): cấp Cellcon"
         },
         {
           "name": "cargo_slot_5",
           "pos_m": [
             -0.22,
-            1.256,
+            1.266,
             -0.229
           ],
-          "note": "Tầng 3 (MAT BAN 1): cấp Cellcon"
+          "note": "Tầng 3 (thanh con lăn nghiêng): khay KIT"
         },
         {
           "name": "cargo_slot_6",
           "pos_m": [
             0.02,
-            1.256,
+            1.266,
             -0.229
           ],
-          "note": "Tầng 3 (MAT BAN 1): cấp Cellcon"
+          "note": "Tầng 3 (thanh con lăn nghiêng): khay KIT"
         }
       ]
     },
@@ -679,6 +711,90 @@
           "note": "Thùng HAN-CON trên thang nạp trái"
         }
       ]
+    },
+    {
+      "file": "oricon_gate.glb",
+      "bytes": 32508,
+      "sha256": "2e5d9fef6ef0279b",
+      "vertices": 768,
+      "triangles": 564,
+      "nodes": 3,
+      "materials": 10,
+      "size_m": {
+        "x_width": 1.18,
+        "y_height": 2.128,
+        "z_length": 0.93
+      },
+      "min_y": 0.0,
+      "role": "Cổng quét nhập kho OriconGate1 (đọc QR + phiếu hiện vật EDI + cân kiểm tra trọng lượng trước khi phân nhánh vào Block 2 / Block 3)",
+      "capacity": "1 thùng Oricon đi xuyên hướng Đông → Tây ở cao độ con lăn 780 mm",
+      "reference": "IMG_20260928_104035.jpg · Ảnh FlexSim.xlsx (image5)",
+      "animatable_nodes": [
+        "beacon_led"
+      ],
+      "cargo_slots": []
+    },
+    {
+      "file": "gia_ori_rack.glb",
+      "bytes": 24932,
+      "sha256": "2d7c0badbe8005b6",
+      "vertices": 656,
+      "triangles": 512,
+      "nodes": 2,
+      "materials": 4,
+      "size_m": {
+        "x_width": 0.9,
+        "y_height": 0.675,
+        "z_length": 0.5
+      },
+      "min_y": 0.0,
+      "role": "Giá Ori phụ cạnh công nhân (đặt 1–2 thùng Oricon đang mở nắp lấy linh kiện lắp ráp; công nhân nhấc từ STD sang)",
+      "capacity": "2 khoang đặt Oricon cao 640 mm (phối hợp với STD 2 tầng)",
+      "reference": "Dữ liệu mô phỏng 4 line 1 (2).xlsx (Detail layout · xl2_image9.png)",
+      "animatable_nodes": [],
+      "cargo_slots": [
+        {
+          "name": "ori_bay_left",
+          "pos_m": [
+            -0.21,
+            0.64,
+            0.0
+          ],
+          "note": "Khoang Oricon đang dùng #1"
+        },
+        {
+          "name": "ori_bay_right",
+          "pos_m": [
+            0.21,
+            0.64,
+            0.0
+          ],
+          "note": "Khoang Oricon đang dùng #2"
+        }
+      ]
+    },
+    {
+      "file": "operator.glb",
+      "bytes": 48064,
+      "sha256": "7f69bd59f84ff60a",
+      "vertices": 1068,
+      "triangles": 1352,
+      "nodes": 4,
+      "materials": 6,
+      "size_m": {
+        "x_width": 0.516,
+        "y_height": 1.689,
+        "z_length": 0.484
+      },
+      "min_y": 0.0,
+      "role": "Công nhân lắp ráp trên line AMS (80 người = 20 người/line, đứng phía ngoài bàn thao tác, tách biệt hoàn toàn với hành lang xe)",
+      "capacity": "Thao tác theo nhịp Takt 115 s; nhấc thùng Oricon đầy từ tầng trên STD sang Giá Ori và đặt vỏ rỗng vào tầng dưới STD",
+      "reference": "IMG_20260928_105307.jpg · Dữ liệu mô phỏng 4 line 1 (2).xlsx (Detail layout)",
+      "animatable_nodes": [
+        "torso",
+        "arms_group"
+      ],
+      "cargo_slots": []
     }
   ],
   "svg_sprites": [

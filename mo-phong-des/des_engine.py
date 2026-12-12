@@ -407,6 +407,9 @@ class StationMeta:
     z_m: float
     heading_rad: float
     dist_source: str
+    ctu_cnt: int = 0
+    amm_cnt: int = 0
+    agv_cnt: int = 0
 
 
 def load_inputs() -> tuple[dict[str, Any], list[BomSku], list[StationMeta]]:
@@ -475,6 +478,11 @@ def load_inputs() -> tuple[dict[str, Any], list[BomSku], list[StationMeta]]:
             cellcon_material="S" if is_metal else "P",
         ))
 
+    sku_mode_cnts: dict[tuple[str, str], dict[str, int]] = {}
+    for b in skus:
+        d_cnt = sku_mode_cnts.setdefault((b.unit, b.std), {"CTU": 0, "AMM": 0, "AGV": 0})
+        d_cnt[b.mode] += 1
+
     ws_st = wb["STD_80_Matrix"]
     stations: list[StationMeta] = []
     for r in range(5, 85):
@@ -484,6 +492,7 @@ def load_inputs() -> tuple[dict[str, Any], list[BomSku], list[StationMeta]]:
         std = str(ws_st.cell(r, 5).value).strip()
         std_num = int(std.replace("STD", ""))
         x_m, z_m, heading = station_xy(unit, std_num)
+        mc = sku_mode_cnts.get((unit, std), {"CTU": 0, "AMM": 0, "AGV": 0})
         stations.append(StationMeta(
             unit=unit,
             corridor=corridor,
@@ -504,6 +513,9 @@ def load_inputs() -> tuple[dict[str, Any], list[BomSku], list[StationMeta]]:
             z_m=z_m,
             heading_rad=heading,
             dist_source=str(ws_st.cell(r, 21).value or "").strip(),
+            ctu_cnt=mc["CTU"],
+            amm_cnt=mc["AMM"],
+            agv_cnt=mc["AGV"],
         ))
     wb.close()
     assert len(skus) == 488, f"Expected 488 SKUs, got {len(skus)}"
@@ -529,6 +541,7 @@ ALL_BLOCK_CAUSES = (
     "CTU_CHARGE_Q",
     "ACR_B2_EXIT",
     "ACR_B3_EXIT",
+    "CONV_OUT_FULL",
     "AGV_BATCH_WAIT",
     "CTU_MINOR_STOP",
 )
@@ -1292,8 +1305,9 @@ class SimConfig:
     acr_block_split: tuple[int, int, float] | None = None  # (n_b2, n_b3, b2_share)
     acr_cycle_s: float = 340.0
     include_hancon_supply: bool = True
-    # Open Question #2: Conveyor transit 97 s (1-way) vs 194 s (97+97 s)
+    # Open Question #2: Conveyor transit 97 s (1-way) vs 194 s (97+97 s) + finite accumulating conveyor capacity
     conv_total_s: float = 194.0
+    conv_out_capacity: int = 20  # 4 zones on VirtualExitConveyor spur + 16 zones on East main belt (0.75 m pitch); 0 = unlimited
     # Open Question #3: AGV batching window, PULL different-process rule, Under Table stop, line cycle 100 s/box (điều kiện A32)
     agv_max_batch: int = 3
     agv_batch_window_s: float = 300.0
@@ -1617,20 +1631,31 @@ def run_integrated_scenario(
             heapq.heappush(pq, (t, ev_seq, kind, payload))
 
         # Queues & instrumentation
-        acr_queues: list[list[tuple[float, str, int]]] = [[], []]
-        ctu_ready: list[tuple[float, float, str, int]] = []
+        acr_queues: list[list[tuple[float, str, int, int | None]]] = [[], []]
+        ctu_ready: list[tuple[float, float, str, int, int | None]] = []
         agv_pending: dict[str, list[tuple[float, int]]] = {"UPPER": [], "LOWER": []}
         agv_staging: list[dict[str, Any]] = []
         agv_idle_ids: list[int] = list(range(cfg.n_agv))
         amm_pending: list[tuple[float, float, int]] = []
 
-        # ACR conveyor port single-slot resources (2 parallel main conveyors: Outbound Exit vs Inbound Gate)
+        # ACR conveyor port single-slot resources + physical finite-capacity outbound accumulating conveyor
         acr_port_free_at: dict[str, float] = {
             "ACR_B2_EXIT": 0.0,
             "ACR_B3_EXIT": 0.0,
             "ACR_B2_IN": 0.0,
             "ACR_B3_IN": 0.0,
         }
+        conv_out_count = 0
+        conv_out_peak = 0
+        conv_pt1_peak = 0
+        conv_out_full_events = 0
+        conv_out_block_s = 0.0
+        conv_out_waiters: deque[tuple[Any, ...]] = deque()
+        unit_idx_map = {u: i for i, u in enumerate(UNITS_ORDER)}
+        st_code_of_sku = [unit_idx_map[b.unit] * 20 + (b.std_num - 1) for b in skus_bom]
+        conv_items: list[list[int]] = []  # [kind, t_enter_ds, t_arr_ds, t_exit_ds, ref_id]
+        v_swaps: list[list[int]] = []     # [kind, t_start_ds, t_end_ds, st_code, veh_gidx]
+        op_swaps: list[list[int]] = []    # [mode_id, t_ds, st_code]
 
         lead_times: dict[str, list[float]] = {"CTU": [], "AGV": [], "AMM": []}
         inbound_completed = 0
@@ -1909,6 +1934,56 @@ def run_integrated_scenario(
             v.available_at = float("inf")
             push(now, "ACR_HOP", (v, hops, 0, done_event))
 
+        def _execute_acr_port_dwell(
+            now: float,
+            v: VehicleTracker,
+            hops: list[tuple[Any, ...]],
+            idx: int,
+            done_event: tuple[str, Any],
+            port_name: str,
+            cause_name: str,
+            dwell_s: float,
+            pt: tuple[float, float],
+            fc: int,
+            ec: int,
+            note: str,
+            is_out_exit: bool,
+            in_cidx: int | None,
+        ) -> None:
+            nonlocal conv_out_count, conv_out_peak
+            if is_out_exit:
+                conv_out_count += 1
+                if conv_out_count > conv_out_peak:
+                    conv_out_peak = conv_out_count
+            if net.enable_blocking:
+                start_port = max(now, acr_port_free_at[port_name])
+                blk_s = start_port - now
+                if blk_s > 1e-9:
+                    v.add_interval(now, start_port, "Blocked", horizon_s, rec_h, [pt], fc, ec, f"{cause_name} wait", blk_cause=cause_name)
+                # Conveyor roller transfer takes 10 s slot; remaining dwell is ACR fork/align parallel outside conveyor lock
+                acr_port_free_at[port_name] = start_port + 10.0
+            else:
+                start_port = now
+            if in_cidx is not None and rec_h > 0.0 and in_cidx < len(conv_items):
+                conv_items[in_cidx][3] = int(round(start_port * 10.0))
+            end_port = start_port + dwell_s
+            v.add_interval(start_port, end_port, "LoadUnload", horizon_s, rec_h, [pt], fc, ec, note)
+            push(end_port, "ACR_HOP", (v, hops, idx + 1, done_event))
+
+        def wake_conv_out_waiter(now: float) -> None:
+            nonlocal conv_out_full_events, conv_out_block_s
+            while conv_out_waiters and (cfg.conv_out_capacity <= 0 or conv_out_count < cfg.conv_out_capacity):
+                (
+                    wv, whops, widx, wdone, wait_since,
+                    port_name, cause_name, dwell_s, pt, fc, ec, note,
+                ) = conv_out_waiters.popleft()
+                blk_dur = max(0.0, now - wait_since)
+                conv_out_full_events += 1
+                conv_out_block_s += blk_dur
+                if blk_dur > 1e-9:
+                    wv.add_interval(wait_since, now, "Blocked", horizon_s, rec_h, [pt], fc, ec, "Outbound conveyor full", blk_cause="CONV_OUT_FULL")
+                _execute_acr_port_dwell(now, wv, whops, widx, wdone, port_name, cause_name, dwell_s, pt, fc, ec, note, True, None)
+
         def step_acr_hop(now: float, v: VehicleTracker, hops: list[tuple[Any, ...]], idx: int, done_event: tuple[str, Any]) -> None:
             if idx >= len(hops):
                 v.available_at = now
@@ -1919,23 +1994,12 @@ def run_integrated_scenario(
                 _, dur, state, pts, fc, ec, note = hop
                 v.add_interval(now, now + dur, state, horizon_s, rec_h, pts, fc, ec, note)
                 push(now + dur, "ACR_HOP", (v, hops, idx + 1, done_event))
-            else:  # PORT single-slot conveyor roller handover (10 s roller clearance per box)
-                _, port_name, cause_name, travel_s, dwell_s, pts, fc, ec, note = hop
-                arr_t = now + travel_s
-                if travel_s > 0.0:
-                    v.add_interval(now, arr_t, "LoadedTravel" if fc > 0 else "EmptyTravel", horizon_s, rec_h, pts, fc, ec, note)
-                if net.enable_blocking:
-                    start_port = max(arr_t, acr_port_free_at[port_name])
-                    blk_s = start_port - arr_t
-                    if blk_s > 1e-9:
-                        v.add_interval(arr_t, start_port, "Blocked", horizon_s, rec_h, [pts[-1]], fc, ec, f"{cause_name} wait", blk_cause=cause_name)
-                    # Conveyor roller transfer takes 10 s slot; remaining dwell is ACR fork/align parallel outside conveyor lock
-                    acr_port_free_at[port_name] = start_port + 10.0
-                else:
-                    start_port = arr_t
-                end_port = start_port + dwell_s
-                v.add_interval(start_port, end_port, "LoadUnload", horizon_s, rec_h, [pts[-1]], fc, ec, note)
-                push(end_port, "ACR_HOP", (v, hops, idx + 1, done_event))
+            else:  # PORT_DWELL: single-slot roller handover + physical outbound conveyor back-pressure
+                _, port_name, cause_name, dwell_s, pt, fc, ec, note, is_out_exit, in_cidx = hop
+                if is_out_exit and net.enable_blocking and cfg.conv_out_capacity > 0 and conv_out_count >= cfg.conv_out_capacity:
+                    conv_out_waiters.append((v, hops, idx, done_event, now, port_name, cause_name, dwell_s, pt, fc, ec, note))
+                    return
+                _execute_acr_port_dwell(now, v, hops, idx, done_event, port_name, cause_name, dwell_s, pt, fc, ec, note, is_out_exit, in_cidx)
 
         def try_dispatch_acr(now: float) -> None:
             for blk in (0, 1):
@@ -1945,18 +2009,18 @@ def run_integrated_scenario(
                     if vid is None:
                         break
                     out_idx = next((i for i, item in enumerate(q) if item[1] != "INBOUND"), 0)
-                    req_t, job_type, sidx = q.pop(out_idx)
+                    req_t, job_type, sidx, in_cidx = q.pop(out_idx)
                     v = acrs[vid]
                     v.trips += 1
                     v.boxes += 1
                     max_batch_seen["ACR"] = max(max_batch_seen["ACR"], 1)
 
-                    vis_blk = 1 if (vid % 2 == 1) else 0
+                    vis_blk = (1 if (sidx % 2 == 1) else 0) if job_type == "INBOUND" else (1 if (vid % 2 == 1) else 0)
                     aisle_x = v.home_xy[0]
                     bay_xy = _acr_rack_bay_xy(sidx, vis_blk, aisle_x=aisle_x)
                     corridor_z = -2.2 if vis_blk == 1 else 2.2
-                    exit_xy = (-65.5, -4.5) if vis_blk == 1 else (-65.5, 4.0)
-                    in_xy = (-65.5, -12.0) if vis_blk == 1 else (-65.5, 12.0)
+                    exit_xy = (-65.5, -14.5) if vis_blk == 1 else (-65.5, 1.5)
+                    in_xy = (-65.5, -8.5) if vis_blk == 1 else (-65.5, 10.5)
                     cause_name = "ACR_B3_EXIT" if vis_blk == 1 else "ACR_B2_EXIT"
                     port_out = cause_name
                     port_in = "ACR_B3_IN" if vis_blk == 1 else "ACR_B2_IN"
@@ -1969,7 +2033,8 @@ def run_integrated_scenario(
 
                     if job_type == "INBOUND":
                         hops = [
-                            ("PORT", port_in, cause_name, t_app, t_pick, [v.home_xy, (aisle_x, corridor_z), in_xy], 0, 0, f"IN#{sidx} pick"),
+                            ("ACT", t_app, "EmptyTravel", [v.home_xy, (aisle_x, corridor_z), in_xy], 0, 0, f"IN#{sidx}→Conv"),
+                            ("PORT_DWELL", port_in, cause_name, t_pick, in_xy, 0, 0, f"IN#{sidx} pick", False, in_cidx),
                             ("ACT", t_carry, "LoadedTravel", [in_xy, (aisle_x, corridor_z), bay_xy], 1, 0, f"IN#{sidx}→Shelf"),
                             ("ACT", t_drop, "LoadUnload", [bay_xy], 1, 0, f"IN#{sidx} put"),
                         ]
@@ -1981,9 +2046,10 @@ def run_integrated_scenario(
                         hops = [
                             ("ACT", t_app, "EmptyTravel", [v.home_xy, bay_xy], 0, 0, f"{tag}→Shelf"),
                             ("ACT", t_pick, "LoadUnload", [bay_xy], 1, 0, f"{tag} lift"),
-                            ("PORT", port_out, cause_name, t_carry, t_drop, [bay_xy, (aisle_x, corridor_z), exit_xy], 1, 0, f"{tag}→Conv"),
+                            ("ACT", t_carry, "LoadedTravel", [bay_xy, (aisle_x, corridor_z), exit_xy], 1, 0, f"{tag}→Conv"),
+                            ("PORT_DWELL", port_out, cause_name, t_drop, exit_xy, 1, 0, f"{tag} drop conv", True, None),
                         ]
-                        start_acr_hops(v, now, hops, ("ACR_FREE", (vid, req_t, job_type, sidx)))
+                        start_acr_hops(v, now, hops, ("ACR_FREE", (vid, vis_blk, req_t, job_type, sidx)))
 
         # ---- CTU Dispatch (Strict 1-to-1 on 2.0 m ControlPoint Network) ----
         def try_dispatch_ctu(now: float) -> None:
@@ -1992,15 +2058,15 @@ def run_integrated_scenario(
                 if vid is None:
                     break
 
-                def _urgency(item: tuple[float, float, str, int]) -> float:
-                    _, rq, jt, si = item
+                def _urgency(item: tuple[float, float, str, int, int | None]) -> float:
+                    _, rq, jt, si, _ci = item
                     if jt == "HANCON":
                         return 1e6 + rq
                     sk = live_skus[si]
                     return (sk.on_hand / sk.bom.usage) * cfg.takt_s - sk.go_s
 
                 best_pos = min(range(len(ctu_ready)), key=lambda i: _urgency(ctu_ready[i]))
-                _, req_t, job_type, sidx = ctu_ready.pop(best_pos)
+                _, req_t, job_type, sidx, out_cidx = ctu_ready.pop(best_pos)
                 v = ctus[vid]
                 v.trips += 1
                 v.boxes += 1
@@ -2011,7 +2077,7 @@ def run_integrated_scenario(
                     hanc_idx = seq.index(net.by_name["HANC_LOAD"])
                     xing_idx = seq.index(net.by_name["XING_AMM"])
                     dwells_map: dict[int, list[tuple[Any, ...]]] = {
-                        0: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, "HAN-CON pick", None, "", 0.0)],
+                        0: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, "HAN-CON pick", ("CONV_PICKED", out_cidx), "", 0.0)],
                         hanc_idx: [(cfg.ctu_swap_s, "LoadUnload", 1, 1, "HAN-CON swap", ("HANCON_DELIVERED", None), "", 0.0)],
                     }
                     if cfg.ctu_charge_s > 0.0:
@@ -2047,9 +2113,9 @@ def run_integrated_scenario(
                     down_on_line = rng.random() < 0.45
 
                 dwells_map = {
-                    0: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, f"{sk.bom.part_no} pick", None, "", 0.0)],
+                    0: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, f"{sk.bom.part_no} pick", ("CONV_PICKED", out_cidx), "", 0.0)],
                     st_idx: [],
-                    pt32_idx: [(cfg.ctu_empty_drop_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", None, "", 0.0)],
+                    pt32_idx: [(cfg.ctu_empty_drop_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", ("PT32_EMPTY_DROP", sidx), "", 0.0)],
                 }
                 if down_s > 0.0 and down_on_line:
                     dwells_map[st_idx].append((down_s, "Blocked", 1, 0, f"CTU minor stop {down_s:.0f}s", None, "CTU_MINOR_STOP", 0.0))
@@ -2373,7 +2439,7 @@ def run_integrated_scenario(
             if rec_h > 0.0 and now <= rec_h:
                 inv_orders.append([round(now, 1), sk.bom.idx])
             if sk.bom.mode == "CTU":
-                acr_queues[sku_acr_block[sk.bom.idx]].append((now, "OUTBOUND", sk.bom.idx))
+                acr_queues[sku_acr_block[sk.bom.idx]].append((now, "OUTBOUND", sk.bom.idx, None))
             elif sk.bom.mode == "AGV":
                 agv_pending[sk.bom.corridor].append((now, sk.bom.idx))
             else:
@@ -2397,7 +2463,7 @@ def run_integrated_scenario(
                 cellcon_consumed_since_hancon += 1
                 if cfg.include_hancon_supply and cellcon_consumed_since_hancon >= 6:
                     cellcon_consumed_since_hancon -= 6
-                    acr_queues[0].append((now, "HANCON", hancon_supplied))
+                    acr_queues[0].append((now, "HANCON", hancon_supplied, None))
 
         def schedule_sku_supply(sk: LiveSku, now: float) -> None:
             if not cal.enabled:
@@ -2425,7 +2491,14 @@ def run_integrated_scenario(
         def process_sku_tick(sk: LiveSku, now: float) -> bool:
             nonlocal first_stop_s, first_stop_info, day1_stops_total, day2to5_stops_total
             short = False
+            prev_hand = sk.on_hand
             sk.on_hand -= sk.bom.usage
+            if rec_h > 0.0 and now <= rec_h and prev_hand > 1e-9:
+                b_before = math.ceil(prev_hand / sk.bom.qty_box - 1e-9)
+                b_after = math.ceil(max(0.0, sk.on_hand) / sk.bom.qty_box - 1e-9)
+                if b_after < b_before:
+                    mid = 0 if sk.bom.mode == "CTU" else (1 if sk.bom.mode == "AGV" else 2)
+                    op_swaps.append([mid, int(round(now * 10.0)), st_code_of_sku[sk.bom.idx]])
             if sk.on_hand < -1e-9:
                 short = True
                 sk.stockout_events += 1
@@ -2552,7 +2625,18 @@ def run_integrated_scenario(
 
             elif kind == "INBOUND_ARRIVE":
                 blk, idx_in = payload
-                acr_queues[blk].append((now, "INBOUND", idx_in))
+                in_cidx: int | None = None
+                if rec_h > 0.0 and now <= rec_h:
+                    in_vis_blk = 1 if (idx_in % 2 == 1) else 0
+                    in_cidx = len(conv_items)
+                    conv_items.append([
+                        2 if in_vis_blk == 1 else 3,
+                        int(round(max(0.0, now - 30.0) * 10.0)),
+                        int(round(now * 10.0)),
+                        int(round((horizon_s + 60.0) * 10.0)),
+                        idx_in,
+                    ])
+                acr_queues[blk].append((now, "INBOUND", idx_in, in_cidx))
                 try_dispatch_acr(now)
 
             elif kind == "INBOUND_DONE":
@@ -2560,14 +2644,45 @@ def run_integrated_scenario(
                 try_dispatch_acr(now)
 
             elif kind == "ACR_FREE":
-                _, req_t, job_type, sidx = payload
-                push(now + cfg.conv_total_s, "CONV_READY", (req_t, job_type, sidx))
+                _, vis_blk, req_t, job_type, sidx = payload
+                out_cidx: int | None = None
+                if rec_h > 0.0 and now <= rec_h:
+                    out_kind = 5 if job_type == "HANCON" else (0 if vis_blk == 1 else 1)
+                    out_cidx = len(conv_items)
+                    conv_items.append([
+                        out_kind,
+                        int(round(now * 10.0)),
+                        int(round((now + cfg.conv_total_s) * 10.0)),
+                        int(round((horizon_s + 60.0) * 10.0)),
+                        sidx,
+                    ])
+                push(now + cfg.conv_total_s, "CONV_READY", (req_t, job_type, sidx, out_cidx))
                 try_dispatch_acr(now)
 
             elif kind == "CONV_READY":
-                req_t, job_type, sidx = payload
-                ctu_ready.append((now, req_t, job_type, sidx))
+                req_t, job_type, sidx, out_cidx = payload
+                ctu_ready.append((now, req_t, job_type, sidx, out_cidx))
+                if len(ctu_ready) > conv_pt1_peak:
+                    conv_pt1_peak = len(ctu_ready)
                 try_dispatch_ctu(now)
+
+            elif kind == "CONV_PICKED":
+                picked_cidx = payload
+                if picked_cidx is not None and rec_h > 0.0 and picked_cidx < len(conv_items):
+                    conv_items[picked_cidx][3] = int(round(now * 10.0))
+                if conv_out_count > 0:
+                    conv_out_count -= 1
+                wake_conv_out_waiter(now)
+
+            elif kind == "PT32_EMPTY_DROP":
+                if rec_h > 0.0 and now <= rec_h:
+                    conv_items.append([
+                        4,
+                        int(round(max(0.0, now - cfg.ctu_empty_drop_s) * 10.0)),
+                        int(round(now * 10.0)),
+                        int(round((now + 45.0) * 10.0)),
+                        payload,
+                    ])
 
             elif kind == "CTU_FREE":
                 try_dispatch_ctu(now)
@@ -2611,8 +2726,25 @@ def run_integrated_scenario(
                 lead_times[mode].append(now - req_t)
                 if rec_h > 0.0 and now <= rec_h:
                     inv_deliveries.append([round(now, 1), sidx, g_vidx, round(sk.on_hand, 2)])
+                    sc_i = st_code_of_sku[sidx]
+                    if mode == "CTU":
+                        v_swaps.append([0, int(round(max(0.0, now - cfg.ctu_swap_s) * 10.0)), int(round(now * 10.0)), sc_i, g_vidx])
+                    elif mode == "AGV":
+                        v_swaps.append([1, int(round(max(0.0, now - cfg.agv_xyz_dwell_s) * 10.0)), int(round(now * 10.0)), sc_i, g_vidx])
+                        ut_t = cfg.agv_under_table_travel_s if cfg.agv_separate_under_table else 0.0
+                        v_swaps.append([2, int(round((now + ut_t) * 10.0)), int(round((now + ut_t + cfg.agv_xyz_dwell_s) * 10.0)), sc_i, g_vidx])
+                    else:  # AMM: empty collect (Tier 1) followed immediately by full supply (Tier 2)
+                        t_mid = max(0.0, now - cfg.amm_supply_full_s)
+                        t_beg = max(0.0, t_mid - cfg.amm_collect_empty_s)
+                        v_swaps.append([3, int(round(t_beg * 10.0)), int(round(t_mid * 10.0)), sc_i, g_vidx])
+                        v_swaps.append([4, int(round(t_mid * 10.0)), int(round(now * 10.0)), sc_i, g_vidx])
 
-        # Flush any still-blocked movers or batch-waiting AGVs up to horizon_s (exact state conservation)
+        # Flush any still-blocked movers, ACR conveyor-full waiters, or batch-waiting AGVs up to horizon_s
+        for wv, _wh, _wi, _wd, wait_since, _pn, _cn, _ds, pt, fc, ec, _nt in conv_out_waiters:
+            if wait_since < horizon_s:
+                conv_out_block_s += horizon_s - wait_since
+                wv.add_interval(wait_since, horizon_s, "Blocked", horizon_s, rec_h, [pt], fc, ec, "Outbound conveyor full", blk_cause="CONV_OUT_FULL")
+        conv_out_waiters.clear()
         for m in list(net.active_movers):
             if m.blocked_since is not None and m.blocked_since < horizon_s:
                 m.tracker.add_interval(
@@ -2725,6 +2857,10 @@ def run_integrated_scenario(
             "door_avg_block_s": door_avg_blk_s,
             "door_max_block_s": door_max_blk_s,
             "pre_dispatches_per_day": pre_dispatches_in_breaks / cfg.n_shifts,
+            "conv_out_peak": conv_out_peak,
+            "conv_pt1_peak": conv_pt1_peak,
+            "conv_out_full_events_shift": conv_out_full_events / cfg.n_shifts,
+            "conv_out_block_min_shift": (conv_out_block_s / cfg.n_shifts) / 60.0,
         })
 
         if rec_h > 0.0:
@@ -2778,6 +2914,9 @@ def run_integrated_scenario(
                     "deliveries": inv_deliveries,
                     "stockouts": inv_stockouts,
                 },
+                "conv_items": conv_items,
+                "v_swaps": v_swaps,
+                "op_swaps": op_swaps,
             }
 
     def avg(key: str) -> float:
@@ -2827,6 +2966,7 @@ def run_integrated_scenario(
             "acr_block_split": list(cfg.acr_block_split) if cfg.acr_block_split else None,
             "include_hancon_supply": cfg.include_hancon_supply,
             "conv_total_s": cfg.conv_total_s,
+            "conv_out_capacity": cfg.conv_out_capacity,
             "agv_strict_window": cfg.agv_strict_window,
             "agv_different_process_only": cfg.agv_different_process_only,
             "agv_separate_under_table": cfg.agv_separate_under_table,
@@ -2884,6 +3024,13 @@ def run_integrated_scenario(
             "hancon_sorted_p_per_shift": round(avg("hancon_sorted_p_shift"), 2),
             "hancon_sorted_s_per_shift": round(avg("hancon_sorted_s_shift"), 2),
             "pre_dispatches_per_day": round(avg("pre_dispatches_per_day"), 1),
+            "conveyor": {
+                "out_capacity": cfg.conv_out_capacity,
+                "out_peak_boxes": int(max(m["conv_out_peak"] for m in seed_metrics)),
+                "pt1_peak_boxes": int(max(m["conv_pt1_peak"] for m in seed_metrics)),
+                "out_full_events_shift": round(avg("conv_out_full_events_shift"), 2),
+                "out_block_min_shift": round(avg("conv_out_block_min_shift"), 2),
+            },
             "startup": {
                 "line_ready_s": {
                     u: round(float(np.mean([m["line_ready_s"][u] for m in seed_metrics])), 1)
@@ -3002,6 +3149,9 @@ def run_fuser23_calibration(
     inv_dispatches: list[list[Any]] = []
     inv_deliveries: list[list[Any]] = []
     inv_stockouts: list[list[Any]] = []
+    cal_conv_items: list[list[int]] = []
+    cal_v_swaps: list[list[int]] = []
+    cal_op_swaps: list[list[int]] = []
 
     def try_wake_cell(cid: int, now: float) -> None:
         c = net.cells[cid]
@@ -3120,7 +3270,7 @@ def run_fuser23_calibration(
             vis_blk = 1 if (chosen % 2 == 1) else 0
             bay_xy = _acr_rack_bay_xy(pidx, vis_blk, aisle_x=aisle_x)
             corridor_z = -2.2 if vis_blk == 1 else 2.2
-            exit_xy = (-65.5, -4.5) if vis_blk == 1 else (-65.5, 4.0)
+            exit_xy = (-65.5, -14.5) if vis_blk == 1 else (-65.5, 1.5)
             t = now
             v.add_interval(t, t + acr_cal_s * 0.30, "EmptyTravel", active_horizon_s, rec_h, [v.home_xy, bay_xy], 0, 0, parts_state[pidx]["code"])
             t += acr_cal_s * 0.30
@@ -3135,7 +3285,7 @@ def run_fuser23_calibration(
             acr_port_free_at = ep + 10.0
             v.add_interval(sp, ep, "LoadUnload", active_horizon_s, rec_h, [exit_xy], 1, 0, "Drop exit")
             v.available_at = ep
-            push(ep, "ACR_DONE", (req_t, pidx))
+            push(ep, "ACR_DONE", (req_t, pidx, vis_blk))
 
     def try_ctu(now: float) -> None:
         nonlocal ctu_rr
@@ -3149,7 +3299,7 @@ def run_fuser23_calibration(
                     break
             if chosen is None:
                 break
-            _, req_t, pidx = ctu_q.pop(0)
+            _, req_t, pidx, out_cidx = ctu_q.pop(0)
             ps = parts_state[pidx]
             v = ctus[chosen]
             ctu_gv = n_acr + chosen
@@ -3169,9 +3319,9 @@ def run_fuser23_calibration(
             ext_bk = sum(base_ts[k] for k in range(st_idx + 1, n_seq) if net.cells[seq[k]].cause not in line_causes)
             bk_sc = min(1.8, max(0.55, (ps["back_s"] - line_bk) / max(1e-6, ext_bk)))
             dwells_map = {
-                0: [(ctu_pick_s, "LoadUnload", 1, 0, f"{ps['code']} pick", None, "")],
+                0: [(ctu_pick_s, "LoadUnload", 1, 0, f"{ps['code']} pick", ("CAL_CONV_PICKED", out_cidx), "")],
                 st_idx: [(ctu_swap_s, "LoadUnload", 1, 1, f"Swap @ STD{ps['std_num']}", ("DELIVER", (pidx, ctu_gv)), "")],
-                pt32_idx: [(ctu_empty_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", None, "")],
+                pt32_idx: [(ctu_empty_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", ("CAL_PT32_DROP", pidx), "")],
                 n_seq - 1: [(ctu_charge_s, "Charging", 0, 0, "Charge 30s @C", None, "")],
             }
             steps = []
@@ -3213,7 +3363,11 @@ def run_fuser23_calibration(
             tick_no = payload
             stopped = False
             for pidx, ps in enumerate(parts_state):
+                prev_h = ps["on_hand"]
                 ps["on_hand"] -= ps["usage"]
+                if rec_h > 0.0 and now <= rec_h and prev_h > 1e-9:
+                    if math.ceil(max(0.0, ps["on_hand"]) / ps["qty"] - 1e-9) < math.ceil(prev_h / ps["qty"] - 1e-9):
+                        cal_op_swaps.append([0, int(round(now * 10.0)), ps["std_num"] - 1])
                 if ps["on_hand"] < -1e-9:
                     if rec_h > 0.0 and now <= rec_h:
                         inv_stockouts.append([round(now, 1), pidx])
@@ -3237,13 +3391,23 @@ def run_fuser23_calibration(
             if tick_no < n_shifts * machines_per_shift:
                 push((tick_no + 1) * takt_s, "TICK", tick_no + 1)
         elif kind == "ACR_DONE":
-            req_t, pidx = payload
-            push(now + conv_s, "CONV_DONE", (req_t, pidx))
+            req_t, pidx, vis_blk = payload
+            out_cidx: int | None = None
+            if rec_h > 0.0 and now <= rec_h:
+                out_cidx = len(cal_conv_items)
+                cal_conv_items.append([0 if vis_blk == 1 else 1, int(round(now * 10.0)), int(round((now + conv_s) * 10.0)), int(round((active_horizon_s + 60.0) * 10.0)), pidx])
+            push(now + conv_s, "CONV_DONE", (req_t, pidx, out_cidx))
             try_acr(now)
         elif kind == "CONV_DONE":
-            req_t, pidx = payload
-            ctu_q.append((now, req_t, pidx))
+            req_t, pidx, out_cidx = payload
+            ctu_q.append((now, req_t, pidx, out_cidx))
             try_ctu(now)
+        elif kind == "CAL_CONV_PICKED":
+            if payload is not None and rec_h > 0.0 and payload < len(cal_conv_items):
+                cal_conv_items[payload][3] = int(round(now * 10.0))
+        elif kind == "CAL_PT32_DROP":
+            if rec_h > 0.0 and now <= rec_h:
+                cal_conv_items.append([4, int(round(max(0.0, now - ctu_empty_s) * 10.0)), int(round(now * 10.0)), int(round((now + 45.0) * 10.0)), payload])
         elif kind == "DELIVER":
             pidx, g_vidx = payload
             parts_state[pidx]["on_hand"] += parts_state[pidx]["qty"]
@@ -3251,6 +3415,7 @@ def run_fuser23_calibration(
             trips_completed += 1
             if rec_h > 0.0 and now <= rec_h:
                 inv_deliveries.append([round(now, 1), pidx, g_vidx, round(parts_state[pidx]["on_hand"], 2)])
+                cal_v_swaps.append([0, int(round(max(0.0, now - ctu_swap_s) * 10.0)), int(round(now * 10.0)), parts_state[pidx]["std_num"] - 1, g_vidx])
         elif kind == "CTU_DONE":
             try_ctu(now)
 
@@ -3367,6 +3532,9 @@ def run_fuser23_calibration(
             "deliveries": inv_deliveries,
             "stockouts": inv_stockouts,
         },
+        "conv_items": cal_conv_items,
+        "v_swaps": cal_v_swaps,
+        "op_swaps": cal_op_swaps,
     }
     return summary, trace_obj
 
@@ -3413,11 +3581,15 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
                 "corridor": s.corridor,
                 "std": s.std,
                 "std_num": s.std_num,
+                "st_code": UNITS_ORDER.index(s.unit) * 20 + (s.std_num - 1),
                 "k_code": s.k_code,
                 "ctu_b": s.ctu_boxes,
                 "amm_b": s.amm_boxes,
                 "agv_b": s.agv_boxes,
                 "tot_b": s.total_boxes,
+                "ctu_cnt": s.ctu_cnt,
+                "amm_cnt": s.amm_cnt,
+                "agv_cnt": s.agv_cnt,
                 "x": s.x_m,
                 "z": s.z_m,
                 "rack_z": station_rack_z(s.unit, s.std_num),
@@ -3432,17 +3604,28 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
             "ams_aisle_xs": list(AMS_AISLE_XS),
             "ams_racks": ams_racks,
             "main_conveyors": [
-                {"x": -64.0, "z": 0.0, "w": 0.9, "d": 43.0, "dir": "NS"},
-                {"x": -62.4, "z": 0.0, "w": 0.9, "d": 43.0, "dir": "NS"},
+                {"x": -64.0, "z": 0.0, "w": 0.9, "d": 42.6, "dir": "NS"},
+                {"x": -62.4, "z": 0.0, "w": 0.9, "d": 42.6, "dir": "NS"},
+                {"x": -63.2, "z": -20.85, "w": 2.5, "d": 0.9, "dir": "EW"},
+                {"x": -63.2, "z": 20.85, "w": 2.5, "d": 0.9, "dir": "EW"},
             ],
             "feeder_conveyors": [
-                {"x": -65.5, "z": -12.0, "w": 2.6, "d": 1.0, "label": "B3 Gate"},
-                {"x": -65.5, "z": -4.5, "w": 2.6, "d": 1.0, "label": "B3 Exit"},
-                {"x": -65.5, "z": 4.0, "w": 2.6, "d": 1.0, "label": "B2 Exit"},
-                {"x": -65.5, "z": 12.0, "w": 2.6, "d": 1.0, "label": "B2 Gate"},
-                {"x": -59.5, "z": -5.5, "w": 4.8, "d": 1.0, "label": "Conv→EV"},
-                {"x": -61.5, "z": 4.0, "w": 2.2, "d": 1.1, "label": "Pt1 Pickup"},
+                {"x": -65.5, "z": -14.5, "w": 2.4, "d": 1.0, "label": "B3 Exit", "kind": "exit_b3"},
+                {"x": -65.5, "z": -8.5, "w": 2.4, "d": 1.0, "label": "B3 Enter", "kind": "enter_b3"},
+                {"x": -65.5, "z": 1.5, "w": 2.4, "d": 1.0, "label": "B2 Exit", "kind": "exit_b2"},
+                {"x": -65.5, "z": 10.5, "w": 2.4, "d": 1.0, "label": "B2 Enter", "kind": "enter_b2"},
+                {"x": -59.5, "z": -5.5, "w": 5.4, "d": 1.0, "label": "OriconSupply→Gate", "kind": "inbound_gate"},
+                {"x": -61.5, "z": 4.0, "w": 2.4, "d": 1.0, "label": "VirtualExit (Pt1)", "kind": "pt1_exit"},
             ],
+            "oricon_gate": {"x": -59.6, "z": -5.5},
+            "conv_routes": {
+                "0": [[-65.5, -14.5], [-64.0, -14.5], [-64.0, -10.5], [-62.4, -10.5], [-62.4, 4.0], [-60.75, 4.0]],
+                "1": [[-65.5, 1.5], [-64.0, 1.5], [-62.4, 1.5], [-62.4, 4.0], [-60.75, 4.0]],
+                "2": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, -20.85], [-64.0, -20.85], [-64.0, -8.5], [-65.5, -8.5]],
+                "3": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 10.5], [-64.0, 10.5], [-65.5, 10.5]],
+                "4": [[-13.2, 4.0], [-16.6, 4.0]],
+                "5": [[-65.5, 1.5], [-64.0, 1.5], [-62.4, 1.5], [-62.4, 4.0], [-60.75, 4.0]],
+            },
             "ev_shafts": [
                 {"x": -56.2, "z": -5.5, "w": 3.2, "d": 3.8, "label": "EV1"},
                 {"x": -34.5, "z": -15.5, "w": 3.2, "d": 3.8, "label": "EV2"},
@@ -3541,8 +3724,10 @@ def run_all() -> dict[str, Any]:
         batch_items.append(("q1_inbound", None, SimConfig(lbl, n_acr=na, n_ctu=28, n_agv=20, n_amm=2, inbound_boxes_per_shift=inb, inbound_pattern=pat, acr_block_split=spl)))
 
     batch_items.extend([
-        ("q2_conveyor", None, SimConfig("Băng tải 97 s (1 chiều) · 9 ACR / 25 CTU", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, conv_total_s=97.0)),
-        ("q2_conveyor", None, SimConfig("Băng tải 194 s (97+97 s) · 9 ACR / 25 CTU", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, conv_total_s=194.0)),
+        ("q2_conveyor", None, SimConfig("Băng tải 97 s (1 chiều · đệm 20 thùng) · 9 ACR / 25 CTU", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, conv_total_s=97.0, conv_out_capacity=20)),
+        ("q2_conveyor", None, SimConfig("Băng tải 194 s (97+97 s · đệm 20 thùng) · 9 ACR / 25 CTU", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, conv_total_s=194.0, conv_out_capacity=20)),
+        ("q2_conveyor", None, SimConfig("Băng tải 194 s · đệm ra hẹp 8 thùng (chặn ngược ACR)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, conv_total_s=194.0, conv_out_capacity=8)),
+        ("q2_conveyor", None, SimConfig("Băng tải 194 s · đệm không giới hạn (lý thuyết)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, conv_total_s=194.0, conv_out_capacity=0)),
         ("q2_conveyor", None, SimConfig("Băng tải 194 s (tắt tải phụ HAN-CON)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, conv_total_s=194.0, include_hancon_supply=False)),
     ])
 
@@ -3607,7 +3792,7 @@ def run_all() -> dict[str, Any]:
         ("packages", "4line_rigid_fail", SimConfig("Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 25 CTU, 16 AGV, 2 AMM)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, rigid_buffers=True)),
         ("packages", "4line_lean", SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, record_trace_shift1=True)),
         ("packages", "4line_recommended", SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, record_trace_shift1=True)),
-        ("packages", "4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=29, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, record_trace_shift1=True)),
+        ("packages", "4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, record_trace_shift1=True)),
     ])
 
     n_workers = max(1, min(8, (os.cpu_count() or 4) - 1))
@@ -3888,7 +4073,7 @@ def refresh_traces_only(include_q5_report: bool = False) -> None:
         ("4line_recommended", False, SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, seeds=(11,), record_trace_shift1=True)),
         ("4line_rec_init0", True, SimConfig("Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="zero", seeds=q5_seeds, record_trace_shift1=True)),
         ("4line_rec_init1", True, SimConfig("Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="one_box", seeds=q5_seeds, record_trace_shift1=True)),
-        ("4line_robust", False, SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=29, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, seeds=(11,), record_trace_shift1=True)),
+        ("4line_robust", False, SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, seeds=(11,), record_trace_shift1=True)),
     ]
     if include_q5_report:
         trace_cfgs.append(

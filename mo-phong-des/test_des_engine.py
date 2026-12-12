@@ -179,6 +179,13 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         traces = load_traces_json()
         self.assertEqual(len(traces["skus"]), 488)
         self.assertGreater(len(traces.get("note_pool", [])), 50)
+        # Verify live conveyor / swap / operator animation events & 80/80 station fleet flags
+        self.assertEqual(len(traces["geometry"]["stations"]), 80)
+        self.assertIn("oricon_gate", traces["geometry"]["warehouse"])
+        rec_sc = traces["scenarios"]["4line_recommended"]
+        self.assertGreater(len(rec_sc.get("conv_items", [])), 3000)
+        self.assertGreater(len(rec_sc.get("v_swaps", [])), 4000)
+        self.assertGreater(len(rec_sc.get("op_swaps", [])), 3000)
 
         def eval_pos(segs: list, t: float) -> tuple[float, float] | None:
             lo, hi = 0, len(segs) - 1
@@ -273,9 +280,15 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         self.assertGreater(pkgs["4line_flexsim_old"]["stops"]["mean_total"], 1000.0)
 
     def test_sensitivity_monotonicity(self) -> None:
-        # Q2: Conveyor 97 s produces shorter CTU avg LT than 194 s
+        # Q2: Conveyor 97 s produces shorter CTU avg LT than 194 s; tight cap=8 triggers physical ACR back-pressure
         q2 = self.report["sensitivity"]["q2_conveyor"]
         self.assertLess(q2[0]["lead_time_s"]["CTU_avg"], q2[1]["lead_time_s"]["CTU_avg"])
+        self.assertEqual(q2[1]["aux"]["conveyor"]["out_capacity"], 20)
+        self.assertEqual(q2[1]["aux"]["conveyor"]["out_full_events_shift"], 0.0)
+        self.assertEqual(q2[2]["aux"]["conveyor"]["out_capacity"], 8)
+        self.assertGreater(q2[2]["aux"]["conveyor"]["out_full_events_shift"], 10.0)
+        self.assertGreater(q2[2]["aux"]["conveyor"]["out_block_min_shift"], 5.0)
+        self.assertGreater(q2[2]["util_pct"]["ACR"], q2[1]["util_pct"]["ACR"])
 
         # Q3: Enforcing distinct (unit, process_k) lowers or equals AGV avg_batch vs unconstrained
         q3 = self.report["sensitivity"]["q3_agv"]
@@ -308,6 +321,10 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         self.assertEqual(q5[2]["stops"]["seeds_with_stop"], 0)
         self.assertEqual(st_s["day1_stops"], 0.0)
         self.assertEqual(st_s["day2to5_stops"], 0.0)
+        # Day-1 init=0 saturates the physical 20-box outbound conveyor
+        self.assertEqual(q5[0]["aux"]["conveyor"]["out_peak_boxes"], 20)
+        self.assertGreater(q5[0]["aux"]["conveyor"]["out_full_events_shift"], 20.0)
+        self.assertEqual(q5[2]["aux"]["conveyor"]["out_full_events_shift"], 0.0)
 
     def test_calibration_fuser23(self) -> None:
         c1, c3 = self.report["calibration_fuser23"]
@@ -340,12 +357,12 @@ class TestReplayHTML(unittest.TestCase):
         self.assertEqual(dups, {}, f"Duplicate HTML IDs: {dups}")
         self.assertEqual(re.findall(r'https?://[^\s"\'<>]+', body_no_script), [], "External URL in HTML markup")
 
-        # All 12 GLB + 4 SVG assets embedded
+        # All 17 GLB + 4 SVG assets embedded
         for fn in (
             "acr.glb", "ctu.glb", "amm.glb", "agv.glb",
-            "oricon_box.glb", "cellcon_box.glb", "non_oricon_carton.glb",
+            "oricon_box.glb", "oricon_empty_box.glb", "cellcon_box.glb", "non_oricon_carton.glb", "agv_blue_box.glb",
             "workbench_3tier.glb", "std_rack.glb", "ams_rack_5tier.glb",
-            "conveyor_seg.glb", "han_c_rack.glb",
+            "conveyor_seg.glb", "han_c_rack.glb", "oricon_gate.glb", "gia_ori_rack.glb", "operator.glb",
             "acr_top.svg", "ctu_top.svg", "amm_top.svg", "agv_top.svg",
         ):
             self.assertIn(f'"{fn}"', html, f"Missing embedded asset: {fn}")
@@ -444,6 +461,15 @@ class TestReplayHTML(unittest.TestCase):
             self.assertEqual(page.locator("#btn-std-heat").get_attribute("aria-pressed"), "true")
             page.click("#btn-std-inv")
             self.assertEqual(page.locator("#btn-std-inv").get_attribute("aria-pressed"), "true")
+            # Verify Warehouse & Close-up K-Station camera presets
+            page.click('button[data-cam="warehouse"]')
+            page.wait_for_timeout(120)
+            self.assertEqual(page.locator('button[data-cam="warehouse"]').get_attribute("aria-pressed"), "true")
+            page.click('button[data-cam="station"]')
+            page.wait_for_timeout(120)
+            self.assertEqual(page.locator('button[data-cam="station"]').get_attribute("aria-pressed"), "true")
+            page.click('button[data-cam="overview"]')
+            page.wait_for_timeout(100)
             if save_shots:
                 Path(save_shots).mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(Path(save_shots) / "01_replay_3d.png"), full_page=False)

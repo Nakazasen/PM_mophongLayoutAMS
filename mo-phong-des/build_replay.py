@@ -43,13 +43,18 @@ GLB_FILES = (
     "amm.glb",
     "agv.glb",
     "oricon_box.glb",
+    "oricon_empty_box.glb",
     "cellcon_box.glb",
     "non_oricon_carton.glb",
+    "agv_blue_box.glb",
     "workbench_3tier.glb",
     "std_rack.glb",
     "ams_rack_5tier.glb",
     "conveyor_seg.glb",
     "han_c_rack.glb",
+    "oricon_gate.glb",
+    "gia_ori_rack.glb",
+    "operator.glb",
 )
 
 SVG_FILES = (
@@ -1199,10 +1204,11 @@ details.tech-details[open] summary { margin-block-end: 10px; }
           <div class="hud-top">
             <div class="hud-group" id="cam-presets" aria-label="Chọn góc nhìn 3D">
               <button type="button" class="chip-btn" data-cam="overview" aria-pressed="true">Toàn xưởng</button>
-              <button type="button" class="chip-btn" data-cam="warehouse" aria-pressed="false">Kho và cửa cuốn</button>
+              <button type="button" class="chip-btn" data-cam="warehouse" aria-pressed="false">Kho &amp; băng tải</button>
               <button type="button" class="chip-btn" data-cam="upper" aria-pressed="false">FUSER và CONV</button>
               <button type="button" class="chip-btn" data-cam="lower" aria-pressed="false">DLP và IMAGE</button>
               <button type="button" class="chip-btn" data-cam="hanc" aria-pressed="false">Kệ HAN-C</button>
+              <button type="button" class="chip-btn" data-cam="station" aria-pressed="false">Cận cảnh trạm K</button>
             </div>
             <div class="hud-group" id="std-mode-group" aria-label="Chế độ màu 80 giá STD">
               <button type="button" class="chip-btn" id="btn-std-inv" data-std-mode="inv" aria-pressed="true">Tồn kho trực tiếp</button>
@@ -1458,7 +1464,7 @@ const UI_TEXT = {
     fbTitle: 'Trình duyệt này chưa bật đồ họa 3D.',
     fbDesc: 'Bấm nút bên dưới để chuyển sang <b>Sơ đồ 2D</b>. Mọi xe, màu tải 80 giá STD và lịch trình vẫn hiển thị đầy đủ.',
     btnSwitch2d: 'Mở Sơ đồ 2D',
-    cams: { overview: 'Toàn xưởng', warehouse: 'Kho và cửa cuốn', upper: 'FUSER và CONV', lower: 'DLP và IMAGE', hanc: 'Kệ HAN-C' },
+    cams: { overview: 'Toàn xưởng', warehouse: 'Kho & băng tải', upper: 'FUSER và CONV', lower: 'DLP và IMAGE', hanc: 'Kệ HAN-C', station: 'Cận cảnh trạm K' },
     btnStdInv: 'Tồn kho trực tiếp',
     btnStdHeat: 'Tải thùng/ca',
     btnFullscreen: 'Toàn màn hình',
@@ -1573,7 +1579,8 @@ const UI_TEXT = {
       agv: 'Thử tăng số AGV (quãng đường V/W từ gốc A, 25 m/phút, gom ≤3 khác công đoạn, nhận 100 s + cấp và thu vỏ 100 s/thùng, sạc 20 s)',
       amm: 'Thử tăng số AMM (khay trên tối đa 6 hộp Cellcon, trọn gói 127 s/cellcon, sạc 20 s)',
       q1: 'Ảnh hưởng của lượng thùng nhập kho dùng chung ACR (và khi chia 2 khu Block 2, Block 3)',
-      q2: 'So sánh băng tải xuất kho 97 s (1 chiều) và 194 s (2 đoạn), kèm tải cấp HAN-CON',
+      q2: 'So sánh thời gian băng tải xuất kho (97 s vs 194 s), sức chứa tích lũy vật lý (20 vs 8 thùng, chặn ngược ACR) và tải phụ HAN-CON',
+      q2Note: 'Sức chứa vật lý băng tải xuất kho AMS: <b>20 thùng Oricon</b> (4 vùng chờ trên nhánh VirtualExitConveyor tại Điểm 1 + 16 vùng tích lũy trên băng tải chính phía Đông, bước con lăn 0,75 m). Ở trạng thái vận hành ổn định (Gói B), lượng thùng đỉnh là ~14/20 thùng nên không chặn ngược ACR; nhưng nếu thu hẹp vùng đệm còn 8 thùng (hoặc dồn tải khởi động đầu Ngày 1 = 0), băng tải sẽ đầy và chặn trực tiếp ACR tại cổng xả Block 2/3 (mục <b>Đầy băng tải ra</b>).',
       q3: 'Ảnh hưởng của từng quy tắc AGV (khác công đoạn, tách điểm thu vỏ gầm bàn, cấp+thu 74 / 100 / 120 s, gốc A so với bãi xa)',
       q4: 'Ảnh hưởng của tỷ lệ CTU chạy không lỗi (100% xuống 85% và chạy thử 27,3%), thời gian sạc (10 / 20 / 30 s) và tốc độ đo thực tế',
       q4Note: 'Lưu ý dòng chạy thử 27,3%: mô phỏng theo đúng tỷ lệ 8/11 chuyến gặp sự cố (mỗi lỗi xử lý trong 6 phút). Nếu ngoài xưởng sự cố nặng mất 15 đến 30 phút thì 25 CTU vẫn thiếu nặng.',
@@ -1613,7 +1620,7 @@ const UI_TEXT = {
     fbTitle: 'このブラウザでは3D表示（WebGL）を起動できません。',
     fbDesc: '下のボタンから <b>2D平面図</b> に切り替えてください。全車両・STD棚負荷・タイムチャートをそのまま確認できます。',
     btnSwitch2d: '2D平面図を開く',
-    cams: { overview: '工場全体', warehouse: '倉庫・シャッター', upper: 'FUSER・CONV', lower: 'DLP・IMAGE', hanc: 'HAN_C棚' },
+    cams: { overview: '工場全体', warehouse: '倉庫・コンベア', upper: 'FUSER・CONV', lower: 'DLP・IMAGE', hanc: 'HAN_C棚', station: '工程クローズアップ' },
     btnStdInv: 'リアルタイム在庫',
     btnStdHeat: '供給負荷(箱/直)',
     btnFullscreen: '全画面',
@@ -1728,7 +1735,8 @@ const UI_TEXT = {
       agv: 'AGV台数の比較（原点AのV/W距離、25 m/分、別工程のみ最大3箱、受入100秒＋供給回収100秒、充電20秒）',
       amm: 'AMM台数の比較（上段のみセルコン最大6個、127秒/個、充電20秒）',
       q1: 'ACR共用入庫量（およびBlock 2/3分割）の影響',
-      q2: '出庫コンベア 97秒（片道）と 194秒（2区間）の比較、HAN-CON補充の有無',
+      q2: '出庫コンベア時間（97秒 vs 194秒）・物理積載上限（20箱 vs 8箱、ACR逆流ブロック）・HAN-CON補充の有無',
+      q2Note: 'AMS出庫コンベアの物理上限：<b>オリコン20箱</b>（VirtualExitConveyor 4ゾーン＋東側主コンベア 16ゾーン、ピッチ 0.75 m）。通常稼働（案B）では最大約14/20箱でACRブロックは0回ですが、バッファを8箱へ狭めた場合や1日目初期在庫=0の一斉出庫時は満杯となり、Block 2/3出口でACRが直接待機（<b>出庫コンベア満杯</b>）します。',
       q3: 'AGV条件別の影響（別工程制限、テーブル下回収、供給回収 74 / 100 / 120秒、原点A vs 遠方待機所）',
       q4: 'CTU稼働率（100%～85%・試運転27.3%）、充電時間（10 / 20 / 30秒）、実測速度の影響',
       q4Note: '試運転27.3%行の注記：実測の不具合率 8/11回発生（1回あたり復旧6分）として計算しています。重故障で15～30分停止する場合は25台でも不足します。',
@@ -1784,7 +1792,7 @@ const SCENARIO_LABELS = {
     '4line_rec_init0': 'Gói B · Đầu Ngày 1 = 0 (trống 488 mã): đo thời gian chờ khởi động',
     '4line_rec_init1': 'Gói B · Đầu Ngày 1 = sẵn 1 thùng/mã: kiểm tra mã nhanh bị hụt',
     '4line_lean': 'Gói A (Chỉ xuất hàng): 51 xe - nhập kho ca khác, CTU không lỗi 100%',
-    '4line_robust': 'Gói C (Dự phòng cao): 66 xe - nhập 516 th/ngày, CTU không lỗi 90%',
+    '4line_robust': 'Gói C (Dự phòng cao): 67 xe - nhập 516 th/ngày, CTU không lỗi 90%',
     '4line_flexsim_old': 'Cấu hình thử cũ: 19 xe (3 ACR, 5 CTU, 10 AGV, 1 AMM)',
     '4line_rigid_fail': 'Thử giữ kệ cũ (3 th CTU / 2 th AGV): 52 xe',
     'fuser23_1x1': 'Thử đối chiếu 23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)',
@@ -1795,7 +1803,7 @@ const SCENARIO_LABELS = {
     '4line_rec_init0': '案B・1日目初期在庫 = 0（488品番空）：立上り待ち時間測定',
     '4line_rec_init1': '案B・1日目初期在庫 = 各1箱：高消費品番の欠品検証',
     '4line_lean': '案A（出庫のみ）：51台（別直入庫、CTU稼働率100%）',
-    '4line_robust': '案C（余裕構成）：66台（入庫516箱/日、CTU稼働率90%）',
+    '4line_robust': '案C（余裕構成）：67台（入庫516箱/日、CTU稼働率90%）',
     '4line_flexsim_old': '旧試算構成：19台（ACR 3、CTU 5、AGV 10、AMM 1）',
     '4line_rigid_fail': '固定棚検証（CTU 3箱 / AGV 2箱）：52台',
     'fuser23_1x1': '比較用 FUSER 23品番：ACR 1 + CTU 1（ライン停止あり）',
@@ -1832,6 +1840,7 @@ const SEG_LABELS = {
     WH_RET: 'Đường về trong kho (33→EV)',
     ACR_B2_EXIT: 'Lối ra kho Block 2',
     ACR_B3_EXIT: 'Lối ra kho Block 3',
+    CONV_OUT_FULL: 'Đầy băng tải ra (chặn ACR)',
     SHUTTER_OUT: 'Cửa cuốn (chiều ra)',
     SHUTTER_RET: 'Cửa cuốn (chiều về)',
     TRUNK_OUT: 'Đường chính ra xưởng',
@@ -1850,6 +1859,7 @@ const SEG_LABELS = {
     WH_RET: '倉庫内帰還通路（33→EV）',
     ACR_B2_EXIT: 'Block 2 出口',
     ACR_B3_EXIT: 'Block 3 出口',
+    CONV_OUT_FULL: '出庫コンベア満杯（ACR待機）',
     SHUTTER_OUT: '共用シャッター（出庫）',
     SHUTTER_RET: '共用シャッター（帰還）',
     TRUNK_OUT: '工場メイン通路（出庫）',
@@ -1982,6 +1992,9 @@ function friendlyNote(raw) {
     const place = segMap[m[1]] || m[1];
     return isJa ? `${place} を直進通過` : `Đi xuyên qua ${place}`;
   }
+  if (s === 'Outbound conveyor full') {
+    return isJa ? '出庫コンベア満杯のため投入待機' : 'Chờ băng tải xuất kho trống chỗ (đầy 20 thùng)';
+  }
   if (s === 'Wait batch window' || s === 'Wait batch cutoff') {
     return isJa ? 'AGV 300秒混載ウィンドウ内で待機' : 'Chờ gom hàng AGV trong cửa sổ 300 s';
   }
@@ -2063,6 +2076,10 @@ function friendlyRowLabel(label, key) {
       .replace('(đều)', '（均等）')
       .replaceAll('Inbound ', '入庫 ')
       .replaceAll('th/ca', '箱/直')
+      .replace('Băng tải 97 s (1 chiều · đệm 20 thùng)', 'コンベア 97秒（片道・上限20箱）')
+      .replace('Băng tải 194 s (97+97 s · đệm 20 thùng)', 'コンベア 194秒（97+97秒・上限20箱）')
+      .replace('Băng tải 194 s · đệm ra hẹp 8 thùng (chặn ngược ACR)', 'コンベア 194秒・上限8箱（ACR逆流ブロック検証）')
+      .replace('Băng tải 194 s · đệm không giới hạn (lý thuyết)', 'コンベア 194秒・上限なし（理論値）')
       .replace('Băng tải 97 s (1 chiều)', 'コンベア 97秒（片道）')
       .replace('Băng tải 194 s (97+97 s)', 'コンベア 194秒（97+97秒）')
       .replace('Băng tải 194 s (tắt tải phụ HAN-CON)', 'コンベア 194秒（HAN-CON補充なし）')
@@ -2354,8 +2371,27 @@ function getInvSnapshot(sc, t) {
     const stKey = ev.sk.stKey;
     let cur = stationStatus[stKey];
     if (!cur) {
-      cur = { status: 0, worst: ev, beams: [], alertCount: 0 };
+      cur = {
+        status: 0, worst: ev, beams: [], alertCount: 0,
+        ctuBoxes: 0, agvBoxes: 0, ammBoxes: 0,
+        ctuOrd: 0, agvOrd: 0, ammOrd: 0,
+        ctuSkusWithStock: 0, agvSkusWithStock: 0, ammSkusWithStock: 0,
+      };
       stationStatus[stKey] = cur;
+    }
+    const bCnt = ev.hand > 1e-6 ? Math.ceil(ev.boxes - 1e-6) : 0;
+    if (ev.sk.mode === 'CTU') {
+      cur.ctuBoxes += bCnt;
+      cur.ctuOrd += ev.onOrder;
+      if (bCnt > 0) cur.ctuSkusWithStock++;
+    } else if (ev.sk.mode === 'AGV') {
+      cur.agvBoxes += bCnt;
+      cur.agvOrd += ev.onOrder;
+      if (bCnt > 0) cur.agvSkusWithStock++;
+    } else {
+      cur.ammBoxes += bCnt;
+      cur.ammOrd += ev.onOrder;
+      if (bCnt > 0) cur.ammSkusWithStock++;
     }
     if (ev.status === 2) nCrit++;
     else if (ev.status === 1) nWarn++;
@@ -2586,8 +2622,150 @@ function parseGLB(b64) {
   return root;
 }
 
+let currentVisIdx = null;
+const convRouteCache = {}; // kindStr -> { pts, cum, total }
+
+function ensureConvRoutes() {
+  if (Object.keys(convRouteCache).length > 0) return convRouteCache;
+  const routes = (DES_TRACES && DES_TRACES.geometry && DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.conv_routes) || {};
+  for (const [k, pts] of Object.entries(routes)) {
+    const cum = [0];
+    let tot = 0;
+    for (let i = 1; i < pts.length; i++) {
+      tot += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      cum.push(tot);
+    }
+    convRouteCache[k] = { pts, cum, total: Math.max(0.01, tot) };
+  }
+  return convRouteCache;
+}
+
+function sampleConvPolyline(routeObj, distM) {
+  const pts = routeObj.pts;
+  const cum = routeObj.cum;
+  const n = pts.length;
+  if (n === 1) return { x: pts[0][0], z: pts[0][1], yaw: 0 };
+  const s = Math.max(0, Math.min(routeObj.total, distM));
+  for (let i = 1; i < n; i++) {
+    if (s <= cum[i] + 1e-6 || i === n - 1) {
+      const segL = Math.max(1e-5, cum[i] - cum[i - 1]);
+      const r = Math.max(0, Math.min(1, (s - cum[i - 1]) / segL));
+      const dx = pts[i][0] - pts[i - 1][0];
+      const dz = pts[i][1] - pts[i - 1][1];
+      return {
+        x: pts[i - 1][0] + dx * r,
+        z: pts[i - 1][1] + dz * r,
+        yaw: Math.atan2(dx, dz),
+      };
+    }
+  }
+  return { x: pts[n - 1][0], z: pts[n - 1][1], yaw: 0 };
+}
+
+function buildVisualIndex(sc) {
+  const convRaw = (sc.conv_items || []).slice().sort((a, b) => a[1] - b[1]);
+  const vRaw = (sc.v_swaps || []).slice().sort((a, b) => a[1] - b[1]);
+  const opRaw = (sc.op_swaps || []).slice().sort((a, b) => a[1] - b[1]);
+  const vBySt = Array.from({ length: 80 }, () => []);
+  const opBySt = Array.from({ length: 80 }, () => []);
+  for (const r of vRaw) { if (r[3] >= 0 && r[3] < 80) vBySt[r[3]].push(r); }
+  for (const r of opRaw) { if (r[2] >= 0 && r[2] < 80) opBySt[r[2]].push(r); }
+  return { convRaw, vRaw, opRaw, vBySt, opBySt };
+}
+
+function lowerBoundIdx(arr, col, val) {
+  let lo = 0, hi = arr.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid][col] < val) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function evalConveyorState(visIdx, t) {
+  const res = { boxes: [], gateScanning: false, outCount: 0, inCount: 0, pt32Count: 0 };
+  if (!visIdx || !visIdx.convRaw.length) return res;
+  const routes = ensureConvRoutes();
+  const tDs = t * 10;
+  const items = visIdx.convRaw;
+  const startI = lowerBoundIdx(items, 1, tDs - 18000);
+  const outAct = [];
+  const inB3 = [];
+  const inB2 = [];
+  const pt32Act = [];
+  for (let i = startI; i < items.length; i++) {
+    const it = items[i];
+    if (it[1] > tDs) break;
+    if (it[3] <= tDs) continue;
+    const k = it[0];
+    if (k === 0 || k === 1 || k === 5) outAct.push(it);
+    else if (k === 2) inB3.push(it);
+    else if (k === 3) inB2.push(it);
+    else if (k === 4) pt32Act.push(it);
+  }
+  res.outCount = outAct.length;
+  res.inCount = inB3.length + inB2.length;
+  res.pt32Count = pt32Act.length;
+
+  function layoutQueue(list, yDeck, pitchM, isEmpty) {
+    list.sort((a, b) => a[2] - b[2]);
+    let prevRem = -pitchM;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      const rt = routes[String(it[0])];
+      if (!rt) continue;
+      const durDs = Math.max(1, it[2] - it[1]);
+      const frac = Math.max(0, Math.min(1, (tDs - it[1]) / durDs));
+      let rem = (1 - frac) * rt.total;
+      if (rem < prevRem + pitchM) rem = prevRem + pitchM;
+      prevRem = rem;
+      const sM = Math.max(0, rt.total - rem);
+      const p = sampleConvPolyline(rt, sM);
+      if ((it[0] === 2 || it[0] === 3) && Math.abs(p.x - (-59.6)) < 1.15 && Math.abs(p.z - (-5.5)) < 0.8) {
+        res.gateScanning = true;
+      }
+      res.boxes.push({ x: p.x, y: yDeck, z: p.z, yaw: p.yaw, kind: it[0], isEmpty });
+    }
+  }
+  layoutQueue(outAct, 0.86, 0.72, false);
+  layoutQueue(inB3, 0.86, 0.72, false);
+  layoutQueue(inB2, 0.86, 0.72, false);
+  layoutQueue(pt32Act, 0.80, 0.68, true);
+  return res;
+}
+
+function evalStationEmptyFlags(visIdx, stCode, tDs) {
+  let ctuEmp = false, agvEmp = false, ammEmp = false;
+  if (!visIdx) return { ctuEmp, agvEmp, ammEmp };
+  const ops = visIdx.opBySt[stCode];
+  const vsw = visIdx.vBySt[stCode];
+  if (!ops || !ops.length) return { ctuEmp, agvEmp, ammEmp };
+  const lastOp = [-1, -1, -1];
+  const endOp = lowerBoundIdx(ops, 1, tDs + 0.1);
+  for (let i = endOp - 1; i >= 0 && (lastOp[0] < 0 || lastOp[1] < 0 || lastOp[2] < 0); i--) {
+    const m = ops[i][0];
+    if (lastOp[m] < 0) lastOp[m] = ops[i][1];
+  }
+  const lastPick = [-1, -1, -1];
+  if (vsw && vsw.length) {
+    const endV = lowerBoundIdx(vsw, 1, tDs + 0.1);
+    for (let i = endV - 1; i >= 0 && (lastPick[0] < 0 || lastPick[1] < 0 || lastPick[2] < 0); i--) {
+      const k = vsw[i][0];
+      const tMid = (vsw[i][1] + vsw[i][2]) * 0.5;
+      if (k === 0 && lastPick[0] < 0 && tDs >= tMid) lastPick[0] = vsw[i][1];
+      else if (k === 2 && lastPick[1] < 0 && tDs >= tMid) lastPick[1] = vsw[i][1];
+      else if (k === 3 && lastPick[2] < 0 && tDs >= tMid) lastPick[2] = vsw[i][1];
+    }
+  }
+  ctuEmp = lastOp[0] >= 0 && lastOp[0] > lastPick[0];
+  agvEmp = lastOp[1] >= 0 && lastOp[1] > lastPick[1];
+  ammEmp = lastOp[2] >= 0 && lastOp[2] > lastPick[2];
+  return { ctuEmp, agvEmp, ammEmp };
+}
+
 // ---------------------------------------------------------------------------
-// Three.js 3D Workshop Scene
+// Three.js 3D Workshop Scene (17 1:1 GLBs + InstancedMesh 80-station living factory)
 // ---------------------------------------------------------------------------
 let threeOk = false;
 let need3dRender = true;
@@ -2595,8 +2773,76 @@ let scene, camera, renderer, controls, vehicleLayer, beamLayer3d;
 const templates3d = {};
 const vehicleMeshes = {};
 const stationMeshes3d = {}; // stKey -> { mesh, mat, st, rackZ }
+const stationList3d = [];
+const stationByCode = {};
 const stationPickList3d = [];
 const stationByKey = {};
+let instStdRack = null, instWorkbench = null, instGiaOri = null, instOperator = null;
+let poolOriFull = null, poolOriEmpty = null, poolAgvBlue = null, poolCarton = null, poolCellcon = null;
+const gateBeaconMats = [];
+const _tmpMat = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
+const _tmpMat2 = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
+const _tmpPos = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+const _tmpQuat = typeof THREE !== 'undefined' ? new THREE.Quaternion() : null;
+const _tmpScale = typeof THREE !== 'undefined' ? new THREE.Vector3(1, 1, 1) : null;
+const _tmpEuler = typeof THREE !== 'undefined' ? new THREE.Euler(0, 0, 0, 'YXZ') : null;
+
+function createInstancedAsset(templateGroup, maxCount, skipCargo = false) {
+  templateGroup.updateMatrixWorld(true);
+  const parts = [];
+  function walk(node) {
+    if (skipCargo && node.name && (node.name.startsWith('cargo_slot') || node.name === 'cargo_active' || node.name === 'cargo_held')) {
+      return;
+    }
+    if (node.isMesh && node.geometry && node.material) {
+      const im = new THREE.InstancedMesh(node.geometry, node.material, maxCount);
+      im.count = 0;
+      im.frustumCulled = false;
+      scene.add(im);
+      parts.push({ im, local: node.matrixWorld.clone() });
+    }
+    for (const ch of node.children) walk(ch);
+  }
+  walk(templateGroup);
+  return {
+    parts,
+    maxCount,
+    count: 0,
+    reset() { this.count = 0; },
+    push(x, y, z, yaw = 0, sx = 1, sy = 1, sz = 1) {
+      if (this.count >= this.maxCount) return;
+      _tmpPos.set(x, y, z);
+      _tmpEuler.set(0, yaw, 0);
+      _tmpQuat.setFromEuler(_tmpEuler);
+      _tmpScale.set(sx, sy, sz);
+      _tmpMat.compose(_tmpPos, _tmpQuat, _tmpScale);
+      const idx = this.count++;
+      for (let i = 0; i < parts.length; i++) {
+        _tmpMat2.multiplyMatrices(_tmpMat, parts[i].local);
+        parts[i].im.setMatrixAt(idx, _tmpMat2);
+      }
+    },
+    setAt(idx, x, y, z, yaw = 0, sx = 1, sy = 1, sz = 1) {
+      if (idx >= this.maxCount) return;
+      _tmpPos.set(x, y, z);
+      _tmpEuler.set(0, yaw, 0);
+      _tmpQuat.setFromEuler(_tmpEuler);
+      _tmpScale.set(sx, sy, sz);
+      _tmpMat.compose(_tmpPos, _tmpQuat, _tmpScale);
+      for (let i = 0; i < parts.length; i++) {
+        _tmpMat2.multiplyMatrices(_tmpMat, parts[i].local);
+        parts[i].im.setMatrixAt(idx, _tmpMat2);
+      }
+    },
+    commit(explicitCount = null) {
+      const c = explicitCount !== null ? explicitCount : this.count;
+      for (let i = 0; i < parts.length; i++) {
+        parts[i].im.count = c;
+        parts[i].im.instanceMatrix.needsUpdate = true;
+      }
+    },
+  };
+}
 const projLabels3d = []; // { el, pos: Vector3, getText, alwaysShow }
 const alertLabels3d = []; // pooled dynamic alert pills
 const beamPool3d = []; // pre-allocated reusable THREE.Line pool (zero per-frame GPU alloc/dispose)
@@ -2837,21 +3083,60 @@ function init3D() {
       }
     }
 
-    // 2. Two parallel vertical main AMS roller conveyors (X = -64.0 & -62.4, Z = -21..+21) + horizontal feeders
+    // 2. Two parallel vertical main AMS roller conveyors + North/South loop connectors + 6 real feeders + OriconGate1
     const convFrameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45 });
     const convTopMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
     for (const mc of (wh.main_conveyors || [])) {
       const base = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.78, mc.d), convFrameMat);
       base.position.set(mc.x, 0.39, mc.z);
       scene.add(base);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.84, 0.08, mc.d), convTopMat);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.84, 0.08, mc.d * 0.98), convTopMat);
       top.position.set(mc.x, 0.82, mc.z);
       scene.add(top);
     }
     for (const fc of (wh.feeder_conveyors || [])) {
       const seg = templates3d['conveyor_seg.glb'].clone();
       seg.position.set(fc.x, 0, fc.z);
+      seg.scale.set(Math.max(0.7, (fc.w || 2.0) / 2.0), 1, 1);
       scene.add(seg);
+    }
+    gateBeaconMats.length = 0;
+    if (wh.oricon_gate && templates3d['oricon_gate.glb']) {
+      const gate = templates3d['oricon_gate.glb'].clone();
+      gate.position.set(wh.oricon_gate.x, 0, wh.oricon_gate.z);
+      gate.traverse(obj => {
+        if (obj.name === 'beacon_led') {
+          obj.traverse(m => {
+            if (m.isMesh && m.material && m.material.name === 'beacon_green') {
+              m.material = m.material.clone();
+              gateBeaconMats.push(m.material);
+            }
+          });
+        }
+      });
+      scene.add(gate);
+      addProjectedLabel(new THREE.Vector3(wh.oricon_gate.x, 2.75, wh.oricon_gate.z - 0.8), 'OriconGate1', 'is-zone');
+    }
+    addProjectedLabel(
+      new THREE.Vector3(-60.8, 1.85, 4.0),
+      () => (currentLang === 'ja' ? 'Pt1 出庫コンベア' : 'Pt1 Cửa xuất CTU'),
+      'is-zone'
+    );
+    const arrowGeo = new THREE.ConeGeometry(0.22, 0.50, 3);
+    arrowGeo.rotateX(Math.PI / 2);
+    const arrowOutMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
+    const arrowInMat = new THREE.MeshBasicMaterial({ color: 0x16a34a });
+    const arrowEmpMat = new THREE.MeshBasicMaterial({ color: 0xd97706 });
+    const convArrows = [
+      [-62.4, -12.0, 0, arrowOutMat], [-62.4, -1.0, 0, arrowOutMat], [-61.3, 4.0, Math.PI * 0.5, arrowOutMat],
+      [-58.0, -5.5, -Math.PI * 0.5, arrowInMat], [-64.0, -16.0, 0, arrowInMat], [-64.0, 7.0, 0, arrowInMat],
+      [-14.8, 4.0, -Math.PI * 0.5, arrowEmpMat],
+    ];
+    for (const [ax, az, ayaw, amat] of convArrows) {
+      const cm = new THREE.Mesh(arrowGeo, amat);
+      cm.position.set(ax, 0.89, az);
+      cm.rotation.y = ayaw;
+      scene.add(cm);
     }
 
     // 3. Three EV Elevator Shafts (EV1 next to AMS conveyor, EV2 North & EV3 South on yellow EV strip)
@@ -2894,24 +3179,14 @@ function init3D() {
 
     // 5. Point 32 CTU Empty Oricon Return Conveyor (striped stub into green bay)
     const pt32Conv = templates3d['conveyor_seg.glb'].clone();
-    pt32Conv.position.set(-14.6, 0, 4.0);
+    pt32Conv.position.set(-14.8, 0, 4.0);
+    pt32Conv.scale.set(1.65, 1, 1);
     scene.add(pt32Conv);
 
     // 6. HAN_C棚 8-tier x 12 gravity rack (96 boxes) + CELL-入庫 robot beside AMM green A
     const hanc = templates3d['han_c_rack.glb'].clone();
     hanc.position.set(-61.5, 0, 18.0);
     scene.add(hanc);
-
-    // Sample cargo boxes so all 12 GLBs appear visibly in-scene
-    const sampleOri = templates3d['oricon_box.glb'].clone();
-    sampleOri.position.set(-16.5, 0, 4.0);
-    scene.add(sampleOri);
-    const sampleCell = templates3d['cellcon_box.glb'].clone();
-    sampleCell.position.set(-58.0, 0, 18.0);
-    scene.add(sampleCell);
-    const sampleCarton = templates3d['non_oricon_carton.glb'].clone();
-    sampleCarton.position.set(-18.2, 0, -12.5);
-    scene.add(sampleCarton);
 
     // 4 Independent U-lines (19.5 m x 5.2 m) with crisp borders & projected HTML labels
     const lineMat = new THREE.MeshStandardMaterial({ color: 0xeaf0f6, roughness: 0.86 });
@@ -2922,8 +3197,8 @@ function init3D() {
       frame.position.set(ln.x + ln.length / 2, 0.015, ln.z);
       scene.add(frame);
       for (const side of [-1, 1]) {
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.09, 1.85), lineMat);
-        strip.position.set(ln.x + ln.length / 2, 0.05, ln.z + side * 1.68);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.08, 1.85), lineMat);
+        strip.position.set(ln.x + ln.length / 2, 0.045, ln.z + side * 1.68);
         scene.add(strip);
       }
       const aisle = new THREE.Mesh(new THREE.PlaneGeometry(ln.length, 1.50), aisleMat);
@@ -2934,36 +3209,85 @@ function init3D() {
       const lblZ = isUpper ? (ln.z - 3.3) : (ln.z + 3.3);
       addProjectedLabel(
         new THREE.Vector3(ln.x + ln.length / 2, 2.4, lblZ),
-        `${ln.unit} (20 STD)`,
+        `${ln.unit} (20 K · 20 STD)`,
         'is-line',
         null,
         () => focusCameraOn(ln.x + ln.length / 2, ln.z, 17, 17)
       );
     }
-    const stdPadGeo = new THREE.BoxGeometry(1.48, 0.24, 0.68);
-    for (const st of geo.stations) {
+
+    // ALL 80/80 K-stations (exact 1:1 Detail layout 3-layer geometry via fast InstancedMesh)
+    stationList3d.length = 0;
+    for (const k of Object.keys(stationByCode)) delete stationByCode[k];
+    instStdRack = createInstancedAsset(templates3d['std_rack.glb'], 80, true);
+    instWorkbench = createInstancedAsset(templates3d['workbench_3tier.glb'], 80, true);
+    instGiaOri = createInstancedAsset(templates3d['gia_ori_rack.glb'], 80, false);
+    instOperator = createInstancedAsset(templates3d['operator.glb'], 80, false);
+
+    const stdPadGeo = new THREE.BoxGeometry(1.62, 0.05, 1.05);
+    const agvBayGeo = new THREE.PlaneGeometry(0.92, 0.42);
+    agvBayGeo.rotateX(-Math.PI / 2);
+    const agvBayMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.85, transparent: true, opacity: 0.72 });
+
+    let giaIdx = 0;
+    geo.stations.forEach((st, idx) => {
       const isSouth = st.std_num <= 10;
-      const zRack = st.rack_z !== undefined ? st.rack_z : (isSouth ? st.z + 1.35 : st.z - 1.35);
-      const zWb = isSouth ? st.z + 2.25 : st.z - 2.25;
+      const dir = isSouth ? 1 : -1;
+      const zRack = st.rack_z !== undefined ? st.rack_z : (st.z + dir * 1.15);
+      const stdX = st.x - 0.50;
+      const stdZ = st.z + dir * 1.08;
+      const stdYaw = isSouth ? Math.PI : 0;
+      const wbX = st.x + 0.35;
+      const wbZ = st.z + dir * 1.25;
+      const wbYaw = isSouth ? 0 : Math.PI;
+      const giaX = st.x - 0.50;
+      const giaZ = st.z + dir * 1.88;
+      const opX = st.x + 0.35;
+      const opZ = st.z + dir * 2.02;
+      const opYaw = isSouth ? Math.PI : 0;
+
       const stKey = `${st.unit}|${st.std}`;
-      stationByKey[stKey] = { ...st, rackZ: zRack, stKey };
-      const padMat = new THREE.MeshStandardMaterial({ color: heatColorHex(st.tot_b), roughness: 0.45 });
+      const stRec = {
+        ...st, rackZ: zRack, stKey, idx, isSouth, dir,
+        stdX, stdZ, stdYaw, wbX, wbZ, wbYaw, giaX, giaZ, opX, opZ, opYaw,
+        hasCtu: (st.ctu_cnt || 0) > 0 || (st.ctu_b || 0) > 0,
+        hasAgv: (st.agv_cnt || 0) > 0 || (st.agv_b || 0) > 0,
+        hasAmm: (st.amm_cnt || 0) > 0 || (st.amm_b || 0) > 0,
+      };
+      stationByKey[stKey] = stRec;
+      stationList3d.push(stRec);
+      if (st.st_code !== undefined) stationByCode[st.st_code] = stRec;
+
+      const padMat = new THREE.MeshStandardMaterial({ color: heatColorHex(st.tot_b), roughness: 0.55 });
       const pad = new THREE.Mesh(stdPadGeo, padMat);
-      pad.position.set(st.x, 0.16, zRack);
+      pad.position.set(st.x - 0.04, 0.085, st.z + dir * 1.24);
       pad.userData.stKey = stKey;
       scene.add(pad);
-      stationMeshes3d[stKey] = { mesh: pad, mat: padMat, st, rackZ: zRack };
+      stationMeshes3d[stKey] = { mesh: pad, mat: padMat, st: stRec, rackZ: zRack };
       stationPickList3d.push(pad);
-      if (st.std_num % 2 === 1) {
-        const sr = templates3d['std_rack.glb'].clone();
-        sr.position.set(st.x, 0.08, zRack);
-        scene.add(sr);
-        const wb = templates3d['workbench_3tier.glb'].clone();
-        wb.position.set(st.x, 0.08, zWb);
-        wb.rotation.y = isSouth ? Math.PI : 0;
-        scene.add(wb);
+
+      instStdRack.setAt(idx, stdX, 0.08, stdZ, stdYaw);
+      instWorkbench.setAt(idx, wbX, 0.08, wbZ, wbYaw);
+      instOperator.setAt(idx, opX, 0.08, opZ, opYaw);
+      if (stRec.hasCtu) {
+        instGiaOri.setAt(giaIdx++, giaX, 0.08, giaZ, wbYaw);
       }
-    }
+      if (stRec.hasAgv) {
+        const bay = new THREE.Mesh(agvBayGeo, agvBayMat);
+        bay.position.set(wbX, 0.092, st.z + dir * 2.40);
+        scene.add(bay);
+      }
+    });
+    instStdRack.commit(geo.stations.length);
+    instWorkbench.commit(geo.stations.length);
+    instGiaOri.commit(giaIdx);
+    instOperator.commit(geo.stations.length);
+
+    poolOriFull = createInstancedAsset(templates3d['oricon_box.glb'], 320, false);
+    poolOriEmpty = createInstancedAsset(templates3d['oricon_empty_box.glb'], 160, false);
+    poolAgvBlue = createInstancedAsset(templates3d['agv_blue_box.glb'], 160, false);
+    poolCarton = createInstancedAsset(templates3d['non_oricon_carton.glb'], 160, false);
+    poolCellcon = createInstancedAsset(templates3d['cellcon_box.glb'], 240, false);
 
     // Pool of 3 crisp projected STD alert pills for 3D view (uncluttered)
     for (let i = 0; i < 3; i++) {
@@ -3047,11 +3371,23 @@ function focusCameraOn(tx, tz, dy = 16, dz = 18) {
 
 function setCameraPreset(name) {
   if (!controls || !camera) return;
+  if (name === 'station') {
+    const st = stationByKey[selectedStationKey] || stationByKey['CONVEYING ASSY|STD6'] || stationList3d[0];
+    if (st) {
+      camera.position.set(st.x + 2.4, 3.1, st.z + st.dir * 4.2);
+      controls.target.set(st.x - 0.05, 0.85, st.z + st.dir * 1.15);
+      controls.update();
+      need3dRender = true;
+      if (threeOk && renderer && scene) renderer.render(scene, camera);
+      update3DLabelsOverlay();
+      return;
+    }
+  }
   const presets = {
     overview:  { pos: [-5, 90, 108], target: [-5, 0.5, -1] },
-    warehouse: { pos: [-40, 38, 42], target: [-40, 0.5, 2] },
-    upper:     { pos: [58, 22, 6], target: [58, 0.5, -12.5] },
-    lower:     { pos: [58, 22, 13], target: [58, 0.5, -5.5] },
+    warehouse: { pos: [-50, 22, 24], target: [-61, 1.0, -1] },
+    upper:     { pos: [58, 20, 4], target: [58, 0.5, -12.5] },
+    lower:     { pos: [58, 20, 11], target: [58, 0.5, -5.5] },
     hanc:      { pos: [-56, 14, 30], target: [-56, 0.9, 18.0] },
   };
   const p = presets[name] || presets.overview;
@@ -3099,7 +3435,7 @@ function update3D(evalMap, invSnap) {
   const filtering = selectedStates.size > 0;
   const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
 
-  // Dynamic 80 STD rack status colors & height
+  // Dynamic 80 STD floor status mats (clean slim highlight beneath STD + Workbench)
   for (const [stKey, rec] of Object.entries(stationMeshes3d)) {
     const isSel = stKey === selectedStationKey;
     if (stdColorMode === 'inv' && invSnap) {
@@ -3107,17 +3443,191 @@ function update3D(evalMap, invSnap) {
       const stCode = info ? info.status : 0;
       rec.mat.color.setHex(invStatusColorHex(stCode));
       rec.mat.emissive.setHex(stCode === 2 ? 0x991b1b : stCode === 1 ? 0x92400e : stCode === 3 ? 0x059669 : isSel ? 0x1d4ed8 : 0x000000);
-      rec.mat.emissiveIntensity = stCode === 2 ? (0.4 + 0.45 * pulse) : stCode === 1 ? (0.25 + 0.35 * pulse) : stCode === 3 ? 0.65 : isSel ? 0.45 : 0.0;
-      const sy = stCode === 2 ? 2.4 : stCode === 3 ? 2.1 : stCode === 1 ? (1.35 + 0.45 * pulse) : isSel ? 1.8 : 1.0;
-      rec.mesh.scale.set(isSel ? 1.15 : 1.0, sy, isSel ? 1.25 : 1.0);
-      rec.mesh.position.y = 0.04 + 0.12 * sy;
+      rec.mat.emissiveIntensity = stCode === 2 ? (0.4 + 0.45 * pulse) : stCode === 1 ? (0.25 + 0.35 * pulse) : stCode === 3 ? 0.65 : isSel ? 0.5 : 0.0;
+      rec.mesh.scale.set(isSel ? 1.06 : 1.0, isSel ? 1.8 : 1.0, isSel ? 1.08 : 1.0);
     } else {
       rec.mat.color.setHex(heatColorHex(rec.st.tot_b));
       rec.mat.emissive.setHex(isSel ? 0x1d4ed8 : 0x000000);
-      rec.mat.emissiveIntensity = isSel ? 0.45 : 0.0;
-      rec.mesh.scale.set(isSel ? 1.15 : 1.0, isSel ? 1.6 : 1.0, isSel ? 1.25 : 1.0);
-      rec.mesh.position.y = isSel ? 0.22 : 0.16;
+      rec.mat.emissiveIntensity = isSel ? 0.5 : 0.0;
+      rec.mesh.scale.set(isSel ? 1.06 : 1.0, isSel ? 1.8 : 1.0, isSel ? 1.08 : 1.0);
     }
+  }
+
+  // Live Warehouse Conveyors + 80 Station Dynamic Boxes + 80 Animated Operators + Live CTU/AGV/AMM Swaps
+  if (poolOriFull && poolOriEmpty && poolAgvBlue && poolCarton && poolCellcon) {
+    poolOriFull.reset();
+    poolOriEmpty.reset();
+    poolAgvBlue.reset();
+    poolCarton.reset();
+    poolCellcon.reset();
+    const tDs = simTime * 10;
+
+    // 1) Warehouse conveyor live Oricon boxes
+    const convState = evalConveyorState(currentVisIdx, simTime);
+    for (const bx of convState.boxes) {
+      if (bx.isEmpty) poolOriEmpty.push(bx.x, bx.y, bx.z, bx.yaw);
+      else poolOriFull.push(bx.x, bx.y, bx.z, bx.yaw);
+    }
+    for (let i = 0; i < gateBeaconMats.length; i++) {
+      gateBeaconMats[i].emissiveIntensity = convState.gateScanning ? (1.8 + 1.2 * pulse) : 0.35;
+    }
+
+    // 2) Active vehicle<->station transfers (CTU 13s swap, AGV 43s supply/collect, AMM 35s collect/supply)
+    const activeVehSwapSt = {};
+    if (currentVisIdx && currentVisIdx.vRaw.length) {
+      const vRaw = currentVisIdx.vRaw;
+      const vi0 = lowerBoundIdx(vRaw, 1, tDs - 600);
+      for (let i = vi0; i < vRaw.length; i++) {
+        const sw = vRaw[i];
+        if (sw[1] > tDs) break;
+        if (sw[2] <= tDs) continue;
+        const kind = sw[0], stRec = stationByCode[sw[3]];
+        const vObj = sc.vehicles[sw[4]];
+        const vEv = vObj ? evalMap[vObj.id] : null;
+        if (!stRec || !vEv) continue;
+        if (!activeVehSwapSt[sw[3]]) activeVehSwapSt[sw[3]] = new Set();
+        activeVehSwapSt[sw[3]].add(kind);
+        const frac = Math.max(0, Math.min(1, (tDs - sw[1]) / Math.max(1, sw[2] - sw[1])));
+        if (kind === 0) {
+          if (frac < 0.5) {
+            const p = frac * 2;
+            poolOriEmpty.push(
+              stRec.stdX + (vEv.x - stRec.stdX) * p,
+              0.40 + 0.14 * p,
+              stRec.stdZ + (vEv.z - stRec.stdZ) * p,
+              stRec.stdYaw
+            );
+          } else {
+            const p = (frac - 0.5) * 2;
+            poolOriFull.push(
+              vEv.x + (stRec.stdX - vEv.x) * p,
+              0.88 + (0.85 - 0.88) * p,
+              vEv.z + (stRec.stdZ - vEv.z) * p,
+              stRec.stdYaw
+            );
+          }
+        } else if (kind === 1) {
+          const tx = stRec.hasCtu ? (stRec.wbX - 0.18) : stRec.stdX;
+          const ty = stRec.hasCtu ? 0.28 : 0.85;
+          const tz = stRec.hasCtu ? stRec.wbZ : stRec.stdZ;
+          poolAgvBlue.push(vEv.x + (tx - vEv.x) * frac, 0.78 + (ty - 0.78) * frac, vEv.z + (tz - vEv.z) * frac, stRec.wbYaw);
+        } else if (kind === 2) {
+          const fx = stRec.wbX + 0.18;
+          poolCarton.push(fx + (vEv.x - fx) * frac, 0.28 + (0.48 - 0.28) * frac, stRec.wbZ + (vEv.z - stRec.wbZ) * frac, stRec.wbYaw);
+        } else if (kind === 3) {
+          const fx = stRec.wbX - 0.18, fz = stRec.wbZ - stRec.dir * 0.18;
+          const arcY = 0.85 + (1.05 - 0.85) * frac + Math.sin(frac * Math.PI) * 0.24;
+          poolCellcon.push(fx + (vEv.x - fx) * frac, arcY, fz + (vEv.z - fz) * frac, stRec.wbYaw);
+        } else if (kind === 4) {
+          const tx = stRec.wbX + 0.10, tz = stRec.wbZ - stRec.dir * 0.14;
+          const arcY = 1.05 + (1.11 - 1.05) * frac + Math.sin(frac * Math.PI) * 0.24;
+          poolCellcon.push(vEv.x + (tx - vEv.x) * frac, arcY, vEv.z + (tz - vEv.z) * frac, stRec.wbYaw);
+        }
+      }
+    }
+
+    // 3) Active operator box turnovers (10 s window when an Oricon box finishes)
+    const activeOpTurn = {};
+    if (currentVisIdx && currentVisIdx.opRaw.length) {
+      const opRaw = currentVisIdx.opRaw;
+      const oi0 = lowerBoundIdx(opRaw, 1, tDs - 105);
+      for (let i = oi0; i < opRaw.length; i++) {
+        const op = opRaw[i];
+        if (op[1] > tDs) break;
+        if (op[1] + 100 <= tDs) continue;
+        activeOpTurn[op[2]] = { mode: op[0], frac: Math.max(0, Math.min(1, (tDs - op[1]) / 100)) };
+      }
+    }
+
+    // 4) Render all 80 stations' TRUE dynamic boxes + 80 animated Kyocera operators
+    const phaseAnim = simTime * 0.45;
+    for (let i = 0; i < stationList3d.length; i++) {
+      const st = stationList3d[i];
+      const info = invSnap ? invSnap.stationStatus[st.stKey] : null;
+      const stStatus = info ? info.status : 0;
+      const ctuB = info ? info.ctuBoxes : 0;
+      const agvB = info ? info.agvBoxes : 0;
+      const ammB = info ? info.ammBoxes : 0;
+      const scCode = st.st_code !== undefined ? st.st_code : i;
+      const vAct = activeVehSwapSt[scCode];
+      const opAct = activeOpTurn[scCode];
+      const emp = evalStationEmptyFlags(currentVisIdx, scCode, tDs);
+
+      let opYaw = st.opYaw;
+      let opX = st.opX, opZ = st.opZ;
+      if (opAct && opAct.mode === 0) {
+        const turnSign = st.isSouth ? 1 : -1;
+        const turnAmt = Math.sin(opAct.frac * Math.PI);
+        opYaw += turnSign * 0.72 * turnAmt;
+        opX -= 0.18 * turnAmt;
+        opZ -= st.dir * 0.14 * turnAmt;
+        if (opAct.frac < 0.5) {
+          const p = opAct.frac * 2;
+          poolOriEmpty.push(
+            st.giaX + (st.stdX - st.giaX) * p,
+            0.72 + (0.40 - 0.72) * p + Math.sin(p * Math.PI) * 0.22,
+            st.giaZ + (st.stdZ - st.giaZ) * p,
+            st.stdYaw
+          );
+        } else if (ctuB >= 1) {
+          const p = (opAct.frac - 0.5) * 2;
+          poolOriFull.push(
+            st.stdX + (st.giaX - st.stdX) * p,
+            0.85 + (0.72 - 0.85) * p + Math.sin(p * Math.PI) * 0.22,
+            st.stdZ + (st.giaZ - st.stdZ) * p,
+            st.stdYaw
+          );
+        }
+      } else if (stStatus !== 2) {
+        opYaw += Math.sin(phaseAnim + i * 0.7) * 0.07;
+      }
+      instOperator.setAt(i, opX, 0.08, opZ, opYaw);
+
+      if (st.hasCtu) {
+        const activeOnGia = Math.min(2, ctuB);
+        if (activeOnGia >= 1) poolOriFull.push(st.giaX - 0.21, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.84, 0.86, 0.86);
+        if (activeOnGia >= 2) poolOriFull.push(st.giaX + 0.21, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.84, 0.86, 0.86);
+        const hideTop = (vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac >= 0.5);
+        if (ctuB >= 2 && !hideTop) {
+          poolOriFull.push(st.stdX, 0.85, st.stdZ, st.stdYaw);
+        }
+        const hideBot = (vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac < 0.5);
+        if ((emp.ctuEmp || (info && info.ctuOrd > 0 && ctuB > 0)) && !hideBot) {
+          poolOriEmpty.push(st.stdX, 0.40, st.stdZ, st.stdYaw);
+        }
+      }
+
+      if (st.hasAgv) {
+        if (agvB >= 1 && !(vAct && vAct.has(1))) {
+          poolAgvBlue.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.88, 0.88, 0.88);
+          if (!st.hasCtu) {
+            poolAgvBlue.push(st.stdX, 0.85, st.stdZ, st.stdYaw);
+          }
+        }
+        if ((emp.agvEmp || (info && info.agvOrd > 0 && agvB > 0)) && !(vAct && vAct.has(2))) {
+          poolCarton.push(st.wbX + 0.18, 0.28, st.wbZ, st.wbYaw, 0.85, 0.78, 0.85);
+        } else if (agvB >= 2) {
+          poolCarton.push(st.wbX, 0.10, st.z + st.dir * 2.40, st.wbYaw, 0.90, 0.90, 0.90);
+        }
+      }
+
+      if (st.hasAmm) {
+        const nCell = Math.min(3, ammB);
+        const zT2 = st.wbZ - st.dir * 0.15;
+        for (let ci = 0; ci < nCell; ci++) {
+          poolCellcon.push(st.wbX - 0.24 + ci * 0.24, 1.11, zT2, st.wbYaw);
+        }
+        if ((emp.ammEmp || (info && info.ammOrd > 0 && ammB > 0)) && !(vAct && vAct.has(3))) {
+          poolCellcon.push(st.wbX - 0.16, 0.85, st.wbZ - st.dir * 0.18, st.wbYaw, 0.92, 0.72, 0.92);
+        }
+      }
+    }
+    instOperator.commit(stationList3d.length);
+    poolOriFull.commit();
+    poolOriEmpty.commit();
+    poolAgvBlue.commit();
+    poolCarton.commit();
+    poolCellcon.commit();
   }
 
   // Live 3D Dispatch Signal Beams using pre-allocated pool (zero BufferGeometry alloc/dispose)
@@ -3345,11 +3855,24 @@ function rebuild2DBgCache(cw, ch, dpr) {
   }
   for (const fc of (wh.feeder_conveyors || [])) {
     const [fx, fy] = worldTo2d(fc.x - fc.w / 2, fc.z - fc.d / 2, cw, ch);
-    c.fillStyle = fc.label === 'Pt1 Pickup' ? '#86efac' : '#cbd5e1';
+    c.fillStyle = fc.kind === 'pt1_exit' ? '#86efac' : fc.kind === 'inbound_gate' ? '#bae6fd' : '#cbd5e1';
     c.strokeStyle = '#334155';
     c.lineWidth = 0.85;
     c.fillRect(fx, fy, fc.w * s, fc.d * s);
     c.strokeRect(fx, fy, fc.w * s, fc.d * s);
+  }
+  if (wh.oricon_gate) {
+    const [gx, gy] = worldTo2d(wh.oricon_gate.x, wh.oricon_gate.z, cw, ch);
+    const gw = Math.max(7, s * 1.25), gh = Math.max(6, s * 1.1);
+    c.fillStyle = '#0f172a';
+    c.strokeStyle = '#10b981';
+    c.lineWidth = 1.1;
+    c.fillRect(gx - gw / 2, gy - gh / 2, gw, gh);
+    c.strokeRect(gx - gw / 2, gy - gh / 2, gw, gh);
+    c.fillStyle = '#0f172a';
+    c.font = '700 7.2px ui-monospace, Consolas, monospace';
+    c.textAlign = 'center';
+    c.fillText('Gate1', gx, gy - gh / 2 - 2.5);
   }
   for (const cr of (wh.conv_racks || [])) {
     const [cx, cy] = worldTo2d(cr.x - cr.w / 2, cr.z - cr.d / 2, cw, ch);
@@ -3552,6 +4075,37 @@ function render2D(evalMap, invSnap) {
       ctx2d.setLineDash([5, 4]);
       ctx2d.stroke();
     }
+    ctx2d.restore();
+  }
+
+  // Live Warehouse Conveyor Oricon Boxes in 2D (Outbound + Inbound + Pt32 Empty Return)
+  const conv2d = evalConveyorState(currentVisIdx, simTime);
+  if (conv2d.boxes.length) {
+    const bwC = Math.max(3.4, s * 0.58);
+    const bhC = Math.max(2.6, s * 0.44);
+    for (const bx of conv2d.boxes) {
+      const [px, py] = worldTo2d(bx.x, bx.z, cw, ch);
+      ctx2d.fillStyle = bx.isEmpty ? '#fef08a' : (bx.kind === 2 || bx.kind === 3 ? '#0284c7' : '#0f172a');
+      ctx2d.strokeStyle = bx.isEmpty ? '#d97706' : '#38bdf8';
+      ctx2d.lineWidth = 0.9;
+      ctx2d.fillRect(px - bwC / 2, py - bhC / 2, bwC, bhC);
+      ctx2d.strokeRect(px - bwC / 2, py - bhC / 2, bwC, bhC);
+    }
+  }
+  if (conv2d.outCount > 0 || conv2d.inCount > 0) {
+    const [cxB, cyB] = worldTo2d(-54.8, -22.2, cw, ch);
+    const txtB = currentLang === 'ja'
+      ? `出庫:${conv2d.outCount}/20 · 入庫:${conv2d.inCount}`
+      : `BT ra:${conv2d.outCount}/20 · vào:${conv2d.inCount}`;
+    ctx2d.save();
+    ctx2d.font = '700 8px ui-monospace, Consolas, monospace';
+    const twB = ctx2d.measureText(txtB).width + 8;
+    ctx2d.fillStyle = conv2d.outCount >= 18 ? 'rgba(220,38,38,0.92)' : 'rgba(15,23,42,0.88)';
+    ctx2d.fillRect(cxB - twB / 2, cyB - 6, twB, 12);
+    ctx2d.fillStyle = '#ffffff';
+    ctx2d.textAlign = 'center';
+    ctx2d.textBaseline = 'middle';
+    ctx2d.fillText(txtB, cxB, cyB);
     ctx2d.restore();
   }
 
@@ -4351,6 +4905,7 @@ async function loadScenario(key) {
   currentKey = key;
   if (selEl.value !== key) selEl.value = key;
   currentInvIdx = buildInvIndex(sc);
+  currentVisIdx = buildVisualIndex(sc);
   lastInvSnapKey = '';
   lastInvSnap = null;
   currentShift = 0;
@@ -4618,7 +5173,8 @@ function populateAnalytics() {
       + '<br>' + buildScenarioTable('g-agv', ui.caps.agv, g.agv, 'AGV')
       + '<br>' + buildScenarioTable('g-amm', ui.caps.amm, g.amm, 'AMM')],
     ['stab-q1', 'spanel-q1', buildScenarioTable('s-q1', ui.caps.q1, sn.q1_inbound, 'ACR')],
-    ['stab-q2', 'spanel-q2', buildScenarioTable('s-q2', ui.caps.q2, sn.q2_conveyor, 'CTU')],
+    ['stab-q2', 'spanel-q2', buildScenarioTable('s-q2', ui.caps.q2, sn.q2_conveyor, 'CTU')
+      + `<p class="table-note">${ui.caps.q2Note}</p>`],
     ['stab-q3', 'spanel-q3', buildScenarioTable('s-q3', ui.caps.q3, sn.q3_agv, 'AGV')],
     ['stab-q4', 'spanel-q4', buildScenarioTable('s-q4', ui.caps.q4, sn.q4_ctu_availability, 'CTU')
       + `<p class="table-note">${ui.caps.q4Note}</p>`],
@@ -4747,7 +5303,7 @@ function renderGuide() {
         <ol class="guide-steps">
           <li><b>推奨案の動きを確認（45秒）：</b>初期表示の <b>案B（推奨）：59台</b> のまま <b>3D表示</b> で倍率 <b>60x</b>・<b>再生</b> を押します。<b>待機・渋滞</b> にチェックを入れると、AGVの100秒/箱停車による DLP・CONVEYING・FUSER 中央通路の連なり待ちと、AGV 300秒混載待ちを即座に区別できます。</li>
           <li><b>台数不足ケースを確認（30秒）：</b><b>案の選択</b> を <b>比較用 FUSER 23品番：ACR 1 + CTU 1（ライン停止あり）</b> に切り替え、赤い <b>停止時点へ</b> を押すと、初回停止時刻 <b>11,155秒</b>（STD15・品番 3V2ND25730）へ移動します。</li>
-          <li><b>集計表で条件を比較（45秒）：</b><b>集計表</b> タブの表1で <b>51台・59台・66台</b> および旧構成（19台）を比較します。入庫量やCTU不具合率の影響は、表2の <b>ACR入庫量</b>・<b>CTU稼働率・充電</b> タブで確認できます。</li>
+          <li><b>集計表で条件を比較（45秒）：</b><b>集計表</b> タブの表1で <b>51台・59台・67台</b> および旧構成（19台）を比較します。入庫量やCTU不具合率の影響は、表2の <b>ACR入庫量</b>・<b>CTU稼働率・充電</b> タブで確認できます。</li>
         </ol>
         <p class="table-note">注記：本ファイルは事前計算済みデータを内蔵したオフライン表示用です。条件変更時は <code>mo-phong-des/des_engine.py</code> を更新し、<code>des_engine.py</code> と <code>build_replay.py</code> を再実行してください。</p>
       </div>
@@ -4807,7 +5363,7 @@ function renderGuide() {
       <ol class="guide-steps">
         <li><b>Xem phương án đề xuất (45 giây):</b> Giữ nguyên <b>Gói B (Đề xuất): 59 xe</b> ở tab <b>Xem 3D</b> hoặc <b>Sơ đồ 2D</b>, bấm tốc độ <b>60x</b> rồi bấm <b>Chạy</b>. Tích vào ô <b>Chờ đường / kẹt</b> để nhìn rõ dòng xe nối đuôi sau AGV dừng 100 s/thùng dọc hành lang giữa DLP, CONVEYING và FUSER (tuyệt đối 0 xe xuyên nhau).</li>
         <li><b>Xem ví dụ bị thiếu xe (30 giây):</b> Đổi ô <b>Phương án</b> sang <b>Thử đối chiếu 23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)</b>, rồi bấm nút đỏ <b>Đến lúc dừng line</b>. Thanh thời gian nhảy thẳng tới giây <b>11.155</b> (mã 3V2ND25730 ở STD15 hết hàng).</li>
-        <li><b>Mở bảng so sánh điều kiện (45 giây):</b> Chuyển sang tab <b>Bảng số liệu</b>. Bảng 1 so sánh ngay 3 gói <b>51, 59 và 66 xe</b> cùng cấu hình nháp cũ (19 xe). Khi cần xem rõ lý do số ACR đổi từ 9 lên 18 xe hoặc ảnh hưởng lỗi CTU, bấm vào hai thẻ <b>Nhập kho ACR</b> và <b>Tỷ lệ lỗi và sạc CTU</b> ở bảng 2.</li>
+        <li><b>Mở bảng so sánh điều kiện (45 giây):</b> Chuyển sang tab <b>Bảng số liệu</b>. Bảng 1 so sánh ngay 3 gói <b>51, 59 và 67 xe</b> cùng cấu hình nháp cũ (19 xe). Khi cần xem rõ lý do số ACR đổi từ 9 lên 18 xe hoặc ảnh hưởng lỗi CTU, bấm vào hai thẻ <b>Nhập kho ACR</b> và <b>Tỷ lệ lỗi và sạc CTU</b> ở bảng 2.</li>
       </ol>
       <p class="table-note">Lưu ý: File này hiển thị lại kết quả đã chạy sẵn từ máy (không cần mạng internet). Khi phòng PTHTCT chốt số nhập kho, tỷ lệ lỗi CTU hoặc vị trí bãi AGV mới, cập nhật tham số trong file <code>mo-phong-des/des_engine.py</code> rồi chạy lại <code>des_engine.py</code> và <code>build_replay.py</code> để xuất bản HTML mới.</p>
     </div>
