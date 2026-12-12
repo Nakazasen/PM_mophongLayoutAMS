@@ -33,6 +33,7 @@
 | **Thời gian sạc `CTU`** | Cột `S = 20 s` trong Excel | Map RFID thực tế có lệnh dừng sạc **`E1,30,RD,3` = `30 s`** tại địa chỉ `73` | `Atlas_CTU_MapFile.7z` (`Atlas_Course_01..12.csv`) + `C1J_Atlasコマンド比較表.xlsx` | Thấp–TB (+10 s/vòng so với 20 s) |
 | **Sức chứa & quy tắc gom `AGV`** | Gom tối đa 3 thùng / `300 s` (không phân biệt công đoạn) | Xe **3 tầng dọc** có cảm biến từng tầng (`1段目/2段目/3段目`), **gom tối đa 3 thùng cho CÁC CÔNG ĐOẠN KHÁC NHAU; CÙNG 1 công đoạn chỉ đi 1 thùng/chuyến!** | `PULL供給・払い出し方式検討結果(VN)_20261109.pptx` (Slide 10) + `Layout\AGV tự động.11.11.2026.pptx` (Slide 3, 7) | **Cao** — mã tải cao như `3V2XC29011` (`CONVEYING ASSY - K18`) không được gom chung công đoạn |
 | **Trình tự cấp/thu `AGV`** | Cấp/thu cùng chỗ | **Cấp thùng đầy TRƯỚC (`STD`) → chạy sang điểm dừng KHÁC để thu vỏ rỗng**; vỏ rỗng AGV **CHỈ được phép trả ở gầm bàn (`Under Table`)** | `tín hiệu cấp phát AGV,AMM tự động.pptx` (Slide 8–9); `AGV tự động.11.11.2026.pptx` (Slide 7) | **Cao** — phát sinh thêm điểm dừng/tắc nghẽn trên đường đơn 1 chiều |
+| **Quy tắc giao thông hành lang giữa line** (đóng 2026-12-12) | Giả định còn chỗ né → xe đang cấp/thu hàng chỉ chiếm làn **35%** thời gian dwell (`dock_block_factor = 0,35`) | **1 làn duy nhất, xe nối đuôi nhau, KHÔNG có đường vượt.** Xe đứng cấp/thu hàng chiếm **trọn làn** suốt thời gian thao tác; mọi xe phía sau (kể cả đi tiếp sang `CONVEYING`/`IMAGE`) phải chờ | PM Bùi Vinh xác nhận trực tiếp 2026-12-12; khớp hình `Detail layout` (STD 2 bên, lòng giữa chỉ đủ 1 xe) | **Cao** — chạy lại Gói B 5 seeds: kẹt `CTU` **`8,64% → 10,46%`**, `AGV` **`8,46% → 9,80%`**; `LOWER_DLP` **`66,5 → 222,2 ph/ca` (×3,3)**, `UPPER_FUSER` **`184,1 → 273,1 ph/ca` (×1,5)**; `CTU` bận `77,9% → 79,7%`; lead `CTU` `975,9 → 1.005,4 s`. Vẫn **`0/5` ca dừng line** |
 | **Thời gian thao tác tay robot `AMM`** | Giả định cũ `40 s/hộp` | KDC dự kiến: **① mở nắp Hancon `60 s`**, **② cấp 1 hộp Cellcon đầy `60 s`**, **③ thu 1 vỏ Cellcon rỗng `60 s`** | `Tài liệu AMM\Xác nhận về AMMに関して確認 の回答_20260708.xlsx` & `20260714こはま.xlsx` (Mục 9 JP / Mục 8 VN) | **Rất cao** — tăng thời gian thao tác mỗi cặp đổi hộp từ ~40 s lên **120 s** (+60 s mở nắp mỗi chuyến/lần dừng) |
 | **Trình tự cấp/thu `AMM`** | Cấp đầy rồi thu rỗng | **Thu vỏ rỗng TRƯỚC → cấp hộp Cellcon đầy SAU**, tại **cùng 1 điểm dừng (`On Table`)** | `tín hiệu cấp phát AGV,AMM tự động.pptx` (Slide 8–9) | Thấp — giữ đúng slot trống trong Hancon trước khi cấp |
 | **Khay chứa & gom chuyến `AMM`** | 2 khay đều vận hành (4–6+ hộp) | Khay **trên**: `1 Hancon` chứa **tối đa 6 `Cellcon`**, gom động theo deadline (dự đoán thời gian hết hộp từ `入数` và Takt). Khay **dưới**: **hiện chưa có mục đích sử dụng và không vận hành** | `Xác nhận về AMM..._20260714こはま.xlsx` (Mục 4); `tín hiệu cấp phát...pptx` (Slide 10–11); `PULL...20261109.pptx` (Slide 10) | Trung bình — bỏ qua giả định chở 2 Hancon đồng thời |
@@ -87,3 +88,31 @@
 4. **Độ sẵn sàng mục tiêu của `CTU` khi sản xuất hàng loạt:** lấy bao nhiêu % (ví dụ 90% / 95% / 98%) thay vì mức thử nghiệm 27,3% (3/11 OK)?
 
 *(Đã chốt nguồn Excel: toàn bộ dự án sử dụng duy nhất file `Dữ liệu mô phỏng 4 line 1 (2).xlsx`, SHA-256 `954482a84ecc1325`.)*
+
+---
+
+## 7. Quy tắc hành lang giữa 4 line — đã đóng (2026-12-12)
+
+Không có trong file khách hàng (file `(2).xlsx` chỉ có: `điều kiện!A31` tính thời gian theo quãng đường/vận tốc, `A32` AGV `100 s` nhận + `100 s` cấp–thu vỏ/thùng, `A33` AMM `127 s`, `A15–A22` cửa sổ gom `300 s`; **không** có chữ nào về số làn, chỗ tránh hay luật vượt). Quy tắc do PM xác nhận trực tiếp:
+
+> **Lòng hành lang giữa 4 line là 1 làn. Các xe dùng chung đường, nối đuôi nhau, không có đường vượt.** Xe đang cấp/thu hàng tại `STD` chiếm trọn làn trong suốt thời gian thao tác.
+
+Tham số hoá trong `SimConfig.dock_block_factor` (tỷ lệ thời gian dwell chiếm làn). Ba mốc, chạy Gói B `(14 ACR / 22 CTU / 15 AGV / 2 AMM, Inbound 300, CTU A=95%)`, 5 seeds:
+
+| `dock_block_factor` | Ý nghĩa | Kẹt `CTU` | Kẹt `AGV` | `UPPER_FUSER` | `LOWER_DLP` | `CTU` bận | Dừng line |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `0,35` | baseline đã xuất bản (giả định còn chỗ né) | `8,64%` | `8,46%` | `184,1 ph/ca` | `66,5 ph/ca` | `77,9%` | `0/5` |
+| **`1,00`** | **1 làn, không vượt — đúng thực tế đã xác nhận** | **`10,46%`** | **`9,80%`** | **`273,1 ph/ca`** | **`222,2 ph/ca`** | **`79,7%`** | **`0/5`** |
+| `1,163` | khớp đúng `100 s/thùng` của `điều kiện!A32` (thay vì `86 s` đang mô hình) | `12,23%` | `10,09%` | `303,8 ph/ca` | `288,8 ph/ca` | `81,4%` | `0/5` |
+
+Đọc kết quả (phiên bản xấp xỉ `SingleLaneSegment` v3.2): việc bỏ giả định "có chỗ né" đẩy mạnh kẹt vào 2 đoạn đầu nhánh (`LOWER_DLP` và `UPPER_FUSER`).
+
+### Cập nhật DES v4.0 — Mạng `ControlPoint 2,0 m` không xuyên nhau / không vượt (2026-12-12)
+
+Để loại bỏ hoàn toàn sai số của mô hình xấp xỉ `SingleLaneSegment` + `dock_block_factor` (vốn vẫn cho phép 2 xe trùng vị trí hình học khi đang di chuyển giữa 2 đoạn), **DES v4.0** thay toàn bộ hạ tầng đường đi bằng **214 ô `ControlPoint` (~2,0 m, sức chứa `cap = 1`, khoảng cách tối thiểu `1,960 m`)** xuyên suốt kho AMS dọc (8 dãy kệ, 2 băng tải chính tách riêng làn xuất/nhập, hành lang `EV`, điểm `32` riêng `CTU 13 s`, 3 điểm sạc `C/A/A`) và 4 hành lang giữa line. Mọi xe đều giữ ô hiện tại khi chạy, dừng cấp/thu (`CTU 13 s`, `AGV 100 s/thùng`, `AMM 82 s/hộp`), trả vỏ, sạc `20 s`, hoặc dừng lỗi nhỏ trên line — đã kiểm chứng **`0` va chạm (`< 1,50 m`) và `0` vượt xe** khi quét mỗi `2 s` toàn ca 1 trên cả 5 kịch bản.
+
+Kết quả đo lại toàn mạng (5 seeds × 5 ca, 0 dừng line):
+- **Gói A (`Inbound 0`, `CTU 100%`):** **`51 xe`** `(9 ACR, 25 CTU, 15 AGV, 2 AMM)` (`U = 72,5 / 79,0 / 75,3 / 21,3%`, `CTU` kẹt `18,1%`, AGV `132.855 USD`).
+- **Gói B đề xuất (`Inbound 300`, `CTU 95%`):** **`59 xe`** `(14 ACR, 27 CTU, 16 AGV, 2 AMM)` (`U = 73,3 / 78,6 / 72,7 / 22,1%`, `CTU` kẹt `22,23%` = `19,26%` kẹt 1 làn + `2,98%` lỗi nhỏ, `AGV` kẹt `12,15%` = `6,83%` kẹt 1 làn + `5,32%` chờ gom `300 s`, AGV `141.712 USD`). Top điểm tắc: `LOWER_DLP` (`889,7 ph/ca`, `24,1%`), `UPPER_CONVEYING` (`574,0 ph/ca`, `15,6%`), `UPPER_FUSER` (`472,4 ph/ca`, `12,8%`), `EMPTY_BAY` điểm `32` (`201,8 ph/ca`, `5,5%`).
+- **Gói C (`Inbound 516` 2 đợt, `CTU 90%`, `AMM max 5`):** **`66 xe`** `(18 ACR, 29 CTU, 17 AGV, 2 AMM)` (`U = 71,7 / 79,5 / 71,6 / 26,3%`, AGV `150.569 USD`).
+- **Gợi ý Kaizen:** Chính việc khóa cứng 1 làn khi `AGV` dừng `100 s/thùng` tại `DLP` và `CONVEYING` làm đội thêm `+4` đến `+6 CTU` và `+1 AGV`. Nếu mở điểm tránh cho `AGV` hoặc rút thời gian dừng `100 s/thùng` tại 2 line này sẽ giảm được `4–5 CTU` và `1 AGV`.

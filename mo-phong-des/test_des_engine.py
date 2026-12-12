@@ -1,9 +1,11 @@
 """
-Automated verification suite for Phase 2 DES v3.1 deliverables (mo-phong-des/):
+Automated verification suite for Phase 2 DES v4.0 (2.0 m ControlPoint Network) deliverables (mo-phong-des/):
   1. Source files unchanged (SHA-256 verification against canonical Excel v2).
   2. Single-source Excel v2 cleanliness (0 errors, 0 ext links, 488 SKUs, 224 AGV V/W, 75 AMM 127s).
   3. BOM & customer spec ingestion (488 SKUs, 1,095.07 boxes/d, 80 stations).
-  4. Chronological single-lane blocking assertion (no time-inversion).
+  4. 2.0 m ControlPoint spatial network clearance (>= 1.75 m) AND mandatory Shift-1 zero-overlap
+     / zero-overtaking scan across ALL 5 replay traces (every 2 s over 27,370 s: 0 pairs < 1.50 m,
+     0 order inversions on 1-way through-line corridors).
   5. Exact FlexSim state conservation (sum of 6 states == horizon_s within 1e-3 s).
   6. Strict operational rule invariants (Customer Excel v2: 25 m/min, 20 s charge, AGV 100+100 s, AMM 127 s):
      - ACR & CTU max_batch_seen == 1 (strict 1-to-1)
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -150,11 +153,85 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         self.assertGreater(de.station_rack_z("FUSER", 1), z1)
         self.assertLess(de.station_rack_z("FUSER", 20), z20)
 
-    def test_chronological_segment_guard_raises_on_inversion(self) -> None:
-        seg = de.SingleLaneSegment("TEST", 5.0)
-        seg.traverse(100.0, 10.0)
-        with self.assertRaises(AssertionError):
-            seg.traverse(90.0, 10.0)
+    def test_control_point_clearance_and_zero_overlap_all_scenarios(self) -> None:
+        net = de.ControlPointNetwork(enable_blocking=True)
+        min_d, _pair = net.verify_min_cell_clearance(1.75)
+        self.assertGreaterEqual(min_d, 1.75)
+
+        traces = json.loads(TRACES_PATH.read_text(encoding="utf-8"))
+
+        def eval_pos(segs: list, t: float) -> tuple[float, float] | None:
+            lo, hi = 0, len(segs) - 1
+            while lo <= hi:
+                mid = (lo + hi) >> 1
+                sg = segs[mid]
+                if t < sg[0]:
+                    hi = mid - 1
+                elif t >= sg[1]:
+                    lo = mid + 1
+                else:
+                    pts = sg[3]
+                    npts = len(pts) // 2
+                    if npts <= 1:
+                        return (pts[0], pts[1])
+                    frac = max(0.0, min(1.0, (t - sg[0]) / max(1e-6, sg[1] - sg[0])))
+                    lens = [math.hypot(pts[2 * i + 2] - pts[2 * i], pts[2 * i + 3] - pts[2 * i + 1]) for i in range(npts - 1)]
+                    tot = sum(lens)
+                    if tot < 1e-4:
+                        return (pts[0], pts[1])
+                    tgt = frac * tot
+                    for i, d in enumerate(lens):
+                        if tgt <= d or i == len(lens) - 1:
+                            r = tgt / d if d > 1e-4 else 0.0
+                            return (
+                                pts[2 * i] + (pts[2 * i + 2] - pts[2 * i]) * r,
+                                pts[2 * i + 1] + (pts[2 * i + 3] - pts[2 * i + 1]) * r,
+                            )
+                        tgt -= d
+            return None
+
+        # Scan every 2 s across ALL 5 Shift-1 traces: 0 overlaps (< 1.50 m) and 0 corridor order inversions
+        for sc_key, sc in traces["scenarios"].items():
+            shared = [v for v in sc["vehicles"] if v["fleet"] in ("CTU", "AGV", "AMM")]
+            horizon = int(sc["horizon_s"])
+            overlaps = 0
+            min_seen = float("inf")
+            prev_corridor_order: dict[str, list[str]] = {"UPPER": [], "LOWER": []}
+            order_inversions = 0
+            for ts in range(0, horizon, 2):
+                pos = []
+                up_in: list[tuple[float, str]] = []
+                lo_in: list[tuple[float, str]] = []
+                for v in shared:
+                    ep = eval_pos(v["segs"], float(ts))
+                    x, z = ep if ep is not None else (v["home"][0], v["home"][1])
+                    pos.append((v["id"], x, z))
+                    if 38.0 <= x <= 78.5:
+                        if abs(z - (-12.5)) < 0.25:
+                            up_in.append((x, v["id"]))
+                        elif abs(z - (-5.5)) < 0.25:
+                            lo_in.append((x, v["id"]))
+                for i in range(len(pos)):
+                    _, x1, z1 = pos[i]
+                    for j in range(i + 1, len(pos)):
+                        _, x2, z2 = pos[j]
+                        d = math.hypot(x2 - x1, z2 - z1)
+                        if d < min_seen:
+                            min_seen = d
+                        if d < 1.50:
+                            overlaps += 1
+                for cname, cur_list in (("UPPER", up_in), ("LOWER", lo_in)):
+                    cur_list.sort()
+                    cur_ids = [vid for _, vid in cur_list]
+                    prev_ids = prev_corridor_order[cname]
+                    common_cur = [vid for vid in cur_ids if vid in prev_ids]
+                    common_prev = [vid for vid in prev_ids if vid in cur_ids]
+                    if common_cur != common_prev:
+                        order_inversions += 1
+                    prev_corridor_order[cname] = cur_ids
+            self.assertEqual(overlaps, 0, f"Overlap (<1.50 m) found in {sc_key}: count={overlaps}, min_dist={min_seen:.3f} m")
+            self.assertEqual(order_inversions, 0, f"1-way corridor overtaking detected in {sc_key}: {order_inversions}")
+            self.assertGreaterEqual(min_seen, 1.50, f"Clearance < 1.50 m in {sc_key}: {min_seen:.3f} m")
 
     def test_recommended_packages_zero_stop_and_safe_util(self) -> None:
         pkgs = {p["key"]: p for p in self.report["packages"]}
@@ -315,7 +392,7 @@ class TestReplayHTML(unittest.TestCase):
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "03_analytics.png"), full_page=False)
 
-            # Switch back to 2D Top-Down on Gói B (53 xe) & verify interactive state filter ('Chờ đường / kẹt' idx=2) + blocking breakdown
+            # Switch back to 2D Top-Down on Gói B (59 xe) & verify interactive state filter ('Chờ đường / kẹt' idx=2) + blocking breakdown
             page.click("#tab-2d")
             page.select_option("#scenario-select", "4line_recommended")
             page.wait_for_timeout(150)
@@ -326,7 +403,7 @@ class TestReplayHTML(unittest.TestCase):
             self.assertFalse(page.locator("#btn-state-all").is_hidden())
             self.assertTrue(page.locator("#blocking-box").evaluate("el => el.classList.contains('is-focus')"))
             blk_txt = page.locator("#blocking-box").text_content() or ""
-            self.assertIn("CONVEYING", blk_txt)
+            self.assertIn("DLP", blk_txt)
             page.click("#btn-state-all")
             page.wait_for_timeout(80)
             self.assertTrue(page.locator("#btn-state-all").is_hidden())
@@ -334,11 +411,11 @@ class TestReplayHTML(unittest.TestCase):
             # Verify guide tab & Japanese language switch
             page.click("#tab-guide")
             page.wait_for_timeout(100)
-            self.assertIn("53 xe", page.locator("#guide-inner").text_content() or "")
+            self.assertIn("59 xe", page.locator("#guide-inner").text_content() or "")
             page.click("#btn-lang-ja")
             page.wait_for_timeout(120)
             self.assertEqual(page.locator("#btn-lang-ja").get_attribute("aria-pressed"), "true")
-            self.assertIn("53台", page.locator("#guide-inner").text_content() or "")
+            self.assertIn("59台", page.locator("#guide-inner").text_content() or "")
             page.click("#btn-lang-vi")
             page.wait_for_timeout(80)
 

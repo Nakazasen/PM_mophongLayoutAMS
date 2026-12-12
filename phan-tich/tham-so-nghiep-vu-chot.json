@@ -13,6 +13,27 @@
     "amm_distances_source": "Data cols T & U (measured from AMM origin A on Total layout.2: 309.3-371.9 m/loop)",
     "ctu_distances_source": "Data cols P & S (measured from CTU origin C on Total layout.2: 280.5-334.0 m/loop)"
   },
+  "corridor_and_traffic": {
+    "confirmed_by": "PM Bui Vinh — xác nhận trực tiếp 2026-12-12",
+    "lanes_in_central_corridor": 1,
+    "sharing": "CTU + AGV + AMM dùng chung một lòng hành lang giữa 4 line và mạng đường kho AMS",
+    "overtaking_allowed": false,
+    "queueing": "nối đuôi (FIFO) trên mạng 214 ô ControlPoint ~2,0 m (cap = 1 xe/ô, min_clearance = 1,960 m)",
+    "dwell_occupies_whole_lane": true,
+    "source_in_customer_excel": "KHÔNG có trong file (2).xlsx — chỉ có điều kiện!A31/A32/A33 (thời gian thao tác) và A15-A22 (cửa sổ gom 300 s tại kho)",
+    "des_v40_control_point_network": {
+      "cells_total": 214,
+      "min_pairwise_clearance_m": 1.96,
+      "zero_overlap_verified_2s_scan": true,
+      "point_32_empty_oricon_rule": "Chỉ CTU dừng 13 s trả vỏ Oricon tại điểm 32; AGV và AMM chạy thẳng qua 32 không dừng (AGV rẽ lên tại 33 về gốc A)",
+      "packages_zero_line_stop_5seeds": {
+        "goi_a": {"fleet": [9, 25, 15, 2], "total": 51, "agv_capex_usd": 132855, "ctu_blocked_pct": 18.1},
+        "goi_b_recommended": {"fleet": [14, 27, 16, 2], "total": 59, "agv_capex_usd": 141712, "ctu_blocked_pct": 22.23, "ctu_track_blocked_pct": 19.26, "agv_blocked_pct": 12.15, "lower_dlp_min_per_shift": 889.7, "upper_conveying_min_per_shift": 574.0, "upper_fuser_min_per_shift": 472.4, "empty_bay_pt32_min_per_shift": 201.8},
+        "goi_c": {"fleet": [18, 29, 17, 2], "total": 66, "agv_capex_usd": 150569, "ctu_blocked_pct": 27.1}
+      }
+    },
+    "conclusion": "DES v4.0 thay xấp xỉ SingleLaneSegment bằng mạng 214 ô ControlPoint 2,0 m (0 va chạm, 0 vượt xe). Việc AGV dừng 100 s/thùng khóa trọn 1 làn tại DLP (889,7 ph/ca) và CONVEYING (574,0 ph/ca) làm đội thêm +4 đến +6 CTU và +1 AGV (khuyến nghị Gói B = 59 xe; mở điểm tránh AGV hoặc rút thời gian dừng tại 2 line này có thể giảm 4–5 CTU và 1 AGV)."
+  },
   "source_root_readonly": "\\\\fstvn01\\Data\\10_Production Engineering Department(製造技術部)\\02.製造技術課\\PE Dept\\13. TRAINNING-教育\\5. Tài liệu đào tạo phòng PTHTCT",
   "archive_3d_audit": {
     "reusable_3d_found": false,

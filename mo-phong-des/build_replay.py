@@ -1214,9 +1214,9 @@ const UI_TEXT = {
     tblCols: f => ['Phương án', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f} (chờ)`, 'AGV (th/ch)', 'AMM (hộp/ch)', 'Chờ CTU (95%)', 'Cửa cuốn (2 chiều)', 'Dừng line (5 ca)'],
     p95Title: '95% số lần gọi CTU nhận được hàng trong thời gian này',
     pkgTitle: '1. So sánh các gói xe cho cả 4 line (488 mã, 1.095,07 thùng/ca)',
-    pkgLead: 'Áp đúng điều kiện khách hàng trong Dữ liệu mô phỏng 4 line 1 (2).xlsx: tốc độ 25 m/phút, sạc 20 s, ACR và CTU chạy 1 đổi 1 (từ gốc C), AGV xuất phát từ gốc A sát cửa cuốn (V/W 235–263 m, nhận 100 s + cấp và thu vỏ 100 s/thùng, gom tối đa 3 thùng khác công đoạn trong 300 s), AMM trọn gói 127 s/cellcon. Dòng tô xanh là phương án đề xuất.',
-    pkgCap: 'Kết quả trung bình qua 5 lượt chạy thử (mỗi lượt 5 ca liên tiếp)',
-    pkgNote: 'Ghi chú: 95% số lần gọi CTU nhận được hàng trong cột <b>Chờ CTU (95%)</b>. Riêng tiền AGV mới tham khảo (theo tài liệu PTHTCT 11/2026, 8.857 USD/xe = 5.218 thân + 3.639 khung): 14 xe là <b>123.998 USD</b>, 15 xe là <b>132.855 USD</b>, 16 xe là <b>141.712 USD</b> (chưa gồm ACR, CTU, AMM).',
+    pkgLead: 'Áp đúng điều kiện khách hàng trong Dữ liệu mô phỏng 4 line 1 (2).xlsx trên mạng ControlPoint 2 m không xuyên nhau (1 làn không vượt): tốc độ 25 m/phút, sạc 20 s, ACR và CTU chạy 1 đổi 1 (từ gốc C, trả vỏ điểm 32 mất 13 s), AGV xuất phát từ gốc A sát cửa cuốn (V/W 235–263 m, nhận 100 s + cấp và thu vỏ 100 s/thùng khóa làn giữa, qua 32 không dừng), AMM trọn gói 127 s/cellcon. Dòng tô xanh là phương án đề xuất.',
+    pkgCap: 'Kết quả trung bình qua 5 lượt chạy thử (mỗi lượt 5 ca liên tiếp, 0 va chạm)',
+    pkgNote: 'Ghi chú: 95% số lần gọi CTU nhận được hàng trong cột <b>Chờ CTU (95%)</b>. Riêng tiền AGV mới tham khảo (theo tài liệu PTHTCT 11/2026, 8.857 USD/xe = 5.218 thân + 3.639 khung): 15 xe là <b>132.855 USD</b>, 16 xe là <b>141.712 USD</b>, 17 xe là <b>150.569 USD</b> (chưa gồm ACR, CTU, AMM).',
     caps: {
       acr: 'Thử tăng số ACR (chỉ xuất hàng + cấp HAN-CON, chưa tính nhập kho)',
       ctu: 'Thử tăng số CTU (1 đổi 1, tốc độ 25 m/phút, sạc 20 s theo Excel 2, không lỗi 100%)',
@@ -1327,9 +1327,9 @@ const UI_TEXT = {
     tblCols: f => ['案・条件', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f}（待機）`, 'AGV(箱/回)', 'AMM(個/回)', 'CTU待ち(95%)', 'シャッター(往復)', 'ライン停止(5直)'],
     p95Title: 'CTU供給要求の95%がこの時間以内に完了',
     pkgTitle: '1. 4ライン全体 構成案の比較（488品番・1,095.07箱/直）',
-    pkgLead: '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）準拠：速度 25 m/分・充電 20秒、ACR・CTUは1対1（原点C）、AGVはシャッター横の原点A発着（V/W 235～263 m、受入100秒＋供給・空箱回収100秒/箱、300秒内で別工程のみ最大3箱）、AMMは127秒/セルコン。青行が推奨案です。',
-    pkgCap: '5回独立試行の平均結果（各5直連続稼働）',
-    pkgNote: '注記：<b>CTU待ち(95%)</b>は供給要求の95%が完了するまでの時間です。AGV新規導入費の参考値（PTHTCT資料 2026/11、1台 8,857 USD = 本体 5,218 + 自動枠 3,639）：14台 <b>123,998 USD</b>、15台 <b>132,855 USD</b>、16台 <b>141,712 USD</b>（ACR・CTU・AMMは未計上）。',
+    pkgLead: '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）および 2 m ControlPoint 1車線追越不可ネットワーク準拠：速度 25 m/分・充電 20秒、ACR・CTUは1対1（原点C、32番で空オリコン返却13秒）、AGVは原点A発着（V/W 235～263 m、受入100秒＋ライン中央通路を専有する供給・空箱回収100秒/箱、32番は無停車通過）、AMMは127秒/セルコン。青行が推奨案です。',
+    pkgCap: '5回独立試行の平均結果（各5直連続稼働・接触ゼロ検証済）',
+    pkgNote: '注記：<b>CTU待ち(95%)</b>は供給要求の95%が完了するまでの時間です。AGV新規導入費の参考値（PTHTCT資料 2026/11、1台 8,857 USD = 本体 5,218 + 自動枠 3,639）：15台 <b>132,855 USD</b>、16台 <b>141,712 USD</b>、17台 <b>150,569 USD</b>（ACR・CTU・AMMは未計上）。',
     caps: {
       acr: 'ACR台数の比較（出庫 + HAN-CON補充、入庫なし）',
       ctu: 'CTU台数の比較（1対1、速度 25 m/分、充電20秒、稼働率100%）',
@@ -1386,78 +1386,82 @@ const STATE_LABELS = {
 };
 const SCENARIO_LABELS = {
   vi: {
-    '4line_recommended': 'Gói B (Đề xuất): 53 xe - nhập kho 300 th/ca, CTU không lỗi 95%',
-    '4line_lean': 'Gói A (Chỉ xuất hàng): 46 xe - nhập kho ca khác, CTU không lỗi 100%',
-    '4line_robust': 'Gói C (Dự phòng cao): 59 xe - nhập 516 th/ca, CTU không lỗi 90%',
+    '4line_recommended': 'Gói B (Đề xuất): 59 xe - nhập kho 300 th/ca, CTU không lỗi 95%',
+    '4line_lean': 'Gói A (Chỉ xuất hàng): 51 xe - nhập kho ca khác, CTU không lỗi 100%',
+    '4line_robust': 'Gói C (Dự phòng cao): 66 xe - nhập 516 th/ca, CTU không lỗi 90%',
     '4line_flexsim_old': 'Cấu hình thử cũ: 19 xe (3 ACR, 5 CTU, 10 AGV, 1 AMM)',
-    '4line_rigid_fail': 'Thử giữ kệ cũ (3 th CTU / 2 th AGV): 47 xe',
+    '4line_rigid_fail': 'Thử giữ kệ cũ (3 th CTU / 2 th AGV): 52 xe',
     'fuser23_1x1': 'Thử đối chiếu 23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)',
     'fuser23_3x5': 'Thử đối chiếu 23 mã FUSER: 3 ACR + 5 CTU (không dừng line)',
   },
   ja: {
-    '4line_recommended': '案B（推奨）：53台（入庫300箱/直、CTU稼働率95%）',
-    '4line_lean': '案A（出庫のみ）：46台（別直入庫、CTU稼働率100%）',
-    '4line_robust': '案C（余裕構成）：59台（入庫516箱/直、CTU稼働率90%）',
+    '4line_recommended': '案B（推奨）：59台（入庫300箱/直、CTU稼働率95%）',
+    '4line_lean': '案A（出庫のみ）：51台（別直入庫、CTU稼働率100%）',
+    '4line_robust': '案C（余裕構成）：66台（入庫516箱/直、CTU稼働率90%）',
     '4line_flexsim_old': '旧試算構成：19台（ACR 3、CTU 5、AGV 10、AMM 1）',
-    '4line_rigid_fail': '固定棚検証（CTU 3箱 / AGV 2箱）：47台',
+    '4line_rigid_fail': '固定棚検証（CTU 3箱 / AGV 2箱）：52台',
     'fuser23_1x1': '比較用 FUSER 23品番：ACR 1 + CTU 1（ライン停止あり）',
     'fuser23_3x5': '比較用 FUSER 23品番：ACR 3 + CTU 5（ライン停止なし）',
   },
 };
 const ZONE_LABELS = {
   vi: {
-    ams_block3: 'Kho AMS Block 3 (5 tầng)',
-    ams_block2: 'Kho AMS Block 2 (5 tầng)',
-    conveyor_out: 'Băng tải xuất kho',
+    ams_block3: 'Kho AMS Block 3 (8 dãy · 5 tầng)',
+    ams_block2: 'Kho AMS Block 2 (8 dãy · 5 tầng)',
+    conveyor_out: 'Băng tải dọc AMS',
     conveyor_in: 'Cổng nhập Oricon',
-    empty_bay: 'Khu trả vỏ (32)',
+    empty_bay: 'Trả vỏ Oricon (32)',
     ctu_home: 'Bãi chờ CTU',
     han_c_rack: '4 Cellcon / HAN-C',
     amm_home: 'Bãi chờ AMM',
-    agv_staging: 'Bãi chờ AGV',
+    agv_staging: 'Bãi soạn & chờ AGV',
   },
   ja: {
-    ams_block3: 'AMS Block 3（5段棚）',
-    ams_block2: 'AMS Block 2（5段棚）',
-    conveyor_out: '出庫コンベア',
+    ams_block3: 'AMS Block 3（8列・5段棚）',
+    ams_block2: 'AMS Block 2（8列・5段棚）',
+    conveyor_out: 'AMS縦主コンベア',
     conveyor_in: 'オリコン入庫',
-    empty_bay: '空箱返却(32)',
+    empty_bay: '空オリコン返却(32)',
     ctu_home: 'CTU待機エリア',
     han_c_rack: '4 Cellcon / HAN_C棚',
     amm_home: 'AMM待機エリア',
-    agv_staging: 'AGV待機エリア',
+    agv_staging: 'AGV仕分け・待機所',
   },
 };
 const SEG_LABELS = {
   vi: {
+    WH_OUT: 'Đường ra trong kho (qua EV)',
+    WH_RET: 'Đường về trong kho (33→EV)',
     ACR_B2_EXIT: 'Lối ra kho Block 2',
     ACR_B3_EXIT: 'Lối ra kho Block 3',
     SHUTTER_OUT: 'Cửa cuốn (chiều ra)',
     SHUTTER_RET: 'Cửa cuốn (chiều về)',
-    TRUNK_OUT: 'Đường chính (chiều ra)',
-    TRUNK_RET: 'Đường về chung',
+    TRUNK_OUT: 'Đường chính ra xưởng',
+    TRUNK_RET: 'Đường về chung phía Nam',
     UPPER_FUSER: 'Hành lang giữa FUSER',
     UPPER_CONVEYING: 'Hành lang giữa CONVEYING',
     LOWER_DLP: 'Hành lang giữa DLP',
     LOWER_IMAGE: 'Hành lang giữa IMAGE',
-    EMPTY_BAY: 'Khu trả vỏ Oricon (36)',
-    CTU_CHARGE_Q: 'Hàng chờ sạc CTU (C)',
+    EMPTY_BAY: 'Điểm trả vỏ Oricon (32)',
+    CTU_CHARGE_Q: 'Cổng lấy hàng / Sạc pin',
     AGV_BATCH_WAIT: 'Chờ gom hàng 300 s (AGV)',
     CTU_MINOR_STOP: 'Xử lý lỗi nhỏ CTU',
   },
   ja: {
+    WH_OUT: '倉庫内出庫通路（EV横断）',
+    WH_RET: '倉庫内帰還通路（33→EV）',
     ACR_B2_EXIT: 'Block 2 出口',
     ACR_B3_EXIT: 'Block 3 出口',
     SHUTTER_OUT: '共用シャッター（出庫）',
     SHUTTER_RET: '共用シャッター（帰還）',
-    TRUNK_OUT: 'メイン通路（出庫）',
-    TRUNK_RET: '共用帰還通路',
+    TRUNK_OUT: '工場メイン通路（出庫）',
+    TRUNK_RET: '南側共用帰還通路',
     UPPER_FUSER: 'FUSER 中央通路',
     UPPER_CONVEYING: 'CONVEYING 中央通路',
     LOWER_DLP: 'DLP 中央通路',
     LOWER_IMAGE: 'IMAGE 中央通路',
-    EMPTY_BAY: '空オリコン返却（36番）',
-    CTU_CHARGE_Q: 'CTU充電待ち（C）',
+    EMPTY_BAY: '空オリコン返却口（32番）',
+    CTU_CHARGE_Q: '受取口・充電待ち',
     AGV_BATCH_WAIT: 'AGV 300秒混載待ち',
     CTU_MINOR_STOP: 'CTU 小停止復旧',
   },
@@ -1528,11 +1532,14 @@ function friendlyNote(raw) {
     'Shutter in': '共用シャッターを通過（帰還）',
     'Trunk out': 'メイン通路を走行（出庫）',
     'Drop empty Oricon': 'オリコン空箱を返却',
+    'Drop empty Oricon @ 32': '32番でオリコン空箱を返却（13秒）',
     'Collect empty (Under Table)': 'テーブル下の空箱を回収',
     'Collect empty Cellcon (P)': 'セルコン空箱を回収（P・樹脂）',
     'Collect empty Cellcon (S)': 'セルコン空箱を回収（S・金属）',
     'Drop/sort empty HAN-CON': '空HAN-CONを返却・仕分け',
     '→AGV staging A': 'AGV充電A（シャッター横）へ帰還',
+    '→AGV Charge A': '33番右折→AGV充電A（シャッター横）へ帰還',
+    '→CTU Charge C': '32番返却済→EV横断→CTU充電Cへ帰還',
     '→AMM Charge A & HAN_C棚': 'EV通過→AMM充電A・HAN_C棚へ帰還',
   } : {
     'Idle at home': 'Đang nghỉ tại bãi',
@@ -1540,11 +1547,14 @@ function friendlyNote(raw) {
     'Shutter in': 'Đi qua cửa cuốn về kho',
     'Trunk out': 'Chạy trên đường chính ra xưởng',
     'Drop empty Oricon': 'Trả vỏ Oricon rỗng tại kho',
+    'Drop empty Oricon @ 32': 'Trả vỏ Oricon rỗng tại điểm 32 (13 s)',
     'Collect empty (Under Table)': 'Lấy vỏ rỗng ở gầm bàn (Under Table)',
     'Collect empty Cellcon (P)': 'Lấy vỏ hộp Cellcon nhựa',
     'Collect empty Cellcon (S)': 'Lấy vỏ hộp Cellcon sắt',
     'Drop/sort empty HAN-CON': 'Trả và phân loại vỏ HAN-CON tại kệ',
     '→AGV staging A': 'Về điểm sạc AGV (A vàng sát cửa cuốn)',
+    '→AGV Charge A': 'Qua 33 rẽ Bắc về điểm sạc AGV (A vàng)',
+    '→CTU Charge C': 'Sau trả vỏ 32 qua EV về điểm sạc CTU (C xanh)',
     '→AMM Charge A & HAN_C棚': 'Qua EV về điểm sạc AMM (A xanh lá) và kệ HAN-C',
   };
   if (exact[s]) return exact[s];
@@ -1564,7 +1574,25 @@ function friendlyNote(raw) {
     return isJa ? `${m[1]} 通路へ切替移動` : `Chuyển sang hành lang ${m[1]}`;
   }
   if ((m = s.match(/^CTU minor stop (\d+)s$/))) {
-    return isJa ? `CTU小停止の復旧（${m[1]}秒）` : `Xử lý lỗi nhỏ của CTU (${m[1]} s)`;
+    return isJa ? `CTU小停止の復旧（${m[1]}秒）` : `Xử lý lỗi nhỏ CTU trên hành lang (${m[1]} s)`;
+  }
+  if ((m = s.match(/^CTU staging reset (\d+)s$/))) {
+    return isJa ? `CTU待機所でのリセット・復旧（${m[1]}秒）` : `Xử lý lỗi nhỏ CTU tại bãi chờ (${m[1]} s)`;
+  }
+  if ((m = s.match(/^Ret (.+)→32$/))) {
+    return isJa ? `${m[1]} から32番（空オリコン返却口）へ帰還` : `Từ ${m[1]} về điểm 32 (trả vỏ Oricon)`;
+  }
+  if ((m = s.match(/^Supply @ (.+)$/))) {
+    return isJa ? `${m[1]} へ実箱供給` : `Cấp thùng đầy tại ${m[1]}`;
+  }
+  if ((m = s.match(/^AGV\((\d+)b\)→(.+)$/))) {
+    return isJa ? `AGV ${m[1]}箱積載で ${m[2]} へ移動` : `AGV chở ${m[1]} thùng tới ${m[2]}`;
+  }
+  if ((m = s.match(/^AMM\((\d+)c\)→(.+)$/))) {
+    return isJa ? `AMM セルコン${m[1]}個積載で ${m[2]} へ移動` : `AMM chở ${m[1]} hộp Cellcon tới ${m[2]}`;
+  }
+  if ((m = s.match(/^(AGV|AMM)→next \((\d+)f\/(\d+)e\)$/))) {
+    return isJa ? `${m[1]} 次工程へ移動（実${m[2]}・空${m[3]}）` : `${m[1]} sang điểm dừng kế (${m[2]} đầy / ${m[3]} rỗng)`;
   }
   if ((m = s.match(/^Charge (\d+)s(?: @(.+))?$/))) {
     const loc = m[2] ? ` (${m[2]})` : '';
@@ -1985,31 +2013,31 @@ function init3D() {
       templates3d[name] = parseGLB(GLB_B64[name]);
     }
 
-    // Floor: Warehouse (left, X = -86..0) + Workshop (right, X = 0..+92) — true 1:1 Total layout.2 scale
+    // Floor: Warehouse (left, X = -92..0) + Workshop (right, X = 0..+92) — true 1:1 Total layout.2 scale
     const whFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(86, 48),
+      new THREE.PlaneGeometry(92, 52),
       new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.95 })
     );
     whFloor.rotation.x = -Math.PI / 2;
-    whFloor.position.set(-43, 0, 2);
+    whFloor.position.set(-46, 0, 0);
     scene.add(whFloor);
 
     const wsFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(92, 48),
+      new THREE.PlaneGeometry(92, 52),
       new THREE.MeshStandardMaterial({ color: 0xd2e3dc, roughness: 0.95 })
     );
     wsFloor.rotation.x = -Math.PI / 2;
-    wsFloor.position.set(46, 0, 2);
+    wsFloor.position.set(46, 0, 0);
     scene.add(wsFloor);
 
-    const grid = new THREE.GridHelper(180, 36, 0x94a3b8, 0xbecad6);
-    grid.position.set(3, 0.01, 2);
+    const grid = new THREE.GridHelper(188, 38, 0x94a3b8, 0xbecad6);
+    grid.position.set(0, 0.01, 0);
     scene.add(grid);
 
     // Dividing wall at X=0 with SINGLE shared shutter doorway opening (Z = -2.4 .. +2.4)
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75, transparent: true, opacity: 0.72 });
-    const wallN = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 19.6), wallMat);
-    wallN.position.set(0, 2.2, -12.2);
+    const wallN = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 23.6), wallMat);
+    wallN.position.set(0, 2.2, -14.2);
     scene.add(wallN);
     const wallS = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 23.6), wallMat);
     wallS.position.set(0, 2.2, 14.2);
@@ -2026,6 +2054,7 @@ function init3D() {
 
     // Zone pads & EV corridor (true 1:1 Total layout.2 warehouse geometry)
     const geo = DES_TRACES.geometry;
+    const wh = geo.warehouse || {};
     if (geo.ev_corridor) {
       const ev = geo.ev_corridor;
       const evMesh = new THREE.Mesh(
@@ -2036,11 +2065,11 @@ function init3D() {
       evMesh.position.set(ev.x, 0.018, ev.z);
       scene.add(evMesh);
       const evLbl = makeLabelSprite('EV', '#ffffff', '#0f172a', 5.2);
-      evLbl.position.set(ev.x, 3.0, 0.5);
+      evLbl.position.set(ev.x, 3.4, 0.5);
       scene.add(evLbl);
     }
     for (const [zk, z] of Object.entries(geo.zones)) {
-      const col = zk.includes('ams') ? 0xc7d2fe
+      const col = zk.includes('ams') ? 0xdbeafe
         : zk.includes('agv') ? 0xfef08a
         : zk.includes('amm') || zk.includes('han_c') ? 0xdcfce7
         : zk === 'ctu_home' ? 0xe0f2fe
@@ -2053,10 +2082,10 @@ function init3D() {
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(z.x, 0.02, z.z);
       scene.add(pad);
-      if (zk !== 'amm_home') {
-        const sp = makeLabelSprite(zoneLabel(zk, z.label), '#1e293b', '#f8fafc', Math.min(11.5, Math.max(6.2, z.w * 0.78)), () => zoneLabel(zk, z.label));
-        const lz = zk === 'ctu_home' ? z.z + 3.2 : zk === 'agv_staging' ? z.z - 3.6 : z.z;
-        sp.position.set(z.x, 4.4, lz);
+      if (zk !== 'amm_home' && zk !== 'conveyor_out') {
+        const sp = makeLabelSprite(zoneLabel(zk, z.label), '#1e293b', '#f8fafc', Math.min(12.2, Math.max(6.4, z.w * 0.62)), () => zoneLabel(zk, z.label));
+        const lz = zk === 'ctu_home' ? z.z + 3.6 : zk === 'agv_staging' ? z.z - 4.0 : zk === 'ams_block3' ? z.z - 9.2 : zk === 'ams_block2' ? z.z + 9.2 : z.z;
+        sp.position.set(z.x, zk.includes('ams') ? 5.6 : 4.2, lz);
         scene.add(sp);
       }
     }
@@ -2103,42 +2132,91 @@ function init3D() {
       }
     }
 
-    // AMS Block 2 & Block 3 racks (ams_rack_5tier.glb at X = -76.5..-68)
-    for (const baseZ of [-11.0, -7.5, -4.0, 4.0, 7.5, 11.0]) {
-      for (const rx of [-76.0, -72.0, -68.0]) {
+    // 1. Vertical North-South AMS Block 3 & Block 2 racks (8 vertical rows / 4 ACR aisles per block)
+    const amsRacks = wh.ams_racks || [];
+    for (const rk of amsRacks) {
+      for (const dz of [-6.0, 0.0, 6.0]) {
         const rack = templates3d['ams_rack_5tier.glb'].clone();
-        rack.position.set(rx, 0, baseZ);
+        rack.rotation.y = Math.PI / 2;
+        rack.position.set(rk.x, 0, rk.z + dz);
         scene.add(rack);
       }
     }
 
-    // Roller conveyors (conveyor_seg.glb): outbound VirtualExitConveyor + inbound gate
-    for (const cx of [-65.5, -63.8, -62.2]) {
-      const cv = templates3d['conveyor_seg.glb'].clone();
-      cv.position.set(cx, 0, 4.0);
-      scene.add(cv);
+    // 2. Two parallel vertical main AMS roller conveyors (X = -64.0 & -62.4, Z = -21..+21) + horizontal feeders
+    const convFrameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45 });
+    const convTopMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
+    for (const mc of (wh.main_conveyors || [])) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.78, mc.d), convFrameMat);
+      base.position.set(mc.x, 0.39, mc.z);
+      scene.add(base);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.84, 0.08, mc.d), convTopMat);
+      top.position.set(mc.x, 0.82, mc.z);
+      scene.add(top);
     }
-    for (const cz of [-4.4, -2.4, -0.4, 1.6]) {
-      const cv = templates3d['conveyor_seg.glb'].clone();
-      cv.rotation.y = Math.PI / 2;
-      cv.position.set(-65.2, 0, cz);
-      scene.add(cv);
+    for (const fc of (wh.feeder_conveyors || [])) {
+      const seg = templates3d['conveyor_seg.glb'].clone();
+      seg.position.set(fc.x, 0, fc.z);
+      scene.add(seg);
     }
 
-    // HAN_C棚 7m gravity rack + CELL-入庫 robot (South-West beside AMM green A per Total layout.2)
+    // 3. Three EV Elevator Shafts (EV1 next to AMS conveyor, EV2 North & EV3 South on yellow EV strip)
+    const evShaftMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, transparent: true, opacity: 0.58 });
+    const evRimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 });
+    for (const sh of (wh.ev_shafts || [])) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(sh.w, 4.2, sh.d), evShaftMat);
+      box.position.set(sh.x, 2.1, sh.z);
+      scene.add(box);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(sh.w + 0.2, 0.25, sh.d + 0.2), evRimMat);
+      cap.position.set(sh.x, 4.25, sh.z);
+      scene.add(cap);
+    }
+
+    // 4. Conventional non-Oricon East-West pallet/carton warehouse racks (middle warehouse)
+    const rackPostMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 });
+    const rackShelfMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 });
+    const palletBoxMat = new THREE.MeshStandardMaterial({ color: 0xc29b6c, roughness: 0.85 });
+    for (const cr of (wh.conv_racks || [])) {
+      const g = new THREE.Group();
+      const postGeo = new THREE.BoxGeometry(0.14, 2.6, 0.14);
+      for (const sx of [-cr.w / 2 + 0.15, 0, cr.w / 2 - 0.15]) {
+        for (const sz of [-cr.d / 2 + 0.12, cr.d / 2 - 0.12]) {
+          const p = new THREE.Mesh(postGeo, rackPostMat);
+          p.position.set(sx, 1.3, sz);
+          g.add(p);
+        }
+      }
+      for (const ly of [0.85, 1.75, 2.55]) {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(cr.w, 0.08, cr.d), rackShelfMat);
+        shelf.position.set(0, ly, 0);
+        g.add(shelf);
+        const cargo = new THREE.Mesh(new THREE.BoxGeometry(cr.w * 0.86, 0.56, cr.d * 0.78), palletBoxMat);
+        cargo.position.set(0, ly + 0.32, 0);
+        g.add(cargo);
+      }
+      g.position.set(cr.x, 0, cr.z);
+      scene.add(g);
+    }
+
+    // 5. Point 32 CTU Empty Oricon Return Conveyor (striped stub into green bay)
+    const pt32Conv = templates3d['conveyor_seg.glb'].clone();
+    pt32Conv.position.set(-14.6, 0, 4.0);
+    scene.add(pt32Conv);
+
+    // 6. HAN_C棚 8-tier x 12 gravity rack (96 boxes) + CELL-入庫 robot beside AMM green A
     const hanc = templates3d['han_c_rack.glb'].clone();
-    hanc.position.set(-62.0, 0, 18.0);
+    hanc.position.set(-61.5, 0, 18.0);
     scene.add(hanc);
 
-    // Sample cargo boxes in EmptyBoxReturn (32), HAN_C棚 & AGV staging so all 12 GLBs appear visibly in-scene
+    // Sample cargo boxes so all 12 GLBs appear visibly in-scene
     const sampleOri = templates3d['oricon_box.glb'].clone();
-    sampleOri.position.set(-16.5, 0, 4.2);
+    sampleOri.position.set(-16.5, 0, 4.0);
     scene.add(sampleOri);
     const sampleCell = templates3d['cellcon_box.glb'].clone();
     sampleCell.position.set(-58.0, 0, 18.0);
     scene.add(sampleCell);
     const sampleCarton = templates3d['non_oricon_carton.glb'].clone();
-    sampleCarton.position.set(-19.0, 0, -12.4);
+    sampleCarton.position.set(-18.2, 0, -12.5);
     scene.add(sampleCarton);
 
     // 4 Independent U-lines (19.5 m x 5.2 m) with CENTRAL through-line vehicle corridor (Detail layout)
@@ -2272,7 +2350,7 @@ function update3D(evalMap) {
 // ---------------------------------------------------------------------------
 const canvas2d = document.getElementById('canvas-2d');
 const ctx2d = canvas2d.getContext('2d');
-let view2dBox = { minX: -82, maxX: 86, minZ: -21, maxZ: 24 };
+let view2dBox = { minX: -91, maxX: 86, minZ: -25, maxZ: 25 };
 let hitVehicles2d = [];
 
 function worldTo2d(wx, wz, cw, ch) {
@@ -2298,9 +2376,9 @@ function render2D(evalMap) {
   ctx2d.fillStyle = '#dde6f0';
   ctx2d.fillRect(0, 0, cw, ch);
 
-  const [x0, y0, s] = worldTo2d(-80, -19, cw, ch);
+  const [x0, y0, s] = worldTo2d(-90, -23.5, cw, ch);
   const [xw] = worldTo2d(0, 0, cw, ch);
-  const [x1, y1] = worldTo2d(84, 22, cw, ch);
+  const [x1, y1] = worldTo2d(85, 23.5, cw, ch);
   ctx2d.fillStyle = '#e5ebf2';
   ctx2d.fillRect(x0, y0, xw - x0, y1 - y0);
   ctx2d.fillStyle = '#dbeae3';
@@ -2309,16 +2387,18 @@ function render2D(evalMap) {
   // Subtle 10m grid (1 col = 1 m true scale)
   ctx2d.strokeStyle = 'rgba(100,116,139,0.18)';
   ctx2d.lineWidth = 1;
-  for (let gx = -80; gx <= 80; gx += 10) {
+  for (let gx = -90; gx <= 80; gx += 10) {
     const [px] = worldTo2d(gx, 0, cw, ch);
     ctx2d.beginPath(); ctx2d.moveTo(px, y0); ctx2d.lineTo(px, y1); ctx2d.stroke();
   }
-  for (let gz = -15; gz <= 20; gz += 5) {
+  for (let gz = -20; gz <= 20; gz += 5) {
     const [, py] = worldTo2d(0, gz, cw, ch);
     ctx2d.beginPath(); ctx2d.moveTo(x0, py); ctx2d.lineTo(x1, py); ctx2d.stroke();
   }
 
   const geo = DES_TRACES.geometry;
+  const wh = geo.warehouse || {};
+
   // Yellow vertical EV corridor dividing deep warehouse (left) & AGV/shutter (right)
   if (geo.ev_corridor) {
     const ev = geo.ev_corridor;
@@ -2337,31 +2417,155 @@ function render2D(evalMap) {
     ctx2d.fillText('EV', evCx, evCy + 3);
   }
 
-  // Zones
+  // Soft background pads for zones
   for (const [zk, z] of Object.entries(geo.zones)) {
+    if (zk === 'conveyor_out') continue;
     const [zx, zy] = worldTo2d(z.x - z.w / 2, z.z - z.d / 2, cw, ch);
-    ctx2d.fillStyle = zk.includes('ams') ? '#c7d2fe'
-      : zk.includes('agv') ? '#fef9c3'
-      : zk.includes('amm') || zk.includes('han_c') ? '#dcfce7'
-      : zk === 'ctu_home' ? '#e0f2fe'
+    ctx2d.fillStyle = zk.includes('ams') ? 'rgba(199,210,254,0.45)'
+      : zk.includes('agv') ? 'rgba(254,249,195,0.75)'
+      : zk.includes('amm') || zk.includes('han_c') ? 'rgba(220,252,231,0.78)'
+      : zk === 'ctu_home' ? 'rgba(224,242,254,0.72)'
       : zk === 'empty_bay' ? '#86efac'
       : '#cbd5e1';
-    ctx2d.strokeStyle = '#64748b';
-    ctx2d.lineWidth = 1;
+    ctx2d.strokeStyle = zk === 'empty_bay' ? '#15803d' : '#94a3b8';
+    ctx2d.lineWidth = zk === 'empty_bay' ? 1.4 : 0.9;
     ctx2d.fillRect(zx, zy, z.w * s, z.d * s);
     ctx2d.strokeRect(zx, zy, z.w * s, z.d * s);
-    ctx2d.fillStyle = '#1e293b';
-    ctx2d.font = `600 ${Math.max(7.6, Math.min(9.2, s * 1.55))}px "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif`;
-    ctx2d.textAlign = 'center';
-    if (z.w >= 3.5 && zk !== 'amm_home') {
-      const ly = zk === 'conveyor_out' ? zy - 3
-        : zk === 'agv_staging' ? zy - 4
-        : zk === 'ctu_home' ? zy + z.d * s + 9
-        : zk === 'han_c_rack' ? zy + z.d * s + 10
-        : zk === 'empty_bay' ? zy + z.d * s + 10
-        : zy + 10;
-      ctx2d.fillText(zoneLabel(zk, z.label), zx + (z.w * s) / 2, ly);
+  }
+
+  // 1. Vertical North-South AMS Block 3 & Block 2 racks (8 vertical rows + 4 ACR aisles per block)
+  for (const rk of (wh.ams_racks || [])) {
+    const [rx, ry] = worldTo2d(rk.x - rk.w / 2, rk.z - rk.d / 2, cw, ch);
+    ctx2d.fillStyle = '#64748b';
+    ctx2d.strokeStyle = '#334155';
+    ctx2d.lineWidth = 0.8;
+    ctx2d.fillRect(rx, ry, rk.w * s, rk.d * s);
+    ctx2d.strokeRect(rx, ry, rk.w * s, rk.d * s);
+  }
+  // Dashed vertical ACR aisles inside Block 3 & Block 2
+  ctx2d.save();
+  ctx2d.strokeStyle = 'rgba(30, 58, 138, 0.42)';
+  ctx2d.lineWidth = 1.0;
+  ctx2d.setLineDash([3, 3]);
+  for (const ax of (wh.ams_aisle_xs || [])) {
+    const [px, y3a] = worldTo2d(ax, -21.2, cw, ch);
+    const [, y3b] = worldTo2d(ax, -2.5, cw, ch);
+    const [, y2a] = worldTo2d(ax, 2.5, cw, ch);
+    const [, y2b] = worldTo2d(ax, 21.2, cw, ch);
+    ctx2d.beginPath(); ctx2d.moveTo(px, y3a); ctx2d.lineTo(px, y3b); ctx2d.stroke();
+    ctx2d.beginPath(); ctx2d.moveTo(px, y2a); ctx2d.lineTo(px, y2b); ctx2d.stroke();
+  }
+  ctx2d.restore();
+
+  // 2. Two parallel vertical main AMS conveyors + horizontal feeder stubs
+  for (const mc of (wh.main_conveyors || [])) {
+    const [mx, my] = worldTo2d(mc.x - mc.w / 2, mc.z - mc.d / 2, cw, ch);
+    const mw = Math.max(2.6, mc.w * s), mh = mc.d * s;
+    ctx2d.fillStyle = '#e2e8f0';
+    ctx2d.strokeStyle = '#334155';
+    ctx2d.lineWidth = 0.9;
+    ctx2d.fillRect(mx, my, mw, mh);
+    ctx2d.strokeRect(mx, my, mw, mh);
+    ctx2d.strokeStyle = '#64748b';
+    ctx2d.lineWidth = 0.6;
+    for (let ty = my + 3; ty < my + mh - 2; ty += 4.5) {
+      ctx2d.beginPath(); ctx2d.moveTo(mx, ty); ctx2d.lineTo(mx + mw, ty); ctx2d.stroke();
     }
+  }
+  for (const fc of (wh.feeder_conveyors || [])) {
+    const [fx, fy] = worldTo2d(fc.x - fc.w / 2, fc.z - fc.d / 2, cw, ch);
+    ctx2d.fillStyle = fc.label === 'Pt1 Pickup' ? '#86efac' : '#cbd5e1';
+    ctx2d.strokeStyle = '#334155';
+    ctx2d.lineWidth = 0.85;
+    ctx2d.fillRect(fx, fy, fc.w * s, fc.d * s);
+    ctx2d.strokeRect(fx, fy, fc.w * s, fc.d * s);
+  }
+
+  // 3. Conventional East-West non-Oricon racks (middle warehouse)
+  for (const cr of (wh.conv_racks || [])) {
+    const [cx, cy] = worldTo2d(cr.x - cr.w / 2, cr.z - cr.d / 2, cw, ch);
+    const cwR = cr.w * s, chR = cr.d * s;
+    ctx2d.fillStyle = '#cbd5e1';
+    ctx2d.strokeStyle = '#475569';
+    ctx2d.lineWidth = 0.8;
+    ctx2d.fillRect(cx, cy, cwR, chR);
+    ctx2d.strokeRect(cx, cy, cwR, chR);
+    ctx2d.strokeStyle = '#64748b';
+    ctx2d.lineWidth = 0.5;
+    for (let gx = cx + 5; gx < cx + cwR - 3; gx += 5.5) {
+      ctx2d.beginPath(); ctx2d.moveTo(gx, cy); ctx2d.lineTo(gx, cy + chR); ctx2d.stroke();
+    }
+  }
+
+  // 4. Three EV Elevator Shafts (X-box symbol per Total layout.2)
+  for (const sh of (wh.ev_shafts || [])) {
+    const [sx, sy] = worldTo2d(sh.x - sh.w / 2, sh.z - sh.d / 2, cw, ch);
+    const sw = sh.w * s, sd = sh.d * s;
+    ctx2d.fillStyle = '#f8fafc';
+    ctx2d.strokeStyle = '#64748b';
+    ctx2d.lineWidth = 1.0;
+    ctx2d.fillRect(sx, sy, sw, sd);
+    ctx2d.strokeRect(sx, sy, sw, sd);
+    ctx2d.beginPath();
+    ctx2d.moveTo(sx, sy); ctx2d.lineTo(sx + sw, sy + sd);
+    ctx2d.moveTo(sx + sw, sy); ctx2d.lineTo(sx, sy + sd);
+    ctx2d.stroke();
+  }
+
+  // 5. Point 32 CTU Empty Oricon Return striped roller + red arrow into green bay + waypoint badges 1, 30..35
+  if (wh.pt32_return) {
+    const p32 = wh.pt32_return;
+    const [tx, ty] = worldTo2d(p32.track_x, p32.track_z, cw, ch);
+    const [bx] = worldTo2d(p32.x + p32.w / 2, p32.z, cw, ch);
+    ctx2d.save();
+    ctx2d.strokeStyle = '#dc2626';
+    ctx2d.fillStyle = '#dc2626';
+    ctx2d.lineWidth = 1.8;
+    ctx2d.beginPath(); ctx2d.moveTo(tx - 1, ty); ctx2d.lineTo(bx + 2, ty); ctx2d.stroke();
+    ctx2d.beginPath();
+    ctx2d.moveTo(bx + 1, ty); ctx2d.lineTo(bx + 6, ty - 3.5); ctx2d.lineTo(bx + 6, ty + 3.5);
+    ctx2d.closePath(); ctx2d.fill();
+    // Crisp waypoint numbers matching Total layout.2 (1, 30, 31, 32, 33, 34, 35)
+    const wpPts = [
+      ['1', -60.5, 4.0, '#16a34a'],
+      ['30', -6.0, 7.6, '#334155'],
+      ['31', -13.0, 7.6, '#334155'],
+      ['32', -11.0, 4.0, '#dc2626'],
+      ['33', -11.0, 1.8, '#dc2626'],
+      ['34', -20.5, 3.6, '#334155'],
+      ['35', -25.0, 6.2, '#334155'],
+    ];
+    ctx2d.font = '700 7.5px ui-monospace, Consolas, monospace';
+    ctx2d.textAlign = 'center';
+    ctx2d.textBaseline = 'middle';
+    for (const [lbl, wx, wz, col] of wpPts) {
+      const [px, py] = worldTo2d(wx, wz, cw, ch);
+      ctx2d.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx2d.fillRect(px - 6.5, py - 5, 13, 10);
+      ctx2d.strokeStyle = col;
+      ctx2d.lineWidth = 0.8;
+      ctx2d.strokeRect(px - 6.5, py - 5, 13, 10);
+      ctx2d.fillStyle = col;
+      ctx2d.fillText(lbl, px, py + 0.5);
+    }
+    ctx2d.restore();
+  }
+
+  // Zone labels drawn cleanly on top of racks
+  for (const [zk, z] of Object.entries(geo.zones)) {
+    if (zk === 'amm_home' || zk === 'conveyor_out') continue;
+    const [zx, zy] = worldTo2d(z.x - z.w / 2, z.z - z.d / 2, cw, ch);
+    ctx2d.fillStyle = '#0f172a';
+    ctx2d.font = `700 ${Math.max(7.6, Math.min(9.0, s * 1.55))}px "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif`;
+    ctx2d.textAlign = 'center';
+    const ly = zk === 'ams_block3' ? zy - 3
+      : zk === 'ams_block2' ? zy + z.d * s + 9
+      : zk === 'agv_staging' ? zy - 4
+      : zk === 'ctu_home' ? zy + z.d * s + 9
+      : zk === 'han_c_rack' ? zy - 4
+      : zk === 'empty_bay' ? zy + z.d * s + 9
+      : zy + 10;
+    ctx2d.fillText(zoneLabel(zk, z.label), zx + (z.w * s) / 2, ly);
   }
 
   // Dividing wall & single shutter doorway
@@ -3101,10 +3305,10 @@ function renderGuide() {
       <div class="guide-card">
         <h2>1. 基本操作（30秒で再生）</h2>
         <ol class="guide-steps">
-          <li>上部の <b>案の選択</b> から確認したい構成を選びます（初期表示は <b>案B（推奨）：53台</b>）。</li>
-          <li><b>3D表示</b>（1:1実寸の工場立体表示・各ライン中央通路直進）または <b>2D平面図</b>（動作が軽く、車両クリックが容易）を選びます。</li>
+          <li>上部の <b>案の選択</b> から確認したい構成を選びます（初期表示は <b>案B（推奨）：59台</b>）。</li>
+          <li><b>3D表示</b>（1:1実寸の工場立体表示・AMS縦8列ラック＋縦主コンベア2本＋各ライン中央通路直進）または <b>2D平面図</b>（動作が軽く、車両クリックが容易）を選びます。</li>
           <li>下部の青い <b>再生</b> ボタン（または <b>Space</b> キー）を押します。再生倍率は <b>30x ～ 180x</b> が見やすい目安です。</li>
-          <li>右欄の <b>状態カラー（チェックで抽出）</b> で <b>待機・渋滞</b> にチェックを入れると、渋滞中の車両とタイムチャート上の待機区間だけを強調し、下の <b>待機・渋滞の内訳</b> で車種別％と主な渋滞箇所を確認できます。</li>
+          <li>右欄の <b>状態カラー（チェックで抽出）</b> で <b>待機・渋滞</b> にチェックを入れると、2 m ControlPoint 上で追い越し不可・接触ゼロのまま連なり待機する車両とタイムチャート上の待機区間だけを強調し、下の <b>待機・渋滞の内訳</b> で車種別％と主な渋滞箇所を確認できます。</li>
         </ol>
       </div>
       <div class="guide-card">
@@ -3146,9 +3350,9 @@ function renderGuide() {
       <div class="guide-card full">
         <h2>5. 推奨の確認手順（約2分）</h2>
         <ol class="guide-steps">
-          <li><b>推奨案の動きを確認（45秒）：</b>初期表示の <b>案B（推奨）：53台</b> のまま <b>3D表示</b> で倍率 <b>60x</b>・<b>再生</b> を押します。<b>待機・渋滞</b> にチェックを入れると、FUSER→CONVEYING や DLP→IMAGE のライン中央通路で発生する連なり待ちと、AGV 300秒混載待ちを即座に区別できます。</li>
+          <li><b>推奨案の動きを確認（45秒）：</b>初期表示の <b>案B（推奨）：59台</b> のまま <b>3D表示</b> で倍率 <b>60x</b>・<b>再生</b> を押します。<b>待機・渋滞</b> にチェックを入れると、AGVの100秒/箱停車による DLP・CONVEYING・FUSER 中央通路の連なり待ちと、AGV 300秒混載待ちを即座に区別できます。</li>
           <li><b>台数不足ケースを確認（30秒）：</b><b>案の選択</b> を <b>比較用 FUSER 23品番：ACR 1 + CTU 1（ライン停止あり）</b> に切り替え、赤い <b>停止時点へ</b> を押すと、初回停止時刻 <b>11,155秒</b>（STD15・品番 3V2ND25730）へ移動します。</li>
-          <li><b>集計表で条件を比較（45秒）：</b><b>集計表</b> タブの表1で <b>46台・53台・59台</b> および旧構成（19台）を比較します。入庫量やCTU不具合率の影響は、表2の <b>ACR入庫量</b>・<b>CTU稼働率・充電</b> タブで確認できます。</li>
+          <li><b>集計表で条件を比較（45秒）：</b><b>集計表</b> タブの表1で <b>51台・59台・66台</b> および旧構成（19台）を比較します。入庫量やCTU不具合率の影響は、表2の <b>ACR入庫量</b>・<b>CTU稼働率・充電</b> タブで確認できます。</li>
         </ol>
         <p class="table-note">注記：本ファイルは事前計算済みデータを内蔵したオフライン表示用です。条件変更時は <code>mo-phong-des/des_engine.py</code> を更新し、<code>des_engine.py</code> と <code>build_replay.py</code> を再実行してください。</p>
       </div>
@@ -3159,9 +3363,9 @@ function renderGuide() {
     <div class="guide-card">
       <h2>1. Cách mở và chạy nhanh (30 giây)</h2>
       <ol class="guide-steps">
-        <li>Ở ô <b>Phương án</b> trên thanh đầu trang, chọn gói xe muốn xem (mặc định đang mở sẵn <b>Gói B đề xuất: 53 xe</b>).</li>
-        <li>Chọn chế độ <b>Xem 3D</b> (đúng tỷ lệ 1:1 <code>Total layout.2</code>, xe chạy thẳng xuyên giữa lòng 4 line) hoặc <b>Sơ đồ 2D</b> (nhẹ máy, dễ soi vị trí xe).</li>
-        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe di chuyển rõ nhịp.</li>
+        <li>Ở ô <b>Phương án</b> trên thanh đầu trang, chọn gói xe muốn xem (mặc định đang mở sẵn <b>Gói B đề xuất: 59 xe</b>).</li>
+        <li>Chọn chế độ <b>Xem 3D</b> (đúng tỷ lệ 1:1 <code>Total layout.2</code>: kho AMS 8 dãy dọc + 2 băng tải dọc, kệ kho thường, 3 điểm sạc và 4 line chạy xuyên giữa) hoặc <b>Sơ đồ 2D</b> (nhẹ máy, dễ soi vị trí xe).</li>
+        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe nối đuôi trên mạng ControlPoint 2 m (tuyệt đối không xuyên nhau).</li>
         <li>Tích vào ô <b>Chờ đường / kẹt</b> ở khung <b>Ý nghĩa màu sắc</b> bên phải để làm nổi bật riêng các xe đang bị chờ trên bản đồ 2D/3D và lịch trình Gantt, đồng thời xem chi tiết <b>% kẹt đường, chờ gom 300 s, lỗi nhỏ CTU</b> và Top đoạn đường tắc nặng nhất ở khung ngay bên dưới.</li>
       </ol>
     </div>
@@ -3204,9 +3408,9 @@ function renderGuide() {
     <div class="guide-card full">
       <h2>5. Gợi ý trình tự xem nhanh (khoảng 2 phút)</h2>
       <ol class="guide-steps">
-        <li><b>Xem phương án đề xuất (45 giây):</b> Giữ nguyên <b>Gói B (Đề xuất): 53 xe</b> ở tab <b>Xem 3D</b> hoặc <b>Sơ đồ 2D</b>, bấm tốc độ <b>60x</b> rồi bấm <b>Chạy</b>. Tích vào ô <b>Chờ đường / kẹt</b> để nhìn ngay điểm kẹt dọc hành lang giữa FUSER → CONVEYING và DLP → IMAGE so với phần chờ gom 300 s của AGV.</li>
+        <li><b>Xem phương án đề xuất (45 giây):</b> Giữ nguyên <b>Gói B (Đề xuất): 59 xe</b> ở tab <b>Xem 3D</b> hoặc <b>Sơ đồ 2D</b>, bấm tốc độ <b>60x</b> rồi bấm <b>Chạy</b>. Tích vào ô <b>Chờ đường / kẹt</b> để nhìn rõ dòng xe nối đuôi sau AGV dừng 100 s/thùng dọc hành lang giữa DLP, CONVEYING và FUSER (tuyệt đối 0 xe xuyên nhau).</li>
         <li><b>Xem ví dụ bị thiếu xe (30 giây):</b> Đổi ô <b>Phương án</b> sang <b>Thử đối chiếu 23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)</b>, rồi bấm nút đỏ <b>Đến lúc dừng line</b>. Thanh thời gian nhảy thẳng tới giây <b>11.155</b> (mã 3V2ND25730 ở STD15 hết hàng).</li>
-        <li><b>Mở bảng so sánh điều kiện (45 giây):</b> Chuyển sang tab <b>Bảng số liệu</b>. Bảng 1 so sánh ngay 3 gói <b>46, 53 và 59 xe</b> cùng cấu hình nháp cũ (19 xe). Khi cần xem rõ lý do số ACR đổi từ 9 lên 18 xe hoặc ảnh hưởng lỗi CTU, bấm vào hai thẻ <b>Nhập kho ACR</b> và <b>Tỷ lệ lỗi và sạc CTU</b> ở bảng 2.</li>
+        <li><b>Mở bảng so sánh điều kiện (45 giây):</b> Chuyển sang tab <b>Bảng số liệu</b>. Bảng 1 so sánh ngay 3 gói <b>51, 59 và 66 xe</b> cùng cấu hình nháp cũ (19 xe). Khi cần xem rõ lý do số ACR đổi từ 9 lên 18 xe hoặc ảnh hưởng lỗi CTU, bấm vào hai thẻ <b>Nhập kho ACR</b> và <b>Tỷ lệ lỗi và sạc CTU</b> ở bảng 2.</li>
       </ol>
       <p class="table-note">Lưu ý: File này hiển thị lại kết quả đã chạy sẵn từ máy (không cần mạng internet). Khi phòng PTHTCT chốt số nhập kho, tỷ lệ lỗi CTU hoặc vị trí bãi AGV mới, cập nhật tham số trong file <code>mo-phong-des/des_engine.py</code> rồi chạy lại <code>des_engine.py</code> và <code>build_replay.py</code> để xuất bản HTML mới.</p>
     </div>
