@@ -2683,6 +2683,18 @@ function lowerBoundIdx(arr, col, val) {
   return lo;
 }
 
+const CONV_OUT_KINDS = new Set([0, 1, 5, 6, 7]);
+const CONV_IN_KINDS = new Set([2, 3, 8, 9]);
+const CONV_LOOP_LEN = 86.6; // North(1.6) + East(41.7) + South(1.6) + West(41.7)
+
+function convLoopArcU(x, z) {
+  if (x < -64.45 || x > -61.95) return -1;
+  if (z <= -20.5) return Math.max(0, Math.min(1.6, x - (-64.0)));
+  if (z >= 20.5) return 43.3 + Math.max(0, Math.min(1.6, (-62.4) - x));
+  if (x >= -63.2) return 1.6 + Math.max(0, Math.min(41.7, z - (-20.85)));
+  return 44.9 + Math.max(0, Math.min(41.7, 20.85 - z));
+}
+
 function evalConveyorState(visIdx, t) {
   const res = { boxes: [], gateScanning: false, outCount: 0, inCount: 0, pt32Count: 0 };
   if (!visIdx || !visIdx.convRaw.length) return res;
@@ -2691,26 +2703,27 @@ function evalConveyorState(visIdx, t) {
   const items = visIdx.convRaw;
   const startI = lowerBoundIdx(items, 1, tDs - 18000);
   const outAct = [];
-  const inB3 = [];
-  const inB2 = [];
+  const inByKind = { 2: [], 3: [], 8: [], 9: [] };
   const pt32Act = [];
   for (let i = startI; i < items.length; i++) {
     const it = items[i];
     if (it[1] > tDs) break;
     if (it[3] <= tDs) continue;
     const k = it[0];
-    if (k === 0 || k === 1 || k === 5) outAct.push(it);
-    else if (k === 2) inB3.push(it);
-    else if (k === 3) inB2.push(it);
+    if (CONV_OUT_KINDS.has(k)) outAct.push(it);
+    else if (CONV_IN_KINDS.has(k)) inByKind[k].push(it);
     else if (k === 4) pt32Act.push(it);
   }
   res.outCount = outAct.length;
-  res.inCount = inB3.length + inB2.length;
+  res.inCount = inByKind[2].length + inByKind[3].length + inByKind[8].length + inByKind[9].length;
   res.pt32Count = pt32Act.length;
 
-  function layoutQueue(list, yDeck, pitchM, isEmpty) {
+  const pitchM = 0.72;
+  const ringEntries = [];
+
+  function queueGroup(list, yDeck, sepM, isEmpty, onMainLoop) {
     list.sort((a, b) => a[2] - b[2]);
-    let prevRem = -pitchM;
+    let prevRem = -sepM;
     for (let i = 0; i < list.length; i++) {
       const it = list[i];
       const rt = routes[String(it[0])];
@@ -2718,20 +2731,60 @@ function evalConveyorState(visIdx, t) {
       const durDs = Math.max(1, it[2] - it[1]);
       const frac = Math.max(0, Math.min(1, (tDs - it[1]) / durDs));
       let rem = (1 - frac) * rt.total;
-      if (rem < prevRem + pitchM) rem = prevRem + pitchM;
+      if (rem < prevRem + sepM) rem = prevRem + sepM;
       prevRem = rem;
       const sM = Math.max(0, rt.total - rem);
       const p = sampleConvPolyline(rt, sM);
-      if ((it[0] === 2 || it[0] === 3) && Math.abs(p.x - (-59.6)) < 1.15 && Math.abs(p.z - (-5.5)) < 0.8) {
-        res.gateScanning = true;
-      }
-      res.boxes.push({ x: p.x, y: yDeck, z: p.z, yaw: p.yaw, kind: it[0], isEmpty });
+      const rec = { x: p.x, y: yDeck, z: p.z, yaw: p.yaw, kind: it[0], isEmpty, rt, sM };
+      if (onMainLoop) ringEntries.push(rec);
+      else res.boxes.push(rec);
     }
   }
-  layoutQueue(outAct, 0.86, 0.72, false);
-  layoutQueue(inB3, 0.86, 0.72, false);
-  layoutQueue(inB2, 0.86, 0.72, false);
-  layoutQueue(pt32Act, 0.80, 0.68, true);
+
+  queueGroup(outAct, 0.86, pitchM, false, true);
+  for (const k of [2, 3, 8, 9]) queueGroup(inByKind[k], 0.86, pitchM, false, true);
+  queueGroup(pt32Act, 0.80, 0.68, true, false);
+
+  // Unified 1-way clockwise ring anti-overlap pass (arc + Euclidean corner clearance >= 0.72 m!)
+  for (let pass = 0; pass < 8; pass++) {
+    const onRing = [];
+    for (let i = 0; i < ringEntries.length; i++) {
+      const b = ringEntries[i];
+      const u = convLoopArcU(b.x, b.z);
+      if (u >= 0) onRing.push({ b, u });
+    }
+    if (onRing.length < 2) break;
+    onRing.sort((a, b) => a.u - b.u);
+    let moved = false;
+    for (let i = 0; i < onRing.length; i++) {
+      const trail = onRing[i];
+      const lead = onRing[(i + 1) % onRing.length];
+      let gap = lead.u - trail.u;
+      if (i === onRing.length - 1) gap += CONV_LOOP_LEN;
+      const euclid = Math.hypot(lead.b.x - trail.b.x, lead.b.z - trail.b.z);
+      if (gap < pitchM - 0.005 || euclid < pitchM - 0.005) {
+        const deficit = Math.max(pitchM - gap, pitchM - euclid) + 0.03;
+        const newS = Math.max(0, trail.b.sM - deficit);
+        if (Math.abs(newS - trail.b.sM) > 1e-3) {
+          trail.b.sM = newS;
+          const p = sampleConvPolyline(trail.b.rt, newS);
+          trail.b.x = p.x;
+          trail.b.z = p.z;
+          trail.b.yaw = p.yaw;
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+
+  for (let i = 0; i < ringEntries.length; i++) {
+    const b = ringEntries[i];
+    if (CONV_IN_KINDS.has(b.kind) && Math.abs(b.x - (-59.6)) < 1.15 && Math.abs(b.z - (-5.5)) < 0.8) {
+      res.gateScanning = true;
+    }
+    res.boxes.push(b);
+  }
   return res;
 }
 
@@ -3094,11 +3147,29 @@ function init3D() {
       top.position.set(mc.x, 0.82, mc.z);
       scene.add(top);
     }
-    for (const fc of (wh.feeder_conveyors || [])) {
+    function cloneEmptyConveyorSeg() {
       const seg = templates3d['conveyor_seg.glb'].clone();
-      seg.position.set(fc.x, 0, fc.z);
-      seg.scale.set(Math.max(0.7, (fc.w || 2.0) / 2.0), 1, 1);
-      scene.add(seg);
+      seg.traverse(obj => {
+        if (obj.name && obj.name.startsWith('cargo_slot')) obj.visible = false;
+      });
+      return seg;
+    }
+    for (const fc of (wh.feeder_conveyors || [])) {
+      const sx = Math.max(0.7, (fc.w || 2.0) / 2.0);
+      if (fc.kind === 'port_b3' || fc.kind === 'port_b2') {
+        // Paired dual-lane ACR handover port (same location, distinct Outbound -0.32 & Inbound +0.32 lanes)
+        for (const dz of [-0.32, 0.32]) {
+          const lane = cloneEmptyConveyorSeg();
+          lane.position.set(fc.x, 0, fc.z + dz);
+          lane.scale.set(sx, 1, 0.78);
+          scene.add(lane);
+        }
+      } else {
+        const seg = cloneEmptyConveyorSeg();
+        seg.position.set(fc.x, 0, fc.z);
+        seg.scale.set(sx, 1, 1);
+        scene.add(seg);
+      }
     }
     gateBeaconMats.length = 0;
     if (wh.oricon_gate && templates3d['oricon_gate.glb']) {
@@ -3115,21 +3186,43 @@ function init3D() {
         }
       });
       scene.add(gate);
-      addProjectedLabel(new THREE.Vector3(wh.oricon_gate.x, 2.75, wh.oricon_gate.z - 0.8), 'OriconGate1', 'is-zone');
+      addProjectedLabel(
+        new THREE.Vector3(wh.oricon_gate.x, 2.75, wh.oricon_gate.z - 0.8),
+        () => (currentLang === 'ja' ? 'Oricon Gate / 統括PLC' : 'Oricon Gate / PLC tổng'),
+        'is-zone'
+      );
     }
     addProjectedLabel(
       new THREE.Vector3(-60.8, 1.85, 4.0),
       () => (currentLang === 'ja' ? 'Pt1 出庫コンベア' : 'Pt1 Cửa xuất CTU'),
       'is-zone'
     );
-    const arrowGeo = new THREE.ConeGeometry(0.22, 0.50, 3);
+    const arrowGeo = new THREE.ConeGeometry(0.21, 0.48, 3);
     arrowGeo.rotateX(Math.PI / 2);
-    const arrowOutMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
+    const arrowLoopMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
     const arrowInMat = new THREE.MeshBasicMaterial({ color: 0x16a34a });
     const arrowEmpMat = new THREE.MeshBasicMaterial({ color: 0xd97706 });
+    // Strict 1-way CLOCKWISE loop arrows: West belt NORTH (Math.PI), North U EAST (+PI/2), East belt SOUTH (0), South U WEST (-PI/2)
     const convArrows = [
-      [-62.4, -12.0, 0, arrowOutMat], [-62.4, -1.0, 0, arrowOutMat], [-61.3, 4.0, Math.PI * 0.5, arrowOutMat],
-      [-58.0, -5.5, -Math.PI * 0.5, arrowInMat], [-64.0, -16.0, 0, arrowInMat], [-64.0, 7.0, 0, arrowInMat],
+      // West belt -> NORTH
+      [-64.0, 16.0, Math.PI, arrowLoopMat], [-64.0, 6.0, Math.PI, arrowLoopMat],
+      [-64.0, -3.5, Math.PI, arrowLoopMat], [-64.0, -11.5, Math.PI, arrowLoopMat], [-64.0, -17.8, Math.PI, arrowLoopMat],
+      // North U-turn -> EAST
+      [-63.2, -20.85, Math.PI * 0.5, arrowLoopMat],
+      // East belt -> SOUTH
+      [-62.4, -16.0, 0, arrowLoopMat], [-62.4, -10.0, 0, arrowLoopMat],
+      [-62.4, -1.0, 0, arrowLoopMat], [-62.4, 9.5, 0, arrowLoopMat], [-62.4, 16.0, 0, arrowLoopMat],
+      // South U-turn -> WEST
+      [-63.2, 20.85, -Math.PI * 0.5, arrowInMat],
+      // Oricon Gate / PLC entry -> WEST; Pt1 CTU exit -> EAST
+      [-58.0, -5.5, -Math.PI * 0.5, arrowInMat],
+      [-61.3, 4.0, Math.PI * 0.5, arrowLoopMat],
+      // 4 paired ACR ports: Outbound lane (-0.32) -> EAST; Inbound lane (+0.32) -> WEST
+      [-65.0, -14.82, Math.PI * 0.5, arrowLoopMat], [-65.0, -14.18, -Math.PI * 0.5, arrowInMat],
+      [-65.0, -8.82, Math.PI * 0.5, arrowLoopMat], [-65.0, -8.18, -Math.PI * 0.5, arrowInMat],
+      [-65.0, 1.18, Math.PI * 0.5, arrowLoopMat], [-65.0, 1.82, -Math.PI * 0.5, arrowInMat],
+      [-65.0, 10.18, Math.PI * 0.5, arrowLoopMat], [-65.0, 10.82, -Math.PI * 0.5, arrowInMat],
+      // Point 32 empty return -> WEST
       [-14.8, 4.0, -Math.PI * 0.5, arrowEmpMat],
     ];
     for (const [ax, az, ayaw, amat] of convArrows) {
@@ -3178,7 +3271,7 @@ function init3D() {
     }
 
     // 5. Point 32 CTU Empty Oricon Return Conveyor (striped stub into green bay)
-    const pt32Conv = templates3d['conveyor_seg.glb'].clone();
+    const pt32Conv = cloneEmptyConveyorSeg();
     pt32Conv.position.set(-14.8, 0, 4.0);
     pt32Conv.scale.set(1.65, 1, 1);
     scene.add(pt32Conv);
@@ -3853,6 +3946,25 @@ function rebuild2DBgCache(cw, ch, dpr) {
       c.beginPath(); c.moveTo(mx, ty); c.lineTo(mx + mw, ty); c.stroke();
     }
   }
+  // Clockwise 1-way loop arrows on 2D main conveyors (West UP, North RIGHT, East DOWN, South LEFT)
+  c.save();
+  c.fillStyle = '#0284c7';
+  const draw2dTri = (wx, wz, ang, col) => {
+    const [tx, ty] = worldTo2d(wx, wz, cw, ch);
+    c.save();
+    c.translate(tx, ty);
+    c.rotate(ang);
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(0, -3.2); c.lineTo(2.4, 2.2); c.lineTo(-2.4, 2.2);
+    c.closePath(); c.fill();
+    c.restore();
+  };
+  for (const wz of [-16, -4, 8, 16]) draw2dTri(-64.0, wz, 0, '#0284c7');          // West belt UP (North)
+  for (const wz of [-16, -2, 10, 16]) draw2dTri(-62.4, wz, Math.PI, '#0284c7');   // East belt DOWN (South)
+  draw2dTri(-63.2, -20.85, Math.PI * 0.5, '#0284c7');                             // North U-turn RIGHT
+  draw2dTri(-63.2, 20.85, -Math.PI * 0.5, '#16a34a');                             // South U-turn LEFT
+  c.restore();
   for (const fc of (wh.feeder_conveyors || [])) {
     const [fx, fy] = worldTo2d(fc.x - fc.w / 2, fc.z - fc.d / 2, cw, ch);
     c.fillStyle = fc.kind === 'pt1_exit' ? '#86efac' : fc.kind === 'inbound_gate' ? '#bae6fd' : '#cbd5e1';
@@ -3872,7 +3984,7 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.fillStyle = '#0f172a';
     c.font = '700 7.2px ui-monospace, Consolas, monospace';
     c.textAlign = 'center';
-    c.fillText('Gate1', gx, gy - gh / 2 - 2.5);
+    c.fillText('Gate/PLC', gx, gy - gh / 2 - 2.5);
   }
   for (const cr of (wh.conv_racks || [])) {
     const [cx, cy] = worldTo2d(cr.x - cr.w / 2, cr.z - cr.d / 2, cw, ch);
@@ -4085,8 +4197,9 @@ function render2D(evalMap, invSnap) {
     const bhC = Math.max(2.6, s * 0.44);
     for (const bx of conv2d.boxes) {
       const [px, py] = worldTo2d(bx.x, bx.z, cw, ch);
-      ctx2d.fillStyle = bx.isEmpty ? '#fef08a' : (bx.kind === 2 || bx.kind === 3 ? '#0284c7' : '#0f172a');
-      ctx2d.strokeStyle = bx.isEmpty ? '#d97706' : '#38bdf8';
+      const isIn = CONV_IN_KINDS.has(bx.kind);
+      ctx2d.fillStyle = bx.isEmpty ? '#fef08a' : (isIn ? '#15803d' : '#0f172a');
+      ctx2d.strokeStyle = bx.isEmpty ? '#d97706' : (isIn ? '#86efac' : '#38bdf8');
       ctx2d.lineWidth = 0.9;
       ctx2d.fillRect(px - bwC / 2, py - bhC / 2, bwC, bhC);
       ctx2d.strokeRect(px - bwC / 2, py - bhC / 2, bwC, bhC);

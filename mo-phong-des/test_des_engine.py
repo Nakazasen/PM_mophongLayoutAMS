@@ -179,9 +179,23 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         traces = load_traces_json()
         self.assertEqual(len(traces["skus"]), 488)
         self.assertGreater(len(traces.get("note_pool", [])), 50)
-        # Verify live conveyor / swap / operator animation events & 80/80 station fleet flags
+        # Verify live conveyor / swap / operator animation events, 80/80 station flags,
+        # and strict 1-way CLOCKWISE warehouse conveyor loop (West NORTH, North EAST, East SOUTH, South WEST)
         self.assertEqual(len(traces["geometry"]["stations"]), 80)
-        self.assertIn("oricon_gate", traces["geometry"]["warehouse"])
+        wh_geo = traces["geometry"]["warehouse"]
+        self.assertIn("oricon_gate", wh_geo)
+        for rkey, pts in wh_geo["conv_routes"].items():
+            if rkey == "4":
+                continue  # Pt32 empty return stub
+            for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+                if abs(x0 - (-64.0)) < 0.05 and abs(x1 - (-64.0)) < 0.05:
+                    self.assertLess(z1, z0, f"Route {rkey} runs SOUTH on West belt ({z0}->{z1})")
+                if abs(x0 - (-62.4)) < 0.05 and abs(x1 - (-62.4)) < 0.05:
+                    self.assertGreater(z1, z0, f"Route {rkey} runs NORTH on East belt ({z0}->{z1})")
+                if abs(z0 - (-20.85)) < 0.05 and abs(z1 - (-20.85)) < 0.05:
+                    self.assertGreater(x1, x0, f"Route {rkey} runs WEST on North U-turn")
+                if abs(z0 - 20.85) < 0.05 and abs(z1 - 20.85) < 0.05:
+                    self.assertLess(x1, x0, f"Route {rkey} runs EAST on South U-turn")
         rec_sc = traces["scenarios"]["4line_recommended"]
         self.assertGreater(len(rec_sc.get("conv_items", [])), 3000)
         self.assertGreater(len(rec_sc.get("v_swaps", [])), 4000)
@@ -461,10 +475,25 @@ class TestReplayHTML(unittest.TestCase):
             self.assertEqual(page.locator("#btn-std-heat").get_attribute("aria-pressed"), "true")
             page.click("#btn-std-inv")
             self.assertEqual(page.locator("#btn-std-inv").get_attribute("aria-pressed"), "true")
-            # Verify Warehouse & Close-up K-Station camera presets
+            # Verify Warehouse & Close-up K-Station camera presets + zero box overlap on 1-way clockwise conveyor ring
             page.click('button[data-cam="warehouse"]')
             page.wait_for_timeout(120)
             self.assertEqual(page.locator('button[data-cam="warehouse"]').get_attribute("aria-pressed"), "true")
+            conv_min_d = page.evaluate("""() => {
+              let minD = 999;
+              for (let t = 600; t <= 12000; t += 180) {
+                const st = evalConveyorState(currentVisIdx, t);
+                const ring = st.boxes.filter(b => !b.isEmpty && b.x >= -64.45 && b.x <= -61.95);
+                for (let i = 0; i < ring.length; i++) {
+                  for (let j = i + 1; j < ring.length; j++) {
+                    const d = Math.hypot(ring[i].x - ring[j].x, ring[i].z - ring[j].z);
+                    if (d < minD) minD = d;
+                  }
+                }
+              }
+              return minD;
+            }""")
+            self.assertGreaterEqual(conv_min_d, 0.65, f"Conveyor ring box overlap detected: min_dist={conv_min_d:.3f} m")
             page.click('button[data-cam="station"]')
             page.wait_for_timeout(120)
             self.assertEqual(page.locator('button[data-cam="station"]').get_attribute("aria-pressed"), "true")

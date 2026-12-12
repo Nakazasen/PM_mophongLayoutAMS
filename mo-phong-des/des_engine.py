@@ -2019,8 +2019,15 @@ def run_integrated_scenario(
                     aisle_x = v.home_xy[0]
                     bay_xy = _acr_rack_bay_xy(sidx, vis_blk, aisle_x=aisle_x)
                     corridor_z = -2.2 if vis_blk == 1 else 2.2
-                    exit_xy = (-65.5, -14.5) if vis_blk == 1 else (-65.5, 1.5)
-                    in_xy = (-65.5, -8.5) if vis_blk == 1 else (-65.5, 10.5)
+                    # Paired 4 west-side ACR port stations (same 4 locations for in/out, distinct +/-0.32 m lanes):
+                    # Block 3: z = -14.5 (slot 0) & -8.5 (slot 1); Block 2: z = +1.5 (slot 0) & +10.5 (slot 1)
+                    port_slot = ((sidx // 2) % 2) if job_type == "INBOUND" else ((vid // 2) % 2)
+                    if vis_blk == 1:
+                        base_z = -14.5 if port_slot == 0 else -8.5
+                    else:
+                        base_z = 1.5 if port_slot == 0 else 10.5
+                    exit_xy = (-65.5, round(base_z - 0.32, 2))
+                    in_xy = (-65.5, round(base_z + 0.32, 2))
                     cause_name = "ACR_B3_EXIT" if vis_blk == 1 else "ACR_B2_EXIT"
                     port_out = cause_name
                     port_in = "ACR_B3_IN" if vis_blk == 1 else "ACR_B2_IN"
@@ -2049,7 +2056,7 @@ def run_integrated_scenario(
                             ("ACT", t_carry, "LoadedTravel", [bay_xy, (aisle_x, corridor_z), exit_xy], 1, 0, f"{tag}→Conv"),
                             ("PORT_DWELL", port_out, cause_name, t_drop, exit_xy, 1, 0, f"{tag} drop conv", True, None),
                         ]
-                        start_acr_hops(v, now, hops, ("ACR_FREE", (vid, vis_blk, req_t, job_type, sidx)))
+                        start_acr_hops(v, now, hops, ("ACR_FREE", (vid, vis_blk, port_slot, req_t, job_type, sidx)))
 
         # ---- CTU Dispatch (Strict 1-to-1 on 2.0 m ControlPoint Network) ----
         def try_dispatch_ctu(now: float) -> None:
@@ -2628,10 +2635,16 @@ def run_integrated_scenario(
                 in_cidx: int | None = None
                 if rec_h > 0.0 and now <= rec_h:
                     in_vis_blk = 1 if (idx_in % 2 == 1) else 0
+                    in_slot = (idx_in // 2) % 2
+                    # Inbound kinds: 8=B3(-14.5), 2=B3(-8.5), 9=B2(+1.5), 3=B2(+10.5)
+                    if in_vis_blk == 1:
+                        in_kind = 8 if in_slot == 0 else 2
+                    else:
+                        in_kind = 9 if in_slot == 0 else 3
                     in_cidx = len(conv_items)
                     conv_items.append([
-                        2 if in_vis_blk == 1 else 3,
-                        int(round(max(0.0, now - 30.0) * 10.0)),
+                        in_kind,
+                        int(round(max(0.0, now - 97.0) * 10.0)),
                         int(round(now * 10.0)),
                         int(round((horizon_s + 60.0) * 10.0)),
                         idx_in,
@@ -2644,10 +2657,16 @@ def run_integrated_scenario(
                 try_dispatch_acr(now)
 
             elif kind == "ACR_FREE":
-                _, vis_blk, req_t, job_type, sidx = payload
+                _, vis_blk, port_slot, req_t, job_type, sidx = payload
                 out_cidx: int | None = None
                 if rec_h > 0.0 and now <= rec_h:
-                    out_kind = 5 if job_type == "HANCON" else (0 if vis_blk == 1 else 1)
+                    # Outbound kinds: 0=B3(-14.5), 6=B3(-8.5), 1=B2(+1.5), 7=B2(+10.5), 5=HAN-CON(+10.5)
+                    if job_type == "HANCON":
+                        out_kind = 5
+                    elif vis_blk == 1:
+                        out_kind = 0 if port_slot == 0 else 6
+                    else:
+                        out_kind = 1 if port_slot == 0 else 7
                     out_cidx = len(conv_items)
                     conv_items.append([
                         out_kind,
@@ -3610,21 +3629,33 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
                 {"x": -63.2, "z": 20.85, "w": 2.5, "d": 0.9, "dir": "EW"},
             ],
             "feeder_conveyors": [
-                {"x": -65.5, "z": -14.5, "w": 2.4, "d": 1.0, "label": "B3 Exit", "kind": "exit_b3"},
-                {"x": -65.5, "z": -8.5, "w": 2.4, "d": 1.0, "label": "B3 Enter", "kind": "enter_b3"},
-                {"x": -65.5, "z": 1.5, "w": 2.4, "d": 1.0, "label": "B2 Exit", "kind": "exit_b2"},
-                {"x": -65.5, "z": 10.5, "w": 2.4, "d": 1.0, "label": "B2 Enter", "kind": "enter_b2"},
-                {"x": -59.5, "z": -5.5, "w": 5.4, "d": 1.0, "label": "OriconSupply→Gate", "kind": "inbound_gate"},
+                {"x": -65.5, "z": -14.5, "w": 2.4, "d": 1.35, "label": "B3 Port 1 (In/Out)", "kind": "port_b3"},
+                {"x": -65.5, "z": -8.5, "w": 2.4, "d": 1.35, "label": "B3 Port 2 (In/Out)", "kind": "port_b3"},
+                {"x": -65.5, "z": 1.5, "w": 2.4, "d": 1.35, "label": "B2 Port 1 (In/Out)", "kind": "port_b2"},
+                {"x": -65.5, "z": 10.5, "w": 2.4, "d": 1.35, "label": "B2 Port 2 (In/Out)", "kind": "port_b2"},
+                {"x": -59.5, "z": -5.5, "w": 5.4, "d": 1.0, "label": "Oricon Gate / PLC tổng", "kind": "inbound_gate"},
                 {"x": -61.5, "z": 4.0, "w": 2.4, "d": 1.0, "label": "VirtualExit (Pt1)", "kind": "pt1_exit"},
             ],
             "oricon_gate": {"x": -59.6, "z": -5.5},
+            # Single 1-way CLOCKWISE closed loop (zero crossing / zero overtaking):
+            #   West belt (x=-64.0): strictly NORTH (z: +20.85 -> -20.85)
+            #   North U-turn (z=-20.85): WEST -> EAST (-64.0 -> -62.4)
+            #   East belt (x=-62.4): strictly SOUTH (z: -20.85 -> +20.85)
+            #   South U-turn (z=+20.85): EAST -> WEST (-62.4 -> -64.0)
             "conv_routes": {
-                "0": [[-65.5, -14.5], [-64.0, -14.5], [-64.0, -10.5], [-62.4, -10.5], [-62.4, 4.0], [-60.75, 4.0]],
-                "1": [[-65.5, 1.5], [-64.0, 1.5], [-62.4, 1.5], [-62.4, 4.0], [-60.75, 4.0]],
-                "2": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, -20.85], [-64.0, -20.85], [-64.0, -8.5], [-65.5, -8.5]],
-                "3": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 10.5], [-64.0, 10.5], [-65.5, 10.5]],
+                # Outbound (ACR -> West belt NORTH -> North U-turn -> East belt SOUTH -> Pt1 Exit)
+                "0": [[-65.5, -14.82], [-64.0, -14.82], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
+                "6": [[-65.5, -8.82], [-64.0, -8.82], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
+                "1": [[-65.5, 1.18], [-64.0, 1.18], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
+                "7": [[-65.5, 10.18], [-64.0, 10.18], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
+                "5": [[-65.5, 10.18], [-64.0, 10.18], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
+                # Inbound (Oricon Gate/PLC -> East belt SOUTH -> South U-turn -> West belt NORTH -> 4 ACR ports)
+                "3": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, 10.82], [-65.5, 10.82]],
+                "9": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, 1.82], [-65.5, 1.82]],
+                "2": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, -8.18], [-65.5, -8.18]],
+                "8": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, -14.18], [-65.5, -14.18]],
+                # Empty Oricon return stub at Point 32
                 "4": [[-13.2, 4.0], [-16.6, 4.0]],
-                "5": [[-65.5, 1.5], [-64.0, 1.5], [-62.4, 1.5], [-62.4, 4.0], [-60.75, 4.0]],
             },
             "ev_shafts": [
                 {"x": -56.2, "z": -5.5, "w": 3.2, "d": 3.8, "label": "EV1"},
