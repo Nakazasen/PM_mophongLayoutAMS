@@ -10,7 +10,7 @@ Dự án phân tích dữ liệu cấp linh kiện, dựng bộ tài sản 3D t�
   - `AMM` (`Cellcon`): **75 mã** · `35,01 thùng/ngày` (`4,61 thùng/giờ`)
   - `AGV` (`非Oricon`): **224 mã** · `543,79 thùng/ngày` (`71,55 thùng/giờ`)
 
-> **Nguồn chuẩn duy nhất (Single Source of Truth):** Toàn bộ dự án (bảng BOM `cleaned_bom_4lines.xlsx`, báo cáo kiểm toán `ban-do-lien-ket-v2.html`, bộ mô phỏng `des_engine.py`, trình xem 2D/3D song ngữ `replay_des_4lines.html`, và bộ slide 10 trang VI + JP) **chỉ dựa trên duy nhất file khách hàng `Dữ liệu mô phỏng 4 line 1 (2).xlsx`** (`2.465.203 B`, `2026-12-11 17:19`, SHA-256 `954482a84ecc1325`). Bản cũ `(1).xlsx` đã được loại bỏ khỏi máy cục bộ và mọi script/test.
+> **Nguồn chuẩn duy nhất (Single Source of Truth):** Toàn bộ dự án (bảng BOM `cleaned_bom_4lines.xlsx`, báo cáo kiểm toán `bao-cao/ban-do-lien-ket-v2.html`, bộ mô phỏng `des_engine.py`, trình xem 2D/3D song ngữ `bao-cao/replay_des_4lines.html`, và bộ slide 10 trang VI + JP) **chỉ dựa trên duy nhất file khách hàng `tai-lieu-mo-phong/00-du-lieu-khach-hang/Dữ liệu mô phỏng 4 line 1 (2).xlsx`** (`2.465.203 B`, `2026-12-11 17:19`, SHA-256 `954482a84ecc1325`). Đường dẫn toàn dự án được quản lý tập trung tại `project_paths.py`.
 
 ---
 
@@ -25,76 +25,82 @@ Toàn bộ quãng đường trong sheet `Data` (`P/S`, `T/U`, `V/W`) được đ
 
 ---
 
-## Cấu trúc thư mục (được track trên GitHub)
+## Cấu trúc thư mục (đã quy hoạch sạch theo chức năng)
 
 ```text
 PM_mophongLayoutAMS/
-├── .gitignore                                          # Bỏ qua *.mp4, *.zip, thư mục NAS giải nén, ~$*, cache
+├── .gitignore                                          # Chặn *.mp4, *.zip, 4 thư mục tài liệu nội bộ NAS, ~$*, cache
 ├── README.md                                           # Tài liệu hướng dẫn này
-├── Dữ liệu mô phỏng 4 line 1 (2).xlsx                  # File Excel nguồn DUY NHẤT (2026-12-11 17:19, 2.465.203 B, SHA-256: 954482a84ecc1325)
-├── Ảnh FlexSim.xlsx                                    # 6 ảnh chụp mô hình 3D FlexSim 2025 (23 mã FUSER, SHA-256: fecd29d4998373c2)
-├── mo-phong-des/                                       # Phase 2: Engine DES v4.0 (mạng ControlPoint 2,0 m không xuyên nhau & kho AMS dọc 1:1), độ nhạy & replay 2D/3D
-│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~24,5 MB, giải nén gzip tự động: 5 ngày T2–T6, tồn kho 488 mã, răng cưa, VI | 日本語, Toàn màn hình)
-│   ├── des_engine.py                                   # Bộ mô phỏng DES v4.1 (214 ô ControlPoint 2,0 m, 0 đè xe, tồn kho 488 mã × 5 ngày, Q5 tồn đầu N1, 5 seeds)
-│   ├── build_replay.py                                 # Script đóng gói replay_des_4lines.html từ des_report.json, des_traces.json.gz & assets-3d/
-│   ├── test_des_engine.py                              # Bộ test tự động 12 hạng mục (SHA-256, quét 0 đè xe 5 ngày × 7 kịch bản, Q5 PULL, 6 trạng thái, Playwright E2E)
-│   ├── des_summary.txt                                 # Bảng tóm tắt kết quả DES dạng chữ (mục 10 phân rã kẹt + mục 11 so sánh 3 kịch bản tồn đầu Ngày 1)
-│   ├── des_report.json                                 # Toàn bộ số liệu đầu ra có cấu trúc (5 ngày × 5 seeds + blocked_by_fleet/segment + q5_init_stock)
-│   └── des_traces.json.gz                              # Dữ liệu nén gzip: hình học 1:1, trace 5 ngày × 7 kịch bản (0 đè xe) & luồng tồn kho 488 mã
-├── phan-tich/                                          # Phase 1: Kiểm toán BOM, tham số chốt & slide thuyết trình VI/JP
-│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx      # Slide 10 trang 16:9 tiếng Việt (DES v4.0, sơ đồ kho AMS dọc + EV + 3 điểm sạc & 51/59/66 xe)
-│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx # Slide 10 trang 16:9 tiếng Nhật tự nhiên (sinh tự động từ cùng des_report.json)
-│   ├── build_ppt_sep.py                                # Script sinh đồng thời cả 2 file slide VI & JP (.pptx) từ des_report.json & ảnh 3D
-│   ├── ban-do-lien-ket-v2.html                         # Báo cáo kiểm toán đầy đủ (tự chứa ảnh/SVG, cập nhật theo Excel (2))
-│   ├── ban-do-lien-ket.html                            # Bản v1 cũ (giữ nguyên để đối chiếu)
-│   ├── cleaned_bom_4lines.xlsx                         # BOM 6 sheet chuẩn hóa từ Excel (2) (đủ cột AGV V/W và AMM 127 s, 0 link ngoài)
-│   ├── tham-so-nghiep-vu-chot.md                       # Bộ tham số chốt (điều kiện khách hàng Excel (2) + đối chiếu thực địa PTHTCT)
+├── project_paths.py                                    # Điểm định nghĩa đường dẫn duy nhất cho toàn bộ script & test
+├── tai-lieu-mo-phong/                                  # Toàn bộ tài liệu đầu vào & tài liệu gốc PTHTCT + PULL
+│   ├── README-DOC-HIEU.md                              # Lộ trình đọc hiểu 4 bước + bảng ánh xạ tham số code <-> tài liệu gốc
+│   ├── 00-du-lieu-khach-hang/                          # 2 file Excel nguồn bất biến (track trên GitHub)
+│   │   ├── Dữ liệu mô phỏng 4 line 1 (2).xlsx          # Nguồn DUY NHẤT (2.465.203 B, SHA-256: 954482a84ecc1325)
+│   │   └── Ảnh FlexSim.xlsx                            # 6 ảnh chụp FlexSim 2025 (23 mã FUSER, SHA-256: fecd29d4998373c2)
+│   ├── 01-co-che-PULL-va-APS/                          # [Cục bộ + Google Drive] PULL WG-5, tín hiệu AGV/AMM, APS
+│   ├── 02-thiet-bi-AGV-CTU-AMM/                        # [Cục bộ + Google Drive] Slide AGV 11.11, thiết bị 11.11/11.18, CELL-CON, Q&A AMM
+│   ├── 03-bam-gio-va-map-CTU/                          # [Cục bộ + Google Drive] Bấm giờ xuất kho, map CTU 207s, lệnh RFID, 2 file .7z
+│   └── 04-ban-ve-ban-ke-va-kho-AMS/                    # [Cục bộ + Google Drive] AMS Flow, Hancon rack, Location Master, CAD bàn BTT1/BTT2
+├── bao-cao/                                            # Thành phẩm cuối để mở xem & trình bày (không lẫn mã nguồn)
+│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~13,4 MB, lazy per-scenario gzip, 5 ngày T2–T6, tồn kho 488 mã, VI | 日本語)
+│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx      # Slide 10 trang 16:9 tiếng Việt
+│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx # Slide 10 trang 16:9 tiếng Nhật
+│   ├── ban-do-lien-ket-v2.html                         # Báo cáo kiểm toán BOM & nghiệp vụ đầy đủ
+│   └── luu-tru-cu/ban-do-lien-ket.html                 # Bản v1 cũ (giữ nguyên để đối chiếu)
+├── mo-phong-des/                                       # Phase 2: Engine DES v4.1 (mạng ControlPoint 2,0 m không xuyên nhau), tối ưu CPU & nén delta
+│   ├── des_engine.py                                   # Bộ mô phỏng DES v4.1 (214 ô ControlPoint 2,0 m, 0 đè xe, nén delta_cs_cm_v1, 5 ngày × 5 seeds)
+│   ├── build_replay.py                                 # Script đóng gói bao-cao/replay_des_4lines.html (lazy per-scenario chunks + zero-GC 3D pool)
+│   ├── test_des_engine.py                              # Bộ test tự động 12 hạng mục (SHA-256, 0 đè xe 5 ngày × 7 kịch bản, Q5 PULL, Playwright E2E)
+│   ├── des_summary.txt                                 # Bảng tóm tắt kết quả DES dạng chữ
+│   ├── des_report.json                                 # Toàn bộ số liệu đầu ra có cấu trúc
+│   └── des_traces.json.gz                              # Dữ liệu nén gzip delta_cs_cm_v1 (~6,65 MB, giảm 55,5% so với bản cũ)
+├── phan-tich/                                          # Phase 1: BOM chuẩn hóa, tham số chốt & script sinh báo cáo/slide
+│   ├── cleaned_bom_4lines.xlsx                         # BOM 6 sheet chuẩn hóa từ Excel (2)
+│   ├── tham-so-nghiep-vu-chot.md                       # Bộ tham số chốt (Excel (2) + đối chiếu PTHTCT)
 │   ├── tham-so-nghiep-vu-chot.json                     # Phiên bản JSON cho des_engine.py đọc trực tiếp
 │   ├── audit_and_build.py                              # Script kiểm toán & xuất cleaned_bom_4lines.xlsx
-│   ├── build_html_v2.py                                # Script sinh báo cáo HTML v2
-│   ├── test_verification.py                            # Bộ test kiểm chứng Phase 1 (14 hạng mục, đã đồng bộ Excel (2))
+│   ├── build_html_v2.py                                # Script sinh bao-cao/ban-do-lien-ket-v2.html
+│   ├── build_slides.py                                 # Script sinh đồng thời 2 bộ slide VI & JP vào bao-cao/
+│   ├── test_verification.py                            # Bộ test kiểm chứng Phase 1 (14 hạng mục)
 │   ├── verification_report.json                        # Kết quả số liệu Phase 1 đã kiểm chứng
 │   └── verification_output.txt                         # Log chạy kiểm chứng Phase 1
-└── assets-3d/                                          # Bộ tài sản 3D/2D tỷ lệ 1:1
-    ├── preview.html                                    # Trình xem 3D/2D Three.js offline (nhúng sẵn 12 .glb + cụm trạm 1:1)
-    ├── preview_sheet.png                               # Ảnh tổng hợp 4 xe (ACR #42, CTU #128, AMM, AGV 3 tầng)
-    ├── preview_env_sheet.png                           # Ảnh tổng hợp 5 thiết bị xưởng + cụm trạm tỷ lệ 1:1
-    ├── generate_assets.py                              # Bộ sinh glTF 2.0 thuần Python (numpy + stdlib)
-    ├── manifest.json                                   # Danh mục kích thước, node chuyển động, SHA-256, nguồn CAD
-    ├── acr.glb / ctu.glb / amm.glb / agv.glb
-    ├── oricon_box.glb / cellcon_box.glb / non_oricon_carton.glb
-    ├── workbench_3tier.glb / std_rack.glb / ams_rack_5tier.glb / conveyor_seg.glb / han_c_rack.glb
-    ├── svg/                                            # 4 icon top-down 2D (acr, ctu, amm, agv)
-    └── lib/                                            # three.min.js & OrbitControls.js dùng offline
+└── assets-3d/                                          # Bộ tài sản 3D/2D tỷ lệ 1:1 (12 .glb + 4 .svg + Three.js offline)
 ```
 
 ---
 
-## Bắt đầu nhanh trên máy mới
+## Bắt đầu nhanh trên máy mới (tại nhà)
 
-### 1. Lấy mã nguồn & toàn bộ sản phẩm
+### 1. Lấy mã nguồn & tải kèm gói tài liệu gốc nội bộ từ Google Drive
 
 ```powershell
-# Clone lần đầu
+# Clone lần đầu (hoặc git pull origin main nếu đã clone sẵn)
 git clone https://github.com/Nakazasen/PM_mophongLayoutAMS.git
 cd PM_mophongLayoutAMS
-
-# Hoặc cập nhật nếu máy đã clone sẵn
-git pull origin main
 ```
+
+**Để có đủ 26 tài liệu gốc PTHTCT + PULL (tra cứu & kiểm chứng từng thông số trên máy ở nhà):**
+1. Tải gói nén trọn bộ **`tai-lieu-mo-phong-full_2026-12-12.zip` (`44,30 MB`, 29 file)** từ Google Drive riêng tư:
+   - Link tải trực tiếp: https://drive.google.com/file/d/1vhdP81D2Fh3MEUMqwkF3M3Zdw3uNNGAo/view
+   - Thư mục dự án trên Drive: https://drive.google.com/drive/folders/1_vLT_N-QY_rYSoR1lzLm-dhhGhZuIXhn
+2. Giải nén thẳng vào thư mục gốc `PM_mophongLayoutAMS\`:
+   ```powershell
+   Expand-Archive -Path .\tai-lieu-mo-phong-full_2026-12-12.zip -DestinationPath . -Force
+   ```
+3. Mở **`tai-lieu-mo-phong\README-DOC-HIEU.md`** để đọc lần lượt theo 4 bước và đối chiếu từng tham số trong code với slide/file Excel gốc.
 
 ### 2. Mở nghiệm thu ngay (chạy offline, không cần cài Python hay web server)
 
 ```powershell
 # 1. Trình mô phỏng 2D/3D offline (4 tab: Xem 3D, Sơ đồ 2D, Bảng số liệu, Hướng dẫn dùng; đổi VI | 日本語)
-start mo-phong-des\replay_des_4lines.html
+start bao-cao\replay_des_4lines.html
 
 # 2. Slide 10 trang báo cáo phương án (bản tiếng Việt & bản tiếng Nhật)
-start "phan-tich\TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
-start "phan-tich\TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx"
+start "bao-cao\TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
+start "bao-cao\TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx"
 
 # 3. Báo cáo kiểm toán BOM & nghiệp vụ HTML v2
-start phan-tich\ban-do-lien-ket-v2.html
+start bao-cao\ban-do-lien-ket-v2.html
 
 # 4. Trình xem riêng bộ asset 3D tỷ lệ 1:1
 start assets-3d\preview.html
@@ -110,23 +116,23 @@ playwright install chromium
 ```
 
 ```powershell
-# 1. Chuẩn hóa BOM từ "Dữ liệu mô phỏng 4 line 1 (2).xlsx" -> phan-tich\cleaned_bom_4lines.xlsx
+# 1. Chuẩn hóa BOM & sinh báo cáo kiểm toán -> phan-tich\cleaned_bom_4lines.xlsx + bao-cao\ban-do-lien-ket-v2.html
 python -X utf8 phan-tich\audit_and_build.py
 python -X utf8 phan-tich\build_html_v2.py
 
-# 2. Chạy toàn bộ mô phỏng DES (~10 phút trên 6 nhân; dùng --refresh-init-and-traces ~1 phút nếu chỉ làm mới Q5 tồn đầu N1 & 7 trace 5 ngày)
+# 2. Chạy toàn bộ mô phỏng DES (dùng --refresh-init-and-traces ~2 phút nếu chỉ làm mới Q5 tồn đầu N1 & 7 trace 5 ngày)
 python -X utf8 mo-phong-des\des_engine.py
 
-# 3. Đóng gói lại trình xem song ngữ mo-phong-des\replay_des_4lines.html
+# 3. Đóng gói lại trình xem song ngữ bao-cao\replay_des_4lines.html
 python -X utf8 mo-phong-des\build_replay.py
 
-# 4. Sinh đồng thời cả 2 bộ slide 10 trang tiếng Việt & tiếng Nhật
-python -X utf8 phan-tich\build_ppt_sep.py
+# 4. Sinh đồng thời cả 2 bộ slide 10 trang tiếng Việt & tiếng Nhật vào bao-cao\
+python -X utf8 phan-tich\build_slides.py
 
 # 5. Chạy toàn bộ 26 bài test tự động (12 test DES + 14 test BOM/HTML v2) & kiểm tra lint
 python -X utf8 -m unittest discover -s mo-phong-des -p "test_*.py" -v
 python -X utf8 -m unittest discover -s phan-tich -p "test_*.py" -v
-python -X utf8 -m ruff check --select F,E9 mo-phong-des\des_engine.py mo-phong-des\build_replay.py mo-phong-des\test_des_engine.py phan-tich\build_ppt_sep.py
+python -X utf8 -m ruff check --select F,E9 project_paths.py phan-tich\*.py mo-phong-des\*.py
 ```
 
 ---
@@ -181,13 +187,14 @@ Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngà
 
 ---
 
-## Tài liệu nặng / gốc lưu ngoài GitHub (Google Drive)
+## Tài liệu gốc nội bộ & file nặng lưu trên Google Drive riêng tư
 
 Thư mục dự án trên Google Drive: https://drive.google.com/drive/folders/1_vLT_N-QY_rYSoR1lzLm-dhhGhZuIXhn
 
-Các file dưới đây không đưa lên GitHub (đã được `.gitignore` chặn):
-- Video họp FlexSim (`108,7 MB`): `Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4`
-- Gói tài liệu trích xuất từ NAS PTHTCT (`21,3 MB`): `tai-lieu-trich-xuat-NAS-PTHTCT_2026-12-10.zip` (map RFID, ảnh hiện trường, bản vẽ bàn `BTT1/BTT2`, slide `AGV 11.11` & `11.18`).
+Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, các tài liệu nội bộ công ty và file nặng được lưu trên Google Drive riêng tư (đã chặn trong `.gitignore`):
+- **Gói 29 tài liệu gốc PTHTCT + PULL (`44,30 MB`):** [`tai-lieu-mo-phong-full_2026-12-12.zip`](https://drive.google.com/file/d/1vhdP81D2Fh3MEUMqwkF3M3Zdw3uNNGAo/view) — tải về giải nén thẳng vào thư mục gốc dự án để có đủ `tai-lieu-mo-phong/01-*`..`04-*` (xem mục lục trong `tai-lieu-mo-phong/README-DOC-HIEU.md`).
+- **Video họp FlexSim (`108,7 MB`):** `Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4`
+- **Gói trích xuất bản cũ (`20,3 MB`):** `tai-lieu-trich-xuat-NAS-PTHTCT_2026-12-10.zip`
 
 ---
 

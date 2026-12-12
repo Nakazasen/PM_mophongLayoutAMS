@@ -6,6 +6,13 @@
 tai-lieu-trich-xuat-NAS-PTHTCT_*/
 *.local-backup-*.xlsx
 
+# Internal corporate NAS reference documents (kept locally for direct reading & backed up on private Google Drive;
+# excluded from public GitHub repo — see tai-lieu-mo-phong/README-DOC-HIEU.md)
+tai-lieu-mo-phong/01-co-che-PULL-va-APS/
+tai-lieu-mo-phong/02-thiet-bi-AGV-CTU-AMM/
+tai-lieu-mo-phong/03-bam-gio-va-map-CTU/
+tai-lieu-mo-phong/04-ban-ve-ban-ke-va-kho-AMS/
+
 # Local machine handoff bundle (conversation SQLite DB & transcripts)
 _handoff/
 

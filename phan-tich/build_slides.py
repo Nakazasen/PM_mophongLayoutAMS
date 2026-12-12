@@ -1,7 +1,7 @@
 """
 Generate concise 10-slide 16:9 PowerPoint decks (Vietnamese & Japanese) reporting
 the 4-line AMS transport equipment estimate (ACR, CTU, AGV, AMM) strictly from
-the single canonical customer Excel v2 workbook and DES v3.1 outputs.
+the single canonical customer Excel v2 workbook and DES v4.1 outputs.
 
 Inputs (READ-ONLY):
   - mo-phong-des/des_report.json
@@ -9,14 +9,15 @@ Inputs (READ-ONLY):
   - assets-3d/preview_env_sheet.png
 
 Outputs:
-  - phan-tich/TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx
-  - phan-tich/TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx
+  - bao-cao/TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx
+  - bao-cao/TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx
 """
 
 from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -39,11 +40,17 @@ from pptx.util import Inches, Pt
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SCRIPT_DIR.parent
-REPORT_JSON = ROOT_DIR / "mo-phong-des" / "des_report.json"
-OUT_PPTX_VI = SCRIPT_DIR / "TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
-OUT_PPTX_JP = SCRIPT_DIR / "TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx"
-PREVIEW_VEH = ROOT_DIR / "assets-3d" / "preview_sheet.png"
-PREVIEW_ENV = ROOT_DIR / "assets-3d" / "preview_env_sheet.png"
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+import project_paths as pp  # noqa: E402
+
+pp.REPORT_DIR.mkdir(parents=True, exist_ok=True)
+REPORT_JSON = pp.DES_REPORT_JSON
+OUT_PPTX_VI = pp.SLIDES_VI_PPTX
+OUT_PPTX_JP = pp.SLIDES_JP_PPTX
+PREVIEW_VEH = pp.PREVIEW_VEH_PNG
+PREVIEW_ENV = pp.PREVIEW_ENV_PNG
 
 CHART_DIR = Path(os.environ.get("PPT_CHART_DIR", Path(tempfile.gettempdir()) / "ams_ppt_charts_v2"))
 CHART_DIR.mkdir(parents=True, exist_ok=True)
@@ -1872,8 +1879,8 @@ def build_deck(lang: str = "vi") -> Path:
 
     add_textbox(
         s10, 0.72, 6.86, 10.2, 0.28,
-        "2D・3Dシミュレーション（日越切替対応）：mo-phong-des/replay_des_4lines.html" if is_jp
-        else "Bản mô phỏng 2D và 3D (có chuyển đổi Việt / Nhật): mo-phong-des/replay_des_4lines.html",
+        "2D・3Dシミュレーション（日越切替対応）：bao-cao/replay_des_4lines.html" if is_jp
+        else "Bản mô phỏng 2D và 3D (có chuyển đổi Việt / Nhật): bao-cao/replay_des_4lines.html",
         size_pt=8.5, color_hex="#94A3B8", margin_lr=0.0, font_name=fn,
     )
     add_textbox(

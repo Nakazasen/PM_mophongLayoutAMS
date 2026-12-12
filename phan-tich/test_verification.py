@@ -3,7 +3,7 @@ Independent automated test suite for the AMS 4-line audit deliverables:
   - Source file immutability (SHA-256)
   - phan-tich/cleaned_bom_4lines.xlsx structure, formulas, sums, conflicts, edge cases
   - DES mathematical invariants (monotonicity, flow conservation, determinism, rigid-rule failure)
-  - phan-tich/ban-do-lien-ket-v2.html headless Chromium Playwright E2E + screenshot capture
+  - bao-cao/ban-do-lien-ket-v2.html headless Chromium Playwright E2E + screenshot capture
 """
 
 from __future__ import annotations
@@ -21,18 +21,24 @@ import openpyxl
 
 OUT_DIR = os.path.abspath(os.path.dirname(__file__))
 ROOT_DIR = os.path.abspath(os.path.join(OUT_DIR, ".."))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
 sys.path.insert(0, OUT_DIR)
 
+import project_paths as pp  # noqa: E402
+
 EXPECTED_SOURCE_HASH_PREFIXES = {
-    "Dữ liệu mô phỏng 4 line 1 (2).xlsx": "954482a84ecc1325",
-    "Ảnh FlexSim.xlsx": "fecd29d4998373c2",
-    "Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4": "f185b959ef8249a1",
-    os.path.join("phan-tich", "ban-do-lien-ket.html"): "12031f0380e70038",
+    str(pp.EXCEL_SRC.relative_to(pp.ROOT_DIR)): "954482a84ecc1325",
+    str(pp.FLEXSIM_XLSX.relative_to(pp.ROOT_DIR)): "fecd29d4998373c2",
+    str(pp.HTML_V1_LEGACY.relative_to(pp.ROOT_DIR)): "12031f0380e70038",
+}
+OPTIONAL_LOCAL_SOURCE_HASHES = {
+    str(pp.VIDEO_SRC.relative_to(pp.ROOT_DIR)): "f185b959ef8249a1",
 }
 
-CLEAN_XLSX = os.path.join(OUT_DIR, "cleaned_bom_4lines.xlsx")
-REPORT_JSON = os.path.join(OUT_DIR, "verification_report.json")
-HTML_V2 = os.path.join(OUT_DIR, "ban-do-lien-ket-v2.html")
+CLEAN_XLSX = str(pp.CLEAN_XLSX)
+REPORT_JSON = str(pp.VERIF_REPORT_JSON)
+HTML_V2 = str(pp.HTML_V2)
 
 
 def sha256_prefix(path: str, n: int = 16) -> str:
@@ -49,6 +55,10 @@ class TestSourceImmutability(unittest.TestCase):
             p = os.path.join(ROOT_DIR, rel)
             self.assertTrue(os.path.exists(p), f"Missing source file: {rel}")
             self.assertEqual(sha256_prefix(p), exp_pref, f"Source modified: {rel}")
+        for rel, exp_pref in OPTIONAL_LOCAL_SOURCE_HASHES.items():
+            p = os.path.join(ROOT_DIR, rel)
+            if os.path.exists(p):
+                self.assertEqual(sha256_prefix(p), exp_pref, f"Source modified: {rel}")
 
 
 class TestCleanedExcel(unittest.TestCase):

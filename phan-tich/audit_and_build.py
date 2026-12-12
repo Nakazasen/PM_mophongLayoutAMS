@@ -40,17 +40,23 @@ warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 # ---------------------------------------------------------------------------
 # Constants (directly from Excel Total纏め / Data / điều kiện)
 # ---------------------------------------------------------------------------
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-OUT_DIR = os.path.abspath(os.path.dirname(__file__))
+_ROOT_STR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if _ROOT_STR not in sys.path:
+    sys.path.insert(0, _ROOT_STR)
 
-SRC_EXCEL = os.path.join(ROOT_DIR, "Dữ liệu mô phỏng 4 line 1 (2).xlsx")
-SRC_FLEXSIM = os.path.join(ROOT_DIR, "Ảnh FlexSim.xlsx")
-SRC_VIDEO = os.path.join(ROOT_DIR, "Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4")
-OLD_HTML = os.path.join(OUT_DIR, "ban-do-lien-ket.html")
+import project_paths as pp  # noqa: E402
 
-OUT_XLSX = os.path.join(OUT_DIR, "cleaned_bom_4lines.xlsx")
-OUT_JSON = os.path.join(OUT_DIR, "verification_report.json")
-OUT_TXT = os.path.join(OUT_DIR, "verification_output.txt")
+ROOT_DIR = str(pp.ROOT_DIR)
+OUT_DIR = str(pp.PHAN_TICH_DIR)
+
+SRC_EXCEL = str(pp.EXCEL_SRC)
+SRC_FLEXSIM = str(pp.FLEXSIM_XLSX)
+SRC_VIDEO = str(pp.VIDEO_SRC)
+OLD_HTML = str(pp.HTML_V1_LEGACY)
+
+OUT_XLSX = str(pp.CLEAN_XLSX)
+OUT_JSON = str(pp.VERIF_REPORT_JSON)
+OUT_TXT = str(pp.VERIF_OUTPUT_TXT)
 
 UNITS_ORDER = ["FUSER", "CONVEYING ASSY", "DLP", "IMAGE"]
 CORRIDOR_OF_UNIT = {

@@ -36,25 +36,35 @@ from pathlib import Path
 
 DES_DIR = Path(__file__).resolve().parent
 ROOT_DIR = DES_DIR.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 sys.path.insert(0, str(DES_DIR))
 
 import des_engine as de  # noqa: E402
+import project_paths as pp  # noqa: E402
 
-REPORT_PATH = DES_DIR / "des_report.json"
-TRACES_GZ_PATH = DES_DIR / "des_traces.json.gz"
-TRACES_PATH = DES_DIR / "des_traces.json"
-REPLAY_HTML = DES_DIR / "replay_des_4lines.html"
+REPORT_PATH = pp.DES_REPORT_JSON
+TRACES_GZ_PATH = pp.DES_TRACES_GZ
+TRACES_PATH = pp.DES_TRACES_JSON
+REPLAY_HTML = pp.REPLAY_HTML
 
 
 def load_traces_json() -> dict:
     if TRACES_GZ_PATH.exists():
-        return json.loads(gzip.decompress(TRACES_GZ_PATH.read_bytes()).decode("utf-8"))
-    return json.loads(TRACES_PATH.read_text(encoding="utf-8"))
+        data = json.loads(gzip.decompress(TRACES_GZ_PATH.read_bytes()).decode("utf-8"))
+    else:
+        data = json.loads(TRACES_PATH.read_text(encoding="utf-8"))
+    enc = data.get("trace_encoding")
+    if enc == de.TRACE_ENCODING_DELTA:
+        for sc in data.get("scenarios", {}).values():
+            for v in sc.get("vehicles", []):
+                v["segs"] = de.decode_segs(v["segs"], enc)
+    return data
 
 EXPECTED_HASHES_16 = {
-    "Dữ liệu mô phỏng 4 line 1 (2).xlsx": "954482a84ecc1325",
-    "Ảnh FlexSim.xlsx": "fecd29d4998373c2",
-    "phan-tich/ban-do-lien-ket.html": "12031f0380e70038",
+    str(pp.EXCEL_SRC.relative_to(pp.ROOT_DIR)): "954482a84ecc1325",
+    str(pp.FLEXSIM_XLSX.relative_to(pp.ROOT_DIR)): "fecd29d4998373c2",
+    str(pp.HTML_V1_LEGACY.relative_to(pp.ROOT_DIR)): "12031f0380e70038",
 }
 
 
@@ -340,6 +350,13 @@ class TestReplayHTML(unittest.TestCase):
         ):
             self.assertIn(f'"{fn}"', html, f"Missing embedded asset: {fn}")
 
+        # Size budget regression guard (delta_cs_cm_v1 + per-scenario gzip chunks)
+        self.assertLess(
+            REPLAY_HTML.stat().st_size,
+            16_000_000,
+            f"Replay HTML regressed above 16 MB: {REPLAY_HTML.stat().st_size:,} B",
+        )
+
         # Validate app <script> syntax via Node if installed
         node = shutil.which("node")
         if node:
@@ -412,13 +429,15 @@ class TestReplayHTML(unittest.TestCase):
             self.assertIn("14000.0 s", clk_txt)
             self.assertIn("12:48:20", clk_txt)
             self.assertIn("Takt", clk_txt)
-            # Verify Day-1 init=0 scenario starts at 07:45 (0.0 s) & displays startup-box
+            # Verify Day-1 init=0 scenario starts at 07:45 (0.0 s) & displays startup-box (lazy chunk load)
             page.select_option("#scenario-select", "4line_rec_init0")
-            page.wait_for_timeout(150)
+            page.wait_for_function("() => currentKey === '4line_rec_init0' && Boolean(DES_TRACES.scenarios['4line_rec_init0'])", timeout=10000)
+            page.wait_for_timeout(120)
             self.assertIn("07:45:00", page.locator("#clock-readout").text_content() or "")
             self.assertFalse(page.locator("#startup-box").is_hidden())
             page.select_option("#scenario-select", "4line_recommended")
-            page.wait_for_timeout(150)
+            page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=10000)
+            page.wait_for_timeout(120)
             self.assertTrue(page.locator("#startup-box").is_hidden())
             # Verify STD color mode toggle (inv <-> heat)
             page.click("#btn-std-heat")
@@ -438,8 +457,9 @@ class TestReplayHTML(unittest.TestCase):
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "02_replay_2d.png"), full_page=False)
 
-            # Switch scenario to FUSER-23 1x1 & jump to stop marker
+            # Switch scenario to FUSER-23 1x1 & jump to stop marker (lazy chunk load)
             page.select_option("#scenario-select", "fuser23_1x1")
+            page.wait_for_function("() => currentKey === 'fuser23_1x1' && Boolean(DES_TRACES.scenarios['fuser23_1x1'])", timeout=10000)
             page.wait_for_timeout(100)
             self.assertFalse(page.locator("#btn-jump-stop").is_disabled())
             page.click("#btn-jump-stop")
@@ -462,7 +482,8 @@ class TestReplayHTML(unittest.TestCase):
             # Switch back to 2D Top-Down on Gói B (59 xe) & verify interactive state filter ('Chờ đường / kẹt' idx=2) + blocking breakdown
             page.click("#tab-2d")
             page.select_option("#scenario-select", "4line_recommended")
-            page.wait_for_timeout(150)
+            page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=10000)
+            page.wait_for_timeout(120)
             blk_cb = page.locator('#legend-grid input[data-state-idx="2"]')
             blk_cb.scroll_into_view_if_needed()
             blk_cb.check()

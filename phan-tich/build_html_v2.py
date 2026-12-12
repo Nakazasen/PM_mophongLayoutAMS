@@ -1,6 +1,6 @@
 """
 Build the self-contained interactive Vietnamese engineering report:
-  phan-tich/ban-do-lien-ket-v2.html
+  bao-cao/ban-do-lien-ket-v2.html
 
 Reads from:
   - phan-tich/verification_report.json
@@ -14,21 +14,29 @@ import html
 import io
 import json
 import os
+import sys
 import zipfile
 from typing import Any
 
 import cv2
 from PIL import Image
 
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-OUT_DIR = os.path.abspath(os.path.dirname(__file__))
+_ROOT_STR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if _ROOT_STR not in sys.path:
+    sys.path.insert(0, _ROOT_STR)
 
-SRC_EXCEL = os.path.join(ROOT_DIR, "Dữ liệu mô phỏng 4 line 1 (2).xlsx")
-SRC_FLEXSIM = os.path.join(ROOT_DIR, "Ảnh FlexSim.xlsx")
-SRC_VIDEO = os.path.join(ROOT_DIR, "Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4")
+import project_paths as pp  # noqa: E402
 
-IN_JSON = os.path.join(OUT_DIR, "verification_report.json")
-OUT_HTML = os.path.join(OUT_DIR, "ban-do-lien-ket-v2.html")
+ROOT_DIR = str(pp.ROOT_DIR)
+OUT_DIR = str(pp.PHAN_TICH_DIR)
+
+SRC_EXCEL = str(pp.EXCEL_SRC)
+SRC_FLEXSIM = str(pp.FLEXSIM_XLSX)
+SRC_VIDEO = str(pp.VIDEO_SRC)
+
+IN_JSON = str(pp.VERIF_REPORT_JSON)
+OUT_HTML = str(pp.HTML_V2)
+pp.REPORT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def fmt_vi(val: float, decimals: int = 2) -> str:

@@ -62,21 +62,28 @@ import openpyxl
 
 warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 
-DES_DIR = Path(__file__).resolve().parent
-ROOT_DIR = DES_DIR.parent
-PHAN_TICH_DIR = ROOT_DIR / "phan-tich"
-ASSETS_DIR = ROOT_DIR / "assets-3d"
+_ROOT_STR = str(Path(__file__).resolve().parent.parent)
+if _ROOT_STR not in sys.path:
+    sys.path.insert(0, _ROOT_STR)
 
-CLEAN_XLSX = PHAN_TICH_DIR / "cleaned_bom_4lines.xlsx"
-LOCKED_JSON = PHAN_TICH_DIR / "tham-so-nghiep-vu-chot.json"
-EXCEL_SRC = ROOT_DIR / "Dữ liệu mô phỏng 4 line 1 (2).xlsx"
+import project_paths as pp  # noqa: E402
 
-OUT_REPORT_JSON = DES_DIR / "des_report.json"
-OUT_TRACES_JSON = DES_DIR / "des_traces.json"
-OUT_TRACES_GZ = DES_DIR / "des_traces.json.gz"
-OUT_SUMMARY_TXT = DES_DIR / "des_summary.txt"
+DES_DIR = pp.DES_DIR
+ROOT_DIR = pp.ROOT_DIR
+PHAN_TICH_DIR = pp.PHAN_TICH_DIR
+ASSETS_DIR = pp.ASSETS_DIR
+
+CLEAN_XLSX = pp.CLEAN_XLSX
+LOCKED_JSON = pp.LOCKED_JSON
+EXCEL_SRC = pp.EXCEL_SRC
+
+OUT_REPORT_JSON = pp.DES_REPORT_JSON
+OUT_TRACES_JSON = pp.DES_TRACES_JSON
+OUT_TRACES_GZ = pp.DES_TRACES_GZ
+OUT_SUMMARY_TXT = pp.DES_SUMMARY_TXT
 
 MODE_IDX = {"CTU": 0, "AGV": 1, "AMM": 2}
+TRACE_ENCODING_DELTA = "delta_cs_cm_v1"
 
 UNITS_ORDER = ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE")
 CORRIDOR_OF_UNIT = {
@@ -94,6 +101,8 @@ FLEXSIM_STATES = (
     "Charging",
     "Idle",
 )
+STATE_TO_IDX: dict[str, int] = {s: i for i, s in enumerate(FLEXSIM_STATES)}
+LINE_CAUSE_SET: frozenset[str] = frozenset({"UPPER_FUSER", "UPPER_CONVEYING", "LOWER_DLP", "LOWER_IMAGE"})
 
 # Exact measured straight/corner split from Copy of Bấm giờ Xuất kho (Sheet3):
 #   125.63 m total = 116.63 m @ 0.500 m/s (233.26 s) + 9.00 m corner (54.74 s -> 0.1644136 m/s)
@@ -630,11 +639,13 @@ class ControlPointNetwork:
     def __init__(self, enable_blocking: bool = True) -> None:
         self.enable_blocking = enable_blocking
         self.cells: list[CPCell] = []
+        self.cell_is_line: list[bool] = []
         self.by_name: dict[str, int] = {}
         self.station_cid: dict[tuple[str, int], int] = {}
         self.crossing_watchers: dict[int, list[int]] = {}
         self.active_movers: set[ActiveMover] = set()
         self.chains: dict[str, list[int]] = {}
+        self._dist_cache: dict[tuple[int, int], float] = {}
         self._build_topology()
 
     def _add(
@@ -651,6 +662,7 @@ class ControlPointNetwork:
             return self.by_name[name]
         cid = len(self.cells)
         self.cells.append(CPCell(cid, name, x, z, cause, is_crossing, is_door_out, is_door_ret))
+        self.cell_is_line.append(cause in LINE_CAUSE_SET)
         self.by_name[name] = cid
         return cid
 
@@ -661,9 +673,15 @@ class ControlPointNetwork:
         return out
 
     def dist(self, c1: int, c2: int) -> float:
+        key = (c1, c2)
+        d = self._dist_cache.get(key)
+        if d is not None:
+            return d
         a = self.cells[c1]
         b = self.cells[c2]
-        return math.hypot(b.x - a.x, b.z - a.z)
+        d = math.hypot(b.x - a.x, b.z - a.z)
+        self._dist_cache[key] = d
+        return d
 
     def _build_topology(self) -> None:
         # 1. Warehouse Outbound (CTU Point 1, AMM 4 Cellcon Rack, AGV Yellow A)
@@ -1000,101 +1018,119 @@ class VehicleTracker:
     ) -> None:
         if t1 <= t0 + 1e-9 or t0 >= horizon_s:
             return
-        c0 = max(0.0, t0)
-        c1 = min(horizon_s, t1)
-        if c1 <= c0 + 1e-9:
-            return
+        c0 = 0.0 if t0 < 0.0 else t0
+        c1 = horizon_s if t1 > horizon_s else t1
         dur = c1 - c0
+        if dur <= 1e-9:
+            return
         self.busy_s[state] += dur
         if state == "Blocked":
             ckey = blk_cause or "OTHER"
             self.blocked_by_cause[ckey] = self.blocked_by_cause.get(ckey, 0.0) + dur
-        if record_horizon_s > 0.0 and c0 < record_horizon_s:
-            r1 = min(record_horizon_s, c1)
-            sh1_dur = r1 - c0
-            if state == "Blocked" and sh1_dur > 1e-9:
-                ckey = blk_cause or "OTHER"
-                self.sh1_blocked_by_cause[ckey] = self.sh1_blocked_by_cause.get(ckey, 0.0) + sh1_dur
-            if sh1_dur < 1e-4:
-                return
-            st_idx = FLEXSIM_STATES.index(state)
-            wpts = pts if pts else [self.home_xy]
-            # Clip endpoint if the interval crosses record_horizon_s mid-motion
-            if r1 < c1 - 1e-6 and len(wpts) == 2:
-                frac = (r1 - c0) / (c1 - c0)
-                ex = wpts[0][0] + (wpts[1][0] - wpts[0][0]) * frac
-                ez = wpts[0][1] + (wpts[1][1] - wpts[0][1]) * frac
-                wpts = [wpts[0], (round(ex, 2), round(ez, 2))]
+        # Fast-path exit for non-traced seeds (80% of multi-seed sweep runs)
+        if record_horizon_s <= 0.0 or c0 >= record_horizon_s:
+            return
 
+        r1 = record_horizon_s if c1 > record_horizon_s else c1
+        sh1_dur = r1 - c0
+        if state == "Blocked" and sh1_dur > 1e-9:
+            ckey = blk_cause or "OTHER"
+            self.sh1_blocked_by_cause[ckey] = self.sh1_blocked_by_cause.get(ckey, 0.0) + sh1_dur
+        if sh1_dur < 1e-4:
+            return
+
+        st_idx = STATE_TO_IDX[state]
+        wpts = pts if pts else [self.home_xy]
+        n_pts = len(wpts)
+        # Clip endpoint if the interval crosses record_horizon_s mid-motion
+        if r1 < c1 - 1e-6 and n_pts == 2:
+            frac = sh1_dur / dur
+            p0x, p0z = wpts[0]
+            p1x, p1z = wpts[1]
+            wpts = [(p0x, p0z), (round(p0x + (p1x - p0x) * frac, 2), round(p0z + (p1z - p0z) * frac, 2))]
+
+        if n_pts == 1:
             seg_len = 0.0
-            for k in range(len(wpts) - 1):
+        elif n_pts == 2:
+            seg_len = math.hypot(wpts[1][0] - wpts[0][0], wpts[1][1] - wpts[0][1])
+        else:
+            seg_len = 0.0
+            for k in range(n_pts - 1):
                 seg_len += math.hypot(wpts[k + 1][0] - wpts[k][0], wpts[k + 1][1] - wpts[k][1])
 
-            # Exact speed-preserving compaction for contiguous unblocked travel segments
+        trace = self.trace
+        # Exact speed-preserving compaction for contiguous unblocked travel segments
+        if trace and st_idx <= 1 and n_pts == 2 and seg_len > 1e-3:
+            last = trace[-1]
+            last_len = self._trace_meta[-1]
             if (
-                self.trace
-                and st_idx in (0, 1)
-                and len(wpts) == 2
-                and seg_len > 1e-3
+                last[2] == st_idx
+                and last[4] == cargo_full
+                and last[5] == cargo_empty
+                and last[6] == note
+                and abs(last[1] - c0) <= 1e-5
+                and last_len > 1e-3
             ):
-                last = self.trace[-1]
-                last_len = self._trace_meta[-1]
-                if (
-                    last[2] == st_idx
-                    and last[4] == cargo_full
-                    and last[5] == cargo_empty
-                    and last[6] == note
-                    and abs(last[1] - c0) <= 1e-5
-                    and last_len > 1e-3
-                ):
-                    lp = last[3]
-                    if abs(lp[-2] - wpts[0][0]) < 1e-2 and abs(lp[-1] - wpts[0][1]) < 1e-2:
-                        v_prev = last_len / max(1e-6, last[1] - last[0])
-                        v_cur = seg_len / max(1e-6, r1 - c0)
-                        if abs(v_prev - v_cur) <= 0.015 * max(v_prev, v_cur):
-                            # Drop collinear middle point to keep JSON tiny without any positional drift
-                            x2, z2 = wpts[1]
-                            if len(lp) >= 4:
-                                dx1, dz1 = lp[-2] - lp[-4], lp[-1] - lp[-3]
-                                dx2, dz2 = x2 - lp[-2], z2 - lp[-1]
-                                l1 = math.hypot(dx1, dz1)
-                                l2 = math.hypot(dx2, dz2)
-                                if l1 > 1e-4 and l2 > 1e-4:
-                                    cross = abs(dx1 * dz2 - dz1 * dx2) / (l1 * l2)
-                                    dot = (dx1 * dx2 + dz1 * dz2) / (l1 * l2)
-                                    if cross < 1e-3 and dot > 0.99:
-                                        lp[-2] = x2
-                                        lp[-1] = z2
-                                    else:
-                                        lp.extend([x2, z2])
+                lp = last[3]
+                p0x, p0z = wpts[0]
+                if abs(lp[-2] - p0x) < 1e-2 and abs(lp[-1] - p0z) < 1e-2:
+                    dt_prev = last[1] - last[0]
+                    v_prev = last_len / (dt_prev if dt_prev > 1e-6 else 1e-6)
+                    v_cur = seg_len / (sh1_dur if sh1_dur > 1e-6 else 1e-6)
+                    v_max = v_prev if v_prev >= v_cur else v_cur
+                    if abs(v_prev - v_cur) <= 0.015 * v_max:
+                        # Drop collinear middle point using squared cross/dot (zero math.hypot)
+                        x2, z2 = wpts[1]
+                        if len(lp) >= 4:
+                            dx1, dz1 = lp[-2] - lp[-4], lp[-1] - lp[-3]
+                            dx2, dz2 = x2 - lp[-2], z2 - lp[-1]
+                            l1_sq = dx1 * dx1 + dz1 * dz1
+                            l2_sq = dx2 * dx2 + dz2 * dz2
+                            dot = dx1 * dx2 + dz1 * dz2
+                            if l1_sq > 1e-8 and l2_sq > 1e-8 and dot > 0.0:
+                                cross = dx1 * dz2 - dz1 * dx2
+                                prod = l1_sq * l2_sq
+                                if cross * cross < 1e-6 * prod and dot * dot > 0.9801 * prod:
+                                    lp[-2] = x2
+                                    lp[-1] = z2
                                 else:
-                                    lp.extend([x2, z2])
+                                    lp.extend((x2, z2))
                             else:
-                                lp.extend([x2, z2])
-                            last[1] = r1
-                            self._trace_meta[-1] = last_len + seg_len
-                            return
+                                lp.extend((x2, z2))
+                        else:
+                            lp.extend((x2, z2))
+                        last[1] = r1
+                        self._trace_meta[-1] = last_len + seg_len
+                        return
 
-            # Merge contiguous stationary Blocked intervals at the exact same point
+        # Merge contiguous stationary Blocked intervals at the exact same point
+        if (
+            trace
+            and st_idx == 2
+            and n_pts == 1
+        ):
+            last = trace[-1]
             if (
-                self.trace
-                and st_idx == 2
-                and len(wpts) == 1
-                and self.trace[-1][2] == 2
-                and self.trace[-1][4] == cargo_full
-                and self.trace[-1][5] == cargo_empty
-                and self.trace[-1][6] == note
-                and abs(self.trace[-1][1] - c0) <= 1e-5
-                and len(self.trace[-1][3]) == 2
-                and abs(self.trace[-1][3][0] - wpts[0][0]) < 1e-2
-                and abs(self.trace[-1][3][1] - wpts[0][1]) < 1e-2
+                last[2] == 2
+                and last[4] == cargo_full
+                and last[5] == cargo_empty
+                and last[6] == note
+                and abs(last[1] - c0) <= 1e-5
+                and len(last[3]) == 2
+                and abs(last[3][0] - wpts[0][0]) < 1e-2
+                and abs(last[3][1] - wpts[0][1]) < 1e-2
             ):
-                self.trace[-1][1] = r1
+                last[1] = r1
                 return
 
+        if n_pts == 1:
+            flat_pts = [round(wpts[0][0], 2), round(wpts[0][1], 2)]
+        elif n_pts == 2:
+            flat_pts = [round(wpts[0][0], 2), round(wpts[0][1], 2), round(wpts[1][0], 2), round(wpts[1][1], 2)]
+        else:
             flat_pts = [round(coord, 2) for xy in wpts for coord in xy]
-            self.trace.append([c0, r1, st_idx, flat_pts, cargo_full, cargo_empty, note])
-            self._trace_meta.append(seg_len)
+        trace.append([c0, r1, st_idx, flat_pts, cargo_full, cargo_empty, note])
+        self._trace_meta.append(seg_len)
 
     def exported_segs(self, note_pool: dict[str, int] | None = None) -> list[list[Any]]:
         """Round timestamps to 0.01 s (~4 mm precision) and optionally intern note strings."""
@@ -1464,7 +1500,6 @@ def run_integrated_scenario(
         return travel_time_split_s(dist_m, cfg.ctu_speed_straight_m_s, corner_m)
 
     base_s_per_m = (60.0 / 25.0) if cfg.ctu_use_excel_speed else (1.0 / cfg.ctu_speed_straight_m_s)
-    line_causes = frozenset(("UPPER_FUSER", "UPPER_CONVEYING", "LOWER_DLP", "LOWER_IMAGE"))
 
     seed_metrics: list[dict[str, Any]] = []
     exported_trace: dict[str, Any] | None = None
@@ -1807,41 +1842,54 @@ def run_integrated_scenario(
         ) -> list[dict[str, Any]]:
             """Build cell-by-cell steps preserving exact 25 m/min inside lines and matching Excel v2 go_s/back_s."""
             n_seq = len(seq)
+            dist_fn = net.dist
+            is_line = net.cell_is_line
             base_ts = [0.0] * n_seq
+            line_go = 0.0
+            ext_go = 0.0
+            line_bk = 0.0
+            ext_bk = 0.0
             for k in range(1, n_seq):
-                base_ts[k] = net.dist(seq[k - 1], seq[k]) * base_s_per_m
+                bt = dist_fn(seq[k - 1], seq[k]) * base_s_per_m
+                base_ts[k] = bt
+                if k <= first_stop_idx:
+                    if is_line[seq[k]]:
+                        line_go += bt
+                    else:
+                        ext_go += bt
+                elif k > last_stop_idx:
+                    if is_line[seq[k]]:
+                        line_bk += bt
+                    else:
+                        ext_bk += bt
 
-            # Scale non-line outbound leg to match Excel go_s
-            line_go = sum(base_ts[k] for k in range(1, first_stop_idx + 1) if net.cells[seq[k]].cause in line_causes)
-            ext_go = sum(base_ts[k] for k in range(1, first_stop_idx + 1) if net.cells[seq[k]].cause not in line_causes)
-            go_scale = min(1.85, max(0.55, (target_go_s - line_go) / max(1e-6, ext_go))) if ext_go > 1e-6 else 1.0
+            go_scale = min(1.85, max(0.55, (target_go_s - line_go) / ext_go)) if ext_go > 1e-6 else 1.0
+            bk_scale = min(1.85, max(0.55, (target_back_s - line_bk) / ext_bk)) if ext_bk > 1e-6 else 1.0
 
-            # Scale non-line return leg to match Excel back_s
-            line_bk = sum(base_ts[k] for k in range(last_stop_idx + 1, n_seq) if net.cells[seq[k]].cause in line_causes)
-            ext_bk = sum(base_ts[k] for k in range(last_stop_idx + 1, n_seq) if net.cells[seq[k]].cause not in line_causes)
-            bk_scale = min(1.85, max(0.55, (target_back_s - line_bk) / max(1e-6, ext_bk))) if ext_bk > 1e-6 else 1.0
-
-            rprio = ret_prio_indices or set()
+            rprio = ret_prio_indices
             steps: list[dict[str, Any]] = []
+            append_step = steps.append
+            get_dwells = dwells_by_idx.get
             for k in range(n_seq):
+                cid = seq[k]
                 st_str, fc, ec, note_str = cargo_by_idx[k]
                 if k == 0:
                     ts = 0.0
                 elif k <= first_stop_idx:
-                    ts = base_ts[k] if net.cells[seq[k]].cause in line_causes else base_ts[k] * go_scale
+                    ts = base_ts[k] if is_line[cid] else base_ts[k] * go_scale
                 elif k <= last_stop_idx:
                     ts = base_ts[k]
                 else:
-                    ts = base_ts[k] if net.cells[seq[k]].cause in line_causes else base_ts[k] * bk_scale
-                steps.append({
-                    "cid": seq[k],
-                    "travel_s": max(0.0, ts),
+                    ts = base_ts[k] if is_line[cid] else base_ts[k] * bk_scale
+                append_step({
+                    "cid": cid,
+                    "travel_s": ts if ts > 0.0 else 0.0,
                     "state": st_str,
                     "full": fc,
                     "empty": ec,
                     "note": note_str,
-                    "dwells": dwells_by_idx.get(k, []),
-                    "ret_prio": k in rprio,
+                    "dwells": get_dwells(k, ()),
+                    "ret_prio": (cid is not None and rprio is not None and k in rprio),
                 })
             return steps
 
@@ -3562,7 +3610,7 @@ def run_all() -> dict[str, Any]:
         ("packages", "4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=29, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, record_trace_shift1=True)),
     ])
 
-    n_workers = max(1, min(6, (os.cpu_count() or 4) - 1))
+    n_workers = max(1, min(8, (os.cpu_count() or 4) - 1))
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
         batch_out = list(pool.map(_eval_cfg_worker, [(skus, cfg) for _, _, cfg in batch_items]))
 
@@ -3734,8 +3782,43 @@ def run_all() -> dict[str, Any]:
     return report
 
 
+def encode_segs_delta(segs: list[list[Any]]) -> list[list[Any]]:
+    """Lossless centisecond/centimeter delta encoding for 3x smaller gzip traces."""
+    out: list[list[Any]] = []
+    prev_t1_cs = 0
+    for s in segs:
+        t0_cs = round(s[0] * 100)
+        t1_cs = round(s[1] * 100)
+        pts_cm = [round(c * 100) for c in s[3]]
+        out.append([t0_cs - prev_t1_cs, t1_cs - t0_cs, s[2], pts_cm, s[4], s[5], s[6]])
+        prev_t1_cs = t1_cs
+    return out
+
+
+def decode_segs(segs: list[list[Any]], trace_encoding: str | None) -> list[list[Any]]:
+    """Decode vehicle segments from delta_cs_cm_v1 back to standard [t0, t1, state, pts, full, empty, note]."""
+    if trace_encoding != TRACE_ENCODING_DELTA:
+        return segs
+    out: list[list[Any]] = []
+    cur_cs = 0
+    for s in segs:
+        t0_cs = cur_cs + s[0]
+        t1_cs = t0_cs + s[1]
+        cur_cs = t1_cs
+        out.append([
+            round(t0_cs * 0.01, 2),
+            round(t1_cs * 0.01, 2),
+            s[2],
+            [round(c * 0.01, 2) for c in s[3]],
+            s[4],
+            s[5],
+            s[6],
+        ])
+    return out
+
+
 def _write_traces_gz(skus: list[BomSku], stations: list[StationMeta], traces: dict[str, Any]) -> Path:
-    """Intern repeated vehicle note strings into note_pool, attach 488-SKU catalog, and write gzip JSON."""
+    """Intern repeated vehicle note strings, delta-encode segments (0.01 s / 0.01 m lossless), and write gzip JSON."""
     note_pool_map: dict[str, int] = {}
     note_pool: list[str] = []
 
@@ -3748,11 +3831,20 @@ def _write_traces_gz(skus: list[BomSku], stations: list[StationMeta], traces: di
             note_pool.append(txt)
         return idx
 
-    for sc in traces.values():
+    encoded_scenarios: dict[str, Any] = {}
+    for sk, sc in traces.items():
+        enc_vehs = []
         for v in sc["vehicles"]:
-            for sg in v["segs"]:
+            raw_segs = v["segs"]
+            for sg in raw_segs:
                 if isinstance(sg[6], str):
                     sg[6] = intern(sg[6])
+            nv = dict(v)
+            nv["segs"] = encode_segs_delta(raw_segs)
+            enc_vehs.append(nv)
+        nsc = dict(sc)
+        nsc["vehicles"] = enc_vehs
+        encoded_scenarios[sk] = nsc
 
     skus_compact = [
         [
@@ -3768,12 +3860,13 @@ def _write_traces_gz(skus: list[BomSku], stations: list[StationMeta], traces: di
         for b in skus
     ]
     traces_payload = {
+        "trace_encoding": TRACE_ENCODING_DELTA,
         "states": list(FLEXSIM_STATES),
         "colors": json.loads((ASSETS_DIR / "manifest.json").read_text(encoding="utf-8"))["flexsim_state_colors"],
         "note_pool": note_pool,
         "skus": skus_compact,
         "geometry": build_geometry_payload(stations),
-        "scenarios": traces,
+        "scenarios": encoded_scenarios,
     }
     raw_bytes = json.dumps(traces_payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     gz_bytes = gzip.compress(raw_bytes, compresslevel=9)
@@ -3802,7 +3895,7 @@ def refresh_traces_only(include_q5_report: bool = False) -> None:
             ("_q5_steady", True, SimConfig("Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="steady", seeds=q5_seeds, record_trace_shift1=False))
         )
 
-    n_workers = max(1, min(6, (os.cpu_count() or 4) - 1))
+    n_workers = max(1, min(8, (os.cpu_count() or 4) - 1))
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
         results = list(pool.map(_eval_cfg_worker, [(skus, pcfg) for _, _, pcfg in trace_cfgs]))
 

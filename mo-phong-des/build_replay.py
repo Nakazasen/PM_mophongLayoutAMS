@@ -10,7 +10,7 @@ Reads:
   - assets-3d/svg/*.svg (4 top-down vehicle sprites)
 
 Writes:
-  - mo-phong-des/replay_des_4lines.html (100% self-contained, file:/// double-click ready)
+  - bao-cao/replay_des_4lines.html (100% self-contained, file:/// double-click ready)
 """
 
 from __future__ import annotations
@@ -19,16 +19,23 @@ import base64
 import gzip
 import json
 import re
+import sys
 from pathlib import Path
 
-DES_DIR = Path(__file__).resolve().parent
-ROOT_DIR = DES_DIR.parent
-ASSETS_DIR = ROOT_DIR / "assets-3d"
+_ROOT_STR = str(Path(__file__).resolve().parent.parent)
+if _ROOT_STR not in sys.path:
+    sys.path.insert(0, _ROOT_STR)
 
-REPORT_PATH = DES_DIR / "des_report.json"
-TRACES_GZ_PATH = DES_DIR / "des_traces.json.gz"
-TRACES_PATH = DES_DIR / "des_traces.json"
-OUT_HTML = DES_DIR / "replay_des_4lines.html"
+import project_paths as pp  # noqa: E402
+
+DES_DIR = pp.DES_DIR
+ROOT_DIR = pp.ROOT_DIR
+ASSETS_DIR = pp.ASSETS_DIR
+
+REPORT_PATH = pp.DES_REPORT_JSON
+TRACES_GZ_PATH = pp.DES_TRACES_GZ
+TRACES_PATH = pp.DES_TRACES_JSON
+OUT_HTML = pp.REPLAY_HTML
 
 GLB_FILES = (
     "acr.glb",
@@ -1356,7 +1363,8 @@ details.tech-details[open] summary { margin-block-end: 10px; }
 <script>__ORBIT_JS__</script>
 <script>
 const DES_REPORT_GZ_B64 = "__REPORT_GZ_B64__";
-const DES_TRACES_GZ_B64 = "__TRACES_GZ_B64__";
+const DES_TRACES_META_GZ_B64 = "__TRACES_META_GZ_B64__";
+const DES_SCENARIO_GZ_B64 = __SCENARIO_CHUNKS_JSON__;
 const GLB_B64 = __GLB_JSON__;
 const SVG_URIS = __SVG_JSON__;
 let DES_REPORT = null;
@@ -1365,6 +1373,9 @@ let NOTE_POOL = [];
 let STATES = ['LoadedTravel', 'EmptyTravel', 'Blocked', 'LoadUnload', 'Charging', 'Idle'];
 let STATE_COLORS = ['#facc15', '#f97316', '#1d4ed8', '#a855f7', '#10b981', '#94a3b8'];
 let SCENARIO_KEYS = [];
+const SCENARIO_CACHE_MAX = 2;
+const scenarioCacheOrder = [];
+let scenarioLoadSeq = 0;
 
 async function decodeGzJson(b64) {
   const binStr = atob(b64);
@@ -1374,6 +1385,49 @@ async function decodeGzJson(b64) {
   const stream = new Blob([bytes]).stream().pipeThrough(ds);
   const txt = await new Response(stream).text();
   return JSON.parse(txt);
+}
+
+function unpackScenarioSegs(sc, encoding) {
+  if (encoding !== 'delta_cs_cm_v1' || !sc || sc._unpacked) return sc;
+  const vehs = sc.vehicles || [];
+  for (let vi = 0; vi < vehs.length; vi++) {
+    const segs = vehs[vi].segs || [];
+    let curCs = 0;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      const t0Cs = curCs + s[0];
+      const t1Cs = t0Cs + s[1];
+      curCs = t1Cs;
+      s[0] = t0Cs * 0.01;
+      s[1] = t1Cs * 0.01;
+      const pts = s[3];
+      for (let j = 0; j < pts.length; j++) pts[j] *= 0.01;
+    }
+  }
+  sc._unpacked = true;
+  return sc;
+}
+
+async function ensureScenarioLoaded(key) {
+  if (!DES_TRACES) return null;
+  if (DES_TRACES.scenarios[key]) {
+    const idx = scenarioCacheOrder.indexOf(key);
+    if (idx >= 0) scenarioCacheOrder.splice(idx, 1);
+    scenarioCacheOrder.push(key);
+    return DES_TRACES.scenarios[key];
+  }
+  const chunkB64 = DES_SCENARIO_GZ_B64[key];
+  if (!chunkB64) return null;
+  const sc = unpackScenarioSegs(await decodeGzJson(chunkB64), DES_TRACES.trace_encoding);
+  DES_TRACES.scenarios[key] = sc;
+  scenarioCacheOrder.push(key);
+  while (scenarioCacheOrder.length > SCENARIO_CACHE_MAX) {
+    const evictKey = scenarioCacheOrder.shift();
+    if (evictKey && evictKey !== key && evictKey !== currentKey) {
+      delete DES_TRACES.scenarios[evictKey];
+    }
+  }
+  return sc;
 }
 
 function noteText(v) {
@@ -2545,6 +2599,9 @@ const stationPickList3d = [];
 const stationByKey = {};
 const projLabels3d = []; // { el, pos: Vector3, getText, alwaysShow }
 const alertLabels3d = []; // pooled dynamic alert pills
+const beamPool3d = []; // pre-allocated reusable THREE.Line pool (zero per-frame GPU alloc/dispose)
+const BEAM_POOL_SIZE = 10;
+const BEAM_SEG_PTS = 19;
 const labels3dLayer = document.getElementById('labels-3d');
 const _projVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 const _raycaster = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
@@ -2913,7 +2970,7 @@ function init3D() {
       const el = document.createElement('div');
       el.className = 'lbl-3d is-alert';
       el.style.display = 'none';
-      const rec = { el, pos: new THREE.Vector3(), active: false, stKey: '' };
+      const rec = { el, pos: new THREE.Vector3(), active: false, stKey: '', lastText: '', lastCls: 'lbl-3d is-alert' };
       el.addEventListener('click', ev => {
         ev.stopPropagation();
         if (rec.stKey) selectStation(rec.stKey, false);
@@ -2935,6 +2992,20 @@ function init3D() {
     scene.add(vehicleLayer);
     beamLayer3d = new THREE.Group();
     scene.add(beamLayer3d);
+    beamPool3d.length = 0;
+    for (let i = 0; i < BEAM_POOL_SIZE; i++) {
+      const arr = new Float32Array(BEAM_SEG_PTS * 3);
+      const geoB = new THREE.BufferGeometry();
+      const posAttr = new THREE.BufferAttribute(arr, 3);
+      posAttr.setUsage(THREE.DynamicDrawUsage);
+      geoB.setAttribute('position', posAttr);
+      const matB = new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.65 });
+      const lineB = new THREE.Line(geoB, matB);
+      lineB.visible = false;
+      lineB.frustumCulled = false;
+      beamLayer3d.add(lineB);
+      beamPool3d.push({ line: lineB, posAttr, arr, mat: matB });
+    }
 
     // Click on 3D STD rack pad (ignore orbit drags)
     let downX = 0, downY = 0;
@@ -2997,6 +3068,7 @@ function rebuild3DVehicles() {
   while (vehicleLayer.children.length) vehicleLayer.remove(vehicleLayer.children[0]);
   for (const k of Object.keys(vehicleMeshes)) delete vehicleMeshes[k];
   const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
   for (const v of sc.vehicles) {
     const holder = new THREE.Group();
     const model = templates3d[FLEET_GLB[v.fleet]].clone();
@@ -3005,14 +3077,25 @@ function rebuild3DVehicles() {
     const halo = new THREE.Mesh(haloGeo, haloMat);
     halo.position.y = 0.08;
     holder.add(halo);
+    // Pre-cache cargo sub-meshes once so update3D never calls model.traverse() at 60 FPS
+    const cargoNodes = { empty: [], active: [], full: [], slot1: [], slot2: [], slot3: [] };
+    model.traverse(obj => {
+      if (obj.name === 'cargo_slot_empty') cargoNodes.empty.push(obj);
+      else if (obj.name === 'cargo_active' || obj.name === 'cargo_held') cargoNodes.active.push(obj);
+      else if (obj.name === 'cargo_slot_full') cargoNodes.full.push(obj);
+      else if (obj.name === 'cargo_slot_1') cargoNodes.slot1.push(obj);
+      else if (obj.name === 'cargo_slot_2') cargoNodes.slot2.push(obj);
+      else if (obj.name === 'cargo_slot_3') cargoNodes.slot3.push(obj);
+    });
     vehicleLayer.add(holder);
-    vehicleMeshes[v.id] = { holder, model, halo, haloMat };
+    vehicleMeshes[v.id] = { holder, model, halo, haloMat, cargoNodes, lastFull: -1, lastEmpty: -1 };
   }
 }
 
 function update3D(evalMap, invSnap) {
   if (!threeOk) return;
   const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
   const filtering = selectedStates.size > 0;
   const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
 
@@ -3037,42 +3120,59 @@ function update3D(evalMap, invSnap) {
     }
   }
 
-  // Live 3D Dispatch Signal Beams (waiting STD -> assigned vehicle)
-  while (beamLayer3d.children.length) {
-    const ch = beamLayer3d.children[0];
-    if (ch.geometry) ch.geometry.dispose();
-    if (ch.material) ch.material.dispose();
-    beamLayer3d.remove(ch);
-  }
+  // Live 3D Dispatch Signal Beams using pre-allocated pool (zero BufferGeometry alloc/dispose)
+  let usedBeams = 0;
   for (const al of alertLabels3d) al.active = false;
   if (stdColorMode === 'inv' && invSnap && invSnap.topBeams.length) {
     let alIdx = 0;
     const shownAlertSt = new Set();
-    for (const bm of invSnap.topBeams.slice(0, 10)) {
+    const beams = invSnap.topBeams;
+    const lim = Math.min(BEAM_POOL_SIZE, beams.length);
+    for (let bi = 0; bi < lim; bi++) {
+      const bm = beams[bi];
       const stMeta = stationByKey[bm.stKey];
       const vEv = evalMap[bm.vehId];
       if (!stMeta || !vEv) continue;
-      const p0 = new THREE.Vector3(stMeta.x, 1.2, stMeta.rackZ);
-      const p2 = new THREE.Vector3(vEv.x, 1.3, vEv.z);
-      const mid = p0.clone().add(p2).multiplyScalar(0.5);
-      mid.y = Math.min(11, 3.2 + p0.distanceTo(p2) * 0.09);
-      const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
-      const bGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(18));
-      const bCol = bm.status === 2 ? 0xdc2626 : bm.isSelected ? 0x0284c7 : 0xf59e0b;
-      const bMat = new THREE.LineBasicMaterial({ color: bCol, transparent: true, opacity: bm.isSelected || bm.status === 2 ? 0.95 : 0.62 });
-      beamLayer3d.add(new THREE.Line(bGeo, bMat));
+      const bp = beamPool3d[usedBeams++];
+      const x0 = stMeta.x, y0 = 1.2, z0 = stMeta.rackZ;
+      const x2 = vEv.x, y2 = 1.3, z2 = vEv.z;
+      const mx = (x0 + x2) * 0.5;
+      const mz = (z0 + z2) * 0.5;
+      const dist = Math.hypot(x2 - x0, z2 - z0);
+      const my = Math.min(11, 3.2 + dist * 0.09);
+      const arr = bp.arr;
+      for (let s = 0; s < BEAM_SEG_PTS; s++) {
+        const u = s / (BEAM_SEG_PTS - 1);
+        const omt = 1 - u;
+        const w0 = omt * omt;
+        const w1 = 2 * omt * u;
+        const w2 = u * u;
+        const o = s * 3;
+        arr[o] = w0 * x0 + w1 * mx + w2 * x2;
+        arr[o + 1] = w0 * y0 + w1 * my + w2 * y2;
+        arr[o + 2] = w0 * z0 + w1 * mz + w2 * z2;
+      }
+      bp.posAttr.needsUpdate = true;
+      bp.mat.color.setHex(bm.status === 2 ? 0xdc2626 : bm.isSelected ? 0x0284c7 : 0xf59e0b);
+      bp.mat.opacity = bm.isSelected || bm.status === 2 ? 0.95 : 0.62;
+      bp.line.visible = true;
 
       if (alIdx < alertLabels3d.length && !shownAlertSt.has(bm.stKey)) {
         shownAlertSt.add(bm.stKey);
         const al = alertLabels3d[alIdx++];
         al.active = true;
         al.stKey = bm.stKey;
-        al.pos.set(stMeta.x, 2.3, stMeta.rackZ);
-        al.el.className = 'lbl-3d is-alert' + (bm.status === 2 ? ' is-crit' : '');
+        al.pos.set(x0, 2.3, z0);
+        const nextCls = 'lbl-3d is-alert' + (bm.status === 2 ? ' is-crit' : '');
+        if (al.lastCls !== nextCls) { al.el.className = nextCls; al.lastCls = nextCls; }
         const etaTxt = bm.etaS !== null ? ` · ${bm.etaS}s` : '';
-        al.el.textContent = `${stMeta.std} → ${bm.vehId}${etaTxt}`;
+        const nextTxt = `${stMeta.std} → ${bm.vehId}${etaTxt}`;
+        if (al.lastText !== nextTxt) { al.el.textContent = nextTxt; al.lastText = nextTxt; }
       }
     }
+  }
+  for (let i = usedBeams; i < beamPool3d.length; i++) {
+    beamPool3d[i].line.visible = false;
   }
 
   for (const v of sc.vehicles) {
@@ -3091,14 +3191,22 @@ function update3D(evalMap, invSnap) {
     entry.halo.scale.set(sHalo, 1, sHalo);
     entry.haloMat.color.set(STATE_COLORS[ev.stateIdx]);
     entry.haloMat.opacity = filtering ? (match ? 1.0 : 0.16) : 0.92;
-    entry.model.traverse(obj => {
-      if (obj.name === 'cargo_slot_empty') obj.visible = ev.empty > 0;
-      else if (obj.name === 'cargo_active' || obj.name === 'cargo_held') obj.visible = ev.full > 0;
-      else if (obj.name === 'cargo_slot_full') obj.visible = ev.full > 0;
-      else if (obj.name === 'cargo_slot_1') obj.visible = v.fleet === 'AMM' ? false : ev.full >= 1;
-      else if (obj.name === 'cargo_slot_2') obj.visible = v.fleet === 'AMM' ? (ev.full + ev.empty > 0) : ev.full >= 2;
-      else if (obj.name === 'cargo_slot_3') obj.visible = ev.full >= 3;
-    });
+    if (ev.full !== entry.lastFull || ev.empty !== entry.lastEmpty) {
+      entry.lastFull = ev.full;
+      entry.lastEmpty = ev.empty;
+      const cn = entry.cargoNodes;
+      const hasFull = ev.full > 0;
+      const hasEmpty = ev.empty > 0;
+      for (let i = 0; i < cn.empty.length; i++) cn.empty[i].visible = hasEmpty;
+      for (let i = 0; i < cn.active.length; i++) cn.active[i].visible = hasFull;
+      for (let i = 0; i < cn.full.length; i++) cn.full[i].visible = hasFull;
+      const s1 = v.fleet === 'AMM' ? false : ev.full >= 1;
+      const s2 = v.fleet === 'AMM' ? (ev.full + ev.empty > 0) : ev.full >= 2;
+      const s3 = ev.full >= 3;
+      for (let i = 0; i < cn.slot1.length; i++) cn.slot1[i].visible = s1;
+      for (let i = 0; i < cn.slot2.length; i++) cn.slot2[i].visible = s2;
+      for (let i = 0; i < cn.slot3.length; i++) cn.slot3[i].visible = s3;
+    }
   }
   controls.update();
   renderer.render(scene, camera);
@@ -3587,6 +3695,7 @@ function firstSegAfter(segs, tMin) {
 function rebuildGanttCache() {
   if (!DES_TRACES) return;
   const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
   ganttVehicles = sc.vehicles.filter(v => visibleFleets.has(v.fleet));
   const wrapW = Math.max(320, document.getElementById('gantt-scroll').clientWidth);
   const totalH = GANTT_TOP_H + Math.max(1, ganttVehicles.length) * GANTT_ROW_H + 6;
@@ -4114,6 +4223,7 @@ function renderBlockingBreakdown(sc) {
 function syncShiftButtons() {
   if (!DES_TRACES) return;
   const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
   const nSh = Math.max(1, sc.n_shifts || 1);
   const ui = tUI();
   document.querySelectorAll('#shift-group [data-shift]').forEach(btn => {
@@ -4156,6 +4266,7 @@ function switchShift(shIdx, preserveOffset = true) {
 function renderFrame(forceDom = false) {
   if (!DES_TRACES) return;
   const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
   simTime = Math.max(0, Math.min(sc.horizon_s, simTime));
   const shiftS = sc.shift_s || 27370;
   const autoSh = Math.min(Math.max(1, sc.n_shifts || 1) - 1, Math.floor(simTime / shiftS));
@@ -4183,6 +4294,7 @@ function tick(nowMs) {
   lastFrameMs = nowMs;
   if (DES_TRACES && playing && (activeView === '3d' || activeView === '2d')) {
     const sc = DES_TRACES.scenarios[currentKey];
+    if (!sc) { requestAnimationFrame(tick); return; }
     simTime += dt * speed;
     if (simTime >= sc.horizon_s) {
       simTime = sc.horizon_s;
@@ -4221,19 +4333,23 @@ const selEl = document.getElementById('scenario-select');
 function populateScenarioSelect() {
   if (!DES_TRACES) return;
   const scMap = SCENARIO_LABELS[currentLang] || SCENARIO_LABELS.vi;
+  const fallbackLabels = DES_TRACES.scenario_labels || {};
   selEl.innerHTML = '';
   for (const k of SCENARIO_KEYS) {
     const opt = document.createElement('option');
     opt.value = k;
-    opt.textContent = scMap[k] || DES_TRACES.scenarios[k].label;
+    opt.textContent = scMap[k] || fallbackLabels[k] || k;
     selEl.appendChild(opt);
   }
   selEl.value = currentKey;
 }
 
-function loadScenario(key) {
+async function loadScenario(key) {
+  const mySeq = ++scenarioLoadSeq;
+  const sc = await ensureScenarioLoaded(key);
+  if (!sc || mySeq !== scenarioLoadSeq) return;
   currentKey = key;
-  const sc = DES_TRACES.scenarios[key];
+  if (selEl.value !== key) selEl.value = key;
   currentInvIdx = buildInvIndex(sc);
   lastInvSnapKey = '';
   lastInvSnap = null;
@@ -4801,17 +4917,18 @@ document.getElementById('btn-state-all').addEventListener('click', () => {
 });
 
 async function bootApp() {
-  const [rep, tr] = await Promise.all([
+  const [rep, meta] = await Promise.all([
     decodeGzJson(DES_REPORT_GZ_B64),
-    decodeGzJson(DES_TRACES_GZ_B64),
+    decodeGzJson(DES_TRACES_META_GZ_B64),
   ]);
   DES_REPORT = rep;
-  DES_TRACES = tr;
+  DES_TRACES = { ...meta, scenarios: {} };
   NOTE_POOL = DES_TRACES.note_pool || [];
   STATES = DES_TRACES.states;
   STATE_COLORS = STATES.map(s => DES_TRACES.colors[s]);
-  SCENARIO_KEYS = SCENARIO_ORDER.filter(k => k in DES_TRACES.scenarios)
-    .concat(Object.keys(DES_TRACES.scenarios).filter(k => !SCENARIO_ORDER.includes(k)));
+  const allKeys = Object.keys(DES_SCENARIO_GZ_B64);
+  SCENARIO_KEYS = SCENARIO_ORDER.filter(k => k in DES_SCENARIO_GZ_B64)
+    .concat(allKeys.filter(k => !SCENARIO_ORDER.includes(k)));
   currentKey = SCENARIO_KEYS.includes('4line_recommended') ? '4line_recommended' : SCENARIO_KEYS[0];
 
   // Populate stationByKey independently of WebGL availability
@@ -4824,7 +4941,7 @@ async function bootApp() {
 
   init3D();
   applyLanguage(currentLang, false);
-  loadScenario(currentKey);
+  await loadScenario(currentKey);
   requestAnimationFrame(tick);
 }
 
@@ -4842,11 +4959,24 @@ def build_replay() -> Path:
     if not REPORT_PATH.exists():
         raise FileNotFoundError("Run mo-phong-des/des_engine.py first to generate des_report.json.")
     if TRACES_GZ_PATH.exists():
-        traces_gz_b64 = base64.b64encode(TRACES_GZ_PATH.read_bytes()).decode("ascii")
+        traces = json.loads(gzip.decompress(TRACES_GZ_PATH.read_bytes()).decode("utf-8"))
     elif TRACES_PATH.exists():
-        traces_gz_b64 = base64.b64encode(gzip.compress(TRACES_PATH.read_bytes(), compresslevel=9)).decode("ascii")
+        traces = json.loads(TRACES_PATH.read_text(encoding="utf-8"))
     else:
         raise FileNotFoundError("Run mo-phong-des/des_engine.py first to generate des_traces.json.gz.")
+
+    scenarios = traces.get("scenarios", {})
+    traces_meta = {
+        "trace_encoding": traces.get("trace_encoding", "raw"),
+        "states": traces["states"],
+        "colors": traces["colors"],
+        "note_pool": traces.get("note_pool", []),
+        "skus": traces.get("skus", []),
+        "geometry": traces["geometry"],
+        "scenario_labels": {k: sc.get("label", k) for k, sc in scenarios.items()},
+    }
+    traces_meta_gz_b64 = _gzip_b64_json(traces_meta)
+    scenario_chunks = {k: _gzip_b64_json(sc) for k, sc in scenarios.items()}
 
     report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
     report_gz_b64 = _gzip_b64_json(report)
@@ -4857,11 +4987,12 @@ def build_replay() -> Path:
         .replace("__THREE_JS__", three_js)
         .replace("__ORBIT_JS__", orbit_js)
         .replace("__REPORT_GZ_B64__", report_gz_b64)
-        .replace("__TRACES_GZ_B64__", traces_gz_b64)
+        .replace("__TRACES_META_GZ_B64__", traces_meta_gz_b64)
+        .replace("__SCENARIO_CHUNKS_JSON__", _safe_json(scenario_chunks))
         .replace("__GLB_JSON__", _safe_json(glbs))
         .replace("__SVG_JSON__", _safe_json(svgs))
     )
-    # Strip any stray external URLs inside vendored JS header comments only if needed; check our own markup separately
+    pp.REPORT_DIR.mkdir(parents=True, exist_ok=True)
     OUT_HTML.write_text(html, encoding="utf-8")
     # Quick sanity count of embedded GLB/SVG keys
     assert all(re.search(re.escape(f'"{k}"'), html) for k in GLB_FILES)
