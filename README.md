@@ -200,7 +200,6 @@ Thư mục dự án trên Google Drive: https://drive.google.com/drive/folders/1
 Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, các tài liệu nội bộ công ty và file nặng được lưu trên Google Drive riêng tư (đã chặn trong `.gitignore`):
 - **Gói 29 tài liệu gốc PTHTCT + PULL (`44,30 MB`):** [`tai-lieu-mo-phong-full_2026-12-12.zip`](https://drive.google.com/file/d/1vhdP81D2Fh3MEUMqwkF3M3Zdw3uNNGAo/view) — tải về giải nén thẳng vào thư mục gốc dự án để có đủ `tai-lieu-mo-phong/01-*`..`04-*` (xem mục lục trong `tai-lieu-mo-phong/README-DOC-HIEU.md`).
 - **Video họp FlexSim (`108,7 MB`):** `Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4`
-- **Gói trích xuất bản cũ (`20,3 MB`):** `tai-lieu-trich-xuat-NAS-PTHTCT_2026-12-10.zip`
 
 ---
 
