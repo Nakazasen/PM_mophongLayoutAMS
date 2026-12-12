@@ -1,18 +1,18 @@
 """
-Automated verification suite for Phase 2 DES v3.0 deliverables (mo-phong-des/):
-  1. Source files unchanged (SHA-256 verification against verified repo state).
-  2. Excel diff accuracy (2026-12-03 vs 2026-12-09 10:55 = exact 8 SDT19 -> STD19 cells).
-  3. BOM & locked spec ingestion (488 SKUs, 1,095.07 boxes/d, 80 stations).
+Automated verification suite for Phase 2 DES v3.1 deliverables (mo-phong-des/):
+  1. Source files unchanged (SHA-256 verification against canonical Excel v2).
+  2. Single-source Excel v2 cleanliness (0 errors, 0 ext links, 488 SKUs, 224 AGV V/W, 75 AMM 127s).
+  3. BOM & customer spec ingestion (488 SKUs, 1,095.07 boxes/d, 80 stations).
   4. Chronological single-lane blocking assertion (no time-inversion).
   5. Exact FlexSim state conservation (sum of 6 states == horizon_s within 1e-3 s).
-  6. Strict 2026-12-10 locked operational rule invariants:
+  6. Strict operational rule invariants (Customer Excel v2: 25 m/min, 20 s charge, AGV 100+100 s, AMM 127 s):
      - ACR & CTU max_batch_seen == 1 (strict 1-to-1)
      - AGV max_batch_seen <= 3, zero same-(unit, process_k) violations, separate Under Table return stops
      - AMM max_batch_seen <= 6, lower tray never used, collect-empty-first sequence
   7. Sensitivity monotonicity (Inbound -> ACR util; CTU availability -> breakdowns/util;
      CTU charge 10 < 20 < 30 s; Conveyor 97 s < 194 s CTU avg LT; AGV diff-process lowers avg_batch).
   8. Determinism under identical seed.
-  9. Offline replay HTML static hygiene, embedded 12 GLBs + 4 SVGs, Node JS syntax check,
+  9. Offline bilingual (VI / JA) replay HTML static hygiene, embedded 12 GLBs + 4 SVGs, Node JS syntax check,
      and headless Chromium E2E rendering + viewport/interaction checks.
 """
 
@@ -41,8 +41,7 @@ TRACES_PATH = DES_DIR / "des_traces.json"
 REPLAY_HTML = DES_DIR / "replay_des_4lines.html"
 
 EXPECTED_HASHES_16 = {
-    "Dữ liệu mô phỏng 4 line 1 (1).xlsx": "27bc36e95f299bcf",
-    "Dữ liệu mô phỏng 4 line 1 (1).local-backup-20261204.xlsx": "b4618605d65e0059",
+    "Dữ liệu mô phỏng 4 line 1 (2).xlsx": "954482a84ecc1325",
     "Ảnh FlexSim.xlsx": "fecd29d4998373c2",
     "phan-tich/ban-do-lien-ket.html": "12031f0380e70038",
 }
@@ -70,21 +69,24 @@ class TestSourcesAndExcelDiff(unittest.TestCase):
     def test_sources_unmodified(self) -> None:
         for rel, exp in EXPECTED_HASHES_16.items():
             p = ROOT_DIR / rel
-            if not p.exists() and "local-backup" in rel:
-                continue
             self.assertTrue(p.exists(), f"Missing file: {rel}")
             self.assertEqual(sha256_16(p), exp, f"Hash mismatch for {rel}")
 
-    def test_excel_diff_only_sdt19(self) -> None:
+    def test_excel_v2_single_source_clean(self) -> None:
         report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
         diff = report["excel_diff"]
         self.assertTrue(diff["compared"])
-        self.assertEqual(diff["formula_diff_count"], 8)
-        self.assertEqual(diff["value_diff_count"], 8)
-        self.assertTrue(diff["only_sdt19_typo_fixed"])
-        self.assertFalse(diff["bom_or_distance_changed"])
-        cells = [d["cell"] for d in diff["formula_diffs"]]
-        self.assertEqual(cells, [f"K{r}" for r in range(253, 261)])
+        self.assertTrue(diff["single_source_v2"])
+        self.assertTrue(diff["clean_verified"])
+        self.assertEqual(diff["new_file"], "Dữ liệu mô phỏng 4 line 1 (2).xlsx")
+        self.assertEqual(diff["new_sha256_16"], "954482a84ecc1325")
+        self.assertEqual(diff["external_links"], 0)
+        self.assertEqual(diff["formula_errors"], 0)
+        self.assertEqual(diff["dual_flag_count"], 0)
+        self.assertEqual(diff["sdt19_count"], 0)
+        self.assertEqual(diff["agv_dist_measured"], 224)
+        self.assertEqual(diff["amm_op_127_count"], 75)
+        self.assertEqual(diff["charge_20s_count"], 488)
 
     def test_bom_ingestion(self) -> None:
         _spec, skus, stations = de.load_inputs()
@@ -123,6 +125,30 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
             for fname in ("ACR", "CTU", "AGV", "AMM"):
                 s_sum = sum(r["states_pct"][fname].values())
                 self.assertAlmostEqual(s_sum, 100.0, delta=0.15, msg=f"State % drift in {r['label']} {fname}: {s_sum}")
+                bf = r["blocked_by_fleet"][fname]
+                self.assertAlmostEqual(
+                    bf["total_pct"],
+                    r["states_pct"][fname]["Blocked"],
+                    delta=0.05,
+                    msg=f"Blocked breakdown mismatch in {r['label']} {fname}",
+                )
+
+    def test_through_line_geometry_and_monotonic_west_to_east_order(self) -> None:
+        # Detail layout: STD1 & STD20 at West end, STD10 & STD11 at East end, all on central corridor z = cz
+        self.assertEqual(de.station_route_order("FUSER", 1), (0, 1))
+        self.assertEqual(de.station_route_order("FUSER", 20), (0, 1))
+        self.assertEqual(de.station_route_order("FUSER", 10), (0, 10))
+        self.assertEqual(de.station_route_order("FUSER", 11), (0, 10))
+        self.assertLess(de.station_route_order("FUSER", 10), de.station_route_order("CONVEYING ASSY", 20))
+        x1, z1, h1 = de.station_xy("FUSER", 1)
+        x20, z20, h20 = de.station_xy("FUSER", 20)
+        self.assertEqual(x1, x20)
+        self.assertEqual(z1, -12.5)
+        self.assertEqual(z20, -12.5)
+        self.assertEqual(h1, 0.0)
+        self.assertEqual(h20, 0.0)
+        self.assertGreater(de.station_rack_z("FUSER", 1), z1)
+        self.assertLess(de.station_rack_z("FUSER", 20), z20)
 
     def test_chronological_segment_guard_raises_on_inversion(self) -> None:
         seg = de.SingleLaneSegment("TEST", 5.0)
@@ -282,12 +308,39 @@ class TestReplayHTML(unittest.TestCase):
             # Switch to Analytics & Sensitivity tab & cycle sub-tabs
             page.click("#tab-analytics")
             page.wait_for_timeout(150)
-            self.assertIn("SDT19", page.locator("#card-diff").text_content() or "")
+            self.assertIn("954482a84ecc1325", page.locator("#card-diff").text_content() or "")
             for tid in ("stab-q1", "stab-q2", "stab-q3", "stab-q4", "stab-amm", "stab-grids"):
                 page.click(f"#{tid}")
                 self.assertEqual(page.locator(f"#{tid}").get_attribute("aria-selected"), "true")
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "03_analytics.png"), full_page=False)
+
+            # Switch back to 2D Top-Down on Gói B (53 xe) & verify interactive state filter ('Chờ đường / kẹt' idx=2) + blocking breakdown
+            page.click("#tab-2d")
+            page.select_option("#scenario-select", "4line_recommended")
+            page.wait_for_timeout(150)
+            blk_cb = page.locator('#legend-grid input[data-state-idx="2"]')
+            blk_cb.scroll_into_view_if_needed()
+            blk_cb.check()
+            page.wait_for_timeout(120)
+            self.assertFalse(page.locator("#btn-state-all").is_hidden())
+            self.assertTrue(page.locator("#blocking-box").evaluate("el => el.classList.contains('is-focus')"))
+            blk_txt = page.locator("#blocking-box").text_content() or ""
+            self.assertIn("CONVEYING", blk_txt)
+            page.click("#btn-state-all")
+            page.wait_for_timeout(80)
+            self.assertTrue(page.locator("#btn-state-all").is_hidden())
+
+            # Verify guide tab & Japanese language switch
+            page.click("#tab-guide")
+            page.wait_for_timeout(100)
+            self.assertIn("53 xe", page.locator("#guide-inner").text_content() or "")
+            page.click("#btn-lang-ja")
+            page.wait_for_timeout(120)
+            self.assertEqual(page.locator("#btn-lang-ja").get_attribute("aria-pressed"), "true")
+            self.assertIn("53台", page.locator("#guide-inner").text_content() or "")
+            page.click("#btn-lang-vi")
+            page.wait_for_timeout(80)
 
             browser.close()
 

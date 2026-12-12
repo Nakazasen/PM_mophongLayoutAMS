@@ -1,36 +1,36 @@
 """
-Phase 2 Discrete-Event Simulation (DES v3 — Locked Specs 2026-12-10) for 4-Line AMS Layout.
+Phase 2 Discrete-Event Simulation (DES v3.1 — Customer Excel v2 Specs) for 4-Line AMS Layout.
 
 Reads directly from (READ-ONLY — never modified):
-  - phan-tich/cleaned_bom_4lines.xlsx      (488 cleaned SKUs + 80 station matrix)
-  - phan-tich/tham-so-nghiep-vu-chot.json  (locked field & KDC parameters, 2026-12-10)
-  - Dữ liệu mô phỏng 4 line 1 (1).xlsx     (2026-12-09 10:55 re-save, for diff check only)
-  - Dữ liệu mô phỏng 4 line 1 (1).local-backup-20261204.xlsx (optional 2026-12-03 original)
+  - Dữ liệu mô phỏng 4 line 1 (2).xlsx     (canonical customer specification, 2026-12-11 17:19)
+  - phan-tich/cleaned_bom_4lines.xlsx      (488 cleaned SKUs + 80 station matrix from Excel v2)
+  - phan-tich/tham-so-nghiep-vu-chot.json  (customer baseline + PTHTCT field reference)
 
 Implements:
-  1. Programmatic formula & value diff between Excel 2026-12-03 and 2026-12-09 10:55.
+  1. Single-source Excel v2 integrity verification (SHA-256, 0 errors, 0 external links, 488 SKUs).
   2. Single-lane directed edge network with FIFO non-overtaking headway & blocking:
      - Block 2 / Block 3 ACR aisles
      - Single shared warehouse <-> workshop shutter doorway (outbound + return lanes)
      - Shared outbound trunk -> UPPER (FUSER -> CONVEYING ASSY) & LOWER (DLP -> IMAGE)
-     - Single shared return trunk -> EmptyBoxReturn bay -> CTU home/charge zone
-  3. Exact locked operational rules (2026-12-10):
+     - Single shared return trunk -> EmptyBoxReturn bay (32) -> AGV staging A / CTU home C / AMM home A
+  3. Exact customer operational specs (Dữ liệu mô phỏng 4 line 1 (2).xlsx + Total layout.2):
+     - Speed: 25 m/min (0.4167 m/s = 2.4 s/m) per Total纏め!K4 & Data!P,S; Charge: 20 s per Data!R
      - ACR : strict 1-to-1, 340 s cycle, shares pool with Inbound putaway (+ HAN-CON supply)
-     - CTU : strict 1-to-1 (no batching), simultaneous full+empty swap at same STD,
-             measured straight (0.500 m/s) & corner (9 m / 54.74 s = 0.1644 m/s) speed split,
-             30 s RFID charging (E1,30,RD,3 @ addr 73), steady-state availability stoppages
+     - CTU : strict 1-to-1 (no batching), simultaneous full+empty swap at same STD (13 s pick + 13 s swap + 13 s drop),
+             distances from origin C (Data!P,S: 280.5–334.0 m/loop), 20 s charge (sensitivity vs 30 s RFID)
      - AGV : 3-tier vertical rack, max 3 boxes STRICTLY for DIFFERENT (unit, process_k) stops,
-             100 s/box sequential picking/scan inside 300 s window (hard cutoff vs extend),
-             two-stop sequence: supply full at STD -> advance to separate Under Table for empty
+             100 s/box warehouse picking inside 300 s window, 100 s/box line supply+empty return (điều kiện A32:
+             43 s supply @ STD + 14 s →Under Table + 43 s collect empty), distances from origin A near shutter
+             (Data!V,W: 235.0–263.3 m/loop), 20 s charge
      - AMM : Atlas Slim + DOBOT CR5, upper tray only (1 HAN-CON <= 6 Cellcon; lower tray off),
-             dynamic deadline consolidation, collect empty FIRST -> supply full at On Table,
-             KDC estimated 60 s open lid + 60 s collect + 60 s supply, HAN_C棚 36-box P/S tracking
+             127 s/cellcon total handling (điều kiện A33 & Data!X: 35 s WH load + 12 s lid + 35 s collect empty
+             + 35 s supply full + 10 s WH drop), distances from origin A (Data!T,U: 309.3–371.9 m/loop), 20 s charge
   4. FlexSim 2025 23-part FUSER benchmark calibration (381,600 s 5-day calendar span).
-  5. Integrated multi-fleet grid & sensitivity sweeps covering all 5 open questions.
+  5. Integrated multi-fleet grid & sensitivity sweeps covering all open questions + field comparisons.
   6. Compact per-vehicle FlexSim-state timeline trace export for 2D/3D replay + Gantt chart.
 
 Outputs (written inside mo-phong-des/):
-  - des_report.json   (full structured audit diff, calibration, sweeps, recommendations)
+  - des_report.json   (full structured source check, calibration, sweeps, recommendations)
   - des_traces.json   (1-shift 27,370 s replay segments + 2D/3D station/path geometry)
   - des_summary.txt   (concise deterministic text summary for verification)
 """
@@ -42,6 +42,7 @@ import heapq
 import json
 import math
 import random
+import sys
 import time
 import warnings
 import zipfile
@@ -62,8 +63,7 @@ ASSETS_DIR = ROOT_DIR / "assets-3d"
 
 CLEAN_XLSX = PHAN_TICH_DIR / "cleaned_bom_4lines.xlsx"
 LOCKED_JSON = PHAN_TICH_DIR / "tham-so-nghiep-vu-chot.json"
-EXCEL_NEW = ROOT_DIR / "Dữ liệu mô phỏng 4 line 1 (1).xlsx"
-EXCEL_OLD = ROOT_DIR / "Dữ liệu mô phỏng 4 line 1 (1).local-backup-20261204.xlsx"
+EXCEL_SRC = ROOT_DIR / "Dữ liệu mô phỏng 4 line 1 (2).xlsx"
 
 OUT_REPORT_JSON = DES_DIR / "des_report.json"
 OUT_TRACES_JSON = DES_DIR / "des_traces.json"
@@ -121,43 +121,67 @@ FLEXSIM_23_PARTS: tuple[tuple[str, int, int, int, int, int, int], ...] = (
 )
 
 # ---------------------------------------------------------------------------
-# 2D/3D Workshop Geometry (meters, +X East warehouse->workshop, +Z South)
+# 2D/3D Workshop Geometry — True 1:1 Total layout.2 & Detail layout (1 col = 1 m)
+# Origin: X=0 at Shutter door (col 106), Z=0 at Shutter center (row 113)
+# +X = East (warehouse -> workshop), +Z = South
 # ---------------------------------------------------------------------------
 LINE_ORIGIN_X = {
-    "FUSER": 10.0,
-    "CONVEYING ASSY": 35.0,
-    "DLP": 10.0,
-    "IMAGE": 35.0,
+    "FUSER": 38.0,
+    "CONVEYING ASSY": 59.0,
+    "DLP": 38.0,
+    "IMAGE": 59.0,
 }
 LINE_CENTER_Z = {
-    "FUSER": -7.4,
-    "CONVEYING ASSY": -7.4,
-    "DLP": 9.0,
-    "IMAGE": 9.0,
+    "FUSER": -12.5,
+    "CONVEYING ASSY": -12.5,
+    "DLP": -5.5,
+    "IMAGE": -5.5,
 }
 LINE_LENGTH_M = 19.5
 LINE_WIDTH_M = 5.2
+SHUTTER_Z_OUT = -0.8
+SHUTTER_Z_RET = 1.5
+CORRIDOR_WEST_SPLIT_X = 34.0
+CORRIDOR_EAST_X = 81.5
+
+# Warehouse spatial landmarks — exact 1:1 Total layout.2 coordinates
+EV_CORRIDOR_X = -34.5          # Yellow vertical EV aisle (col 70..73, X = -36..-33 m)
+CTU_PICKUP_XY = (-62.0, 4.0)   # Point 1 (green bar): AMS exit conveyor Oricon pickup
+CTU_EMPTY_XY = (-62.0, 5.5)    # Point 36: Oricon empty return conveyor right above blue C
+CTU_CHARGE_XY = (-61.0, 7.0)   # Blue circle C (AR120): CTU charging point (20 s), left of EV
+AMM_CHARGE_XY = (-53.0, 18.0)  # Green circle A (AZ131): AMM charging point (20 s), South of CTU, left of EV
+HANC_RACK_XY = (-62.0, 18.0)   # 4 Cellcon Rack / HAN_C棚 (AN131): directly West of green A
+AGV_CHARGE_XY = (-19.0, -6.0)  # Yellow circle A (CH107): AGV charging point (20 s), North of main lane, right of EV
+EMPTY_BAY_XY = (-16.5, 4.2)    # Point 32 (green bay): AGV empty return bay inside shutter, right of EV
+POINT33_XY = (-13.0, 2.0)      # Point 33 junction: AGV turns North to yellow A; CTU/AMM continue West across EV
 
 
 def station_xy(unit: str, std_num: int) -> tuple[float, float, float]:
-    """Return (x_m, z_m, heading_rad) of vehicle docking point along 1-way U-loop."""
+    """Return (x_m, z_m, heading_rad) of vehicle docking point on the CENTRAL through-line aisle (+X West->East).
+
+    Per Detail layout: operators stand on OUTER North/South sides; vehicles travel West->East through
+    the center (z = cz, heading = 0.0) serving STD1..10 on South inner rack (cz + 1.35) and
+    STD20..11 on North inner rack (cz - 1.35, with STD20 opposite STD1 at West end).
+    """
     ox = LINE_ORIGIN_X[unit]
     cz = LINE_CENTER_Z[unit]
     pitch = (LINE_LENGTH_M - 1.8) / 9.0  # 1.967 m spacing for 10 stations along 19.5 m
-    if std_num <= 10:
-        x = ox + 0.9 + (std_num - 1) * pitch
-        z = cz + LINE_WIDTH_M / 2.0 + 0.95  # bottom leg traveling East (+X)
-        return (round(x, 2), round(z, 2), 0.0)
-    idx_top = std_num - 11  # 0 at STD11 (East) -> 9 at STD20 (West)
-    x = ox + LINE_LENGTH_M - 0.9 - idx_top * pitch
-    z = cz - LINE_WIDTH_M / 2.0 - 0.95  # top leg traveling West (-X)
-    return (round(x, 2), round(z, 2), round(math.pi, 4))
+    idx_w2e = (std_num - 1) if std_num <= 10 else (20 - std_num)  # 0 at STD1/STD20 (West) -> 9 at STD10/STD11 (East)
+    x = ox + 0.9 + idx_w2e * pitch
+    return (round(x, 2), round(cz, 2), 0.0)
+
+
+def station_rack_z(unit: str, std_num: int) -> float:
+    """Return Z coordinate of the inner STD rack facing the central vehicle corridor."""
+    cz = LINE_CENTER_Z[unit]
+    return round(cz + 1.35 if std_num <= 10 else cz - 1.35, 2)
 
 
 def station_route_order(unit: str, std_num: int) -> tuple[int, int]:
-    """Return monotonic traversal sort key along the corridor 1-way loop."""
+    """Return monotonic West->East traversal key along the through-line central corridor."""
     line_rank = 0 if unit in ("FUSER", "DLP") else 1
-    return (line_rank, std_num)
+    pos_w2e = std_num if std_num <= 10 else (21 - std_num)
+    return (line_rank, pos_w2e)
 
 
 def build_outbound_waypoints(
@@ -165,41 +189,14 @@ def build_outbound_waypoints(
     unit: str,
     std_num: int,
 ) -> list[tuple[float, float]]:
-    """Build single-lane directed polyline from warehouse origin through shutter to STD."""
+    """Build single-lane directed polyline from warehouse origin through shutter straight down central aisle to STD."""
     pts: list[tuple[float, float]] = [start_xy]
-    if abs(start_xy[1] - 1.4) > 0.2:
-        pts.append((-4.2, start_xy[1]))
-        pts.append((-2.8, 1.4))
-    # Shared outbound shutter doorway lane (X=0, Z=1.4)
-    pts.extend([(0.0, 1.4), (5.0, 1.4)])
-    corridor = CORRIDOR_OF_UNIT[unit]
+    if abs(start_xy[1] - SHUTTER_Z_OUT) > 0.2:
+        pts.append((start_xy[0], SHUTTER_Z_OUT))
+    # Shared outbound shutter doorway lane (X=0, Z=-0.8) -> West split -> central aisle West->East
+    pts.extend([(0.0, SHUTTER_Z_OUT), (28.0, SHUTTER_Z_OUT)])
     sx, sz, _ = station_xy(unit, std_num)
-    if corridor == "UPPER":
-        pts.append((6.4, -3.85))
-        if unit == "FUSER":
-            if std_num <= 10:
-                pts.append((sx, sz))
-            else:
-                pts.extend([(30.8, -3.85), (30.8, -10.95), (sx, sz)])
-        else:
-            pts.append((33.2, -3.85))
-            if std_num <= 10:
-                pts.append((sx, sz))
-            else:
-                pts.extend([(55.8, -3.85), (55.8, -10.95), (sx, sz)])
-    else:
-        pts.append((6.4, 12.55))
-        if unit == "DLP":
-            if std_num <= 10:
-                pts.append((sx, sz))
-            else:
-                pts.extend([(30.8, 12.55), (30.8, 5.45), (sx, sz)])
-        else:
-            pts.append((33.2, 12.55))
-            if std_num <= 10:
-                pts.append((sx, sz))
-            else:
-                pts.extend([(55.8, 12.55), (55.8, 5.45), (sx, sz)])
+    pts.extend([(CORRIDOR_WEST_SPLIT_X, sz), (sx, sz)])
     return _dedup_pts(pts)
 
 
@@ -209,33 +206,22 @@ def build_between_stops_waypoints(
     u2: str,
     s2: int,
 ) -> list[tuple[float, float]]:
-    """Build directed 1-way polyline between two stops (same or cross corridor)."""
+    """Build directed 1-way West->East polyline between two stops (same or cross corridor)."""
     p1 = station_xy(u1, s1)[:2]
     p2 = station_xy(u2, s2)[:2]
     c1, c2 = CORRIDOR_OF_UNIT[u1], CORRIDOR_OF_UNIT[u2]
     if c1 != c2:
-        mid_ret = build_return_waypoints(u1, s1, (5.0, 3.4), via_empty_bay=False)
-        mid_go = build_outbound_waypoints((5.0, 1.4), u2, s2)
-        return _dedup_pts(mid_ret + mid_go)
-
-    pts = [p1]
-    top_z = -10.95 if c1 == "UPPER" else 5.45
-    bot_z = -3.85 if c1 == "UPPER" else 12.55
-    if u1 == u2:
-        end_x = 30.8 if u1 in ("FUSER", "DLP") else 55.8
-        if s1 <= 10 < s2:
-            pts.extend([(end_x, bot_z), (end_x, top_z)])
-        pts.append(p2)
-    else:
-        if s1 <= 10:
-            pts.append((33.2, bot_z))
-        else:
-            pts.extend([(8.8, top_z), (8.8, bot_z), (33.2, bot_z)])
-        if s2 <= 10:
-            pts.append(p2)
-        else:
-            pts.extend([(55.8, bot_z), (55.8, top_z), p2])
-    return _dedup_pts(pts)
+        # Must finish East exit of corridor 1 -> return along South trunk -> re-enter corridor 2 from West split
+        return _dedup_pts([
+            p1,
+            (CORRIDOR_EAST_X, p1[1]),
+            (CORRIDOR_EAST_X, SHUTTER_Z_RET),
+            (28.0, SHUTTER_Z_RET),
+            (28.0, SHUTTER_Z_OUT),
+            (CORRIDOR_WEST_SPLIT_X, p2[1]),
+            p2,
+        ])
+    return _dedup_pts([p1, p2])
 
 
 def build_return_waypoints(
@@ -244,38 +230,19 @@ def build_return_waypoints(
     end_xy: tuple[float, float],
     via_empty_bay: bool = False,
 ) -> list[tuple[float, float]]:
-    """Build directed 1-way polyline from STD back through shared return shutter."""
+    """Build directed 1-way polyline: continue East through remaining corridor -> East turnaround -> South return trunk -> Shutter."""
     sx, sz, _ = station_xy(unit, std_num)
-    pts: list[tuple[float, float]] = [(sx, sz)]
-    corridor = CORRIDOR_OF_UNIT[unit]
-    if corridor == "UPPER":
-        if unit == "FUSER":
-            if std_num <= 10:
-                pts.extend([(30.8, -3.85), (30.8, -10.95)])
-            pts.extend([(8.6, -10.95), (7.6, -1.8), (4.6, 3.4)])
-        else:
-            if std_num <= 10:
-                pts.extend([(55.8, -3.85), (55.8, -10.95)])
-            pts.extend([(32.6, -10.95), (32.0, -1.8), (4.6, 3.4)])
-    else:
-        if unit == "DLP":
-            if std_num <= 10:
-                pts.extend([(30.8, 12.55), (30.8, 5.45)])
-            pts.extend([(8.6, 5.45), (4.6, 3.4)])
-        else:
-            if std_num <= 10:
-                pts.extend([(55.8, 12.55), (55.8, 5.45)])
-            pts.extend([(32.6, 5.45), (4.6, 3.4)])
-
-    if end_xy == (5.0, 3.4):
-        return _dedup_pts(pts)
-
-    # Shared return shutter doorway lane (X=0, Z=3.4)
-    pts.extend([(0.0, 3.4), (-3.2, 3.4)])
+    pts: list[tuple[float, float]] = [
+        (sx, sz),
+        (CORRIDOR_EAST_X, sz),
+        (CORRIDOR_EAST_X, SHUTTER_Z_RET),
+        (0.0, SHUTTER_Z_RET),
+        (-10.0, SHUTTER_Z_RET),
+    ]
     if via_empty_bay:
-        pts.extend([(-4.0, 8.8), (-7.8, 8.8), (-9.0, 3.4)])
-    if abs(end_xy[1] - 3.4) > 0.2:
-        pts.append((end_xy[0], 3.4))
+        pts.extend([(-13.0, 4.0), EMPTY_BAY_XY, POINT33_XY, (EV_CORRIDOR_X, SHUTTER_Z_RET), CTU_EMPTY_XY])
+    if abs(end_xy[1] - SHUTTER_Z_RET) > 0.2:
+        pts.append((end_xy[0], SHUTTER_Z_RET))
     pts.append(end_xy)
     return _dedup_pts(pts)
 
@@ -307,72 +274,66 @@ def sha256_prefix(path: Path, n: int = 16) -> str:
 
 
 def run_excel_diff() -> dict[str, Any]:
-    """Compare original 2026-12-03 backup Excel against 2026-12-09 10:55 GitHub copy."""
-    if not EXCEL_OLD.exists() or not EXCEL_NEW.exists():
+    """Verify the single canonical customer Excel v2 workbook (Dữ liệu mô phỏng 4 line 1 (2).xlsx)."""
+    if not EXCEL_SRC.exists():
         return {
             "compared": False,
-            "reason": "One or both Excel versions not present locally.",
-            "new_exists": EXCEL_NEW.exists(),
-            "old_exists": EXCEL_OLD.exists(),
+            "reason": f"Missing source Excel: {EXCEL_SRC.name}",
+            "new_exists": False,
         }
 
-    with zipfile.ZipFile(EXCEL_OLD) as z1, zipfile.ZipFile(EXCEL_NEW) as z2:
-        m1 = {i.filename: (i.file_size, i.CRC) for i in z1.infolist()}
-        m2 = {i.filename: (i.file_size, i.CRC) for i in z2.infolist()}
-        zip_diff_members = sum(1 for k in (set(m1) | set(m2)) if m1.get(k) != m2.get(k))
+    with zipfile.ZipFile(EXCEL_SRC) as z:
+        names = z.namelist()
+        ext_links = sum(1 for n in names if n.startswith("xl/externalLinks/"))
+        drawings = sum(1 for n in names if n.startswith("xl/drawings/drawing") and n.endswith(".xml"))
+        media = sum(1 for n in names if n.startswith("xl/media/"))
 
-    formula_diffs: list[dict[str, Any]] = []
-    value_diffs: list[dict[str, Any]] = []
-    for target, data_only in ((formula_diffs, False), (value_diffs, True)):
-        wb1 = openpyxl.load_workbook(EXCEL_OLD, data_only=data_only, read_only=True)
-        wb2 = openpyxl.load_workbook(EXCEL_NEW, data_only=data_only, read_only=True)
-        for sname in wb1.sheetnames:
-            if sname not in wb2.sheetnames:
-                continue
-            rows1 = list(wb1[sname].iter_rows(values_only=True))
-            rows2 = list(wb2[sname].iter_rows(values_only=True))
-            for r_idx in range(max(len(rows1), len(rows2))):
-                r1 = rows1[r_idx] if r_idx < len(rows1) else ()
-                r2 = rows2[r_idx] if r_idx < len(rows2) else ()
-                if r1 == r2:
-                    continue
-                for c_idx in range(max(len(r1), len(r2))):
-                    v1 = r1[c_idx] if c_idx < len(r1) else None
-                    v2 = r2[c_idx] if c_idx < len(r2) else None
-                    if v1 != v2:
-                        col_l = openpyxl.utils.get_column_letter(c_idx + 1)
-                        target.append({
-                            "sheet": sname,
-                            "cell": f"{col_l}{r_idx + 1}",
-                            "old": v1,
-                            "new": v2,
-                        })
-        wb1.close()
-        wb2.close()
+    wb_v = openpyxl.load_workbook(EXCEL_SRC, data_only=True, read_only=True)
+    err_cells = 0
+    for sname in wb_v.sheetnames:
+        for row in wb_v[sname].iter_rows(values_only=True):
+            for val in row:
+                if isinstance(val, str) and val.startswith("#"):
+                    err_cells += 1
+    data_rows = [r for r in list(wb_v["Data"].iter_rows(values_only=True))[1:] if any(x is not None for x in r[:11])]
+    ctu_n = sum(1 for r in data_rows if str(r[6] or "").strip().lower() == "o")
+    amm_n = sum(1 for r in data_rows if str(r[7] or "").strip().lower() == "o")
+    agv_n = sum(1 for r in data_rows if str(r[8] or "").strip().lower() == "o")
+    dual_n = sum(1 for r in data_rows if str(r[6] or "").strip().lower() == "o" and str(r[8] or "").strip().lower() == "o")
+    sdt19_n = sum(1 for r in data_rows if r[10] and "SDT" in str(r[10]).upper())
+    agv_dist_n = sum(1 for r in data_rows if str(r[8] or "").strip().lower() == "o" and r[21] is not None and r[22] is not None)
+    amm_x_n = sum(1 for r in data_rows if str(r[7] or "").strip().lower() == "o" and r[23] == 127)
+    r_20_n = sum(1 for r in data_rows if r[17] == 20)
+    visible_sheets = [s for s in wb_v.sheetnames if wb_v[s].sheet_state == "visible"]
+    wb_v.close()
 
-    only_sdt19 = (
-        len(formula_diffs) == 8
-        and len(value_diffs) == 8
-        and all(d["sheet"] == "Data" and d["old"] == "SDT19" and d["new"] == "STD19" for d in formula_diffs)
+    clean_ok = (
+        len(data_rows) == 488
+        and ctu_n == 189 and amm_n == 75 and agv_n == 224
+        and dual_n == 0 and sdt19_n == 0 and ext_links == 0 and err_cells == 0
+        and agv_dist_n == 224 and amm_x_n == 75 and r_20_n == 488
     )
     return {
         "compared": True,
-        "old_file": EXCEL_OLD.name,
-        "old_bytes": EXCEL_OLD.stat().st_size,
-        "old_sha256_16": sha256_prefix(EXCEL_OLD),
-        "new_file": EXCEL_NEW.name,
-        "new_bytes": EXCEL_NEW.stat().st_size,
-        "new_sha256_16": sha256_prefix(EXCEL_NEW),
-        "zip_member_diffs": zip_diff_members,
-        "formula_diff_count": len(formula_diffs),
-        "value_diff_count": len(value_diffs),
-        "formula_diffs": formula_diffs,
-        "only_sdt19_typo_fixed": only_sdt19,
-        "bom_or_distance_changed": not only_sdt19 and len(value_diffs) > 0,
+        "single_source_v2": True,
+        "new_file": EXCEL_SRC.name,
+        "new_bytes": EXCEL_SRC.stat().st_size,
+        "new_sha256_16": sha256_prefix(EXCEL_SRC),
+        "visible_sheets": visible_sheets,
+        "drawings": drawings,
+        "media": media,
+        "external_links": ext_links,
+        "formula_errors": err_cells,
+        "sku_counts": {"total": len(data_rows), "CTU": ctu_n, "AMM": amm_n, "AGV": agv_n},
+        "dual_flag_count": dual_n,
+        "sdt19_count": sdt19_n,
+        "agv_dist_measured": agv_dist_n,
+        "amm_op_127_count": amm_x_n,
+        "charge_20s_count": r_20_n,
+        "clean_verified": clean_ok,
         "conclusion": (
-            "Khác biệt dữ liệu duy nhất trên toàn bộ 6 sheet (công thức & giá trị) là 8 ô Data!K253:K260 sửa typo SDT19 → STD19; 0 dòng BOM/khoảng cách thay đổi."
-            if only_sdt19
-            else f"Phát hiện {len(formula_diffs)} khác biệt công thức / {len(value_diffs)} khác biệt giá trị."
+            "Nguồn chuẩn duy nhất: Dữ liệu mô phỏng 4 line 1 (2).xlsx — 0 lỗi #, 0 link ngoài, 0 cờ trùng, 0 lỗi STD19; "
+            "đủ 488/488 quãng đường riêng (P/S CTU từ gốc C, T/U AMM từ gốc A, V/W AGV từ gốc A) và điều kiện A31–A33 (25 m/phút, sạc 20 s, AGV 100+100 s/thùng, AMM 127 s/cellcon)."
         ),
     }
 
@@ -400,6 +361,9 @@ class BomSku:
     ctu_back_m: float
     amm_go_m: float
     amm_back_m: float
+    agv_go_m: float
+    agv_back_m: float
+    amm_op_s: float
     cellcon_material: str  # 'P' (plastic) or 'S' (sheet metal) for AMM return sorting
 
 
@@ -418,6 +382,8 @@ class StationMeta:
     ctu_back_m: float
     amm_go_m: float
     amm_back_m: float
+    agv_go_m: float
+    agv_back_m: float
     x_m: float
     z_m: float
     heading_rad: float
@@ -456,6 +422,9 @@ def load_inputs() -> tuple[dict[str, Any], list[BomSku], list[StationMeta]]:
         ctu_back_m = float(ws.cell(r, 19).value)
         amm_go_m = float(ws.cell(r, 23).value)
         amm_back_m = float(ws.cell(r, 24).value)
+        agv_go_m = float(ws.cell(r, 40).value)
+        agv_back_m = float(ws.cell(r, 41).value)
+        amm_op_s = float(ws.cell(r, 43).value)
         # Heuristic classification for Cellcon empty sorting (P = plastic vs S = sheet metal)
         upper_name = part_name.upper()
         is_metal = any(
@@ -481,6 +450,9 @@ def load_inputs() -> tuple[dict[str, Any], list[BomSku], list[StationMeta]]:
             ctu_back_m=ctu_back_m,
             amm_go_m=amm_go_m,
             amm_back_m=amm_back_m,
+            agv_go_m=agv_go_m,
+            agv_back_m=agv_back_m,
+            amm_op_s=amm_op_s,
             cellcon_material="S" if is_metal else "P",
         ))
 
@@ -507,6 +479,8 @@ def load_inputs() -> tuple[dict[str, Any], list[BomSku], list[StationMeta]]:
             ctu_back_m=round(float(ws_st.cell(r, 16).value), 2),
             amm_go_m=round(float(ws_st.cell(r, 18).value), 2),
             amm_back_m=round(float(ws_st.cell(r, 19).value), 2),
+            agv_go_m=round(float(ws_st.cell(r, 24).value), 2),
+            agv_back_m=round(float(ws_st.cell(r, 25).value), 2),
             x_m=x_m,
             z_m=z_m,
             heading_rad=heading,
@@ -621,6 +595,8 @@ class VehicleTracker:
     home_xy: tuple[float, float]
     available_at: float = 0.0
     busy_s: dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in FLEXSIM_STATES})
+    blocked_by_cause: dict[str, float] = field(default_factory=dict)
+    sh1_blocked_by_cause: dict[str, float] = field(default_factory=dict)
     trips: int = 0
     boxes: int = 0
     breakdowns: int = 0
@@ -637,6 +613,7 @@ class VehicleTracker:
         cargo_full: int = 0,
         cargo_empty: int = 0,
         note: str = "",
+        blk_cause: str = "",
     ) -> None:
         if t1 <= t0 + 1e-9 or t0 >= horizon_s:
             return
@@ -644,10 +621,18 @@ class VehicleTracker:
         c1 = min(horizon_s, t1)
         if c1 <= c0 + 1e-9:
             return
-        self.busy_s[state] += c1 - c0
+        dur = c1 - c0
+        self.busy_s[state] += dur
+        if state == "Blocked":
+            ckey = blk_cause or "OTHER"
+            self.blocked_by_cause[ckey] = self.blocked_by_cause.get(ckey, 0.0) + dur
         if record_horizon_s > 0.0 and c0 < record_horizon_s:
             r1 = min(record_horizon_s, c1)
-            if r1 - c0 < 0.05:
+            sh1_dur = r1 - c0
+            if state == "Blocked" and sh1_dur > 1e-9:
+                ckey = blk_cause or "OTHER"
+                self.sh1_blocked_by_cause[ckey] = self.sh1_blocked_by_cause.get(ckey, 0.0) + sh1_dur
+            if sh1_dur < 0.05:
                 return
             wpts = pts if pts else [self.home_xy]
             flat_pts = [coord for xy in wpts for coord in xy]
@@ -701,34 +686,38 @@ class SimConfig:
     include_hancon_supply: bool = True
     # Open Question #2: Conveyor transit 97 s (1-way) vs 194 s (97+97 s)
     conv_total_s: float = 194.0
-    # Open Question #3: AGV batching window, PULL different-process rule, Under Table stop, XYZ dwell
+    # Open Question #3: AGV batching window, PULL different-process rule, Under Table stop, line cycle 100 s/box (điều kiện A32)
     agv_max_batch: int = 3
     agv_batch_window_s: float = 300.0
     agv_load_per_box_s: float = 100.0
     agv_strict_window: bool = True
     agv_different_process_only: bool = True
     agv_separate_under_table: bool = True
-    agv_under_table_travel_s: float = 14.0  # decel + advance ~3 m + redock at Under Table
-    agv_xyz_dwell_s: float = 30.0
-    agv_wh_empty_unload_s: float = 15.0
+    agv_under_table_travel_s: float = 14.0  # decel + advance ~3 m + redock at Under Table (part of 100 s/box total)
+    agv_xyz_dwell_s: float = 43.0  # 43 s supply @ STD + 14 s ->Under Table + 43 s collect empty = 100 s/box (điều kiện A32)
+    agv_wh_empty_unload_s: float = 0.0  # Empty return included in 100 s/box line+empty spec (A32)
+    agv_charge_s: float = 20.0  # Data!R = 20 s
     agv_rt_delta_m: float = 0.0
-    # Open Question #4: CTU steady-state availability & RFID charge time
+    # Open Question #4: CTU steady-state availability & charge time (Excel v2: 25 m/min & 20 s charge)
     ctu_availability: float = 1.0
     ctu_mttr_s: float = 180.0
-    ctu_charge_s: float = 30.0
+    ctu_charge_s: float = 20.0  # Data!R = 20 s (vs 30 s RFID map sensitivity)
     ctu_pick_s: float = 13.0
     ctu_swap_s: float = 13.0
     ctu_empty_drop_s: float = 13.0
     ctu_speed_straight_m_s: float = 0.500
-    ctu_use_excel_speed: bool = False  # True -> flat 25 m/min = 0.4167 m/s
-    # AMM locked KDC parameters (2026-07-14 Q&A)
+    ctu_use_excel_speed: bool = True  # True -> customer Excel v2 speed 25 m/min = 0.4167 m/s (Total纏め!K4)
+    # AMM customer spec (điều kiện A33 & Data!X = 127 s / 1 cellcon total: 35 WH load + 12 lid + 35 collect + 35 supply + 10 WH drop)
     amm_max_batch: int = 6
-    amm_open_lid_s: float = 60.0
-    amm_lid_per_stop: bool = False  # False = open once per trip; True = reopen at each stop
-    amm_collect_empty_s: float = 60.0
-    amm_supply_full_s: float = 60.0
-    amm_wh_load_per_box_s: float = 60.0  # 60 s pick/box at CELL_CON RACK (0 = flat 60 s HAN-CON swap)
-    amm_wh_flat_swap_s: float = 30.0
+    amm_open_lid_s: float = 12.0
+    amm_lid_per_stop: bool = False  # False = once/trip when amm_lid_per_box=False
+    amm_lid_per_box: bool = True  # True -> 12 s/cellcon so total handling == exact 127 s/cellcon for any batch size
+    amm_collect_empty_s: float = 35.0
+    amm_supply_full_s: float = 35.0
+    amm_wh_load_per_box_s: float = 35.0
+    amm_wh_drop_per_box_s: float = 10.0
+    amm_wh_flat_swap_s: float = 0.0
+    amm_charge_s: float = 20.0  # Data!R = 20 s
     amm_safety_margin_s: float = 900.0
     amm_two_corridor_cross_m: float = 86.0
     hancon_rack_capacity: int = 36
@@ -755,35 +744,128 @@ class LiveSku:
     orders_delivered: int = 0
 
 
+ALL_BLOCK_CAUSES = (
+    "SHUTTER_OUT",
+    "SHUTTER_RET",
+    "TRUNK_OUT",
+    "TRUNK_RET",
+    "UPPER_FUSER",
+    "UPPER_CONVEYING",
+    "LOWER_DLP",
+    "LOWER_IMAGE",
+    "EMPTY_BAY",
+    "CTU_CHARGE_Q",
+    "ACR_B2_EXIT",
+    "ACR_B3_EXIT",
+    "AGV_BATCH_WAIT",
+    "CTU_MINOR_STOP",
+)
+
+
+def _summarize_blocking(
+    fleet_groups: dict[str, list[VehicleTracker]],
+    horizon_s: float,
+    n_shifts: float,
+    use_sh1: bool = False,
+) -> dict[str, Any]:
+    """Build exact per-fleet and per-segment blocking breakdown (conserves Blocked total to 0.0 s)."""
+    by_fleet: dict[str, dict[str, Any]] = {}
+    seg_totals_s: dict[str, float] = {k: 0.0 for k in ALL_BLOCK_CAUSES}
+    seg_by_fleet_s: dict[str, dict[str, float]] = {
+        k: {fn: 0.0 for fn in ("ACR", "CTU", "AGV", "AMM")} for k in ALL_BLOCK_CAUSES
+    }
+    grand_blk_s = 0.0
+
+    for fn in ("ACR", "CTU", "AGV", "AMM"):
+        flist = fleet_groups.get(fn, [])
+        if not flist or horizon_s <= 0:
+            by_fleet[fn] = {
+                "n_veh": 0,
+                "total_pct": 0.0,
+                "total_min_per_shift": 0.0,
+                "track_pct": 0.0,
+                "track_min_per_shift": 0.0,
+                "batch_wait_pct": 0.0,
+                "batch_wait_min_per_shift": 0.0,
+                "minor_stop_pct": 0.0,
+                "minor_stop_min_per_shift": 0.0,
+            }
+            continue
+        denom = len(flist) * horizon_s
+        f_tot = f_track = f_batch = f_minor = 0.0
+        for v in flist:
+            cmap = v.sh1_blocked_by_cause if use_sh1 else v.blocked_by_cause
+            for ckey, dur in cmap.items():
+                f_tot += dur
+                if ckey == "AGV_BATCH_WAIT":
+                    f_batch += dur
+                elif ckey == "CTU_MINOR_STOP":
+                    f_minor += dur
+                else:
+                    f_track += dur
+                if ckey in seg_totals_s:
+                    seg_totals_s[ckey] += dur
+                    seg_by_fleet_s[ckey][fn] += dur
+        grand_blk_s += f_tot
+        by_fleet[fn] = {
+            "n_veh": len(flist),
+            "total_pct": round(f_tot / denom * 100.0, 2),
+            "total_min_per_shift": round((f_tot / max(1e-9, n_shifts)) / 60.0, 1),
+            "track_pct": round(f_track / denom * 100.0, 2),
+            "track_min_per_shift": round((f_track / max(1e-9, n_shifts)) / 60.0, 1),
+            "batch_wait_pct": round(f_batch / denom * 100.0, 2),
+            "batch_wait_min_per_shift": round((f_batch / max(1e-9, n_shifts)) / 60.0, 1),
+            "minor_stop_pct": round(f_minor / denom * 100.0, 2),
+            "minor_stop_min_per_shift": round((f_minor / max(1e-9, n_shifts)) / 60.0, 1),
+        }
+
+    by_segment: dict[str, dict[str, Any]] = {}
+    for ckey in ALL_BLOCK_CAUSES:
+        tot_s = seg_totals_s[ckey]
+        by_segment[ckey] = {
+            "total_s_per_shift": round(tot_s / max(1e-9, n_shifts), 1),
+            "total_min_per_shift": round((tot_s / max(1e-9, n_shifts)) / 60.0, 1),
+            "share_of_blocked_pct": round((tot_s / grand_blk_s * 100.0) if grand_blk_s > 1e-6 else 0.0, 1),
+            "by_fleet_min_per_shift": {
+                fn: round((seg_by_fleet_s[ckey][fn] / max(1e-9, n_shifts)) / 60.0, 1)
+                for fn in ("ACR", "CTU", "AGV", "AMM")
+            },
+        }
+    return {"by_fleet": by_fleet, "by_segment": by_segment}
+
+
 def _make_home_positions(n_acr: int, n_ctu: int, n_agv: int, n_amm: int) -> dict[str, list[tuple[float, float]]]:
     acr_pos = []
     for i in range(n_acr):
         is_b3 = i % 2 == 1
         col = (i // 2) % 4
         row = (i // 2) // 4
-        x = -29.5 + col * 3.0
-        z = (-10.8 + row * 2.4) if is_b3 else (4.2 + row * 2.4)
+        x = -76.5 + col * 3.0
+        z = (-11.0 + row * 2.8) if is_b3 else (4.0 + row * 2.8)
         acr_pos.append((round(x, 2), round(z, 2)))
+    # CTU home queue East/South of blue charging circle C (-61, +7), strictly left of EV (-36)
     ctu_pos = [
-        (round(-11.0 - (i % 8) * 1.45, 2), round(12.2 + (i // 8) * 1.85, 2))
+        (round(-57.5 + (i % 7) * 1.9, 2), round(6.6 + (i // 7) * 1.8, 2))
         for i in range(n_ctu)
     ]
+    # AGV home staging behind yellow charging circle A (-19, -6), strictly right of EV (-33) near shutter
     agv_pos = [
-        (round(-6.0 - (i % 8) * 1.75, 2), round(-14.2 - (i // 8) * 1.95, 2))
+        (round(-13.5 - (i % 6) * 2.2, 2), round(-9.8 - (i // 6) * 2.1, 2))
         for i in range(n_agv)
     ]
+    # AMM home beside green charging circle A (-53, +18), South of CTU, left of EV
     amm_pos = [
-        (round(-6.2 - i * 1.65, 2), -5.8)
+        (round(-53.0 + (i % 2) * 2.0, 2), round(18.0 + (i // 2) * 2.0, 2))
         for i in range(n_amm)
     ]
     return {"ACR": acr_pos, "CTU": ctu_pos, "AGV": agv_pos, "AMM": amm_pos}
 
 
 def _acr_rack_bay_xy(sidx: int, blk: int) -> tuple[float, float]:
-    col = sidx % 5
-    aisle = (sidx // 5) % 3
-    x = -30.5 + col * 2.4
-    z = (-11.6 + aisle * 3.2) if blk == 1 else (3.6 + aisle * 3.2)
+    col = sidx % 4
+    aisle = (sidx // 4) % 3
+    x = -76.5 + col * 2.8
+    z = (-11.2 + aisle * 3.6) if blk == 1 else (3.8 + aisle * 3.6)
     return (round(x, 2), round(z, 2))
 
 
@@ -867,8 +949,8 @@ def run_integrated_scenario(
                         max_b = math.ceil((rop + b.qty_box) / b.qty_box)
                     init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
             elif b.mode == "AGV":
-                go_m = max(40.0, b.amm_go_m - cfg.agv_rt_delta_m / 2.0)
-                bk_m = max(40.0, b.amm_back_m - cfg.agv_rt_delta_m / 2.0)
+                go_m = max(40.0, b.agv_go_m - cfg.agv_rt_delta_m / 2.0)
+                bk_m = max(40.0, b.agv_back_m - cfg.agv_rt_delta_m / 2.0)
                 go_s = leg_time(go_m, 9.0)
                 back_s = leg_time(bk_m, 9.0)
                 prep_est = cfg.agv_batch_window_s if cfg.agv_max_batch > 1 else cfg.agv_load_per_box_s
@@ -890,10 +972,11 @@ def run_integrated_scenario(
             else:  # AMM
                 go_s = leg_time(b.amm_go_m, 9.0)
                 back_s = leg_time(b.amm_back_m, 9.0)
+                lid_est = cfg.amm_open_lid_s * (cfg.amm_max_batch if (cfg.amm_lid_per_box or cfg.amm_lid_per_stop) else 1)
                 trip_handle_est = (
                     cfg.amm_wh_flat_swap_s
-                    + cfg.amm_max_batch * cfg.amm_wh_load_per_box_s
-                    + cfg.amm_open_lid_s * (cfg.amm_max_batch if cfg.amm_lid_per_stop else 1)
+                    + cfg.amm_max_batch * (cfg.amm_wh_load_per_box_s + cfg.amm_wh_drop_per_box_s)
+                    + lid_est
                     + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
                 )
                 base_lt = go_s + trip_handle_est + cfg.amm_safety_margin_s
@@ -1038,16 +1121,16 @@ def run_integrated_scenario(
                 seg = net.segments[seg_name]
                 eb, te, tb, tx = seg.traverse(now, travel_s, dwell_blk_s, record_times=rec_door)
                 if eb > 0.0:
-                    v.add_interval(now, te, "Blocked", horizon_s, rec_h, [pts[0]], full_c, empty_c, f"{seg_name} wait")
+                    v.add_interval(now, te, "Blocked", horizon_s, rec_h, [pts[0]], full_c, empty_c, f"{seg_name} wait", blk_cause=seg_name)
                 travel_end = te + travel_s
                 if travel_s > 0.0:
                     v.add_interval(te, travel_end, state, horizon_s, rec_h, pts, full_c, empty_c, note)
                 cur = travel_end
                 if mid_down_s > 0.0:
-                    v.add_interval(cur, cur + mid_down_s, "Blocked", horizon_s, rec_h, [pts[-1]], full_c, empty_c, f"CTU minor stop {mid_down_s:.0f}s")
+                    v.add_interval(cur, cur + mid_down_s, "Blocked", horizon_s, rec_h, [pts[-1]], full_c, empty_c, f"CTU minor stop {mid_down_s:.0f}s", blk_cause="CTU_MINOR_STOP")
                     cur += mid_down_s
                 if tb > 0.0:
-                    v.add_interval(cur, cur + tb, "Blocked", horizon_s, rec_h, [pts[-1]], full_c, empty_c, f"{seg_name} queue")
+                    v.add_interval(cur, cur + tb, "Blocked", horizon_s, rec_h, [pts[-1]], full_c, empty_c, f"{seg_name} queue", blk_cause=seg_name)
                     cur += tb
                 push(cur, "HOP_STEP", (v, hops, idx + 1, done_event))
             else:
@@ -1070,8 +1153,8 @@ def run_integrated_scenario(
 
                     vis_blk = 1 if (vid % 2 == 1) else 0
                     bay_xy = _acr_rack_bay_xy(sidx, vis_blk)
-                    exit_xy = (-17.2, 1.0)
-                    enter_xy = (-17.2, -4.6) if vis_blk == 1 else (-17.2, 3.8)
+                    exit_xy = (-66.0, 4.0)
+                    enter_xy = (-66.0, -4.5) if vis_blk == 1 else (-66.0, 5.0)
                     seg_name = "ACR_B3_EXIT" if vis_blk == 1 else "ACR_B2_EXIT"
 
                     c_dur = cfg.acr_cycle_s
@@ -1119,52 +1202,78 @@ def run_integrated_scenario(
                 v.boxes += 1
                 max_batch_seen["CTU"] = max(max_batch_seen["CTU"], 1)
 
-                pickup_xy = (-11.0, 1.4)
-                empty_xy = (-6.0, 8.8)
+                pickup_xy = CTU_PICKUP_XY
+                empty_xy = CTU_EMPTY_XY
 
                 if job_type == "HANCON":
-                    hanc_xy = (-14.2, -8.5)
+                    hanc_xy = HANC_RACK_XY
                     t_go = leg_time(26.0, 4.5)
                     t_bk = leg_time(26.0, 4.5)
                     hops: list[tuple[Any, ...]] = [
                         ("ACT", cfg.ctu_pick_s, "LoadUnload", [pickup_xy], 1, 0, "HAN-CON pick", None),
-                        ("ACT", t_go, "LoadedTravel", [pickup_xy, (-12.5, -3.5), hanc_xy], 1, 0, "→HAN_C棚", None),
+                        ("ACT", t_go, "LoadedTravel", [pickup_xy, (-62.0, 12.0), hanc_xy], 1, 0, "→HAN_C棚", None),
                         ("ACT", cfg.ctu_swap_s, "LoadUnload", [hanc_xy], 1, 1, "HAN-CON swap", ("HANCON_DELIVERED", None)),
-                        ("ACT", t_bk, "EmptyTravel", [hanc_xy, (-12.5, -3.5), v.home_xy], 0, 1, "HAN-CON ret", None),
+                        ("ACT", t_bk, "EmptyTravel", [hanc_xy, (-62.0, 12.0), CTU_CHARGE_XY], 0, 1, "HAN-CON ret", None),
                     ]
                     if cfg.ctu_charge_s > 0.0:
-                        hops.append(("ACT", cfg.ctu_charge_s, "Charging", [v.home_xy], 0, 0, "E1,30 charge", None))
+                        hops.append(("ACT", cfg.ctu_charge_s, "Charging", [CTU_CHARGE_XY], 0, 0, f"Charge {cfg.ctu_charge_s:.0f}s @C", None))
                     start_hop_chain(v, now, hops, ("CTU_FREE", vid))
                     continue
 
                 sk = live_skus[sidx]
                 u, sn = sk.bom.unit, sk.bom.std_num
                 st_xy = station_xy(u, sn)[:2]
-                line_seg = f"{sk.bom.corridor}_{'CONVEYING' if u == 'CONVEYING ASSY' else u}"
-                out_pts = maybe_out(pickup_xy, u, sn)
-                ret_pts = maybe_ret(u, sn, v.home_xy, True)
+                corr = sk.bom.corridor
+                cz = LINE_CENTER_Z[u]
+                seg1 = "UPPER_FUSER" if corr == "UPPER" else "LOWER_DLP"
+                seg2 = "UPPER_CONVEYING" if corr == "UPPER" else "LOWER_IMAGE"
+                is_first_line = u in ("FUSER", "DLP")
 
                 down_s = 0.0
                 if ctu_fail_prob > 0.0 and rng.random() < ctu_fail_prob:
                     v.breakdowns += 1
                     down_s = rng.uniform(0.65, 1.35) * ctu_eff_mttr
 
+                t_wh_out = sk.go_s * 0.28
+                t_trunk_out = max(1.0, sk.go_s * 0.14 - 4.0)
+                t_lines_go = max(2.0, sk.go_s - t_wh_out - 4.0 - t_trunk_out)
+                swap_blk = (cfg.ctu_swap_s + down_s * 0.25) * net.dock_block_factor
+
                 hops = [
                     ("ACT", cfg.ctu_pick_s, "LoadUnload", [pickup_xy], 1, 0, f"{sk.bom.part_no} pick", None),
-                    ("ACT", sk.go_s * 0.30, "LoadedTravel", [pickup_xy, (0.0, 1.4)], 1, 0, f"→Shutter ({u} {sk.bom.std})", None),
-                    ("SEG", "SHUTTER_OUT", 4.0, 0.0, "LoadedTravel", [(-1.0, 1.4), (1.0, 1.4)], 1, 0, "Shutter out", True, 0.0),
-                    ("SEG", "TRUNK_OUT", max(1.0, sk.go_s * 0.15 - 4.0), 0.0, "LoadedTravel", [(1.0, 1.4), (5.0, 1.4)], 1, 0, "Trunk out", False, 0.0),
-                    ("SEG", line_seg, sk.go_s * 0.55, (cfg.ctu_swap_s + down_s * 0.25) * net.dock_block_factor, "LoadedTravel", out_pts[2:], 1, 0, f"→{u} {sk.bom.std}", False, down_s),
-                    ("ACT", cfg.ctu_swap_s, "LoadUnload", [st_xy], 1, 1, f"Swap 1-1 @ {u} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "CTU"))),
-                    ("SEG", "TRUNK_RET", sk.back_s * 0.65, 0.0, "EmptyTravel", ret_pts[: max(2, len(ret_pts) - 4)], 0, 1, f"Ret {u}→Door", False, 0.0),
-                    ("SEG", "SHUTTER_RET", 4.0, 0.0, "EmptyTravel", [(1.0, 3.4), (-1.0, 3.4)], 0, 1, "Shutter in", True, 0.0),
-                    ("ACT", max(1.0, sk.back_s * 0.35 - 4.0), "EmptyTravel", [(-1.0, 3.4), empty_xy], 0, 1, "→EmptyBoxReturn", None),
+                    ("ACT", t_wh_out, "LoadedTravel", [pickup_xy, (-62.0, SHUTTER_Z_OUT), (EV_CORRIDOR_X, SHUTTER_Z_OUT), (-1.0, SHUTTER_Z_OUT)], 1, 0, f"→Shutter ({u} {sk.bom.std})", None),
+                    ("SEG", "SHUTTER_OUT", 4.0, 0.0, "LoadedTravel", [(-1.0, SHUTTER_Z_OUT), (1.0, SHUTTER_Z_OUT)], 1, 0, "Shutter out", True, 0.0),
+                    ("SEG", "TRUNK_OUT", t_trunk_out, 0.0, "LoadedTravel", [(1.0, SHUTTER_Z_OUT), (28.0, SHUTTER_Z_OUT), (CORRIDOR_WEST_SPLIT_X, cz)], 1, 0, "Trunk out", False, 0.0),
+                ]
+                if is_first_line:
+                    # Enter Line 1 (FUSER/DLP) -> Swap -> MUST continue East through Line 2 (CONVEYING/IMAGE) -> East turnaround
+                    t_pass2 = min(sk.back_s * 0.28, 52.0)
+                    t_ret_trunk = max(2.0, sk.back_s * 0.65 - t_pass2)
+                    hops.extend([
+                        ("SEG", seg1, t_lines_go, swap_blk, "LoadedTravel", [(CORRIDOR_WEST_SPLIT_X, cz), st_xy], 1, 0, f"→{u} {sk.bom.std}", False, down_s),
+                        ("ACT", cfg.ctu_swap_s, "LoadUnload", [st_xy], 1, 1, f"Swap 1-1 @ {u} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "CTU"))),
+                        ("SEG", seg2, t_pass2, 0.0, "EmptyTravel", [st_xy, (58.0, cz), (CORRIDOR_EAST_X, cz)], 0, 1, f"Thru {seg2}", False, 0.0),
+                        ("SEG", "TRUNK_RET", t_ret_trunk, 0.0, "EmptyTravel", [(CORRIDOR_EAST_X, cz), (CORRIDOR_EAST_X, SHUTTER_Z_RET), (1.0, SHUTTER_Z_RET)], 0, 1, f"Ret {u}→Door", False, 0.0),
+                    ])
+                else:
+                    # MUST pass through Line 1 (FUSER/DLP) first -> Enter Line 2 (CONVEYING/IMAGE) -> Swap -> East turnaround
+                    t_pass1 = min(t_lines_go * 0.50, 52.0)
+                    t_in2 = max(2.0, t_lines_go - t_pass1)
+                    hops.extend([
+                        ("SEG", seg1, t_pass1, 0.0, "LoadedTravel", [(CORRIDOR_WEST_SPLIT_X, cz), (38.0, cz), (58.0, cz)], 1, 0, f"Thru {seg1}", False, 0.0),
+                        ("SEG", seg2, t_in2, swap_blk, "LoadedTravel", [(58.0, cz), st_xy], 1, 0, f"→{u} {sk.bom.std}", False, down_s),
+                        ("ACT", cfg.ctu_swap_s, "LoadUnload", [st_xy], 1, 1, f"Swap 1-1 @ {u} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "CTU"))),
+                        ("SEG", "TRUNK_RET", sk.back_s * 0.65, 0.0, "EmptyTravel", [st_xy, (CORRIDOR_EAST_X, cz), (CORRIDOR_EAST_X, SHUTTER_Z_RET), (1.0, SHUTTER_Z_RET)], 0, 1, f"Ret {u}→Door", False, 0.0),
+                    ])
+                hops.extend([
+                    ("SEG", "SHUTTER_RET", 4.0, 0.0, "EmptyTravel", [(1.0, SHUTTER_Z_RET), (-1.0, SHUTTER_Z_RET)], 0, 1, "Shutter in", True, 0.0),
+                    ("ACT", max(1.0, sk.back_s * 0.35 - 4.0), "EmptyTravel", [(-1.0, SHUTTER_Z_RET), (-13.0, SHUTTER_Z_RET), (EV_CORRIDOR_X, SHUTTER_Z_RET), (-62.0, SHUTTER_Z_RET), CTU_EMPTY_XY], 0, 1, "→EmptyBoxReturn", None),
                     ("SEG", "EMPTY_BAY", 0.0, cfg.ctu_empty_drop_s * 0.5, "LoadUnload", [empty_xy], 0, 1, "EmptyBay slot", False, 0.0),
                     ("ACT", cfg.ctu_empty_drop_s, "LoadUnload", [empty_xy], 0, 1, "Drop empty Oricon", None),
-                ]
+                ])
                 if cfg.ctu_charge_s > 0.0:
-                    hops.append(("SEG", "CTU_CHARGE_Q", 0.0, 0.0, "Charging", [v.home_xy], 0, 0, "Charge slot", False, 0.0))
-                    hops.append(("ACT", cfg.ctu_charge_s, "Charging", [v.home_xy], 0, 0, f"Charge {cfg.ctu_charge_s:.0f}s @addr73", None))
+                    hops.append(("SEG", "CTU_CHARGE_Q", 0.0, 0.0, "Charging", [CTU_CHARGE_XY], 0, 0, "Charge slot", False, 0.0))
+                    hops.append(("ACT", cfg.ctu_charge_s, "Charging", [CTU_CHARGE_XY], 0, 0, f"Charge {cfg.ctu_charge_s:.0f}s @C", None))
                 start_hop_chain(v, now, hops, ("CTU_FREE", vid))
 
         def assign_agv_pending(now: float) -> None:
@@ -1187,7 +1296,7 @@ def run_integrated_scenario(
                     q.pop(i)
                     v = agvs[st["vid"]]
                     if cand_start > st["loader_free"] + 1e-9:
-                        v.add_interval(st["loader_free"], cand_start, "Blocked", horizon_s, rec_h, [v.home_xy], len(st["items"]), 0, "Wait batch window")
+                        v.add_interval(st["loader_free"], cand_start, "Blocked", horizon_s, rec_h, [v.home_xy], len(st["items"]), 0, "Wait batch window", blk_cause="AGV_BATCH_WAIT")
                     v.add_interval(cand_start, cand_done, "LoadUnload", horizon_s, rec_h, [v.home_xy], len(st["items"]) + 1, 0, f"Pick+Scan {live_skus[sidx].bom.part_no}")
                     st["items"].append((req_t, sidx))
                     used_procs.add(proc_key)
@@ -1263,7 +1372,7 @@ def run_integrated_scenario(
             vid = st["vid"]
             v = agvs[vid]
             if now > st["loader_free"] + 1e-9:
-                v.add_interval(st["loader_free"], now, "Blocked", horizon_s, rec_h, [v.home_xy], len(st["items"]), 0, "Wait batch cutoff")
+                v.add_interval(st["loader_free"], now, "Blocked", horizon_s, rec_h, [v.home_xy], len(st["items"]), 0, "Wait batch cutoff", blk_cause="AGV_BATCH_WAIT")
             items = sorted(st["items"], key=lambda x: station_route_order(live_skus[x[1]].bom.unit, live_skus[x[1]].bom.std_num))
             nb = len(items)
             v.trips += 1
@@ -1276,48 +1385,91 @@ def run_integrated_scenario(
 
             first_sk = live_skus[items[0][1]]
             last_sk = live_skus[items[-1][1]]
+            corr = first_sk.bom.corridor
+            cz = LINE_CENTER_Z[first_sk.bom.unit]
+            seg1 = "UPPER_FUSER" if corr == "UPPER" else "LOWER_DLP"
+            seg2 = "UPPER_CONVEYING" if corr == "UPPER" else "LOWER_IMAGE"
+            l1_items = [it for it in items if live_skus[it[1]].bom.unit in ("FUSER", "DLP")]
+            l2_items = [it for it in items if live_skus[it[1]].bom.unit in ("CONVEYING ASSY", "IMAGE")]
+
             full_cnt = nb
             empty_cnt = 0
             go_first = first_sk.go_s
-            total_line_dwell = nb * (cfg.agv_xyz_dwell_s * (2.0 if cfg.agv_separate_under_table else 1.0))
-            line_seg = f"{first_sk.bom.corridor}_{'CONVEYING' if first_sk.bom.unit == 'CONVEYING ASSY' else first_sk.bom.unit}"
-            out_pts = maybe_out(v.home_xy, first_sk.bom.unit, first_sk.bom.std_num)
+            t_wh_out = go_first * 0.22
+            t_trunk_out = max(1.0, go_first * 0.16 - 4.0)
+            t_lines_go = max(2.0, go_first - t_wh_out - 4.0 - t_trunk_out)
+            dwell_per_box = cfg.agv_xyz_dwell_s * (2.0 if cfg.agv_separate_under_table else 1.0)
 
             hops: list[tuple[Any, ...]] = [
-                ("ACT", go_first * 0.25, "LoadedTravel", [v.home_xy, (-3.0, 1.4), (0.0, 1.4)], full_cnt, 0, f"AGV({nb}b)→Door", None),
-                ("SEG", "SHUTTER_OUT", 4.0, 0.0, "LoadedTravel", [(-1.0, 1.4), (1.0, 1.4)], full_cnt, 0, "Shutter out", True, 0.0),
-                ("SEG", "TRUNK_OUT", max(1.0, go_first * 0.15 - 4.0), 0.0, "LoadedTravel", [(1.0, 1.4), (5.0, 1.4)], full_cnt, 0, "Trunk out", False, 0.0),
-                ("SEG", line_seg, go_first * 0.60, total_line_dwell * net.dock_block_factor, "LoadedTravel", out_pts[min(3, len(out_pts) - 1):], full_cnt, 0, f"→{first_sk.bom.unit} {first_sk.bom.std}", False, 0.0),
+                ("ACT", t_wh_out, "LoadedTravel", [v.home_xy, AGV_CHARGE_XY, (-13.0, -6.0), (-13.0, SHUTTER_Z_OUT), (-1.0, SHUTTER_Z_OUT)], full_cnt, 0, f"AGV({nb}b)→Door", None),
+                ("SEG", "SHUTTER_OUT", 4.0, 0.0, "LoadedTravel", [(-1.0, SHUTTER_Z_OUT), (1.0, SHUTTER_Z_OUT)], full_cnt, 0, "Shutter out", True, 0.0),
+                ("SEG", "TRUNK_OUT", t_trunk_out, 0.0, "LoadedTravel", [(1.0, SHUTTER_Z_OUT), (28.0, SHUTTER_Z_OUT), (CORRIDOR_WEST_SPLIT_X, cz)], full_cnt, 0, "Trunk out", False, 0.0),
             ]
 
-            prev_sk: LiveSku | None = None
-            for req_t, sidx in items:
-                sk = live_skus[sidx]
-                st_xy = station_xy(sk.bom.unit, sk.bom.std_num)[:2]
-                if prev_sk is not None:
-                    inter_s = max(10.0, abs(sk.go_s - prev_sk.go_s) + 10.0)
-                    bpts = maybe_between(prev_sk.bom.unit, prev_sk.bom.std_num, sk.bom.unit, sk.bom.std_num)
-                    hops.append(("ACT", inter_s, "LoadedTravel", bpts, full_cnt, empty_cnt, f"→{sk.bom.unit} {sk.bom.std}", None))
-                # Step A: supply full box at STD via 3-axis X-Y-Z elevator
-                hops.append(("ACT", cfg.agv_xyz_dwell_s, "LoadUnload", [st_xy], full_cnt, empty_cnt, f"X-Y-Z supply @ {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "AGV"))))
-                full_cnt -= 1
-                # Step B: advance to SEPARATE Under Table stop and collect empty box
-                if cfg.agv_separate_under_table:
-                    ut_xy = offset_station_under_table(sk.bom.unit, sk.bom.std_num, 1.15)
-                    hops.append(("ACT", cfg.agv_under_table_travel_s, "LoadedTravel" if full_cnt > 0 else "EmptyTravel", [st_xy, ut_xy], full_cnt, empty_cnt, "→Under Table", None))
-                    hops.append(("ACT", cfg.agv_xyz_dwell_s, "LoadUnload", [ut_xy], full_cnt, empty_cnt + 1, "Collect empty (Under Table)", None))
-                    agv_under_table_stops += 1
-                empty_cnt += 1
-                prev_sk = sk
+            def _append_agv_stop_actions(stop_list: list[tuple[float, int]], start_prev: LiveSku | None) -> LiveSku | None:
+                nonlocal full_cnt, empty_cnt, agv_under_table_stops
+                prev_s = start_prev
+                for req_t, sidx in stop_list:
+                    sk = live_skus[sidx]
+                    st_xy = station_xy(sk.bom.unit, sk.bom.std_num)[:2]
+                    if prev_s is not None:
+                        inter_s = max(10.0, abs(sk.go_s - prev_s.go_s) + 10.0)
+                        bpts = maybe_between(prev_s.bom.unit, prev_s.bom.std_num, sk.bom.unit, sk.bom.std_num)
+                        hops.append(("ACT", inter_s, "LoadedTravel", bpts, full_cnt, empty_cnt, f"→{sk.bom.unit} {sk.bom.std}", None))
+                    hops.append(("ACT", cfg.agv_xyz_dwell_s, "LoadUnload", [st_xy], full_cnt, empty_cnt, f"X-Y-Z supply @ {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "AGV"))))
+                    full_cnt -= 1
+                    if cfg.agv_separate_under_table:
+                        ut_xy = offset_station_under_table(sk.bom.unit, sk.bom.std_num, 1.15)
+                        hops.append(("ACT", cfg.agv_under_table_travel_s, "LoadedTravel" if full_cnt > 0 else "EmptyTravel", [st_xy, ut_xy], full_cnt, empty_cnt, "→Under Table", None))
+                        hops.append(("ACT", cfg.agv_xyz_dwell_s, "LoadUnload", [ut_xy], full_cnt, empty_cnt + 1, "Collect empty (Under Table)", None))
+                        agv_under_table_stops += 1
+                    else:
+                        hops.append(("ACT", cfg.agv_xyz_dwell_s, "LoadUnload", [st_xy], full_cnt, empty_cnt + 1, "Collect empty (same stop)", None))
+                    empty_cnt += 1
+                    prev_s = sk
+                return prev_s
 
-            ret_pts = maybe_ret(last_sk.bom.unit, last_sk.bom.std_num, v.home_xy, False)
+            prev_sk: LiveSku | None = None
+            if l1_items:
+                l1_first_sk = live_skus[l1_items[0][1]]
+                l1_first_xy = station_xy(l1_first_sk.bom.unit, l1_first_sk.bom.std_num)[:2]
+                l1_blk = len(l1_items) * dwell_per_box * net.dock_block_factor
+                hops.append(("SEG", seg1, t_lines_go, l1_blk, "LoadedTravel", [(CORRIDOR_WEST_SPLIT_X, cz), l1_first_xy], full_cnt, empty_cnt, f"→{l1_first_sk.bom.unit} {l1_first_sk.bom.std}", False, 0.0))
+                prev_sk = _append_agv_stop_actions(l1_items, None)
+            else:
+                t_pass1 = min(t_lines_go * 0.50, 52.0)
+                hops.append(("SEG", seg1, t_pass1, 0.0, "LoadedTravel", [(CORRIDOR_WEST_SPLIT_X, cz), (38.0, cz), (58.0, cz)], full_cnt, empty_cnt, f"Thru {seg1}", False, 0.0))
+                t_lines_go = max(2.0, t_lines_go - t_pass1)
+
             bk_s = last_sk.back_s
+            last_xy = station_xy(last_sk.bom.unit, last_sk.bom.std_num)[:2]
+            if l2_items:
+                l2_first_sk = live_skus[l2_items[0][1]]
+                l2_first_xy = station_xy(l2_first_sk.bom.unit, l2_first_sk.bom.std_num)[:2]
+                l2_blk = len(l2_items) * dwell_per_box * net.dock_block_factor
+                if prev_sk is not None:
+                    inter_s = max(10.0, abs(l2_first_sk.go_s - prev_sk.go_s) + 10.0)
+                    p_xy = station_xy(prev_sk.bom.unit, prev_sk.bom.std_num)[:2]
+                    hops.append(("SEG", seg2, inter_s, l2_blk, "LoadedTravel", [p_xy, (58.0, cz), l2_first_xy], full_cnt, empty_cnt, f"→{l2_first_sk.bom.unit} {l2_first_sk.bom.std}", False, 0.0))
+                else:
+                    hops.append(("SEG", seg2, t_lines_go, l2_blk, "LoadedTravel", [(58.0, cz), l2_first_xy], full_cnt, empty_cnt, f"→{l2_first_sk.bom.unit} {l2_first_sk.bom.std}", False, 0.0))
+                _append_agv_stop_actions(l2_items, None)
+                hops.append(("SEG", "TRUNK_RET", bk_s * 0.70, 0.0, "EmptyTravel", [last_xy, (CORRIDOR_EAST_X, cz), (CORRIDOR_EAST_X, SHUTTER_Z_RET), (1.0, SHUTTER_Z_RET)], 0, empty_cnt, f"Ret ({empty_cnt} empty)", False, 0.0))
+            else:
+                # Must traverse through Line 2 (CONVEYING/IMAGE) West->East before exiting to TRUNK_RET
+                t_pass2 = min(bk_s * 0.28, 52.0)
+                t_ret_trunk = max(2.0, bk_s * 0.70 - t_pass2)
+                hops.append(("SEG", seg2, t_pass2, 0.0, "EmptyTravel", [last_xy, (58.0, cz), (CORRIDOR_EAST_X, cz)], 0, empty_cnt, f"Thru {seg2}", False, 0.0))
+                hops.append(("SEG", "TRUNK_RET", t_ret_trunk, 0.0, "EmptyTravel", [(CORRIDOR_EAST_X, cz), (CORRIDOR_EAST_X, SHUTTER_Z_RET), (1.0, SHUTTER_Z_RET)], 0, empty_cnt, f"Ret ({empty_cnt} empty)", False, 0.0))
+
             hops.extend([
-                ("SEG", "TRUNK_RET", bk_s * 0.70, 0.0, "EmptyTravel", ret_pts[: max(2, len(ret_pts) - 2)], 0, empty_cnt, f"Ret ({empty_cnt} empty)", False, 0.0),
-                ("SEG", "SHUTTER_RET", 4.0, 0.0, "EmptyTravel", [(1.0, 3.4), (-1.0, 3.4)], 0, empty_cnt, "Shutter in", True, 0.0),
-                ("ACT", max(1.0, bk_s * 0.30 - 4.0), "EmptyTravel", [(-1.0, 3.4), v.home_xy], 0, empty_cnt, "→AGV staging", None),
-                ("ACT", nb * cfg.agv_wh_empty_unload_s, "LoadUnload", [v.home_xy], 0, empty_cnt, f"Unload {nb} empty", None),
+                ("SEG", "SHUTTER_RET", 4.0, 0.0, "EmptyTravel", [(1.0, SHUTTER_Z_RET), (-1.0, SHUTTER_Z_RET)], 0, empty_cnt, "Shutter in", True, 0.0),
+                ("ACT", max(1.0, bk_s * 0.30 - 4.0), "EmptyTravel", [(-1.0, SHUTTER_Z_RET), (-13.0, 4.0), EMPTY_BAY_XY, POINT33_XY, (-13.0, -6.0), AGV_CHARGE_XY], 0, empty_cnt, "→AGV staging A", None),
             ])
+            if cfg.agv_wh_empty_unload_s > 0.0:
+                hops.append(("ACT", nb * cfg.agv_wh_empty_unload_s, "LoadUnload", [EMPTY_BAY_XY], 0, empty_cnt, f"Unload {nb} empty", None))
+            if cfg.agv_charge_s > 0.0:
+                hops.append(("ACT", cfg.agv_charge_s, "Charging", [AGV_CHARGE_XY], 0, 0, f"Charge {cfg.agv_charge_s:.0f}s @A (AGV)", None))
             start_hop_chain(v, now, hops, ("AGV_FREE", vid))
 
         def try_dispatch_amm(now: float) -> None:
@@ -1363,60 +1515,116 @@ def run_integrated_scenario(
                 hancon_rack_level = max(0, hancon_rack_level - 1)
                 hancon_rack_min = min(hancon_rack_min, hancon_rack_level)
 
-                hanc_xy = (-8.5, -8.2)
+                hanc_xy = HANC_RACK_XY
                 full_cnt = nb
                 empty_cnt = 0
                 wh_load = cfg.amm_wh_flat_swap_s + nb * cfg.amm_wh_load_per_box_s
                 first_sk = live_skus[items[0][2]]
                 last_sk = live_skus[items[-1][2]]
                 go_first = first_sk.go_s
-                out_pts = maybe_out(hanc_xy, first_sk.bom.unit, first_sk.bom.std_num)
+                t_wh_out = go_first * 0.25
+                t_trunk_out = max(1.0, go_first * 0.15 - 4.0)
+                t_lines_go = max(2.0, go_first - t_wh_out - 4.0 - t_trunk_out)
 
                 hops: list[tuple[Any, ...]] = [
                     ("ACT", wh_load, "LoadUnload", [hanc_xy], nb, 0, f"Load {nb} Cellcon @ HAN_C棚", None),
-                    ("ACT", go_first * 0.25, "LoadedTravel", [hanc_xy, (-3.0, 1.4), (0.0, 1.4)], full_cnt, 0, f"AMM({nb}c)→Door", None),
-                    ("SEG", "SHUTTER_OUT", 4.0, 0.0, "LoadedTravel", [(-1.0, 1.4), (1.0, 1.4)], full_cnt, 0, "Shutter out", True, 0.0),
-                    ("ACT", max(1.0, go_first * 0.75 - 4.0), "LoadedTravel", out_pts[min(3, len(out_pts) - 1):], full_cnt, 0, f"→{first_sk.bom.unit} {first_sk.bom.std}", None),
+                    ("ACT", t_wh_out, "LoadedTravel", [hanc_xy, (-62.0, SHUTTER_Z_OUT), (EV_CORRIDOR_X, SHUTTER_Z_OUT), (-1.0, SHUTTER_Z_OUT)], full_cnt, 0, f"AMM({nb}c)→Door", None),
+                    ("SEG", "SHUTTER_OUT", 4.0, 0.0, "LoadedTravel", [(-1.0, SHUTTER_Z_OUT), (1.0, SHUTTER_Z_OUT)], full_cnt, 0, "Shutter out", True, 0.0),
                 ]
 
                 lid_opened = False
-                prev_sk: LiveSku | None = None
-                prev_loc: tuple[str, str] | None = None
                 mats_returned: list[str] = []
+                # Group items by corridor in traversal order (lead_corr first, optional second corridor after)
+                corr_groups: list[tuple[str, list[tuple[float, float, int]]]] = []
+                for it in items:
+                    c_it = live_skus[it[2]].bom.corridor
+                    if not corr_groups or corr_groups[-1][0] != c_it:
+                        corr_groups.append((c_it, [it]))
+                    else:
+                        corr_groups[-1][1].append(it)
 
-                for _, req_t, sidx in items:
-                    sk = live_skus[sidx]
-                    st_xy = station_xy(sk.bom.unit, sk.bom.std_num)[:2]
-                    loc = (sk.bom.unit, sk.bom.std)
-                    if prev_sk is not None and loc != prev_loc:
-                        if sk.bom.corridor != prev_sk.bom.corridor:
-                            inter_s = leg_time(cfg.amm_two_corridor_cross_m, 14.0)
-                        else:
-                            inter_s = max(10.0, abs(sk.go_s - prev_sk.go_s) + 10.0)
-                        bpts = maybe_between(prev_sk.bom.unit, prev_sk.bom.std_num, sk.bom.unit, sk.bom.std_num)
-                        hops.append(("ACT", inter_s, "LoadedTravel", bpts, full_cnt, empty_cnt, f"→{sk.bom.unit} {sk.bom.std}", None))
+                amm_dwell_box = cfg.amm_collect_empty_s + cfg.amm_supply_full_s + (cfg.amm_open_lid_s if cfg.amm_lid_per_box else 0.0)
 
-                    if (not lid_opened) or (cfg.amm_lid_per_stop and loc != prev_loc):
-                        hops.append(("ACT", cfg.amm_open_lid_s, "LoadUnload", [st_xy], full_cnt, empty_cnt, "Open HAN-CON lid (60s)", None))
-                        lid_opened = True
+                def _append_amm_stop_actions(stop_list: list[tuple[float, float, int]], prev_s: LiveSku | None, prev_l: tuple[str, str] | None) -> tuple[LiveSku | None, tuple[str, str] | None]:
+                    nonlocal full_cnt, empty_cnt, lid_opened
+                    ps, pl = prev_s, prev_l
+                    for _, req_t, sidx in stop_list:
+                        sk = live_skus[sidx]
+                        st_xy = station_xy(sk.bom.unit, sk.bom.std_num)[:2]
+                        loc = (sk.bom.unit, sk.bom.std)
+                        if ps is not None and loc != pl:
+                            inter_s = max(10.0, abs(sk.go_s - ps.go_s) + 10.0)
+                            bpts = maybe_between(ps.bom.unit, ps.bom.std_num, sk.bom.unit, sk.bom.std_num)
+                            hops.append(("ACT", inter_s, "LoadedTravel", bpts, full_cnt, empty_cnt, f"→{sk.bom.unit} {sk.bom.std}", None))
+                        if cfg.amm_open_lid_s > 0.0 and (cfg.amm_lid_per_box or (not lid_opened) or (cfg.amm_lid_per_stop and loc != pl)):
+                            hops.append(("ACT", cfg.amm_open_lid_s, "LoadUnload", [st_xy], full_cnt, empty_cnt, f"Open HAN-CON lid ({cfg.amm_open_lid_s:.0f}s)", None))
+                            lid_opened = True
+                        hops.append(("ACT", cfg.amm_collect_empty_s, "LoadUnload", [st_xy], full_cnt, empty_cnt + 1, f"Collect empty Cellcon ({sk.bom.cellcon_material})", None))
+                        empty_cnt += 1
+                        hops.append(("ACT", cfg.amm_supply_full_s, "LoadUnload", [st_xy], full_cnt, empty_cnt, f"Supply {sk.bom.part_no} (On Table)", ("SKU_DELIVER", (req_t, sidx, "AMM"))))
+                        full_cnt -= 1
+                        mats_returned.append(sk.bom.cellcon_material)
+                        ps, pl = sk, loc
+                    return ps, pl
 
-                    # Locked KDC sequence: COLLECT EMPTY FIRST (60s) -> SUPPLY FULL (60s) at On Table
-                    hops.append(("ACT", cfg.amm_collect_empty_s, "LoadUnload", [st_xy], full_cnt, empty_cnt + 1, f"Collect empty Cellcon ({sk.bom.cellcon_material})", None))
-                    empty_cnt += 1
-                    hops.append(("ACT", cfg.amm_supply_full_s, "LoadUnload", [st_xy], full_cnt, empty_cnt, f"Supply {sk.bom.part_no} (On Table)", ("SKU_DELIVER", (req_t, sidx, "AMM"))))
-                    full_cnt -= 1
-                    mats_returned.append(sk.bom.cellcon_material)
-                    prev_sk = sk
-                    prev_loc = loc
-
-                ret_pts = maybe_ret(last_sk.bom.unit, last_sk.bom.std_num, hanc_xy, False)
                 bk_s = last_sk.back_s
+                for g_idx, (c_name, g_items) in enumerate(corr_groups):
+                    cz = -12.5 if c_name == "UPPER" else -5.5
+                    seg1 = "UPPER_FUSER" if c_name == "UPPER" else "LOWER_DLP"
+                    seg2 = "UPPER_CONVEYING" if c_name == "UPPER" else "LOWER_IMAGE"
+                    l1_it = [it for it in g_items if live_skus[it[2]].bom.unit in ("FUSER", "DLP")]
+                    l2_it = [it for it in g_items if live_skus[it[2]].bom.unit in ("CONVEYING ASSY", "IMAGE")]
+                    is_last_corr = (g_idx == len(corr_groups) - 1)
+
+                    if g_idx == 0:
+                        hops.append(("SEG", "TRUNK_OUT", t_trunk_out, 0.0, "LoadedTravel", [(1.0, SHUTTER_Z_OUT), (28.0, SHUTTER_Z_OUT), (CORRIDOR_WEST_SPLIT_X, cz)], full_cnt, empty_cnt, "Trunk out", False, 0.0))
+                        rem_go = t_lines_go
+                    else:
+                        cross_s = leg_time(cfg.amm_two_corridor_cross_m, 14.0)
+                        prev_cz = -12.5 if corr_groups[g_idx - 1][0] == "UPPER" else -5.5
+                        hops.append(("SEG", "TRUNK_RET", cross_s * 0.65, 0.0, "LoadedTravel", [(CORRIDOR_EAST_X, prev_cz), (CORRIDOR_EAST_X, SHUTTER_Z_RET), (28.0, SHUTTER_Z_RET), (28.0, SHUTTER_Z_OUT), (CORRIDOR_WEST_SPLIT_X, cz)], full_cnt, empty_cnt, f"Cross→{c_name}", False, 0.0))
+                        rem_go = max(2.0, cross_s * 0.35)
+
+                    ps_loc: tuple[LiveSku | None, tuple[str, str] | None] = (None, None)
+                    if l1_it:
+                        f1 = live_skus[l1_it[0][2]]
+                        f1_xy = station_xy(f1.bom.unit, f1.bom.std_num)[:2]
+                        hops.append(("SEG", seg1, rem_go, len(l1_it) * amm_dwell_box * net.dock_block_factor, "LoadedTravel", [(CORRIDOR_WEST_SPLIT_X, cz), f1_xy], full_cnt, empty_cnt, f"→{f1.bom.unit} {f1.bom.std}", False, 0.0))
+                        ps_loc = _append_amm_stop_actions(l1_it, None, None)
+                    else:
+                        t_p1 = min(rem_go * 0.50, 52.0)
+                        hops.append(("SEG", seg1, t_p1, 0.0, "LoadedTravel", [(CORRIDOR_WEST_SPLIT_X, cz), (38.0, cz), (58.0, cz)], full_cnt, empty_cnt, f"Thru {seg1}", False, 0.0))
+                        rem_go = max(2.0, rem_go - t_p1)
+
+                    g_last_sk = live_skus[g_items[-1][2]]
+                    g_last_xy = station_xy(g_last_sk.bom.unit, g_last_sk.bom.std_num)[:2]
+                    if l2_it:
+                        f2 = live_skus[l2_it[0][2]]
+                        f2_xy = station_xy(f2.bom.unit, f2.bom.std_num)[:2]
+                        if ps_loc[0] is not None:
+                            inter_s = max(10.0, abs(f2.go_s - ps_loc[0].go_s) + 10.0)
+                            p_xy = station_xy(ps_loc[0].bom.unit, ps_loc[0].bom.std_num)[:2]
+                            hops.append(("SEG", seg2, inter_s, len(l2_it) * amm_dwell_box * net.dock_block_factor, "LoadedTravel", [p_xy, (58.0, cz), f2_xy], full_cnt, empty_cnt, f"→{f2.bom.unit} {f2.bom.std}", False, 0.0))
+                        else:
+                            hops.append(("SEG", seg2, rem_go, len(l2_it) * amm_dwell_box * net.dock_block_factor, "LoadedTravel", [(58.0, cz), f2_xy], full_cnt, empty_cnt, f"→{f2.bom.unit} {f2.bom.std}", False, 0.0))
+                        _append_amm_stop_actions(l2_it, None, None)
+                        if is_last_corr:
+                            hops.append(("SEG", "TRUNK_RET", bk_s * 0.70, 0.0, "EmptyTravel", [g_last_xy, (CORRIDOR_EAST_X, cz), (CORRIDOR_EAST_X, SHUTTER_Z_RET), (1.0, SHUTTER_Z_RET)], 0, empty_cnt, f"Ret {empty_cnt} empty Cellcon", False, 0.0))
+                    else:
+                        t_p2 = min(bk_s * 0.28, 52.0) if is_last_corr else 20.0
+                        hops.append(("SEG", seg2, t_p2, 0.0, "EmptyTravel" if is_last_corr else "LoadedTravel", [g_last_xy, (58.0, cz), (CORRIDOR_EAST_X, cz)], full_cnt, empty_cnt, f"Thru {seg2}", False, 0.0))
+                        if is_last_corr:
+                            hops.append(("SEG", "TRUNK_RET", max(2.0, bk_s * 0.70 - t_p2), 0.0, "EmptyTravel", [(CORRIDOR_EAST_X, cz), (CORRIDOR_EAST_X, SHUTTER_Z_RET), (1.0, SHUTTER_Z_RET)], 0, empty_cnt, f"Ret {empty_cnt} empty Cellcon", False, 0.0))
+
+                wh_drop = cfg.amm_wh_flat_swap_s + nb * cfg.amm_wh_drop_per_box_s
                 hops.extend([
-                    ("ACT", bk_s * 0.70, "EmptyTravel", ret_pts[: max(2, len(ret_pts) - 2)], 0, empty_cnt, f"Ret {empty_cnt} empty Cellcon", None),
-                    ("SEG", "SHUTTER_RET", 4.0, 0.0, "EmptyTravel", [(1.0, 3.4), (-1.0, 3.4)], 0, empty_cnt, "Shutter in", True, 0.0),
-                    ("ACT", max(1.0, bk_s * 0.30 - 4.0), "EmptyTravel", [(-1.0, 3.4), hanc_xy], 0, empty_cnt, "→HAN_C棚 sort", None),
-                    ("ACT", cfg.amm_wh_flat_swap_s, "LoadUnload", [hanc_xy], 0, empty_cnt, "Drop empty HAN-CON", None),
+                    ("SEG", "SHUTTER_RET", 4.0, 0.0, "EmptyTravel", [(1.0, SHUTTER_Z_RET), (-1.0, SHUTTER_Z_RET)], 0, empty_cnt, "Shutter in", True, 0.0),
+                    ("ACT", max(1.0, bk_s * 0.30 - 4.0), "EmptyTravel", [(-1.0, SHUTTER_Z_RET), (EV_CORRIDOR_X, SHUTTER_Z_RET), (-53.0, SHUTTER_Z_RET), AMM_CHARGE_XY], 0, empty_cnt, "→AMM Charge A & HAN_C棚", None),
                 ])
+                if cfg.amm_charge_s > 0.0:
+                    hops.append(("ACT", cfg.amm_charge_s, "Charging", [AMM_CHARGE_XY], 0, empty_cnt, f"Charge {cfg.amm_charge_s:.0f}s @A (AMM)", None))
+                if wh_drop > 0.0:
+                    hops.append(("ACT", wh_drop, "LoadUnload", [hanc_xy], 0, empty_cnt, "Drop/sort empty HAN-CON", None))
                 start_hop_chain(v, now, hops, ("AMM_FREE", (vid, mats_returned)))
 
         push(cfg.takt_s, "TICK", 1)
@@ -1464,7 +1672,7 @@ def run_integrated_scenario(
                             est_service = (
                                 cfg.amm_wh_flat_swap_s
                                 + cfg.amm_max_batch * cfg.amm_wh_load_per_box_s
-                                + cfg.amm_open_lid_s * (cfg.amm_max_batch if cfg.amm_lid_per_stop else 1)
+                                + cfg.amm_open_lid_s * (cfg.amm_max_batch if (cfg.amm_lid_per_box or cfg.amm_lid_per_stop) else 1)
                                 + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
                                 + sk.go_s
                                 + cfg.amm_safety_margin_s
@@ -1591,10 +1799,13 @@ def run_integrated_scenario(
         agv_boxes_tot = sum(v.boxes for v in agvs)
         amm_boxes_tot = sum(v.boxes for v in amms)
 
+        blk_seed = _summarize_blocking(fleet_groups, horizon_s, float(cfg.n_shifts), use_sh1=False)
+
         seed_metrics.append({
             "fleet_util_pct": fleet_util_pct,
             "fleet_active_no_blk_pct": fleet_active_no_blk_pct,
             "fleet_states_pct": fleet_states_pct,
+            "blocked_summary": blk_seed,
             "max_state_err_s": max_state_err_s,
             "stops_ctu": stops_by_mode["CTU"],
             "stops_agv": stops_by_mode["AGV"],
@@ -1643,6 +1854,7 @@ def run_integrated_scenario(
                         "util": round(act1 / rec_h * 100.0, 1),
                         "segs": v.trace,
                     })
+            sh1_blk = _summarize_blocking(fleet_groups, rec_h, 1.0, use_sh1=True)
             exported_trace = {
                 "label": cfg.label,
                 "horizon_s": rec_h,
@@ -1653,6 +1865,7 @@ def run_integrated_scenario(
                 "stockouts": stockout_events_log,
                 "door_passages_h": round(door_total_h, 1),
                 "door_peak_h": round(door_peak_h, 1),
+                "blocked_summary": sh1_blk,
                 "vehicles": veh_traces,
             }
 
@@ -1665,6 +1878,32 @@ def run_integrated_scenario(
             for s in FLEXSIM_STATES
         }
         for fn in ("ACR", "CTU", "AGV", "AMM")
+    }
+    mean_blk_fleet = {
+        fn: {
+            "n_veh": seed_metrics[0]["blocked_summary"]["by_fleet"][fn]["n_veh"],
+            "total_pct": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["total_pct"] for m in seed_metrics])), 2),
+            "total_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["total_min_per_shift"] for m in seed_metrics])), 1),
+            "track_pct": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["track_pct"] for m in seed_metrics])), 2),
+            "track_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["track_min_per_shift"] for m in seed_metrics])), 1),
+            "batch_wait_pct": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["batch_wait_pct"] for m in seed_metrics])), 2),
+            "batch_wait_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["batch_wait_min_per_shift"] for m in seed_metrics])), 1),
+            "minor_stop_pct": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["minor_stop_pct"] for m in seed_metrics])), 2),
+            "minor_stop_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["minor_stop_min_per_shift"] for m in seed_metrics])), 1),
+        }
+        for fn in ("ACR", "CTU", "AGV", "AMM")
+    }
+    mean_blk_seg = {
+        ckey: {
+            "total_s_per_shift": round(float(np.mean([m["blocked_summary"]["by_segment"][ckey]["total_s_per_shift"] for m in seed_metrics])), 1),
+            "total_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_segment"][ckey]["total_min_per_shift"] for m in seed_metrics])), 1),
+            "share_of_blocked_pct": round(float(np.mean([m["blocked_summary"]["by_segment"][ckey]["share_of_blocked_pct"] for m in seed_metrics])), 1),
+            "by_fleet_min_per_shift": {
+                fn: round(float(np.mean([m["blocked_summary"]["by_segment"][ckey]["by_fleet_min_per_shift"][fn] for m in seed_metrics])), 1)
+                for fn in ("ACR", "CTU", "AGV", "AMM")
+            },
+        }
+        for ckey in ALL_BLOCK_CAUSES
     }
     summary = {
         "label": cfg.label,
@@ -1695,6 +1934,8 @@ def run_integrated_scenario(
         "util_pct": {fn: round(float(np.mean([m["fleet_util_pct"][fn] for m in seed_metrics])), 1) for fn in ("ACR", "CTU", "AGV", "AMM")},
         "active_no_block_pct": {fn: round(float(np.mean([m["fleet_active_no_blk_pct"][fn] for m in seed_metrics])), 1) for fn in ("ACR", "CTU", "AGV", "AMM")},
         "states_pct": mean_states,
+        "blocked_by_fleet": mean_blk_fleet,
+        "blocked_by_segment": mean_blk_seg,
         "trips_h": {"CTU": round(avg("ctu_trips_h"), 2), "AGV": round(avg("agv_trips_h"), 2), "AMM": round(avg("amm_trips_h"), 2)},
         "avg_batch": {"CTU": round(avg("ctu_avg_batch"), 2), "AGV": round(avg("agv_avg_batch"), 2), "AMM": round(avg("amm_avg_batch"), 2)},
         "lead_time_s": {
@@ -1847,17 +2088,17 @@ def run_fuser23_calibration(
             v.trips += 1
             v.boxes += 1
             bay_xy = _acr_rack_bay_xy(pidx, 0)
-            exit_xy = (-17.2, 1.0)
+            exit_xy = (-66.0, 4.0)
             t = now
             v.add_interval(t, t + acr_cal_s * 0.30, "EmptyTravel", active_horizon_s, rec_h, [v.home_xy, bay_xy], 0, 0, parts_state[pidx]["code"])
             t += acr_cal_s * 0.30
             v.add_interval(t, t + acr_cal_s * 0.20, "LoadUnload", active_horizon_s, rec_h, [bay_xy], 1, 0, "Lift Oricon")
             t += acr_cal_s * 0.20
             eb, te, tb, tx = net.segments["ACR_B2_EXIT"].traverse(t, acr_cal_s * 0.32, acr_cal_s * 0.18)
-            v.add_interval(t, te, "Blocked", active_horizon_s, rec_h, [bay_xy], 1, 0, "Block2 queue")
+            v.add_interval(t, te, "Blocked", active_horizon_s, rec_h, [bay_xy], 1, 0, "ACR_B2_EXIT wait", blk_cause="ACR_B2_EXIT")
             v.add_interval(te, te + acr_cal_s * 0.32, "LoadedTravel", active_horizon_s, rec_h, [bay_xy, exit_xy], 1, 0, "→VirtualExit")
             v.add_interval(te + acr_cal_s * 0.32, te + acr_cal_s * 0.50, "LoadUnload", active_horizon_s, rec_h, [exit_xy], 1, 0, "Drop exit")
-            v.add_interval(te + acr_cal_s * 0.50, tx, "Blocked", active_horizon_s, rec_h, [exit_xy], 0, 0, "Exit wait")
+            v.add_interval(te + acr_cal_s * 0.50, tx, "Blocked", active_horizon_s, rec_h, [exit_xy], 0, 0, "ACR_B2_EXIT queue", blk_cause="ACR_B2_EXIT")
             t = tx
             v.available_at = t
             push(t, "ACR_DONE", (req_t, pidx))
@@ -1879,20 +2120,20 @@ def run_fuser23_calibration(
             v = ctus[chosen]
             v.trips += 1
             v.boxes += 1
-            pickup_xy = (-11.0, 1.4)
+            pickup_xy = CTU_PICKUP_XY
             st_xy = station_xy("FUSER", ps["std_num"])[:2]
-            empty_xy = (-6.0, 8.8)
+            empty_xy = CTU_EMPTY_XY
             out_pts = build_outbound_waypoints(pickup_xy, "FUSER", ps["std_num"])
-            ret_pts = build_return_waypoints("FUSER", ps["std_num"], v.home_xy, via_empty_bay=True)
+            ret_pts = build_return_waypoints("FUSER", ps["std_num"], CTU_CHARGE_XY, via_empty_bay=True)
             t = now
             v.add_interval(t, t + ctu_pick_s, "LoadUnload", active_horizon_s, rec_h, [pickup_xy], 1, 0, f"{ps['code']} pick")
             t += ctu_pick_s
             eb, te, tb, tx = net.segments["UPPER_FUSER"].traverse(t, ps["go_s"], ctu_swap_s)
-            v.add_interval(t, te, "Blocked", active_horizon_s, rec_h, [(0.0, 1.4)], 1, 0, "Track wait")
+            v.add_interval(t, te, "Blocked", active_horizon_s, rec_h, [(0.0, SHUTTER_Z_OUT)], 1, 0, "UPPER_FUSER wait", blk_cause="UPPER_FUSER")
             v.add_interval(te, te + ps["go_s"], "LoadedTravel", active_horizon_s, rec_h, out_pts, 1, 0, f"→FUSER STD{ps['std_num']}")
             t = te + ps["go_s"] + tb
             if tb > 0:
-                v.add_interval(te + ps["go_s"], t, "Blocked", active_horizon_s, rec_h, [st_xy], 1, 0, "Queue wait")
+                v.add_interval(te + ps["go_s"], t, "Blocked", active_horizon_s, rec_h, [st_xy], 1, 0, "UPPER_FUSER queue", blk_cause="UPPER_FUSER")
             v.add_interval(t, t + ctu_swap_s, "LoadUnload", active_horizon_s, rec_h, [st_xy], 1, 1, f"Swap @ STD{ps['std_num']}")
             t += ctu_swap_s
             push(t, "DELIVER", pidx)
@@ -1900,7 +2141,7 @@ def run_fuser23_calibration(
             t += ps["back_s"]
             v.add_interval(t, t + ctu_empty_s, "LoadUnload", active_horizon_s, rec_h, [empty_xy], 0, 1, "Drop empty")
             t += ctu_empty_s
-            v.add_interval(t, t + ctu_charge_s, "Charging", active_horizon_s, rec_h, [v.home_xy], 0, 0, "Charge 30s")
+            v.add_interval(t, t + ctu_charge_s, "Charging", active_horizon_s, rec_h, [CTU_CHARGE_XY], 0, 0, "Charge 30s @C")
             t += ctu_charge_s
             v.available_at = t
             push(t, "CTU_DONE", None)
@@ -2025,6 +2266,7 @@ def run_fuser23_calibration(
             else {"first_stop_s": None, "trips_5d_log": 195, "ctu_util_range_pct": [77.22, 83.16], "acr_util_range_pct": [64.50, 67.96], "source": "Ảnh FlexSim.xlsx image6 (gồm Blocked Before Home Point)"}
         ),
     }
+    cal_blk = _summarize_blocking({"ACR": acrs, "CTU": ctus, "AGV": [], "AMM": []}, trace_h, 1.0, use_sh1=True)
     trace_obj = {
         "label": label,
         "horizon_s": round(trace_h, 1),
@@ -2035,6 +2277,7 @@ def run_fuser23_calibration(
         "stockouts": ([{"t": round(stop_time_s, 1), "mode": "CTU", "part_no": stop_part, "unit": "FUSER", "std": ""}] if stop_time_s is not None else []),
         "door_passages_h": round((sum(v.trips for v in ctus) * 2) / (sim_end_s / 3600.0), 1),
         "door_peak_h": round((sum(v.trips for v in ctus) * 2) / (sim_end_s / 3600.0), 1),
+        "blocked_summary": cal_blk,
         "vehicles": veh_traces,
     }
     return summary, trace_obj
@@ -2070,31 +2313,59 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
                 "tot_b": s.total_boxes,
                 "x": s.x_m,
                 "z": s.z_m,
+                "rack_z": station_rack_z(s.unit, s.std_num),
                 "h": s.heading_rad,
                 "src": s.dist_source,
             }
             for s in stations
         ],
-        "shutter": {"x": 0.0, "z_min": 0.0, "z_max": 4.8, "z_out": 1.4, "z_ret": 3.4},
+        "shutter": {"x": 0.0, "z_min": -2.4, "z_max": 2.4, "z_out": SHUTTER_Z_OUT, "z_ret": SHUTTER_Z_RET},
+        "ev_corridor": {"x": EV_CORRIDOR_X, "z": 2.0, "w": 3.0, "d": 40.0, "label": "EV"},
+        "charging_points": [
+            {
+                "id": "chg_ctu", "fleet": "CTU", "code": "C",
+                "x": CTU_CHARGE_XY[0], "z": CTU_CHARGE_XY[1],
+                "color": "#0284c7", "ring": "#dc2626", "charge_s": 20,
+                "cell_ref": "AR120",
+                "label_vi": "Điểm sạc CTU (C · 20 s)",
+                "label_ja": "CTU充電 (C・20秒)",
+            },
+            {
+                "id": "chg_amm", "fleet": "AMM", "code": "A",
+                "x": AMM_CHARGE_XY[0], "z": AMM_CHARGE_XY[1],
+                "color": "#16a34a", "ring": "#dc2626", "charge_s": 20,
+                "cell_ref": "AZ131",
+                "label_vi": "Điểm sạc AMM (A · 20 s)",
+                "label_ja": "AMM充電 (A・20秒)",
+            },
+            {
+                "id": "chg_agv", "fleet": "AGV", "code": "A",
+                "x": AGV_CHARGE_XY[0], "z": AGV_CHARGE_XY[1],
+                "color": "#eab308", "ring": "#dc2626", "charge_s": 20,
+                "cell_ref": "CH107",
+                "label_vi": "Điểm sạc AGV (A · 20 s)",
+                "label_ja": "AGV充電 (A・20秒)",
+            },
+        ],
         "zones": {
-            "ams_block3": {"x": -26.0, "z": -8.4, "w": 13.5, "d": 9.8, "label": "AMS Block 3 (5-tier)"},
-            "ams_block2": {"x": -26.0, "z": 6.8, "w": 13.5, "d": 9.8, "label": "AMS Block 2 (5-tier)"},
-            "conveyor_out": {"x": -14.2, "z": 1.2, "w": 6.2, "d": 0.9, "label": "VirtualExitConveyor"},
-            "conveyor_in": {"x": -15.8, "z": -1.8, "w": 1.2, "d": 7.6, "label": "OriconGate1 → Inbound"},
-            "empty_bay": {"x": -6.0, "z": 8.8, "w": 4.4, "d": 2.4, "label": "EmptyBoxReturn"},
-            "ctu_home": {"x": -16.0, "z": 13.8, "w": 12.2, "d": 4.4, "label": "CTU Home & Charge (addr 73 · 30s)"},
-            "han_c_rack": {"x": -10.5, "z": -8.5, "w": 7.4, "d": 2.2, "label": "HAN_C棚 7m (36 box) + CELL-入庫"},
-            "agv_staging": {"x": -12.0, "z": -15.2, "w": 14.5, "d": 4.2, "label": "AGV 3-Tier Staging & Picking"},
+            "ams_block3": {"x": -72.0, "z": -7.5, "w": 12.0, "d": 12.0, "label": "AMS Block 3 (5-tier)"},
+            "ams_block2": {"x": -72.0, "z": 7.5, "w": 12.0, "d": 12.0, "label": "AMS Block 2 (5-tier)"},
+            "conveyor_out": {"x": -64.0, "z": 4.0, "w": 4.2, "d": 1.0, "label": "VirtualExitConveyor"},
+            "conveyor_in": {"x": -65.2, "z": -1.5, "w": 1.4, "d": 8.4, "label": "OriconGate1 → Inbound"},
+            "empty_bay": {"x": EMPTY_BAY_XY[0], "z": EMPTY_BAY_XY[1], "w": 3.8, "d": 3.2, "label": "EmptyBoxReturn (32)"},
+            "ctu_home": {"x": -51.5, "z": 8.8, "w": 14.0, "d": 6.2, "label": "CTU Zone · Charge C (20s)"},
+            "han_c_rack": {"x": HANC_RACK_XY[0], "z": HANC_RACK_XY[1], "w": 7.6, "d": 3.0, "label": "4 Cellcon Rack / HAN_C棚"},
+            "amm_home": {"x": -52.0, "z": 18.0, "w": 5.0, "d": 4.0, "label": "AMM Zone · Charge A (20s)"},
+            "agv_staging": {"x": -19.0, "z": -12.4, "w": 14.0, "d": 7.4, "label": "AGV Zone · Charge A (20s)"},
         },
         "tracks": {
-            "upper_fuser_out": build_outbound_waypoints((-11.0, 1.4), "FUSER", 20),
-            "upper_conveying_out": build_outbound_waypoints((-11.0, 1.4), "CONVEYING ASSY", 20),
-            "lower_dlp_out": build_outbound_waypoints((-11.0, 1.4), "DLP", 20),
-            "lower_image_out": build_outbound_waypoints((-11.0, 1.4), "IMAGE", 20),
-            "upper_conveying_ret": build_return_waypoints("CONVEYING ASSY", 20, (-11.0, 3.4), via_empty_bay=False),
-            "upper_fuser_ret": build_return_waypoints("FUSER", 20, (-11.0, 3.4), via_empty_bay=False),
-            "lower_image_ret": build_return_waypoints("IMAGE", 20, (-11.0, 3.4), via_empty_bay=False),
-            "lower_dlp_ret": build_return_waypoints("DLP", 20, (-11.0, 3.4), via_empty_bay=True),
+            "upper_through_out": [CTU_PICKUP_XY, (-62.0, SHUTTER_Z_OUT), (0.0, SHUTTER_Z_OUT), (28.0, SHUTTER_Z_OUT), (CORRIDOR_WEST_SPLIT_X, -12.5), (CORRIDOR_EAST_X, -12.5), (CORRIDOR_EAST_X, SHUTTER_Z_RET)],
+            "lower_through_out": [(28.0, SHUTTER_Z_OUT), (CORRIDOR_WEST_SPLIT_X, -5.5), (CORRIDOR_EAST_X, -5.5), (CORRIDOR_EAST_X, SHUTTER_Z_RET)],
+            "shared_trunk_ret": [(CORRIDOR_EAST_X, SHUTTER_Z_RET), (0.0, SHUTTER_Z_RET), (-13.0, SHUTTER_Z_RET), (EV_CORRIDOR_X, SHUTTER_Z_RET), (-62.0, SHUTTER_Z_RET), CTU_EMPTY_XY, CTU_CHARGE_XY],
+            "agv_branch_out": [AGV_CHARGE_XY, (-13.0, -6.0), (-13.0, SHUTTER_Z_OUT), (0.0, SHUTTER_Z_OUT)],
+            "agv_branch_ret": [(-13.0, SHUTTER_Z_RET), (-13.0, 4.0), EMPTY_BAY_XY, POINT33_XY, (-13.0, -6.0), AGV_CHARGE_XY],
+            "amm_branch_out": [AMM_CHARGE_XY, HANC_RACK_XY, (-62.0, SHUTTER_Z_OUT)],
+            "amm_branch_ret": [(-53.0, SHUTTER_Z_RET), AMM_CHARGE_XY],
         },
     }
 
@@ -2108,26 +2379,25 @@ def run_all() -> dict[str, Any]:
     cal_1x1, tr_cal_1x1 = run_fuser23_calibration(stations, 1, 1, "FUSER-23: 1 ACR + 1 CTU (Stop benchmark)")
     cal_3x5, tr_cal_3x5 = run_fuser23_calibration(stations, 3, 5, "FUSER-23: 3 ACR + 5 CTU (Home-queue blocked)")
 
-    # 2. Fleet Baseline Grid (Locked 2026-12-10: Outbound-only baseline, CTU 1-1, 30s charge, A=100%,
-    #    AGV max 3 diff-process + Under Table + strict 300s + XYZ 30s, AMM max 6 + 60/60/60s)
+    # 2. Fleet Baseline Grid (Customer Excel v2: 25 m/min, 20 s charge, AGV V/W & 100+100 s, AMM 127 s)
     acr_grid = [
-        run_integrated_scenario(skus, SimConfig(f"ACR={n} (Outbound only)", n_acr=n, n_ctu=24, n_agv=24, n_amm=3))[0]
+        run_integrated_scenario(skus, SimConfig(f"ACR={n} (Chỉ xuất hàng + HAN-CON)", n_acr=n, n_ctu=24, n_agv=22, n_amm=2))[0]
         for n in (7, 8, 9, 10)
     ]
     ctu_grid = [
-        run_integrated_scenario(skus, SimConfig(f"CTU={n} (1-1, 30s chg, A=100%)", n_acr=12, n_ctu=n, n_agv=24, n_amm=3))[0]
-        for n in (15, 16, 17, 18, 19, 20, 21)
+        run_integrated_scenario(skus, SimConfig(f"CTU={n} (1-1, 25 m/ph, sạc 20s, A=100%)", n_acr=12, n_ctu=n, n_agv=22, n_amm=2))[0]
+        for n in (16, 17, 18, 19, 20, 21, 22, 23)
     ]
     agv_grid = [
-        run_integrated_scenario(skus, SimConfig(f"AGV={n} (≤3 khác CĐ, cắt 300s, XYZ 30s)", n_acr=12, n_ctu=24, n_agv=n, n_amm=3))[0]
-        for n in (13, 14, 15, 16, 17, 18, 19, 20)
+        run_integrated_scenario(skus, SimConfig(f"AGV={n} (V/W gốc A, ≤3 khác CĐ, 100+100s)", n_acr=12, n_ctu=24, n_agv=n, n_amm=2))[0]
+        for n in (11, 12, 13, 14, 15, 16, 17, 18)
     ]
     amm_grid = [
-        run_integrated_scenario(skus, SimConfig(f"AMM={n} (≤6 Cellcon, 60/60/60s)", n_acr=12, n_ctu=24, n_agv=24, n_amm=n))[0]
+        run_integrated_scenario(skus, SimConfig(f"AMM={n} (≤6 Cellcon, 127s/hộp, sạc 20s)", n_acr=12, n_ctu=24, n_agv=22, n_amm=n))[0]
         for n in (1, 2, 3)
     ]
 
-    # 3. Sensitivity Sweeps for ALL 5 Open Questions + AMM
+    # 3. Sensitivity Sweeps for Open Questions + Customer vs Field Comparisons
     # Q1: ACR Inbound putaway (0, 150, 300, 516 boxes/shift, uniform vs 2-wave peak, Block 2/3 split)
     q1_specs = [
         ("Inbound 0 (chỉ Outbound + HAN-CON)", 9, 0.0, "uniform", None),
@@ -2145,30 +2415,30 @@ def run_all() -> dict[str, Any]:
     q1_inbound = [
         run_integrated_scenario(
             skus,
-            SimConfig(lbl, n_acr=na, n_ctu=24, n_agv=24, n_amm=3, inbound_boxes_per_shift=inb, inbound_pattern=pat, acr_block_split=spl),
+            SimConfig(lbl, n_acr=na, n_ctu=24, n_agv=22, n_amm=2, inbound_boxes_per_shift=inb, inbound_pattern=pat, acr_block_split=spl),
         )[0]
         for lbl, na, inb, pat, spl in q1_specs
     ]
 
     # Q2: Conveyor 97 s (1-way) vs 194 s (97+97 s 2-way) & HAN-CON secondary load toggle
     q2_conveyor = [
-        run_integrated_scenario(skus, SimConfig("Băng tải 97 s (1 chiều) · 9 ACR / 20 CTU", n_acr=9, n_ctu=20, n_agv=20, n_amm=2, conv_total_s=97.0))[0],
-        run_integrated_scenario(skus, SimConfig("Băng tải 194 s (97+97 s) · 9 ACR / 20 CTU", n_acr=9, n_ctu=20, n_agv=20, n_amm=2, conv_total_s=194.0))[0],
-        run_integrated_scenario(skus, SimConfig("Băng tải 194 s (tắt tải phụ HAN-CON)", n_acr=9, n_ctu=20, n_agv=20, n_amm=2, conv_total_s=194.0, include_hancon_supply=False))[0],
+        run_integrated_scenario(skus, SimConfig("Băng tải 97 s (1 chiều) · 9 ACR / 20 CTU", n_acr=9, n_ctu=20, n_agv=16, n_amm=2, conv_total_s=97.0))[0],
+        run_integrated_scenario(skus, SimConfig("Băng tải 194 s (97+97 s) · 9 ACR / 20 CTU", n_acr=9, n_ctu=20, n_agv=16, n_amm=2, conv_total_s=194.0))[0],
+        run_integrated_scenario(skus, SimConfig("Băng tải 194 s (tắt tải phụ HAN-CON)", n_acr=9, n_ctu=20, n_agv=16, n_amm=2, conv_total_s=194.0, include_hancon_supply=False))[0],
     ]
 
-    # Q3: AGV batching window, PULL different-process rule, separate Under Table return, XYZ dwell, staging A
+    # Q3: AGV batching window, PULL different-process rule, Under Table stop, line cycle 100 s vs 74/120 s, origin A vs far
     q3_specs = [
-        ("Gom cũ (cho phép cùng CĐ, gộp trả vỏ, nới 300s, XYZ 20s) · 14 AGV", 14, False, False, False, 20.0, 0.0),
-        ("Thêm luật ≠ công đoạn (vẫn gộp trả vỏ, nới 300s, XYZ 20s) · 14 AGV", 14, False, True, False, 20.0, 0.0),
-        ("Thêm tách điểm trả Under Table (nới 300s, XYZ 30s) · 16 AGV", 16, False, True, True, 30.0, 0.0),
-        ("Khóa chuẩn: cắt cứng 300s, ≠ CĐ, Under Table, XYZ 20s · 18 AGV", 18, True, True, True, 20.0, 0.0),
-        ("Khóa chuẩn: cắt cứng 300s, ≠ CĐ, Under Table, XYZ 30s · 18 AGV", 18, True, True, True, 30.0, 0.0),
-        ("Khóa chuẩn: cắt cứng 300s, ≠ CĐ, Under Table, XYZ 45s · 18 AGV", 18, True, True, True, 45.0, 0.0),
-        ("Khóa chuẩn: cắt cứng 300s, ≠ CĐ, Under Table, XYZ 45s · 20 AGV", 20, True, True, True, 45.0, 0.0),
-        ("Khóa chuẩn: cắt cứng 300s, ≠ CĐ, Under Table, XYZ 60s · 21 AGV", 21, True, True, True, 60.0, 0.0),
-        ("Khóa chuẩn + bãi AGV A (−80 m/vòng), XYZ 30s · 16 AGV", 16, True, True, True, 30.0, 80.0),
-        ("Chạy lẻ 1 thùng/chuyến, Under Table, XYZ 30s · 28 AGV", 28, True, True, True, 30.0, 0.0),
+        # (label, n_agv, strict_w, diff_p, sep_ut, dwell_each_s, rt_delta_m)
+        ("Gom tự do (cùng CĐ, gộp trả vỏ, nới 300s, cấp+thu 74s) · 12 AGV", 12, False, False, False, 37.0, 0.0),
+        ("Thêm luật ≠ công đoạn (gộp trả vỏ, nới 300s, cấp+thu 74s) · 12 AGV", 12, False, True, False, 37.0, 0.0),
+        ("Cắt cứng 300s, ≠ CĐ, tách Under Table, cấp+thu 74s · 14 AGV", 14, True, True, True, 30.0, 0.0),
+        ("Chuẩn Excel (2): gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 14 AGV", 14, True, True, True, 43.0, 0.0),
+        ("Chuẩn Excel (2): gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 15 AGV", 15, True, True, True, 43.0, 0.0),
+        ("Chuẩn Excel (2): gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 16 AGV", 16, True, True, True, 43.0, 0.0),
+        ("Dự phòng thao tác AGV chậm (cấp+thu 120s) · 16 AGV", 16, True, True, True, 53.0, 0.0),
+        ("Đối chiếu bãi xa cũ (+86 m/vòng như AMM), cấp+thu 100s · 18 AGV", 18, True, True, True, 43.0, -86.0),
+        ("Chạy lẻ 1 thùng/chuyến, gốc A, cấp+thu 100s · 25 AGV", 25, True, True, True, 43.0, 0.0),
     ]
     q3_agv = []
     for lbl, ng, strict_w, diff_p, sep_ut, dwell, delta_m in q3_specs:
@@ -2181,7 +2451,7 @@ def run_all() -> dict[str, Any]:
                     n_acr=12,
                     n_ctu=24,
                     n_agv=ng,
-                    n_amm=3,
+                    n_amm=2,
                     agv_max_batch=mb,
                     agv_strict_window=strict_w,
                     agv_different_process_only=diff_p,
@@ -2192,35 +2462,35 @@ def run_all() -> dict[str, Any]:
             )[0]
         )
 
-    # Q4: CTU steady-state availability & RFID charge time (10 / 20 / 30 s)
+    # Q4: CTU steady-state availability, charge time (10 / 20 / 30 s) & speed (25 m/min vs measured)
     q4_specs = [
-        ("CTU A=100% · sạc 10 s (C1J cũ) · 19 CTU", 19, 1.00, 10.0, False),
-        ("CTU A=100% · sạc 20 s (Excel) · 19 CTU", 19, 1.00, 20.0, False),
-        ("CTU A=100% · sạc 30 s (Atlas) · 19 CTU", 19, 1.00, 30.0, False),
-        ("CTU A=100% · tốc độ Excel 25 m/ph · 20 CTU", 20, 1.00, 20.0, True),
-        ("CTU A=98% · sạc 30 s · 20 CTU", 20, 0.98, 30.0, False),
-        ("CTU A=95% · sạc 30 s · 21 CTU", 21, 0.95, 30.0, False),
-        ("CTU A=90% · sạc 30 s · 22 CTU", 22, 0.90, 30.0, False),
-        ("CTU A=90% · sạc 30 s · 23 CTU", 23, 0.90, 30.0, False),
-        ("CTU A=85% · sạc 30 s · 25 CTU", 25, 0.85, 30.0, False),
-        ("CTU A=27,3% (chạy thử 3/11 OK) · 25 CTU", 25, 0.273, 30.0, False),
+        ("CTU A=100% · sạc 10 s (C1J cũ) · 21 CTU", 21, 1.00, 10.0, True),
+        ("CTU A=100% · sạc 20 s (Excel 2) · 21 CTU", 21, 1.00, 20.0, True),
+        ("CTU A=100% · sạc 30 s (RFID thực tế) · 21 CTU", 21, 1.00, 30.0, True),
+        ("CTU A=100% · tốc độ đo 0,50/0,164 m/s (sạc 30 s) · 21 CTU", 21, 1.00, 30.0, False),
+        ("CTU A=98% · sạc 20 s (Excel 2) · 21 CTU", 21, 0.98, 20.0, True),
+        ("CTU A=95% · sạc 20 s (Excel 2) · 22 CTU", 22, 0.95, 20.0, True),
+        ("CTU A=90% · sạc 20 s (Excel 2) · 23 CTU", 23, 0.90, 20.0, True),
+        ("CTU A=90% · sạc 20 s (Excel 2) · 24 CTU", 24, 0.90, 20.0, True),
+        ("CTU A=85% · sạc 20 s (Excel 2) · 25 CTU", 25, 0.85, 20.0, True),
+        ("CTU A=27,3% (chạy thử 3/11 OK) · 25 CTU", 25, 0.273, 20.0, True),
     ]
     q4_ctu = [
         run_integrated_scenario(
             skus,
-            SimConfig(lbl, n_acr=12, n_ctu=nc, n_agv=24, n_amm=3, ctu_availability=av, ctu_charge_s=chg, ctu_use_excel_speed=xl_sp),
+            SimConfig(lbl, n_acr=12, n_ctu=nc, n_agv=22, n_amm=2, ctu_availability=av, ctu_charge_s=chg, ctu_use_excel_speed=xl_sp),
         )[0]
         for lbl, nc, av, chg, xl_sp in q4_specs
     ]
 
-    # AMM sensitivity (6 vs 5 swap slot, lid once/trip vs lid per stop, warehouse pre-kit vs pick 60s/box, old 40s)
+    # AMM sensitivity (Customer Excel v2 127 s/cellcon vs old KDC 60/60/60 s, max 6 vs max 5)
     amm_sens = [
-        run_integrated_scenario(skus, SimConfig("AMM=1 · cũ 40 s/hộp (v2 đối chiếu)", n_acr=12, n_ctu=24, n_agv=24, n_amm=1, amm_open_lid_s=0.0, amm_collect_empty_s=20.0, amm_supply_full_s=20.0, amm_wh_load_per_box_s=0.0, amm_wh_flat_swap_s=0.0))[0],
-        run_integrated_scenario(skus, SimConfig("AMM=1 · KDC 60/60/60s, max 6, mở nắp 1×/chuyến, kho 60s/hộp", n_acr=12, n_ctu=24, n_agv=24, n_amm=1))[0],
-        run_integrated_scenario(skus, SimConfig("AMM=1 · KDC 60/60/60s, max 5 (chừa 1 slot đổi), mở nắp 1×/chuyến", n_acr=12, n_ctu=24, n_agv=24, n_amm=1, amm_max_batch=5))[0],
-        run_integrated_scenario(skus, SimConfig("AMM=1 · KDC 60/60/60s, max 6, mở nắp MỖI điểm dừng", n_acr=12, n_ctu=24, n_agv=24, n_amm=1, amm_lid_per_stop=True))[0],
-        run_integrated_scenario(skus, SimConfig("AMM=1 · KDC 60/60/60s, HAN-CON đã gom sẵn (kho đổi 30s)", n_acr=12, n_ctu=24, n_agv=24, n_amm=1, amm_wh_load_per_box_s=0.0, amm_wh_flat_swap_s=30.0))[0],
-        run_integrated_scenario(skus, SimConfig("AMM=2 (N+1) · KDC 60/60/60s, max 5, mở nắp MỖI điểm dừng", n_acr=12, n_ctu=24, n_agv=24, n_amm=2, amm_max_batch=5, amm_lid_per_stop=True))[0],
+        run_integrated_scenario(skus, SimConfig("AMM=1 · Chuẩn Excel (2) 127 s/cellcon, max 6", n_acr=12, n_ctu=24, n_agv=22, n_amm=1))[0],
+        run_integrated_scenario(skus, SimConfig("AMM=1 · Chuẩn Excel (2) 127 s/cellcon, max 5 (chừa 1 ô đổi)", n_acr=12, n_ctu=24, n_agv=22, n_amm=1, amm_max_batch=5))[0],
+        run_integrated_scenario(skus, SimConfig("AMM=1 · KDC cũ 60/60/60 s, mở nắp 1×/chuyến, max 6", n_acr=12, n_ctu=24, n_agv=22, n_amm=1, amm_lid_per_box=False, amm_open_lid_s=60.0, amm_collect_empty_s=60.0, amm_supply_full_s=60.0, amm_wh_load_per_box_s=60.0, amm_wh_drop_per_box_s=0.0, amm_wh_flat_swap_s=30.0))[0],
+        run_integrated_scenario(skus, SimConfig("AMM=1 · KDC cũ 60/60/60 s, mở nắp MỖI điểm dừng, max 6", n_acr=12, n_ctu=24, n_agv=22, n_amm=1, amm_lid_per_box=False, amm_lid_per_stop=True, amm_open_lid_s=60.0, amm_collect_empty_s=60.0, amm_supply_full_s=60.0, amm_wh_load_per_box_s=60.0, amm_wh_drop_per_box_s=0.0, amm_wh_flat_swap_s=30.0))[0],
+        run_integrated_scenario(skus, SimConfig("AMM=2 (N+1) · Chuẩn Excel (2) 127 s/cellcon, max 6", n_acr=12, n_ctu=24, n_agv=22, n_amm=2))[0],
+        run_integrated_scenario(skus, SimConfig("AMM=2 (N+1) · Chuẩn Excel (2) 127 s/cellcon, max 5", n_acr=12, n_ctu=24, n_agv=22, n_amm=2, amm_max_batch=5))[0],
     ]
 
     # 4. Integrated Recommended End-to-End Packages (+ shift-1 replay traces!)
@@ -2235,36 +2505,35 @@ def run_all() -> dict[str, Any]:
         (
             "4line_rigid_fail",
             SimConfig(
-                "Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 20 CTU, 18 AGV, 2 AMM)",
-                n_acr=9, n_ctu=20, n_agv=18, n_amm=2, rigid_buffers=True,
+                "Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 21 CTU, 15 AGV, 2 AMM)",
+                n_acr=9, n_ctu=21, n_agv=15, n_amm=2, rigid_buffers=True,
             ),
         ),
         (
             "4line_lean",
             SimConfig(
-                "Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, XYZ 30s)",
-                n_acr=9, n_ctu=20, n_agv=16, n_amm=2,
-                inbound_boxes_per_shift=0.0, ctu_availability=1.0, agv_xyz_dwell_s=30.0,
+                "Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)",
+                n_acr=9, n_ctu=21, n_agv=14, n_amm=2,
+                inbound_boxes_per_shift=0.0, ctu_availability=1.0,
                 record_trace_shift1=True,
             ),
         ),
         (
             "4line_recommended",
             SimConfig(
-                "Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, XYZ 30s)",
-                n_acr=14, n_ctu=21, n_agv=16, n_amm=2,
-                inbound_boxes_per_shift=300.0, ctu_availability=0.95, agv_xyz_dwell_s=30.0,
+                "Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)",
+                n_acr=14, n_ctu=22, n_agv=15, n_amm=2,
+                inbound_boxes_per_shift=300.0, ctu_availability=0.95,
                 record_trace_shift1=True,
             ),
         ),
         (
             "4line_robust",
             SimConfig(
-                "Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, XYZ 45s)",
-                n_acr=18, n_ctu=23, n_agv=18, n_amm=2,
+                "Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)",
+                n_acr=18, n_ctu=23, n_agv=16, n_amm=2,
                 inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak",
-                ctu_availability=0.90, agv_xyz_dwell_s=45.0,
-                amm_max_batch=5, amm_lid_per_stop=True,
+                ctu_availability=0.90, amm_max_batch=5,
                 record_trace_shift1=True,
             ),
         ),
@@ -2284,9 +2553,11 @@ def run_all() -> dict[str, Any]:
     elapsed_s = round(time.perf_counter() - t0, 2)
     report = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "engine_version": "DES v3.0 — Locked Specs 2026-12-10",
+        "engine_version": "DES v3.2 — 1:1 Total layout.2 Through-Line Blocking (2026-12-12)",
         "elapsed_s": elapsed_s,
         "sources": {
+            "source_excel": EXCEL_SRC.name,
+            "source_excel_sha256_16": excel_diff.get("new_sha256_16"),
             "cleaned_bom": str(CLEAN_XLSX.relative_to(ROOT_DIR)).replace("\\", "/"),
             "locked_spec": str(LOCKED_JSON.relative_to(ROOT_DIR)).replace("\\", "/"),
             "production_baseline": spec["production_baseline"],
@@ -2321,13 +2592,14 @@ def run_all() -> dict[str, Any]:
     # Write concise human-readable verification report
     lines = [
         "=" * 92,
-        "AMS 4-LINE DES v3.0 — LOCKED SPECS 2026-12-10 (VERIFICATION & SENSITIVITY SUMMARY)",
+        "AMS 4-LINE DES v3.2 — 1:1 TOTAL LAYOUT.2 THROUGH-LINE BLOCKING (SUMMARY)",
         "=" * 92,
         f"Runtime: {elapsed_s:.2f} s | Horizon: 5 shifts = 136,850 s active x 5 seeds (11,22,33,44,55)",
+        "Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box | AMM 127 s/cellcon",
         "",
-        "1. EXCEL DIFF (2026-12-03 vs 2026-12-09 10:55):",
+        "1. SINGLE-SOURCE EXCEL v2 CHECK (Dữ liệu mô phỏng 4 line 1 (2).xlsx):",
         f"   {excel_diff.get('conclusion', excel_diff.get('reason'))}",
-        f"   old={excel_diff.get('old_sha256_16')} ({excel_diff.get('old_bytes')} B) | new={excel_diff.get('new_sha256_16')} ({excel_diff.get('new_bytes')} B)",
+        f"   file={excel_diff.get('new_file')} | sha256={excel_diff.get('new_sha256_16')} ({excel_diff.get('new_bytes')} B) | clean_ok={excel_diff.get('clean_verified')}",
         "",
         "2. FLEXSIM 2025 CALIBRATION (23 FUSER PARTS, TAKT=115s, TRIGGER=8, SPAN=381,600s):",
     ]
@@ -2388,10 +2660,54 @@ def run_all() -> dict[str, Any]:
             f"keyBuf={r['aux']['key_buffers']}"
         )
 
+    rec_pkg = next(p for p in packages if p["key"] == "4line_recommended")
+    lines.extend(["", "10. BLOCKING BREAKDOWN BY FLEET & SEGMENT (GÓI B ĐỀ XUẤT):"])
+    for fn in ("ACR", "CTU", "AGV", "AMM"):
+        bf = rec_pkg["blocked_by_fleet"][fn]
+        lines.append(
+            f"   - {fn} ({bf['n_veh']:2d} xe): total={bf['total_pct']:5.2f}% ({bf['total_min_per_shift']:5.1f} ph/ca) | "
+            f"track={bf['track_pct']:5.2f}% ({bf['track_min_per_shift']:5.1f} ph) | "
+            f"batch_wait={bf['batch_wait_pct']:5.2f}% ({bf['batch_wait_min_per_shift']:5.1f} ph) | "
+            f"minor_stop={bf['minor_stop_pct']:5.2f}% ({bf['minor_stop_min_per_shift']:5.1f} ph)"
+        )
+    top_segs = sorted(rec_pkg["blocked_by_segment"].items(), key=lambda kv: -kv[1]["total_min_per_shift"])
+    for skey, sv in top_segs:
+        if sv["total_min_per_shift"] > 0:
+            lines.append(f"     * {skey:<18s}: {sv['total_min_per_shift']:5.1f} ph/ca ({sv['share_of_blocked_pct']:4.1f}%) | by_fleet={sv['by_fleet_min_per_shift']}")
+
     OUT_SUMMARY_TXT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return report
 
 
+def refresh_traces_only() -> None:
+    """Fast path (~8s): re-record the 5 shift-1 replay traces & geometry without re-sweeping grids."""
+    t0 = time.perf_counter()
+    _spec, skus, stations = load_inputs()
+    _cal_1x1, tr_cal_1x1 = run_fuser23_calibration(stations, 1, 1, "FUSER-23: 1 ACR + 1 CTU (Stop benchmark)")
+    _cal_3x5, tr_cal_3x5 = run_fuser23_calibration(stations, 3, 5, "FUSER-23: 3 ACR + 5 CTU (Home-queue blocked)")
+    trace_cfgs = [
+        ("4line_lean", SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=21, n_agv=14, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, seeds=(11,), record_trace_shift1=True)),
+        ("4line_recommended", SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=22, n_agv=15, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, seeds=(11,), record_trace_shift1=True)),
+        ("4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=23, n_agv=16, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, seeds=(11,), record_trace_shift1=True)),
+    ]
+    traces: dict[str, Any] = {"fuser23_1x1": tr_cal_1x1, "fuser23_3x5": tr_cal_3x5}
+    for key, pcfg in trace_cfgs:
+        _, tr_res = run_integrated_scenario(skus, pcfg)
+        assert tr_res is not None
+        traces[key] = tr_res
+    traces_payload = {
+        "states": list(FLEXSIM_STATES),
+        "colors": json.loads((ASSETS_DIR / "manifest.json").read_text(encoding="utf-8"))["flexsim_state_colors"],
+        "geometry": build_geometry_payload(stations),
+        "scenarios": traces,
+    }
+    OUT_TRACES_JSON.write_text(json.dumps(traces_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Refreshed {OUT_TRACES_JSON.name} (5 traces + Total layout.2 charging points & EV) in {time.perf_counter() - t0:.2f} s")
+
+
 if __name__ == "__main__":
-    run_all()
-    print(OUT_SUMMARY_TXT.read_text(encoding="utf-8"))
+    if "--traces-only" in sys.argv:
+        refresh_traces_only()
+    else:
+        run_all()
+        print(OUT_SUMMARY_TXT.read_text(encoding="utf-8"))

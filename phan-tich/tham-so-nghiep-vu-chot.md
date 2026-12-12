@@ -1,7 +1,8 @@
 # Bộ Tham Số Nghiệp Vụ & Cơ Khí Đã Chốt — Mô Phỏng DES 4 Line AMS
 
-- **Ngày tổng hợp:** 2026-12-10
-- **Nguồn đối chiếu (chỉ đọc):** `\\fstvn01\Data\10_Production Engineering Department(製造技術部)\02.製造技術課\PE Dept\13. TRAINNING-教育\5. Tài liệu đào tạo phòng PTHTCT` (801 file / 25.095,8 MB)
+- **Ngày tổng hợp:** 2026-12-10 *(cập nhật đồng bộ nguồn khách hàng `Dữ liệu mô phỏng 4 line 1 (2).xlsx` ngày 2026-12-12)*
+- **Nguồn điều kiện mô phỏng chính thức (khách hàng):** `Dữ liệu mô phỏng 4 line 1 (2).xlsx` (`2.465.203 B`, SHA-256 `954482a84ecc1325`) — tốc độ **`25 m/phút` (`0,4167 m/s`)**, sạc **`20 s`** (cột `R`), quãng đường đo riêng trên `Total layout.2` cho cả 3 đội xe (`CTU` từ gốc `C`, `AMM` từ gốc xanh lá `A`, `AGV` từ gốc vàng `A` sát cửa cuốn), `AGV` nhận `100 s` + cấp & thu vỏ `100 s/thùng` (`điều kiện A32`), `AMM` trọn gói `127 s/cellcon` (`điều kiện A33` & cột `X`).
+- **Nguồn đối chiếu hiện trường (chỉ đọc):** `\\fstvn01\Data\10_Production Engineering Department(製造技術部)\02.製造技術課\PE Dept\13. TRAINNING-教育\5. Tài liệu đào tạo phòng PTHTCT` (801 file / 25.095,8 MB)
 - **Mục tiêu:** Chốt toàn bộ tham số vận hành thực tế trước khi nâng cấp và chạy mô phỏng rời rạc kiểu FlexSim (Python DES) cho đủ 4 dây chuyền độc lập (`FUSER → CONVEYING ASSY`, `DLP → IMAGE`; **488 mã**, **1.095,07 thùng/ngày**).
 
 ---
@@ -78,10 +79,11 @@
 
 ---
 
-## 6. Năm điểm nhỏ còn mở cần xác nhận ngắn với bộ phận PTHTCT trước khi chốt báo cáo số xe cuối cùng
+## 6. Bốn điểm nhỏ còn mở cần xác nhận ngắn với bộ phận PTHTCT trước khi chốt báo cáo số xe cuối cùng
 
 1. **Sản lượng nhập kho `Oricon` mỗi ca (`Inbound`):** bao nhiêu thùng/ca dùng chung cụm `ACR Block 2 & 3` với 516,27 thùng/ca xuất ra 4 line (và có nhập dồn khung giờ cao điểm hay rải đều 7,6 giờ)?
 2. **Thời gian băng tải `97 s` trong Excel:** là 1 chiều (`97 s`) hay cả đi + về (`97 + 97 = 194 s`) khi cộng vào chu kỳ `ACR = 340 s`?
-3. **Ngưỡng chờ gom `AGV` (`300 s`):** cắt cứng `300 s` kể từ thùng đầu tiên, hay gia hạn thêm khi có thùng mới khác công đoạn (và dwell time lấy/cấp thực tế của cơ cấu thang 3 trục X–Y–Z là bao nhiêu giây/thùng)?
+3. **Ngưỡng chờ gom `AGV` (`300 s`):** cắt cứng `300 s` kể từ thùng đầu tiên hay gia hạn thêm khi có thùng mới khác công đoạn (thời gian cấp & thu vỏ đã được khách hàng chốt `100 s/thùng` tại `điều kiện A32` và quãng đường `V, W` đo từ gốc `A` trong `Dữ liệu mô phỏng 4 line 1 (2).xlsx`)?
 4. **Độ sẵn sàng mục tiêu của `CTU` khi sản xuất hàng loạt:** lấy bao nhiêu % (ví dụ 90% / 95% / 98%) thay vì mức thử nghiệm 27,3% (3/11 OK)?
-5. **Khác biệt bản Excel lưu ngày `2026-12-09 10:55`:** file `Dữ liệu mô phỏng 4 line 1 (1).xlsx` trên máy (`2.539.390 B`) đã được lưu lại so với bản gốc `2026-12-03` (`2.533.746 B`) — cần đối chiếu nếu có chỉnh sửa dữ liệu mới trước khi chạy lại DES.
+
+*(Đã chốt nguồn Excel: toàn bộ dự án sử dụng duy nhất file `Dữ liệu mô phỏng 4 line 1 (2).xlsx`, SHA-256 `954482a84ecc1325`.)*

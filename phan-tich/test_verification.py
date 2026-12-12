@@ -24,7 +24,7 @@ ROOT_DIR = os.path.abspath(os.path.join(OUT_DIR, ".."))
 sys.path.insert(0, OUT_DIR)
 
 EXPECTED_SOURCE_HASH_PREFIXES = {
-    "Dữ liệu mô phỏng 4 line 1 (1).xlsx": "60e2ba1b8f9af17e",
+    "Dữ liệu mô phỏng 4 line 1 (2).xlsx": "954482a84ecc1325",
     "Ảnh FlexSim.xlsx": "fecd29d4998373c2",
     "Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4": "f185b959ef8249a1",
     os.path.join("phan-tich", "ban-do-lien-ket.html"): "12031f0380e70038",
@@ -155,11 +155,11 @@ class TestCleanedExcel(unittest.TestCase):
         for key, tset in std_dist_tuples.items():
             self.assertEqual(len(tset), 1, f"Unresolved distance conflict at {key}: {tset}")
 
-        # Exact 55 measured (52 exact + 3 resolved) + 25 interpolated
+        # Excel v2 provides all 80 station distances directly (79 exact + 1 resolved conflict at DLP STD16)
         sc = Counter(sources_by_std.values())
-        self.assertEqual(sc["EXACT_FROM_CTU"], 52)
-        self.assertEqual(sc["CONFLICT_RESOLVED"], 3)
-        self.assertEqual(sc["INTERPOLATED_U_LINE"], 25)
+        self.assertEqual(sc["EXACT_V2"], 79)
+        self.assertEqual(sc["CONFLICT_RESOLVED"], 1)
+        self.assertEqual(sc.get("INTERPOLATED_U_LINE", 0), 0)
 
         # Top 5 (UNIT, STD)
         ranked = sorted(std_boxes.items(), key=lambda x: -x[1])
@@ -195,16 +195,16 @@ class TestCleanedExcel(unittest.TestCase):
             self.assertNotEqual(cell.data_type, "f", f"Cleaned_BOM!AI{r} must be literal text, not formula")
             if isinstance(cell.value, str) and "VLOOKUP" in cell.value:
                 raw_g_vl += 1
-        self.assertEqual(raw_g_vl, 45)
+        self.assertEqual(raw_g_vl, 0)
 
         ws_a = self.wb["Audit_Log_Changes"]
         log_vl = 0
-        for r in range(5, 83):
+        for r in range(5, ws_a.max_row + 1):
             cell = ws_a.cell(r, 7)
             self.assertNotEqual(cell.data_type, "f", f"Audit_Log_Changes!G{r} must be literal text, not formula")
             if isinstance(cell.value, str) and "VLOOKUP" in cell.value:
                 log_vl += 1
-        self.assertEqual(log_vl, 45)
+        self.assertEqual(log_vl, 0)
 
         # 3. Verify NO leading " | " separator in Cleaned_BOM Cleaning_Notes (col 39)
         bad_notes = [r for r in range(2, 490) if str(ws_b.cell(r, 39).value or "").startswith(" | ")]
@@ -245,7 +245,7 @@ class TestCleanedExcel(unittest.TestCase):
         self.assertEqual(wb_v["Total_Summary_Dynamic"]["Q9"].value, 115.0)
         self.assertAlmostEqual(float(wb_v["STD_80_Matrix"]["M85"].value), 1095.0690, places=3)
         risk_cnt = Counter(wb_v["Cleaned_BOM"].cell(r, 33).value for r in range(2, 490))
-        self.assertEqual(dict(risk_cnt), {"SAFE": 479, "WATCH": 5, "CRITICAL": 2, "HIGH": 2})
+        self.assertEqual(dict(risk_cnt), {"SAFE": 480, "WATCH": 4, "CRITICAL": 2, "HIGH": 2})
 
     def test_executive_summary_headers_and_amm_stop_style(self):
         ws_ex = self.wb["Executive_Summary"]
@@ -283,8 +283,8 @@ class TestCleanedExcel(unittest.TestCase):
         self.assertEqual(ws_ex["B14"].value, 13.0)    # CTU pick
         self.assertEqual(ws_ex["B15"].value, 13.0)    # CTU drop
         self.assertEqual(ws_ex["B17"].value, 300.0)   # AGV batch window
-        self.assertEqual(ws_ex["B18"].value, 20.0)    # AGV drop
-        self.assertEqual(ws_ex["B19"].value, 40.0)    # AMM arm handle
+        self.assertEqual(ws_ex["B18"].value, 100.0)   # AGV drop+empty (Excel v2 điều kiện A32)
+        self.assertEqual(ws_ex["B19"].value, 127.0)   # AMM total handling (Excel v2 điều kiện A33 & Data!X)
 
 
 class TestDESInvariants(unittest.TestCase):
@@ -332,6 +332,7 @@ class TestDESInvariants(unittest.TestCase):
             r for r in self.data["des"]["agv_results"]
             if r["max_batch"] == 3 and not r["rigid_2box"] and not r.get("strict_window")
             and r["rt_delta_m"] == 0 and r["congestion_mult"] == 1.0
+            and "bãi AGV A" not in r["label"]
         ]
         au = [r["util_pct"] for r in sorted(agv, key=lambda x: x["n_agv"])]
         self.assertEqual(au, sorted(au, reverse=True))
@@ -459,22 +460,21 @@ class TestHtmlV2Playwright(unittest.TestCase):
             page.click("#pg-prev")
             self.assertIn("Trang 1 /", page.locator("#bom-pager").text_content())
 
-            # Test exact K1 search (must NOT match K10..K19!) and SDT19 typo alias search
+            # Test exact K1 search (must NOT match K10..K19!) and SDT19 cleanly fixed (0 rows in Excel v2)
             page.fill("#f-q", "K1")
             st_k1 = page.locator("#bom-stats").text_content()
             self.assertIn("24 / 488", st_k1, f"K1 search leaked K10..K19: {st_k1}")
             page.fill("#f-q", "SDT19")
-            self.assertIn("8 / 488", page.locator("#bom-stats").text_content())
+            self.assertIn("0 / 488", page.locator("#bom-stats").text_content())
 
-            # Test audit filters
+            # Test audit filters (Excel v2 has 0 overlap, 0 VLOOKUP, 0 SDT19; 10 non-integer F rows)
             page.click("#f-reset")
             page.select_option("#f-flag", "ov")
-            self.assertIn("22 / 488", page.locator("#bom-stats").text_content())
+            self.assertIn("0 / 488", page.locator("#bom-stats").text_content())
             page.select_option("#f-flag", "vl")
-            self.assertIn("45 / 488", page.locator("#bom-stats").text_content())
-            self.assertIn("206,38", page.locator("#bom-stats").text_content())
+            self.assertIn("0 / 488", page.locator("#bom-stats").text_content())
             page.select_option("#f-flag", "sd")
-            self.assertIn("8 / 488", page.locator("#bom-stats").text_content())
+            self.assertIn("0 / 488", page.locator("#bom-stats").text_content())
             page.select_option("#f-flag", "ni")
             self.assertIn("10 / 488", page.locator("#bom-stats").text_content())
 

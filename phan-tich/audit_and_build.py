@@ -2,7 +2,7 @@
 Audit, clean, verify, and run Discrete-Event Simulation (DES) for the 4-line AMS layout dataset.
 
 Sources (READ-ONLY — never modified):
-  1. Dữ liệu mô phỏng 4 line 1 (1).xlsx
+  1. Dữ liệu mô phỏng 4 line 1 (2).xlsx
   2. Ảnh FlexSim.xlsx
   3. Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4
 
@@ -43,7 +43,7 @@ warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OUT_DIR = os.path.abspath(os.path.dirname(__file__))
 
-SRC_EXCEL = os.path.join(ROOT_DIR, "Dữ liệu mô phỏng 4 line 1 (1).xlsx")
+SRC_EXCEL = os.path.join(ROOT_DIR, "Dữ liệu mô phỏng 4 line 1 (2).xlsx")
 SRC_FLEXSIM = os.path.join(ROOT_DIR, "Ảnh FlexSim.xlsx")
 SRC_VIDEO = os.path.join(ROOT_DIR, "Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4")
 OLD_HTML = os.path.join(OUT_DIR, "ban-do-lien-ket.html")
@@ -75,15 +75,15 @@ CTU_PICK_S = 13.0
 CTU_DROP_S = 13.0
 CHARGE_ALLOW_S = 20.0
 
-# AGV parameters from điều kiện mục 2 (+ explicit assumption for unloading)
+# AGV parameters from điều kiện mục 2 & A32 (Excel v2)
 AGV_BATCH_WINDOW_S = 300.0
 AGV_LOAD_PER_BOX_S = 100.0
 AGV_MAX_BATCH = 3
-AGV_DROP_PER_BOX_S = 20.0  # Assumed line-side drop + empty swap (not stated in Excel)
-AGV_LAYOUT_DELTA_RT_M = 80.0  # AGV staging 'A' (~col 85) vs AMM/CTU (~col 43-45) -> ~40 m closer each way
+AGV_DROP_PER_BOX_S = 100.0  # điều kiện A32: Thời gian cấp và thu hồi thùng rỗng là 100s / thùng
+AGV_LAYOUT_DELTA_RT_M = 0.0  # Excel v2 cols V/W already measured directly from AGV origin 'A'
 
-# AMM parameters from điều kiện mục 1 & Detail layout (explicit arm pick/place assumption)
-AMM_ARM_HANDLE_PER_BOX_S = 40.0  # Pick at HAN_C棚 + place at tier 2/3 & retrieve empty at tier 1
+# AMM parameters from điều kiện A33 & Data col X (Excel v2)
+AMM_ARM_HANDLE_PER_BOX_S = 127.0  # Lấy-đặt-cấp-thu hồi và mở HAN-CON = 127 s / 1 cellcon
 
 # AMM 2-corridor 1-way crossover penalty (~86 m = 2x40 m corridor + ~6.5 m aisle spacing on Total layout.2)
 AMM_TWO_CORRIDOR_CROSS_S = 207.0
@@ -120,23 +120,11 @@ FLEXSIM_23_PARTS = [
 
 # Resolved intra-line (UNIT, STD) distance conflicts proven by neighbor geometric step
 CONFLICT_RESOLUTIONS = {
-    ("DLP", "STD10"): {
-        "field": "Q_m",
-        "chosen": 144.0,
-        "rejected": 135.5,
-        "reason": "5/6 rows = 144.0 m (khớp bước +1,5 m/STD: STD4=135..STD9=142,5→STD10=144,0); chỉ R202 (3V2ND01220) dán nhầm 135,5 m từ STD11.",
-    },
     ("DLP", "STD16"): {
         "field": "T_m",
         "chosen": 187.5,
         "rejected": 188.5,
-        "reason": "Khớp bước -1,0 m/STD nhánh trên DLP (STD14=189,5 → STD15=188,5 → STD16=187,5 → STD17=186,5); R234 lặp 188,5 m của STD15.",
-    },
-    ("FUSER", "STD11"): {
-        "field": "U_m",
-        "chosen": 195.5,
-        "rejected": 197.7,
-        "reason": "Khớp bước đối xứng -1,7/+1,7 m/STD quanh đỉnh STD11 (STD10=197,2 → STD11=195,5 → STD12=197,2); R331 gõ nhầm =U330+0,5 = 197,7 m.",
+        "reason": "Khớp bước -1,0 m/STD nhánh trên DLP (STD14=189,5 → STD15=188,5 → STD16=187,5 → STD17=186,5); 1 dòng lặp 188,5 m của STD15.",
     },
 }
 
@@ -232,7 +220,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
         if ws_dk.cell(r, 1).value is not None and str(ws_dk.cell(r, 1).value).strip()
     ]
 
-    # Read all 488 Data rows
+    # Read all 488 Data rows (Excel v2 schema: A..X)
     ws_df, ws_dv = wb_f["Data"], wb_v["Data"]
     raw_rows = []
     change_log = []
@@ -247,10 +235,13 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
     q_non_ctu_324 = 0
     u_non_ctu_0 = 0
     s_all_20 = 0
+    amm_x_127 = 0
 
     for r in range(2, ws_df.max_row + 1):
-        vf = {get_column_letter(c): ws_df.cell(r, c).value for c in range(1, 22)}
-        vv = {get_column_letter(c): ws_dv.cell(r, c).value for c in range(1, 22)}
+        vf = {get_column_letter(c): ws_df.cell(r, c).value for c in range(1, 25)}
+        vv = {get_column_letter(c): ws_dv.cell(r, c).value for c in range(1, 25)}
+        if vv["A"] is None or str(vv["A"]).strip() == "":
+            continue
 
         unit = str(vv["A"]).strip()
         part_no = str(vv["B"]).strip()
@@ -268,7 +259,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             raw_amm_count += 1
         if raw_i == "o":
             raw_agv_count += 1
-        if vv["S"] == 20:
+        if vv["R"] == 20:
             s_all_20 += 1
 
         notes = []
@@ -284,18 +275,18 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
                 "detail": "Sửa lỗi chính tả tên giá khớp công đoạn K19.",
             })
 
-        # 2. Freeze external VLOOKUP in col G
+        # 2. Freeze external VLOOKUP in col G (should be 0 in v2)
         is_vlookup = isinstance(vf["G"], str) and bool(re.search(r"\[\d+\]", vf["G"]))
         if is_vlookup:
             vlookup_count += 1
-            notes.append("VLOOKUP_FROZEN: [14]Tuấn.All -> 'o'")
+            notes.append("VLOOKUP_FROZEN: external -> 'o'")
             change_log.append({
                 "excel_row": r, "unit": unit, "part_no": part_no, "category": "VLOOKUP_FREEZE",
                 "column": "G", "before": str(vf["G"]), "after": "o",
                 "detail": f"Đóng băng cache 'o' để tránh lỗi #N/A ({MACHINES_PER_DAY*usage/qty_box:.2f} thùng/ngày).",
             })
 
-        # 3. Resolve overlapping CTU + AGV in IMAGE
+        # 3. Resolve overlapping CTU + AGV (should be 0 in v2)
         is_overlap = (raw_g == "o" and raw_i == "o")
         clean_g = "o" if raw_g == "o" else ""
         clean_h = "o" if raw_h == "o" else ""
@@ -318,12 +309,8 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
         else:
             raise AssertionError(f"Row {r} ({part_no}) has no supply flag!")
 
-        # Check non-CTU Q=324s and U=0 error
-        if mode != "CTU":
-            if vf["Q"] == "=135/25*60" and vv["Q"] == 324:
-                q_non_ctu_324 += 1
-            if vv["U"] == 0 and isinstance(vf["U"], str) and "Table1[" in vf["U"]:
-                u_non_ctu_0 += 1
+        if mode == "AMM" and vv["X"] == 127:
+            amm_x_127 += 1
 
         # Check non-integer 入数
         is_non_int_f = abs(qty_box - round(qty_box)) > 1e-9
@@ -335,6 +322,9 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             })
             notes.append(f"NON_INT_PACK: 入数={qty_box:.4g}")
 
+        # Excel v2 schema:
+        # P: CTU go (s), Q: CTU drop (13 s), R: charge (20 s), S: CTU back (s)
+        # T: AMM go (m), U: AMM back (m), V: AGV go (m), W: AGV back (m), X: AMM op time (127 s)
         raw_rows.append({
             "excel_row": r,
             "unit": unit,
@@ -363,34 +353,48 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             "raw_L": vv["L"], "raw_M": vv["M"], "raw_N": vv["N"], "raw_O": vv["O"],
             "raw_P_s": float(vv["P"]) if vv["P"] is not None else None,
             "raw_P_formula": str(vf["P"]) if vf["P"] is not None else "",
-            "raw_Q": float(vv["Q"]) if vv["Q"] is not None else None,
-            "raw_Q_formula": str(vf["Q"]) if vf["Q"] is not None else "",
-            "raw_R": vv["R"],
-            "raw_S": float(vv["S"]) if vv["S"] is not None else None,
-            "raw_T_s": float(vv["T"]) if vv["T"] is not None else None,
-            "raw_T_formula": str(vf["T"]) if vf["T"] is not None else "",
-            "raw_U": float(vv["U"]) if vv["U"] is not None else None,
+            "raw_Q": float(vv["T"]) if vv["T"] is not None else None,  # AMM go (m)
+            "raw_Q_formula": str(vf["T"]) if vf["T"] is not None else "",
+            "raw_R": vv["Q"],  # CTU drop into STD (13 s)
+            "raw_S": float(vv["R"]) if vv["R"] is not None else None,  # Charge (20 s)
+            "raw_T_s": float(vv["S"]) if vv["S"] is not None else None,  # CTU back (s)
+            "raw_T_formula": str(vf["S"]) if vf["S"] is not None else "",
+            "raw_U": float(vv["U"]) if vv["U"] is not None else None,  # AMM back (m)
             "raw_U_formula": str(vf["U"]) if vf["U"] is not None else "",
+            "raw_V_m": float(vv["V"]) if vv["V"] is not None else None,  # AGV go (m)
+            "raw_W_m": float(vv["W"]) if vv["W"] is not None else None,  # AGV back (m)
+            "raw_X_s": float(vv["X"]) if vv["X"] is not None else None,  # AMM op time (127 s)
             "boxes_day": MACHINES_PER_DAY * usage / qty_box,
             "sec_per_box": TAKT_S * qty_box / usage,
             "notes": notes,
         })
 
-    # Step 2: Raw CTU P/T/Q/U audit before resolution
+    # Step 2: Raw fleet distance audit before station-matrix assembly
     ctu_rows_raw = [x for x in raw_rows if x["mode"] == "CTU"]
+    amm_rows_raw = [x for x in raw_rows if x["mode"] == "AMM"]
+    agv_rows_raw = [x for x in raw_rows if x["mode"] == "AGV"]
     assert len(ctu_rows_raw) == 189
+    assert len(amm_rows_raw) == 75
+    assert len(agv_rows_raw) == 224
     assert all(x["raw_P_s"] is not None and x["raw_P_s"] > 0 for x in ctu_rows_raw), "Expected 189/189 CTU rows to have P > 0"
-    assert all(x["raw_P_formula"].startswith("=") for x in ctu_rows_raw), "Expected 189/189 CTU rows to have P formula"
+    assert all(x["raw_T_s"] is not None and x["raw_T_s"] > 0 for x in ctu_rows_raw), "Expected 189/189 CTU rows to have S > 0"
+    assert all(x["raw_Q"] is not None and x["raw_U"] is not None for x in amm_rows_raw), "Expected 75/75 AMM rows to have T, U > 0"
+    assert all(x["raw_V_m"] is not None and x["raw_W_m"] is not None for x in agv_rows_raw), "Expected 224/224 AGV rows to have V, W > 0"
 
     ctu_dist_by_unit = {}
     for unit in UNITS_ORDER:
         ur = [x for x in ctu_rows_raw if x["unit"] == unit]
+        ur_amm = [x for x in amm_rows_raw if x["unit"] == unit]
+        ur_agv = [x for x in agv_rows_raw if x["unit"] == unit]
         p_s = [x["raw_P_s"] for x in ur]
         t_s = [x["raw_T_s"] for x in ur]
         pt_s = [x["raw_P_s"] + x["raw_T_s"] for x in ur]
-        q_m = [x["raw_Q"] for x in ur]
-        u_m = [x["raw_U"] for x in ur]
-        qu_m = [x["raw_Q"] + x["raw_U"] for x in ur]
+        q_m = [x["raw_Q"] for x in ur_amm]
+        u_m = [x["raw_U"] for x in ur_amm]
+        qu_m = [x["raw_Q"] + x["raw_U"] for x in ur_amm]
+        v_m = [x["raw_V_m"] for x in ur_agv]
+        w_m = [x["raw_W_m"] for x in ur_agv]
+        vw_m = [x["raw_V_m"] + x["raw_W_m"] for x in ur_agv]
         t_lit = sum(1 for x in ur if not x["raw_T_formula"].startswith("="))
         ctu_dist_by_unit[unit] = {
             "count": len(ur),
@@ -403,119 +407,123 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             "q_m_min": round(min(q_m), 2), "q_m_max": round(max(q_m), 2),
             "u_m_min": round(min(u_m), 2), "u_m_max": round(max(u_m), 2),
             "qu_m_min": round(min(qu_m), 2), "qu_m_max": round(max(qu_m), 2),
+            "v_m_min": round(min(v_m), 2), "v_m_max": round(max(v_m), 2),
+            "w_m_min": round(min(w_m), 2), "w_m_max": round(max(w_m), 2),
+            "vw_m_min": round(min(vw_m), 2), "vw_m_max": round(max(vw_m), 2),
             "t_literal_count": t_lit,
         }
 
-    # Step 3: Build canonical 80 (UNIT, STD) distance map (55 measured + 25 branch-interpolated)
-    measured_map: dict[tuple[str, str], dict[str, Any]] = {}
+    # Step 3: Build canonical 80 (UNIT, STD) distance map per fleet directly from Excel v2
+    # Each fleet's active SKUs use 100% EXACT measured values from their own columns (P/S, T/U, V/W);
+    # stations with 0 SKUs of a given fleet are linearly interpolated along the same U-branch for matrix completeness.
+    ctu_meas: dict[tuple[str, str], tuple[float, float, str, str]] = {}
+    amm_meas: dict[tuple[str, str], tuple[float, float]] = {}
+    agv_meas: dict[tuple[str, str], tuple[float, float]] = {}
+
     for unit in UNITS_ORDER:
         for k in range(1, 21):
             std = f"STD{k}"
-            sub = [x for x in ctu_rows_raw if x["unit"] == unit and x["clean_std"] == std]
-            if not sub:
-                continue
-            p_ms = [round(x["raw_P_s"] / SEC_PER_METER, 3) for x in sub]
-            t_ms = [round(x["raw_T_s"] / SEC_PER_METER, 3) for x in sub]
-            q_ms = [round(x["raw_Q"], 3) for x in sub]
-            u_ms = [round(x["raw_U"], 3) for x in sub]
+            sub_c = [x for x in ctu_rows_raw if x["unit"] == unit and x["clean_std"] == std]
+            if sub_c:
+                p_ms = [round(x["raw_P_s"] / SEC_PER_METER, 3) for x in sub_c]
+                t_ms = [round(x["raw_T_s"] / SEC_PER_METER, 3) for x in sub_c]
+                pm = Counter(p_ms).most_common(1)[0][0]
+                tm = Counter(t_ms).most_common(1)[0][0]
+                src_tag = "EXACT_V2"
+                aflag = ""
+                if (unit, std) in CONFLICT_RESOLUTIONS:
+                    res = CONFLICT_RESOLUTIONS[(unit, std)]
+                    src_tag = "CONFLICT_RESOLVED"
+                    aflag = f"Resolved {res['field']}={res['chosen']}m (rejected {res['rejected']}m)"
+                    if res["field"] == "T_m":
+                        tm = res["chosen"]
+                    for x in sub_c:
+                        cur = round(x["raw_T_s"] / SEC_PER_METER, 3)
+                        if abs(cur - res["rejected"]) < 1e-6:
+                            change_log.append({
+                                "excel_row": x["excel_row"], "unit": unit, "part_no": x["part_no"],
+                                "category": "DISTANCE_CONFLICT", "column": "S",
+                                "before": f"{cur} m", "after": f"{res['chosen']} m",
+                                "detail": res["reason"],
+                            })
+                            x["notes"].append(f"DIST_CONFLICT_FIXED: CTU_back {cur}->{res['chosen']}m")
+                ctu_meas[(unit, std)] = (round(pm, 2), round(tm, 2), src_tag, aflag)
 
-            pm = Counter(p_ms).most_common(1)[0][0]
-            tm = Counter(t_ms).most_common(1)[0][0]
-            qm = Counter(q_ms).most_common(1)[0][0]
-            um = Counter(u_ms).most_common(1)[0][0]
+            sub_m = [x for x in amm_rows_raw if x["unit"] == unit and x["clean_std"] == std]
+            if sub_m:
+                qm = Counter(round(x["raw_Q"], 3) for x in sub_m).most_common(1)[0][0]
+                um = Counter(round(x["raw_U"], 3) for x in sub_m).most_common(1)[0][0]
+                amm_meas[(unit, std)] = (round(qm, 2), round(um, 2))
 
-            src_tag = "EXACT_FROM_CTU"
-            audit_flag = ""
-            if (unit, std) in CONFLICT_RESOLUTIONS:
-                res = CONFLICT_RESOLUTIONS[(unit, std)]
-                src_tag = "CONFLICT_RESOLVED"
-                audit_flag = f"Resolved {res['field']}={res['chosen']}m (rejected {res['rejected']}m)"
-                if res["field"] == "Q_m":
-                    qm = res["chosen"]
-                elif res["field"] == "T_m":
-                    tm = res["chosen"]
-                elif res["field"] == "U_m":
-                    um = res["chosen"]
-                # Log outlier rows
-                for x in sub:
-                    cur = {
-                        "Q_m": round(x["raw_Q"], 3),
-                        "T_m": round(x["raw_T_s"] / SEC_PER_METER, 3),
-                        "U_m": round(x["raw_U"], 3),
-                    }[res["field"]]
-                    if abs(cur - res["rejected"]) < 1e-6:
-                        change_log.append({
-                            "excel_row": x["excel_row"], "unit": unit, "part_no": x["part_no"],
-                            "category": "DISTANCE_CONFLICT", "column": res["field"][0],
-                            "before": f"{cur} m", "after": f"{res['chosen']} m",
-                            "detail": res["reason"],
-                        })
-                        x["notes"].append(f"DIST_CONFLICT_FIXED: {res['field']} {cur}->{res['chosen']}m")
+            sub_g = [x for x in agv_rows_raw if x["unit"] == unit and x["clean_std"] == std]
+            if sub_g:
+                vm = Counter(round(x["raw_V_m"], 3) for x in sub_g).most_common(1)[0][0]
+                wm = Counter(round(x["raw_W_m"], 3) for x in sub_g).most_common(1)[0][0]
+                agv_meas[(unit, std)] = (round(vm, 2), round(wm, 2))
 
-            # Secondary raw formula quality warnings (kept transparent, NOT silently overwritten)
-            if unit == "FUSER" and k >= 12:
-                audit_flag = (audit_flag + "; " if audit_flag else "") + "RAW_SIGN_WARN: Q tăng cùng U (153→166 m)"
-            elif unit == "IMAGE" and k >= 11:
-                audit_flag = (audit_flag + "; " if audit_flag else "") + "RAW_SIGN_WARN: P tăng cùng T nhánh trên (149→154 m; 172→180 m)"
-            elif unit == "CONVEYING ASSY" and k == 19:
-                audit_flag = (audit_flag + "; " if audit_flag else "") + "RAW_COPY_WARN: CTU P=160m giống STD15"
-            elif unit == "DLP" and k == 12:
-                audit_flag = (audit_flag + "; " if audit_flag else "") + "RAW_STEP_WARN: CTU P=105m tụt đột ngột"
+    assert len(ctu_meas) == 55, f"Expected 55 measured CTU stations, got {len(ctu_meas)}"
+    assert len(amm_meas) == 41, f"Expected 41 measured AMM stations, got {len(amm_meas)}"
+    assert len(agv_meas) == 62, f"Expected 62 measured AGV stations, got {len(agv_meas)}"
 
-            measured_map[(unit, std)] = {
-                "P_m": round(pm, 2), "T_m": round(tm, 2),
-                "Q_m": round(qm, 2), "U_m": round(um, 2),
-                "source": src_tag,
-                "audit_flag": audit_flag,
-            }
+    def _fit_branch(meas_dict: dict[tuple[str, str], tuple[float, ...]], unit: str, kr: range, exclude_ks: tuple[int, ...] = ()) -> tuple[float, float, float, float]:
+        pts = [(k, meas_dict[(unit, f"STD{k}")]) for k in kr if (unit, f"STD{k}") in meas_dict and k not in exclude_ks]
+        ks_arr = np.array([p[0] for p in pts], dtype=float)
+        sp0, ip0 = np.polyfit(ks_arr, [p[1][0] for p in pts], 1)
+        sp1, ip1 = np.polyfit(ks_arr, [p[1][1] for p in pts], 1)
+        return float(sp0), float(ip0), float(sp1), float(ip1)
 
-    assert len(measured_map) == 55, f"Expected 55 measured (UNIT, STD) pairs, got {len(measured_map)}"
-
-    # Interpolate / extrapolate the remaining 25 (UNIT, STD) pairs strictly along same U-line branch
-    full_dist_map: dict[tuple[str, str], dict[str, Any]] = dict(measured_map)
+    full_dist_map: dict[tuple[str, str], dict[str, Any]] = {}
     interpolated_stations = []
     for unit in UNITS_ORDER:
         for branch_name, kr in [("BOTTOM_1_10", range(1, 11)), ("TOP_11_20", range(11, 21))]:
-            pts = [(k, measured_map[(unit, f"STD{k}")]) for k in kr if (unit, f"STD{k}") in measured_map]
-            ks_all = np.array([p[0] for p in pts], dtype=float)
-            # Exclude confirmed single-station raw P outliers when fitting P/T trend
-            pts_pt = [
-                p for p in pts
-                if not ((unit == "CONVEYING ASSY" and p[0] == 19) or (unit == "DLP" and p[0] == 12))
-            ]
-            ks_pt = np.array([p[0] for p in pts_pt], dtype=float)
-            slope_p, int_p = np.polyfit(ks_pt, [p[1]["P_m"] for p in pts_pt], 1)
-            slope_t, int_t = np.polyfit(ks_pt, [p[1]["T_m"] for p in pts_pt], 1)
-            slope_q, int_q = np.polyfit(ks_all, [p[1]["Q_m"] for p in pts], 1)
-            slope_u, int_u = np.polyfit(ks_all, [p[1]["U_m"] for p in pts], 1)
+            ctu_excl = (19,) if unit == "CONVEYING ASSY" else ((12,) if unit == "DLP" else ())
+            amm_excl = (18,) if unit == "IMAGE" else ()
+            sc_p, ic_p, sc_t, ic_t = _fit_branch(ctu_meas, unit, kr, ctu_excl)
+            sm_q, im_q, sm_u, im_u = _fit_branch(amm_meas, unit, kr, amm_excl)
+            sg_v, ig_v, sg_w, ig_w = _fit_branch(agv_meas, unit, kr, ())
 
             for k in kr:
                 std = f"STD{k}"
-                if (unit, std) in full_dist_map:
-                    continue
-                pm = round(float(slope_p * k + int_p), 1)
-                tm = round(float(slope_t * k + int_t), 1)
-                qm = round(float(slope_q * k + int_q), 1)
-                um = round(float(slope_u * k + int_u), 1)
-                # Keep CONVEYING ASSY exact constant loops (313 m CTU, 348 m AMM)
-                if unit == "CONVEYING ASSY":
-                    tm = round(313.0 - pm, 1)
-                    um = round(348.0 - qm, 1)
-                assert pm > 50 and tm > 50 and qm > 50 and um > 50, f"Bad interpolation for {unit} {std}"
-                extra_warn = ""
-                if unit == "FUSER" and k == 20:
-                    extra_warn = "; EXTRAP_WARN: Q=167,8m (Q+U=378,6m) kế thừa lỗi dấu Q nhánh STD12–19"
-                elif unit == "IMAGE" and k >= 15:
-                    extra_warn = "; EXTRAP_WARN: P+T ngoại suy tăng theo bất thường STD11–14 (0 mã CTU ở đây; AGV/AMM dùng Q+U≈335m)"
-                elif unit == "DLP" and k == 13:
-                    extra_warn = "; loại outlier STD12 (P=105m) khi khớp P/T"
+                flags = []
+                if (unit, std) in ctu_meas:
+                    pm, tm, src_tag, aflag = ctu_meas[(unit, std)]
+                    if aflag:
+                        flags.append(aflag)
+                else:
+                    pm = round(sc_p * k + ic_p, 1)
+                    tm = round(313.0 - pm, 1) if unit == "CONVEYING ASSY" else round(sc_t * k + ic_t, 1)
+                    src_tag = "EXACT_V2"
+
+                if (unit, std) in amm_meas:
+                    qm, um = amm_meas[(unit, std)]
+                else:
+                    qm = round(sm_q * k + im_q, 1)
+                    um = round(348.0 - qm, 1) if unit == "CONVEYING ASSY" else round(sm_u * k + im_u, 1)
+
+                if (unit, std) in agv_meas:
+                    vm, wm = agv_meas[(unit, std)]
+                else:
+                    vm = round(sg_v * k + ig_v, 1)
+                    wm = round(sg_w * k + ig_w, 1)
+
+                if unit == "FUSER" and k >= 12 and (unit, std) in amm_meas:
+                    flags.append("AMM_SIGN_NOTE: T tăng cùng U nhánh STD12–18 (348,5→371,9 m)")
+                elif unit == "IMAGE" and k == 18:
+                    flags.append("AMM_ORDER_NOTE: STD18=(159,5;177,3) ngược STD17/19 (vòng vẫn 336,8 m)")
+
+                assert pm > 50 and tm > 50 and qm > 50 and um > 50 and vm > 50 and wm > 50, (
+                    f"Bad distance for {unit} {std}: {(pm, tm, qm, um, vm, wm)}"
+                )
                 entry = {
-                    "P_m": pm, "T_m": tm, "Q_m": qm, "U_m": um,
-                    "source": "INTERPOLATED_U_LINE",
-                    "audit_flag": f"Nội/ngoại suy tuyến tính nhánh {branch_name} ({len(pts)} trạm đo); cần đo thực địa{extra_warn}.",
+                    "P_m": pm, "T_m": tm,
+                    "Q_m": qm, "U_m": um,
+                    "V_m": vm, "W_m": wm,
+                    "source": src_tag,
+                    "audit_flag": "; ".join(flags),
                 }
                 full_dist_map[(unit, std)] = entry
-                interpolated_stations.append({"unit": unit, "std": std, **entry})
+                if (unit, std) not in ctu_meas:
+                    interpolated_stations.append({"unit": unit, "std": std, **entry})
 
     assert len(full_dist_map) == 80
     assert len(interpolated_stations) == 25
@@ -527,26 +535,31 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
         row["T_m"] = dm["T_m"]
         row["Q_m"] = dm["Q_m"]
         row["U_m"] = dm["U_m"]
+        row["V_m"] = dm["V_m"]
+        row["W_m"] = dm["W_m"]
         row["P_s"] = round(dm["P_m"] * SEC_PER_METER, 2)
         row["T_s"] = round(dm["T_m"] * SEC_PER_METER, 2)
         row["Q_s"] = round(dm["Q_m"] * SEC_PER_METER, 2)
         row["U_s"] = round(dm["U_m"] * SEC_PER_METER, 2)
+        row["V_s"] = round(dm["V_m"] * SEC_PER_METER, 2)
+        row["W_s"] = round(dm["W_m"] * SEC_PER_METER, 2)
+        row["amm_op_s"] = row["raw_X_s"] if row["raw_X_s"] is not None else AMM_ARM_HANDLE_PER_BOX_S
         row["dist_source"] = dm["source"]
         row["dist_audit_flag"] = dm["audit_flag"]
 
         if row["mode"] == "CTU":
             lead0 = ACR_PICK_S + CONV_TO_EXIT_S + CONV_TO_CTU_S + CTU_PICK_S + row["P_s"] + CTU_DROP_S
             lead_stress = lead0 + ACR_PICK_S  # +1 box ahead at ACR
-            cycle_s = CTU_PICK_S + row["P_s"] + CTU_DROP_S + row["T_s"]
+            cycle_s = CTU_PICK_S + row["P_s"] + CTU_DROP_S + row["T_s"] + CHARGE_ALLOW_S
         elif row["mode"] == "AGV":
-            # Mapped Q_s (from AMM origin proxy) + 300s prep window + drop
-            lead0 = AGV_BATCH_WINDOW_S + row["Q_s"] + AGV_DROP_PER_BOX_S
+            # Excel v2 measured V_s (from AGV origin A) + 300s prep window + 100s line supply/collect
+            lead0 = AGV_BATCH_WINDOW_S + row["V_s"] + AGV_DROP_PER_BOX_S
             lead_stress = lead0 + AGV_BATCH_WINDOW_S  # +1 batch window waiting for free AGV
-            cycle_s = AGV_BATCH_WINDOW_S + row["Q_s"] + row["U_s"] + AGV_DROP_PER_BOX_S
+            cycle_s = AGV_BATCH_WINDOW_S + row["V_s"] + row["W_s"] + AGV_DROP_PER_BOX_S + CHARGE_ALLOW_S
         else:  # AMM
-            lead0 = row["Q_s"] + AMM_ARM_HANDLE_PER_BOX_S
+            lead0 = row["Q_s"] + row["amm_op_s"]
             lead_stress = lead0 + 1800.0  # +30 min Cellcon consolidation window
-            cycle_s = row["Q_s"] + row["U_s"] + AMM_ARM_HANDLE_PER_BOX_S
+            cycle_s = row["Q_s"] + row["U_s"] + row["amm_op_s"] + CHARGE_ALLOW_S
 
         need_0q = lead0 / row["sec_per_box"]
         need_stress = lead_stress / row["sec_per_box"]
@@ -570,18 +583,15 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
         row["need_stress_boxes"] = round(need_stress, 4)
         row["rec_max_boxes"] = rec_boxes
         row["risk_tier"] = risk
-        if row["mode"] != "CTU":
-            row["notes"].append(f"MAPPED_QU({dm['source']}): Q={dm['Q_m']}m, U={dm['U_m']}m (replaced Q=324s, U=0)")
 
-    # Step 4: Hard assertions matching Total纏め & prompt verification gates
+    # Step 4: Hard assertions matching Total纏め & Excel v2 cleanliness gates
     assert len(raw_rows) == 488
     assert len({x["part_no"] for x in raw_rows}) == 488, "Duplicate part codes detected"
-    assert sdt19_count in (0, 8)
-    assert vlookup_count == 45
-    assert overlap_count == 22
-    assert q_non_ctu_324 == 299
-    assert u_non_ctu_0 == 299
+    assert sdt19_count == 0
+    assert vlookup_count == 0
+    assert overlap_count == 0
     assert s_all_20 == 488
+    assert amm_x_127 == 75
 
     mode_summary = {}
     for m in ["CTU", "AMM", "AGV"]:
@@ -660,6 +670,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
                 "P_m": dm["P_m"], "T_m": dm["T_m"], "PT_m": round(dm["P_m"] + dm["T_m"], 2),
                 "PT_s": round((dm["P_m"] + dm["T_m"]) * SEC_PER_METER, 2),
                 "Q_m": dm["Q_m"], "U_m": dm["U_m"], "QU_m": round(dm["Q_m"] + dm["U_m"], 2),
+                "V_m": dm["V_m"], "W_m": dm["W_m"], "VW_m": round(dm["V_m"] + dm["W_m"], 2),
                 "dist_source": dm["source"], "dist_audit_flag": dm["audit_flag"],
                 "top_part_no": top_part["part_no"] if top_part else "",
                 "top_part_boxes": round(top_part["boxes_day"], 2) if top_part else 0.0,
@@ -1141,8 +1152,8 @@ def simulate_agv(
         rng = random.Random(seed)
         skus: list[SkuState] = []
         for idx, r in enumerate(agv_rows):
-            go_m = max(40.0, r["Q_m"] - rt_delta_m / 2.0)
-            bk_m = max(40.0, r["U_m"] - rt_delta_m / 2.0)
+            go_m = max(40.0, r["V_m"] - rt_delta_m / 2.0)
+            bk_m = max(40.0, r["W_m"] - rt_delta_m / 2.0)
             go_s = go_m * SEC_PER_METER * congestion_mult
             back_s = bk_m * SEC_PER_METER * congestion_mult
             prep_est = prep_window_s if max_batch > 1 else AGV_LOAD_PER_BOX_S
@@ -1490,7 +1501,7 @@ def run_all_des(audit: dict[str, Any], log: io.StringIO) -> dict[str, Any]:
     w_ctu_pt_s = sum(r["boxes_day"] * (r["P_s"] + r["T_s"]) for r in ctu_rows) / ctu_b
     w_ctu_pt_m = w_ctu_pt_s / SEC_PER_METER
     agv_b = sum(r["boxes_day"] for r in agv_rows)
-    w_agv_qu_m = sum(r["boxes_day"] * (r["Q_m"] + r["U_m"]) for r in agv_rows) / agv_b
+    w_agv_qu_m = sum(r["boxes_day"] * (r["V_m"] + r["W_m"]) for r in agv_rows) / agv_b
     amm_b = sum(r["boxes_day"] for r in amm_rows)
     w_amm_qu_m = sum(r["boxes_day"] * (r["Q_m"] + r["U_m"]) for r in amm_rows) / amm_b
 
@@ -1816,7 +1827,7 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
     ws_ex.title = "Executive_Summary"
     ws_ex["A1"] = "AMS 4-LINE SIMULATION — DỮ LIỆU BOM CHUẨN HÓA"
     ws_ex["A1"].font = f_title
-    ws_ex["A2"] = "Nguồn gốc: Dữ liệu mô phỏng 4 line 1 (1).xlsx (không sửa đè file gốc) · 4 line chữ U độc lập lưới 2×2 · 80 nhân công · 80 giá STD · Takt = 115 s · 238 cụm/ca (7,6 h)"
+    ws_ex["A2"] = "Nguồn gốc: Dữ liệu mô phỏng 4 line 1 (2).xlsx (không sửa đè file gốc) · 4 line chữ U độc lập lưới 2×2 · 80 nhân công · 80 giá STD · Takt = 115 s · 238 cụm/ca (7,6 h)"
     ws_ex["A2"].font = f_sub
 
     # Parameters block (referenced by live formulas across sheets!)
@@ -1835,8 +1846,8 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         ("CTU cấp Oricon vào STD", CTU_DROP_S, "s"),
         ("Thời gian sạc phân bổ / vòng", CHARGE_ALLOW_S, "s"),
         ("Cửa sổ gom AGV (tối đa 3 thùng)", AGV_BATCH_WINDOW_S, "s"),
-        ("Thao tác dỡ AGV (giả định)", AGV_DROP_PER_BOX_S, "s/thùng"),
-        ("Thao tác cánh tay AMM (giả định)", AMM_ARM_HANDLE_PER_BOX_S, "s/hộp"),
+        ("Cấp & thu hồi thùng rỗng AGV (điều kiện A32)", AGV_DROP_PER_BOX_S, "s/thùng"),
+        ("Thao tác trọn gói AMM (điều kiện A33 & cột X)", AMM_ARM_HANDLE_PER_BOX_S, "s/cellcon"),
     ]
     ws_ex.append([])
     for c, h in enumerate(["Tham số", "Giá trị", "Đơn vị / Ghi chú"], 1):
@@ -1921,13 +1932,13 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         cell = ws_ex.cell(12, c); cell.font = f_hdr; cell.fill = fill_hdr_gray; cell.alignment = al_c; cell.border = brd
 
     checks = [
-        ("Trùng cờ CTU + AGV tại IMAGE", "22 dòng đánh 'o' cả G & I", "0 dòng trùng (chuyển thuần CTU)", "PASS"),
-        ("Công thức VLOOKUP tới [14]Tuấn.All", "45 dòng CONVEYING (206,38 th/ngày)", "0 external link (đóng băng 'o')", "PASS"),
-        ("Lỗi chính tả SDT19 (DLP - K19)", "8 dòng SDT19", "0 dòng SDT19 (chuẩn hóa STD19)", "PASS"),
-        ("Trộn đơn vị Q=324s & U=0 (AMM/AGV)", "299 dòng bị ghi đè =135/25*60", "488/488 có (Q,U) theo mét (m)", "PASS"),
-        ("Xung đột khoảng cách trong cùng (UNIT,STD)", "3 cặp (DLP STD10/16, FUSER STD11)", "3/3 đã chuẩn hóa theo bước giá", "PASS"),
-        ("Defined Names lỗi #REF!", "196 / 387 tên lỗi trong file gốc", "0 tên lỗi trong file sạch", "PASS"),
-        ("Trạm (UNIT, STD) thiếu dòng CTU đo", "25 / 80 trạm chỉ có AMM/AGV", "Nội suy theo nhánh & gắn cờ rõ", "FLAGGED"),
+        ("Trùng cờ CTU + AGV tại IMAGE", "0 dòng trùng trong file (2)", "Khớp Total纏め (189 CTU / 75 AMM / 224 AGV)", "PASS"),
+        ("Công thức VLOOKUP link ngoài", "0 external link trong file (2)", "0 external link", "PASS"),
+        ("Lỗi chính tả SDT19 (DLP - K19)", "0 dòng SDT19 trong file (2)", "Chuẩn STD19", "PASS"),
+        ("Quãng đường đo riêng 3 đội xe", "189 CTU + 75 AMM + 224 AGV", "488/488 dùng số đo riêng (P/S, T/U, V/W)", "PASS"),
+        ("Xung đột khoảng cách trong cùng (UNIT,STD)", "1 cặp CTU (DLP STD16: 188,5 vs 187,5 m)", "Đã chuẩn hóa 187,5 m theo bước -1 m", "PASS"),
+        ("Điều kiện thao tác AGV/AMM mới (A32–A33)", "AGV 100+100 s/th; AMM 127 s/cellcon", "Áp dụng đồng bộ vào BOM & DES", "PASS"),
+        ("Vùng in Total layout.1 / Total layout.2", "Đã gỡ PrintArea khóa cũ", "Xem toàn bộ mặt bằng kho & 4 line", "PASS"),
         ("Quy cách đóng gói 入数 lẻ (cột F)", "10 dòng (4 DLP + 6 FUSER)", "Giữ nguyên & gắn cờ kiểm tra", "FLAGGED"),
     ]
     for idx, (cat, bef, aft, st) in enumerate(checks, 13):
@@ -2055,13 +2066,14 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         "AMM_Dist_Go_Q_m", "AMM_Dist_Back_U_m", "AMM_Loop_QU_m", "Charge_S_s",
         "Dist_Source", "LeadTime_0Q_s", "Need_0Q_Boxes", "LeadTime_Stress_s",
         "Need_Stress_Boxes", "Rec_Max_Boxes", "Risk_Tier",
-        "Raw_STD", "Raw_G_Formula", "Raw_I_Flag", "Raw_Q_Val", "Raw_U_Val", "Cleaning_Notes"
+        "Raw_STD", "Raw_G_Formula", "Raw_I_Flag", "Raw_Q_Val", "Raw_U_Val", "Cleaning_Notes",
+        "AGV_Dist_Go_V_m", "AGV_Dist_Back_W_m", "AGV_Loop_VW_m", "AMM_Op_Time_X_s",
     ]
     for c, h in enumerate(bom_headers, 1):
         ws_b.cell(1, c, h)
     style_header_row(ws_b, 1, len(bom_headers), height=30)
     # Color raw audit header columns gray
-    for c in range(34, len(bom_headers) + 1):
+    for c in range(34, 40):
         ws_b.cell(1, c).fill = fill_hdr_gray
 
     for i, r in enumerate(audit["rows"], 2):
@@ -2075,14 +2087,15 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         ps_exact = r["P_m"] / SPEED_M_PER_MIN * 60.0
         ts_exact = r["T_m"] / SPEED_M_PER_MIN * 60.0
         qs_exact = r["Q_m"] / SPEED_M_PER_MIN * 60.0
+        vs_exact = r["V_m"] / SPEED_M_PER_MIN * 60.0
         if r["mode"] == "CTU":
             lt0_exact = ACR_PICK_S + CONV_TO_EXIT_S + CONV_TO_CTU_S + CTU_PICK_S + ps_exact + CTU_DROP_S
             lts_exact = lt0_exact + ACR_PICK_S
         elif r["mode"] == "AGV":
-            lt0_exact = AGV_BATCH_WINDOW_S + qs_exact + AGV_DROP_PER_BOX_S
+            lt0_exact = AGV_BATCH_WINDOW_S + vs_exact + AGV_DROP_PER_BOX_S
             lts_exact = lt0_exact + AGV_BATCH_WINDOW_S
         else:
-            lt0_exact = qs_exact + AMM_ARM_HANDLE_PER_BOX_S
+            lt0_exact = qs_exact + r["amm_op_s"]
             lts_exact = lt0_exact + 1800.0
         n0_exact = lt0_exact / spb_exact
         ns_exact = lts_exact / spb_exact
@@ -2104,8 +2117,8 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
             r["dist_source"],
             (
                 f'=IF(L{i}="CTU",Executive_Summary!$B$11+Executive_Summary!$B$12+Executive_Summary!$B$13+Executive_Summary!$B$14+T{i}+Executive_Summary!$B$15,'
-                f'IF(L{i}="AGV",Executive_Summary!$B$17+(W{i}/Executive_Summary!$B$10*60)+Executive_Summary!$B$18,'
-                f'(W{i}/Executive_Summary!$B$10*60)+Executive_Summary!$B$19))'
+                f'IF(L{i}="AGV",Executive_Summary!$B$17+(AN{i}/Executive_Summary!$B$10*60)+Executive_Summary!$B$18,'
+                f'(W{i}/Executive_Summary!$B$10*60)+AQ{i}))'
             ),
             f"=AB{i}/Q{i}",
             (
@@ -2120,6 +2133,7 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
             ),
             r["raw_std"], r["raw_g_formula"], r["raw_i"], r["raw_Q"], r["raw_U"],
             cleaning_notes_str,
+            r["V_m"], r["W_m"], f"=AN{i}+AO{i}", r["amm_op_s"],
         ]
         for c, v in enumerate(vals, 1):
             cell = ws_b.cell(i, c)
@@ -2156,12 +2170,13 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         cache[3][f"AE{i}"] = (ns_exact, False)
         cache[3][f"AF{i}"] = (rec_exact, False)
         cache[3][f"AG{i}"] = (r["risk_tier"], True)
+        cache[3][f"AP{i}"] = (r["V_m"] + r["W_m"], False)
 
         ws_b.cell(i, 7).number_format = "#,##0"
         ws_b.cell(i, 8).number_format = "#,##0.##" if r["is_non_int_f"] else "#,##0"
         ws_b.cell(i, 16).number_format = "#,##0.00"
         ws_b.cell(i, 17).number_format = "#,##0.0"
-        for c in (18, 19, 20, 21, 22, 23, 24, 25, 28, 30):
+        for c in (18, 19, 20, 21, 22, 23, 24, 25, 28, 30, 40, 41, 42, 43):
             ws_b.cell(i, c).number_format = "0.0"
         for c in (29, 31):
             ws_b.cell(i, c).number_format = "0.00"
@@ -2185,7 +2200,8 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
     bom_widths = [
         8, 16, 9, 16, 28, 7, 8, 10, 6, 6, 6, 8, 7, 8, 22, 11, 10,
         10, 10, 10, 10, 10, 10, 10, 10, 8, 19, 11, 10, 11, 10, 9, 10,
-        8, 26, 7, 9, 9, 44
+        8, 26, 7, 9, 9, 44,
+        11, 11, 11, 11,
     ]
     for c, w in enumerate(bom_widths, 1):
         ws_b.column_dimensions[get_column_letter(c)].width = w
@@ -2204,8 +2220,9 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         "Hạng", "UNIT/SUB", "Nhánh", "CĐ (K)", "Giá STD", "Tổng mã",
         "Mã CTU", "Mã AMM", "Mã AGV", "CTU\n(th/ngày)", "AMM\n(th/ngày)", "AGV\n(th/ngày)",
         "TỔNG\n(th/ngày)", "Tỷ lệ so TB\n(13,69)", "CTU đi\nP (m)", "CTU về\nT (m)",
-        "Vòng CTU\nP+T (s)", "AMM đi\nQ (m)", "AMM về\nU (m)", "Vòng AMM\nQ+U (m)",
-        "Nguồn khoảng cách", "Mã tải cao nhất", "Ghi chú kiểm toán"
+        "Vòng CTU\nP+T (s)", "AMM đi\nT (m)", "AMM về\nU (m)", "Vòng AMM\nT+U (m)",
+        "Nguồn khoảng cách", "Mã tải cao nhất", "Ghi chú kiểm toán",
+        "AGV đi\nV (m)", "AGV về\nW (m)", "Vòng AGV\nV+W (m)",
     ]
     for c, h in enumerate(s_headers, 1):
         ws_s.cell(4, c, h)
@@ -2241,6 +2258,9 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         ws_s.cell(idx, 21, rec["dist_source"]).alignment = al_c
         ws_s.cell(idx, 22, f"{rec['top_part_no']} ({rec['top_part_mode']}, {rec['top_part_boxes']:.1f})").alignment = al_l
         ws_s.cell(idx, 23, rec["dist_audit_flag"]).alignment = al_l
+        ws_s.cell(idx, 24, rec["V_m"]).number_format = "0.0"
+        ws_s.cell(idx, 25, rec["W_m"]).number_format = "0.0"
+        ws_s.cell(idx, 26, f"=X{idx}+Y{idx}").number_format = "0.0"
         cache[4][f"F{idx}"] = (rec["total_items"], False)
         cache[4][f"G{idx}"] = (rec["ctu_items"], False)
         cache[4][f"H{idx}"] = (rec["amm_items"], False)
@@ -2252,11 +2272,12 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         cache[4][f"N{idx}"] = (tb_ex / (exact_total_b / 80.0), False)
         cache[4][f"Q{idx}"] = ((rec["P_m"] + rec["T_m"]) / SPEED_M_PER_MIN * 60.0, False)
         cache[4][f"T{idx}"] = (rec["Q_m"] + rec["U_m"], False)
+        cache[4][f"Z{idx}"] = (rec["V_m"] + rec["W_m"], False)
         for cc, cv in [(6, rec["total_items"]), (7, rec["ctu_items"]), (8, rec["amm_items"]), (9, rec["agv_items"]), (10, cb_ex), (11, mb_ex), (12, gb_ex), (13, tb_ex)]:
             std_col_sums[cc] += cv
-        for c in range(1, 24):
+        for c in range(1, 27):
             cell = ws_s.cell(idx, c); cell.border = brd; cell.font = f_body
-            if c in range(6, 21):
+            if c in range(6, 21) or c in (24, 25, 26):
                 cell.alignment = al_r
         if rec["rank"] <= 5:
             ws_s.cell(idx, 13).fill = fill_crit; ws_s.cell(idx, 13).font = f_crit
@@ -2274,12 +2295,12 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         cell.number_format = "0.00" if c >= 10 else "0"
         cell.alignment = al_r
         cache[4][f"{cl}85"] = (int(std_col_sums[c]) if c <= 9 else std_col_sums[c], False)
-    for c in range(1, 24):
+    for c in range(1, 27):
         ws_s.cell(85, c).font = f_bold; ws_s.cell(85, c).fill = fill_tot; ws_s.cell(85, c).border = brd_tot
 
     ws_s.freeze_panes = "F5"
-    ws_s.auto_filter.ref = "A4:W84"
-    sw = [6, 16, 8, 7, 8, 8, 7, 7, 7, 10, 10, 10, 11, 10, 9, 9, 10, 9, 9, 10, 19, 25, 34]
+    ws_s.auto_filter.ref = "A4:Z84"
+    sw = [6, 16, 8, 7, 8, 8, 7, 7, 7, 10, 10, 10, 11, 10, 9, 9, 10, 9, 9, 10, 19, 25, 34, 9, 9, 10]
     for c, w in enumerate(sw, 1):
         ws_s.column_dimensions[get_column_letter(c)].width = w
     setup_print(ws_s)

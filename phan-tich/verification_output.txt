@@ -2,16 +2,16 @@
 AMS 4-LINE SIMULATION DATA AUDIT & VERIFICATION RECORD
 ================================================================================
 
-Source Excel: Dữ liệu mô phỏng 4 line 1 (1).xlsx
+Source Excel: Dữ liệu mô phỏng 4 line 1 (2).xlsx
 Sheets (6):
   - 'Total纏め'          |   7x11  | state=visible | merges=  0 | print_area=(none)
-  - 'Data'             | 489x21  | state=visible | merges=  0 | print_area=(none)
+  - 'Data'             | 490x25  | state=visible | merges=  0 | print_area=(none)
   - 'Detail layout'    |   1x1   | state=visible | merges=  0 | print_area=(none)
-  - 'Total layout.1'   | 183x251 | state=hidden  | merges=141 | print_area='Total layout.1'!$CH$42:$HE$68
-  - 'Total layout.2'   | 183x251 | state=visible | merges=141 | print_area='Total layout.2'!$CH$42:$HE$68
-  - 'điều kiện'        |  27x1   | state=visible | merges=  0 | print_area=(none)
-Defined names: 387 (with #REF!: 196)
-External links: 14
+  - 'Total layout.1'   | 183x251 | state=hidden  | merges=141 | print_area=(none)
+  - 'Total layout.2'   | 183x251 | state=visible | merges=141 | print_area=(none)
+  - 'điều kiện'        |  33x1   | state=visible | merges=  0 | print_area=(none)
+Defined names: 387 (with #REF!: 232)
+External links: 0
 
 CLEANED BOM TOTALS (ALL HARD ASSERTIONS PASSED):
   Total items  : 488 (unique codes: 488)
@@ -21,34 +21,34 @@ CLEANED BOM TOTALS (ALL HARD ASSERTIONS PASSED):
   AGV: 224 items | 543.7909 boxes/d |  71.55 boxes/h (@7.6h) |  71.53 boxes/h (@27370s) | origins={'HK': 100, 'JP': 12, 'VN': 112}
 
 DATA CLEANING COUNTS:
-  - Raw flags (G, H, I)         : (189, 75, 246)
-  - Duplicate CTU+AGV (IMAGE)   : 22 rows -> cleared col I (kept CTU)
-  - External VLOOKUP (CONVEYING): 45 rows (206.38 boxes/d = 39.98% of CTU) -> frozen 'o'
-  - SDT19 typo (DLP K19)        : 8 rows -> STD19
-  - Non-CTU mixed unit Q=324s   : 299/299 rows (and U=0 on 299/299 rows)
+  - Raw flags (G, H, I)         : (189, 75, 224)
+  - Duplicate CTU+AGV (IMAGE)   : 0 rows -> cleared col I (kept CTU)
+  - External VLOOKUP (CONVEYING): 0 rows (206.38 boxes/d = 39.98% of CTU) -> frozen 'o'
+  - SDT19 typo (DLP K19)        : 0 rows -> STD19
+  - Non-CTU mixed unit Q=324s   : 0/299 rows (and U=0 on 0/299 rows)
   - Col S = 20s populated       : 488/488 rows
   - CTU rows with P > 0 formula : 189/189 (0 blank rows!)
-  - Intra-line dist conflicts   : 3 resolved (DLP STD10, DLP STD16, FUSER STD11)
+  - Intra-line dist conflicts   : 1 resolved (DLP STD10, DLP STD16, FUSER STD11)
   - (UNIT, STD) measured/interp : 55 measured + 25 branch-interpolated = 80 stations
   - Non-integer 入数 (col F)    : 10 rows (4x DLP 21.4 + 6x FUSER)
 
 CTU DISTANCE & TIME (RAW 189 ROWS, P>0):
-  FUSER           (43 mã): P+T = 788.4–793.2 s (328.5–330.5 m) | AMM Q+U = 347.9–375.0 m
+  FUSER           (43 mã): P+T = 788.4–793.2 s (328.5–330.5 m) | AMM Q+U = 348.1–371.9 m
   CONVEYING ASSY  (57 mã): P+T = 751.2–751.2 s (313.0–313.0 m) | AMM Q+U = 348.0–348.0 m
   DLP             (49 mã): P+T = 673.2–765.6 s (280.5–319.0 m) | AMM Q+U = 309.3–319.0 m
-  IMAGE           (40 mã): P+T = 765.6–801.6 s (319.0–334.0 m) | AMM Q+U = 334.0–336.8 m
+  IMAGE           (40 mã): P+T = 765.6–801.6 s (319.0–334.0 m) | AMM Q+U = 336.2–336.8 m
 
 TOP 10 (UNIT, STD) BOTTLENECKS:
-  # 1 CONVEYING ASSY  STD18:  80.34 boxes/d (CTU= 0.00, AMM=0.29, AGV=80.06) [INTERPOLATED_U_LINE]
-  # 2 CONVEYING ASSY  STD6 :  80.05 boxes/d (CTU=79.48, AMM=0.55, AGV= 0.01) [EXACT_FROM_CTU]
-  # 3 DLP             STD15:  73.39 boxes/d (CTU=15.15, AMM=0.00, AGV=58.25) [EXACT_FROM_CTU]
-  # 4 CONVEYING ASSY  STD11:  55.24 boxes/d (CTU=54.67, AMM=0.57, AGV= 0.00) [EXACT_FROM_CTU]
-  # 5 DLP             STD14:  50.18 boxes/d (CTU=15.87, AMM=2.28, AGV=32.03) [EXACT_FROM_CTU]
-  # 6 DLP             STD4 :  45.98 boxes/d (CTU= 7.93, AMM=2.00, AGV=36.05) [EXACT_FROM_CTU]
-  # 7 DLP             STD3 :  45.63 boxes/d (CTU= 0.00, AMM=1.14, AGV=44.49) [INTERPOLATED_U_LINE]
-  # 8 CONVEYING ASSY  STD12:  39.06 boxes/d (CTU=39.06, AMM=0.00, AGV= 0.00) [EXACT_FROM_CTU]
-  # 9 DLP             STD12:  33.13 boxes/d (CTU= 9.92, AMM=0.00, AGV=23.21) [EXACT_FROM_CTU]
-  #10 DLP             STD5 :  31.18 boxes/d (CTU=25.51, AMM=0.00, AGV= 5.67) [EXACT_FROM_CTU]
+  # 1 CONVEYING ASSY  STD18:  80.34 boxes/d (CTU= 0.00, AMM=0.29, AGV=80.06) [EXACT_V2]
+  # 2 CONVEYING ASSY  STD6 :  80.05 boxes/d (CTU=79.48, AMM=0.55, AGV= 0.01) [EXACT_V2]
+  # 3 DLP             STD15:  73.39 boxes/d (CTU=15.15, AMM=0.00, AGV=58.25) [EXACT_V2]
+  # 4 CONVEYING ASSY  STD11:  55.24 boxes/d (CTU=54.67, AMM=0.57, AGV= 0.00) [EXACT_V2]
+  # 5 DLP             STD14:  50.18 boxes/d (CTU=15.87, AMM=2.28, AGV=32.03) [EXACT_V2]
+  # 6 DLP             STD4 :  45.98 boxes/d (CTU= 7.93, AMM=2.00, AGV=36.05) [EXACT_V2]
+  # 7 DLP             STD3 :  45.63 boxes/d (CTU= 0.00, AMM=1.14, AGV=44.49) [EXACT_V2]
+  # 8 CONVEYING ASSY  STD12:  39.06 boxes/d (CTU=39.06, AMM=0.00, AGV= 0.00) [EXACT_V2]
+  # 9 DLP             STD12:  33.13 boxes/d (CTU= 9.92, AMM=0.00, AGV=23.21) [EXACT_V2]
+  #10 DLP             STD5 :  31.18 boxes/d (CTU=25.51, AMM=0.00, AGV= 5.67) [EXACT_V2]
 
 FLEXSIM 23 FUSER PARTS CHECK:
   - Nominal @238 mach/d         : 37.73 boxes/d (7.31% of 516.27 CTU, 36.14% of FUSER CTU)
@@ -59,8 +59,8 @@ DISCRETE-EVENT SIMULATION (DES) SUMMARY (5 SHIFTS = 136,850s x 5 SEEDS):
   Analytical ACR @100%          : 6.413 ACR (516.27 * 340s / 27,370s)
   Weighted CTU loop (P+T)       : 314.20 m (754.1 s)
   Analytical CTU 1-box @100%    : 14.71 (no chg) / 15.09 (+20s chg)
-  Weighted AGV mapped (Q+U)     : 330.93 m (794.2 s)
-  Weighted AMM loop (Q+U)       : 332.90 m (799.0 s)
+  Weighted AGV mapped (Q+U)     : 245.04 m (588.1 s)
+  Weighted AMM loop (Q+U)       : 332.93 m (799.0 s)
 
   [ACR + CTU]
     S0a: Rigid 3-thùng (8 ACR, 20 CTU, 1/ch)         | ACR= 80.0% | CTU= 74.9% | trips/h=67.6 (avgB=1.00) | p95_LT=  1064s | stops= 25.4 (5/5 seeds)
@@ -90,42 +90,42 @@ DISCRETE-EVENT SIMULATION (DES) SUMMARY (5 SHIFTS = 136,850s x 5 SEEDS):
     ACR kiêm cất vỏ +340s (17 ACR, 6 CTU, gom 6)     | ACR= 75.3% | CTU= 55.5% | trips/h=12.3 (avgB=5.50) | p95_LT=  1931s | stops=  0.0 (0/5 seeds)
 
   [AGV]
-    Rigid 2-box (12 AGV, gom 3/300s, Q+U gốc)        | AGV= 73.3% | trips/h=26.1 (avgB=2.70) | p95_LT=   762s | stops=116.8 (5/5 seeds)
-    1 thùng/chuyến (20 AGV, Q+U gốc)                 | AGV= 92.2% | trips/h=71.2 (avgB=1.00) | p95_LT=   720s | stops=  4.4 (5/5 seeds)
-    1 thùng/chuyến (24 AGV, Q+U gốc)                 | AGV= 76.8% | trips/h=71.3 (avgB=1.00) | p95_LT=   510s | stops=  0.0 (0/5 seeds)
-    Gom ≤3/300s (8 AGV, Q+U gốc ~331 m)              | AGV= 99.3% | trips/h=23.7 (avgB=2.97) | p95_LT=  1271s | stops=162.2 (5/5 seeds)
-    Gom ≤3/300s (9 AGV, Q+U gốc ~331 m)              | AGV= 95.3% | trips/h=25.5 (avgB=2.79) | p95_LT=   914s | stops=  4.8 (5/5 seeds)
-    Gom ≤3/300s (10 AGV, Q+U gốc ~331 m)             | AGV= 88.3% | trips/h=26.2 (avgB=2.72) | p95_LT=   799s | stops=  0.6 (2/5 seeds)
-    Gom ≤3/300s (11 AGV, Q+U gốc ~331 m)             | AGV= 81.2% | trips/h=26.5 (avgB=2.69) | p95_LT=   766s | stops=  0.0 (0/5 seeds)
-    Gom ≤3/300s (12 AGV, Q+U gốc ~331 m)             | AGV= 74.6% | trips/h=26.5 (avgB=2.68) | p95_LT=   761s | stops=  0.0 (0/5 seeds)
-    Cắt cứng 300s (11 AGV, 100s/th, Q+U gốc)         | AGV= 93.1% | trips/h=31.2 (avgB=2.28) | p95_LT=   818s | stops=  0.6 (2/5 seeds)
-    Cắt cứng 300s (12 AGV, 100s/th, Q+U gốc)         | AGV= 88.6% | trips/h=32.5 (avgB=2.19) | p95_LT=   758s | stops=  0.0 (0/5 seeds)
-    Cắt cứng 300s (13 AGV, 100s/th, Q+U gốc)         | AGV= 83.5% | trips/h=33.2 (avgB=2.14) | p95_LT=   740s | stops=  0.0 (0/5 seeds)
-    Gom ≤3/300s +25% kẹt đường (12 AGV, Q+U gốc)     | AGV= 86.5% | trips/h=26.4 (avgB=2.70) | p95_LT=   864s | stops=  0.6 (2/5 seeds)
-    Gom ≤3/300s +25% kẹt đường (13 AGV, Q+U gốc)     | AGV= 80.2% | trips/h=26.5 (avgB=2.68) | p95_LT=   853s | stops=  0.0 (0/5 seeds)
-    Gom ≤3/300s (8 AGV, bãi AGV A -80 m)             | AGV= 92.0% | trips/h=25.9 (avgB=2.75) | p95_LT=   767s | stops=  1.4 (4/5 seeds)
-    Gom ≤3/300s (9 AGV, bãi AGV A -80 m)             | AGV= 83.5% | trips/h=26.4 (avgB=2.69) | p95_LT=   678s | stops=  0.4 (1/5 seeds)
-    Gom ≤3/300s (10 AGV, bãi AGV A -80 m)            | AGV= 75.4% | trips/h=26.5 (avgB=2.68) | p95_LT=   667s | stops=  0.0 (0/5 seeds)
-    Gom ≤3/300s +25% kẹt (11 AGV, bãi AGV A -80 m)   | AGV= 78.8% | trips/h=26.5 (avgB=2.69) | p95_LT=   733s | stops=  0.0 (0/5 seeds)
+    Rigid 2-box (12 AGV, gom 3/300s, Q+U gốc)        | AGV= 73.0% | trips/h=25.9 (avgB=2.68) | p95_LT=   867s | stops=224.6 (5/5 seeds)
+    1 thùng/chuyến (20 AGV, Q+U gốc)                 | AGV= 79.8% | trips/h=71.3 (avgB=1.00) | p95_LT=   480s | stops=  0.0 (0/5 seeds)
+    1 thùng/chuyến (24 AGV, Q+U gốc)                 | AGV= 66.5% | trips/h=71.3 (avgB=1.00) | p95_LT=   450s | stops=  0.0 (0/5 seeds)
+    Gom ≤3/300s (8 AGV, Q+U gốc ~331 m)              | AGV= 99.4% | trips/h=23.2 (avgB=2.97) | p95_LT=  1384s | stops=438.8 (5/5 seeds)
+    Gom ≤3/300s (9 AGV, Q+U gốc ~331 m)              | AGV= 95.7% | trips/h=25.3 (avgB=2.81) | p95_LT=  1007s | stops= 35.6 (5/5 seeds)
+    Gom ≤3/300s (10 AGV, Q+U gốc ~331 m)             | AGV= 88.8% | trips/h=26.2 (avgB=2.72) | p95_LT=   892s | stops=  7.0 (5/5 seeds)
+    Gom ≤3/300s (11 AGV, Q+U gốc ~331 m)             | AGV= 81.6% | trips/h=26.5 (avgB=2.69) | p95_LT=   870s | stops=  3.0 (5/5 seeds)
+    Gom ≤3/300s (12 AGV, Q+U gốc ~331 m)             | AGV= 74.9% | trips/h=26.5 (avgB=2.68) | p95_LT=   870s | stops=  1.4 (5/5 seeds)
+    Cắt cứng 300s (11 AGV, 100s/th, Q+U gốc)         | AGV= 91.9% | trips/h=31.6 (avgB=2.25) | p95_LT=   884s | stops=  8.2 (5/5 seeds)
+    Cắt cứng 300s (12 AGV, 100s/th, Q+U gốc)         | AGV= 86.6% | trips/h=32.7 (avgB=2.17) | p95_LT=   848s | stops=  2.4 (5/5 seeds)
+    Cắt cứng 300s (13 AGV, 100s/th, Q+U gốc)         | AGV= 81.1% | trips/h=33.3 (avgB=2.14) | p95_LT=   837s | stops=  0.0 (0/5 seeds)
+    Gom ≤3/300s +25% kẹt đường (12 AGV, Q+U gốc)     | AGV= 83.7% | trips/h=26.4 (avgB=2.69) | p95_LT=   932s | stops=  1.8 (5/5 seeds)
+    Gom ≤3/300s +25% kẹt đường (13 AGV, Q+U gốc)     | AGV= 77.6% | trips/h=26.5 (avgB=2.68) | p95_LT=   932s | stops=  1.0 (5/5 seeds)
+    Gom ≤3/300s (8 AGV, bãi AGV A -80 m)             | AGV= 99.4% | trips/h=23.2 (avgB=2.97) | p95_LT=  1384s | stops=438.8 (5/5 seeds)
+    Gom ≤3/300s (9 AGV, bãi AGV A -80 m)             | AGV= 95.7% | trips/h=25.3 (avgB=2.81) | p95_LT=  1007s | stops= 35.6 (5/5 seeds)
+    Gom ≤3/300s (10 AGV, bãi AGV A -80 m)            | AGV= 88.8% | trips/h=26.2 (avgB=2.72) | p95_LT=   892s | stops=  7.0 (5/5 seeds)
+    Gom ≤3/300s +25% kẹt (11 AGV, bãi AGV A -80 m)   | AGV= 90.3% | trips/h=26.1 (avgB=2.73) | p95_LT=   961s | stops=  4.8 (5/5 seeds)
 
   [AMM]
-    1 hộp/chuyến (1 AMM)                             | AMM= 97.6% | trips/h=4.10 (avgB=1.00) | avg_LT=157.6m | stops=59.0 (5/5 seeds)
-    1 hộp/chuyến (2 AMM)                             | AMM= 55.3% | trips/h=4.65 (avgB=1.00) | avg_LT= 9.6m | stops= 0.0 (0/5 seeds)
-    Gom 4 hộp/chuyến (1 AMM, chờ ≤60p)               | AMM= 40.9% | trips/h=1.22 (avgB=3.81) | avg_LT=28.0m | stops= 0.0 (0/5 seeds)
-    Gom 6 hộp/chuyến (1 AMM, chờ ≤60p)               | AMM= 33.0% | trips/h=0.94 (avgB=4.99) | avg_LT=37.7m | stops= 0.0 (0/5 seeds)
-    Gom 6 hộp/chuyến +40% kẹt (1 AMM)                | AMM= 43.4% | trips/h=0.93 (avgB=4.99) | avg_LT=40.9m | stops= 0.0 (0/5 seeds)
-    Gom 6 hộp/chuyến (2 AMM, dự phòng N+1)           | AMM= 16.5% | trips/h=0.94 (avgB=4.99) | avg_LT=37.7m | stops= 0.0 (0/5 seeds)
+    1 hộp/chuyến (1 AMM)                             | AMM= 98.1% | trips/h=3.75 (avgB=1.00) | avg_LT=239.8m | stops=496.6 (5/5 seeds)
+    1 hộp/chuyến (2 AMM)                             | AMM= 60.8% | trips/h=4.64 (avgB=1.00) | avg_LT=12.4m | stops= 0.0 (0/5 seeds)
+    Gom 4 hộp/chuyến (1 AMM, chờ ≤60p)               | AMM= 51.9% | trips/h=1.22 (avgB=3.81) | avg_LT=33.3m | stops= 0.0 (0/5 seeds)
+    Gom 6 hộp/chuyến (1 AMM, chờ ≤60p)               | AMM= 43.9% | trips/h=0.93 (avgB=4.99) | avg_LT=43.8m | stops= 0.0 (0/5 seeds)
+    Gom 6 hộp/chuyến +40% kẹt (1 AMM)                | AMM= 54.3% | trips/h=0.93 (avgB=4.99) | avg_LT=47.4m | stops= 0.0 (0/5 seeds)
+    Gom 6 hộp/chuyến (2 AMM, dự phòng N+1)           | AMM= 22.0% | trips/h=0.94 (avgB=4.99) | avg_LT=43.7m | stops= 0.0 (0/5 seeds)
 
   [SINGLE SHARED SHUTTER DOORWAY]
-    Chạy lẻ 1 thùng/chuyến (cả 3 đội xe)       | trips/h=143.7 | passages/h=287.3 | headway=12.5s | vs unbatched: 0.0%
+    Chạy lẻ 1 thùng/chuyến (cả 3 đội xe)       | trips/h=143.6 | passages/h=287.3 | headway=12.5s | vs unbatched: 0.0%
     Gom vừa (CTU=4, AGV≤3/300s, AMM=4)         | trips/h= 47.2 | passages/h= 94.4 | headway=38.1s | vs unbatched: -67.1%
     Gom tối ưu (CTU=6, AGV≤3/300s, AMM=6)      | trips/h= 40.4 | passages/h= 80.9 | headway=44.5s | vs unbatched: -71.8%
-    Gom tối ưu — AGV cắt cứng 300s (CTU=6, AMM=6) | trips/h= 47.1 | passages/h= 94.3 | headway=38.2s | vs unbatched: -67.2%
+    Gom tối ưu — AGV cắt cứng 300s (CTU=6, AMM=6) | trips/h= 47.2 | passages/h= 94.5 | headway=38.1s | vs unbatched: -67.1%
 
 SOURCE FILE INTEGRITY (SHA-256 prefix, unchanged):
-  OK Dữ liệu mô phỏng 4 line 1 (1).xlsx: b4618605d65e0059...
+  OK Dữ liệu mô phỏng 4 line 1 (2).xlsx: 954482a84ecc1325...
   OK Ảnh FlexSim.xlsx: fecd29d4998373c2...
   OK Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4: f185b959ef8249a1...
   OK ban-do-lien-ket.html: 12031f0380e70038...
 
-Generated Excel: phan-tich\cleaned_bom_4lines.xlsx (205,646 bytes)
+Generated Excel: phan-tich\cleaned_bom_4lines.xlsx (211,148 bytes)

@@ -23,7 +23,7 @@ from PIL import Image
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OUT_DIR = os.path.abspath(os.path.dirname(__file__))
 
-SRC_EXCEL = os.path.join(ROOT_DIR, "Dữ liệu mô phỏng 4 line 1 (1).xlsx")
+SRC_EXCEL = os.path.join(ROOT_DIR, "Dữ liệu mô phỏng 4 line 1 (2).xlsx")
 SRC_FLEXSIM = os.path.join(ROOT_DIR, "Ảnh FlexSim.xlsx")
 SRC_VIDEO = os.path.join(ROOT_DIR, "Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4")
 

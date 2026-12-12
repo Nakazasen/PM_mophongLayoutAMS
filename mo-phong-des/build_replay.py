@@ -445,7 +445,7 @@ body {
 .legend-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px 6px;
+  gap: 3px 5px;
   font-size: 10.5px;
 }
 .legend-item {
@@ -453,13 +453,108 @@ body {
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+  padding: 3px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-alt);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s, border-color 0.12s, opacity 0.12s;
 }
+.legend-item:hover { border-color: var(--accent); }
+.legend-item input[type="checkbox"] {
+  margin: 0;
+  inline-size: 12px;
+  block-size: 12px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex: none;
+}
+.legend-item.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.legend-item.is-dimmed { opacity: 0.45; }
 .swatch {
   inline-size: 10px;
   block-size: 10px;
   border-radius: 2px;
   flex: none;
   border: 1px solid rgba(15, 23, 42, 0.2);
+}
+
+.blk-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 6px 7px;
+  font-size: 10.2px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.blk-box.is-focus {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+.blk-fleet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.blk-fleet-chip {
+  background: #ffffff;
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  padding: 3px 5px;
+  line-height: 1.28;
+  font-variant-numeric: tabular-nums;
+}
+.blk-fleet-chip strong { font-size: 10.6px; color: var(--ink); }
+.blk-fleet-sub { font-size: 9.2px; color: var(--muted); }
+.blk-seg-hdr {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-block-start: 2px;
+}
+.blk-seg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.blk-seg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px 52px;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.blk-seg-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.blk-bar-wrap {
+  display: block;
+  block-size: 6px;
+  background: #e2e8f0;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.blk-bar-fill {
+  display: block;
+  block-size: 100%;
+  background: #2563eb;
+  border-radius: 3px;
+}
+.blk-seg-val {
+  text-align: end;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--muted);
 }
 
 .inspector-box {
@@ -937,15 +1032,21 @@ details.tech-details[open] summary { margin-block-end: 10px; }
           </div>
           <div class="donut-grid" id="donut-grid"></div>
 
-          <div class="section-hdr"><h2 id="hdr-legend">Ý nghĩa màu sắc</h2></div>
-          <div class="legend-grid" id="legend-grid">
-            <div class="legend-item"><span class="swatch" style="background:var(--st-loaded)"></span><span>Đang chở hàng</span></div>
-            <div class="legend-item"><span class="swatch" style="background:var(--st-empty)"></span><span>Chạy không tải</span></div>
-            <div class="legend-item"><span class="swatch" style="background:var(--st-blocked)"></span><span>Chờ đường / kẹt</span></div>
-            <div class="legend-item"><span class="swatch" style="background:var(--st-load)"></span><span>Lấy / giao thùng</span></div>
-            <div class="legend-item"><span class="swatch" style="background:var(--st-charge)"></span><span>Đang sạc (30 s)</span></div>
-            <div class="legend-item"><span class="swatch" style="background:var(--st-idle)"></span><span>Nghỉ tại bãi</span></div>
+          <div class="section-hdr">
+            <h2 id="hdr-legend">Ý nghĩa màu sắc (tích để lọc)</h2>
+            <button type="button" class="chip-btn" id="btn-state-all" hidden>Hiện tất cả</button>
           </div>
+          <div class="legend-grid" id="legend-grid">
+            <label class="legend-item" data-state-idx="0"><input type="checkbox" data-state-idx="0"><span class="swatch" style="background:var(--st-loaded)"></span><span>Đang chở hàng</span></label>
+            <label class="legend-item" data-state-idx="1"><input type="checkbox" data-state-idx="1"><span class="swatch" style="background:var(--st-empty)"></span><span>Chạy không tải</span></label>
+            <label class="legend-item" data-state-idx="2"><input type="checkbox" data-state-idx="2"><span class="swatch" style="background:var(--st-blocked)"></span><span>Chờ đường / kẹt</span></label>
+            <label class="legend-item" data-state-idx="3"><input type="checkbox" data-state-idx="3"><span class="swatch" style="background:var(--st-load)"></span><span>Lấy / giao thùng</span></label>
+            <label class="legend-item" data-state-idx="4"><input type="checkbox" data-state-idx="4"><span class="swatch" style="background:var(--st-charge)"></span><span>Đang sạc (20 s)</span></label>
+            <label class="legend-item" data-state-idx="5"><input type="checkbox" data-state-idx="5"><span class="swatch" style="background:var(--st-idle)"></span><span>Nghỉ tại bãi</span></label>
+          </div>
+
+          <div class="section-hdr"><h2 id="hdr-blocking">Chi tiết chờ đường / kẹt (ca 1)</h2></div>
+          <div class="blk-box" id="blocking-box"></div>
 
           <div class="section-hdr"><h2 id="hdr-inspector">Xe đang chọn</h2></div>
           <div class="inspector-box" id="inspector-box">
@@ -1057,8 +1158,16 @@ const UI_TEXT = {
     donutAll: 'Cả ca',
     donutCum: 'Từ đầu ca',
     donutTitle: 'Đổi giữa trung bình cả ca và tính từ đầu ca đến giờ hiện tại',
-    hdrLegend: 'Ý nghĩa màu sắc',
-    legendItems: ['Đang chở hàng', 'Chạy không tải', 'Chờ đường / kẹt', 'Lấy / giao thùng', 'Đang sạc (30 s)', 'Nghỉ tại bãi'],
+    hdrLegend: 'Ý nghĩa màu sắc (tích để lọc)',
+    btnStateAll: 'Hiện tất cả',
+    hdrBlocking: 'Chi tiết chờ đường / kẹt (ca 1)',
+    blkTrack: 'Kẹt đường',
+    blkBatch: 'Chờ gom 300s',
+    blkMinor: 'Lỗi nhỏ',
+    blkUnitMin: 'ph',
+    blkTopHdr: 'Top điểm kẹt nặng nhất (phút/ca · % tổng chờ):',
+    blkNone: 'Không có dữ liệu chờ đường.',
+    legendItems: ['Đang chở hàng', 'Chạy không tải', 'Chờ đường / kẹt', 'Lấy / giao thùng', 'Đang sạc (20 s)', 'Nghỉ tại bãi'],
     hdrInspector: 'Xe đang chọn',
     inspectorEmpty: 'Bấm vào 1 xe trên Sơ đồ 2D hoặc 1 dòng trên lịch trình bên dưới để xem xe đang làm gì.',
     btnPlay: 'Chạy',
@@ -1105,20 +1214,20 @@ const UI_TEXT = {
     tblCols: f => ['Phương án', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f} (chờ)`, 'AGV (th/ch)', 'AMM (hộp/ch)', 'Chờ CTU (95%)', 'Cửa cuốn (2 chiều)', 'Dừng line (5 ca)'],
     p95Title: '95% số lần gọi CTU nhận được hàng trong thời gian này',
     pkgTitle: '1. So sánh các gói xe cho cả 4 line (488 mã, 1.095,07 thùng/ca)',
-    pkgLead: 'Áp đúng quy tắc hiện trường PTHTCT: ACR và CTU chạy 1 đổi 1 (sạc 30 s), AGV gom tối đa 3 thùng khác công đoạn trong 300 s và thu vỏ ở gầm bàn, AMM dùng khay trên (tối đa 6 hộp Cellcon, lấy vỏ trước rồi giao sau, 60 s/bước). Dòng tô xanh là phương án đề xuất.',
+    pkgLead: 'Áp đúng điều kiện khách hàng trong Dữ liệu mô phỏng 4 line 1 (2).xlsx: tốc độ 25 m/phút, sạc 20 s, ACR và CTU chạy 1 đổi 1 (từ gốc C), AGV xuất phát từ gốc A sát cửa cuốn (V/W 235–263 m, nhận 100 s + cấp và thu vỏ 100 s/thùng, gom tối đa 3 thùng khác công đoạn trong 300 s), AMM trọn gói 127 s/cellcon. Dòng tô xanh là phương án đề xuất.',
     pkgCap: 'Kết quả trung bình qua 5 lượt chạy thử (mỗi lượt 5 ca liên tiếp)',
-    pkgNote: 'Ghi chú: 95% số lần gọi CTU nhận được hàng trong cột <b>Chờ CTU (95%)</b>. Riêng tiền AGV mới tham khảo (theo tài liệu PTHTCT 11/2026, 8.857 USD/xe = 5.218 thân + 3.639 khung): 16 xe là <b>141.712 USD</b>, 18 xe là <b>159.426 USD</b> (chưa gồm ACR, CTU, AMM).',
+    pkgNote: 'Ghi chú: 95% số lần gọi CTU nhận được hàng trong cột <b>Chờ CTU (95%)</b>. Riêng tiền AGV mới tham khảo (theo tài liệu PTHTCT 11/2026, 8.857 USD/xe = 5.218 thân + 3.639 khung): 14 xe là <b>123.998 USD</b>, 15 xe là <b>132.855 USD</b>, 16 xe là <b>141.712 USD</b> (chưa gồm ACR, CTU, AMM).',
     caps: {
       acr: 'Thử tăng số ACR (chỉ xuất hàng + cấp HAN-CON, chưa tính nhập kho)',
-      ctu: 'Thử tăng số CTU (chạy 1 đổi 1, đi thẳng 0,50 m/s, cua 0,164 m/s, sạc 30 s, không lỗi 100%)',
-      agv: 'Thử tăng số AGV (gom tối đa 3 thùng khác công đoạn, chờ gom 300 s, thu vỏ gầm bàn, giao nhận 30 s)',
-      amm: 'Thử tăng số AMM (khay trên tối đa 6 hộp Cellcon, thao tác 60 s mỗi bước)',
+      ctu: 'Thử tăng số CTU (1 đổi 1, tốc độ 25 m/phút, sạc 20 s theo Excel 2, không lỗi 100%)',
+      agv: 'Thử tăng số AGV (quãng đường V/W từ gốc A, 25 m/phút, gom ≤3 khác công đoạn, nhận 100 s + cấp và thu vỏ 100 s/thùng, sạc 20 s)',
+      amm: 'Thử tăng số AMM (khay trên tối đa 6 hộp Cellcon, trọn gói 127 s/cellcon, sạc 20 s)',
       q1: 'Ảnh hưởng của lượng thùng nhập kho dùng chung ACR (và khi chia 2 khu Block 2, Block 3)',
       q2: 'So sánh băng tải xuất kho 97 s (1 chiều) và 194 s (2 đoạn), kèm tải cấp HAN-CON',
-      q3: 'Ảnh hưởng của từng quy tắc AGV (khác công đoạn, thu vỏ gầm bàn, chờ gom 300 s, thời gian giao nhận, dời bãi gần cửa)',
-      q4: 'Ảnh hưởng của tỷ lệ CTU chạy không lỗi (100% xuống 85% và mức chạy thử 27,3%) và thời gian sạc (10, 20, 30 s)',
+      q3: 'Ảnh hưởng của từng quy tắc AGV (khác công đoạn, tách điểm thu vỏ gầm bàn, cấp+thu 74 / 100 / 120 s, gốc A so với bãi xa)',
+      q4: 'Ảnh hưởng của tỷ lệ CTU chạy không lỗi (100% xuống 85% và chạy thử 27,3%), thời gian sạc (10 / 20 / 30 s) và tốc độ đo thực tế',
       q4Note: 'Lưu ý dòng chạy thử 27,3%: mô phỏng theo đúng tỷ lệ 8/11 chuyến gặp sự cố (mỗi lỗi xử lý trong 6 phút). Nếu ngoài xưởng sự cố nặng mất 15 đến 30 phút thì 25 CTU vẫn thiếu nặng.',
-      ammDet: 'So sánh các mức thao tác AMM (cũ 40 s với dự kiến 60 s/bước, chở 6 hay 5 hộp, mở nắp 1 lần hay mỗi trạm)',
+      ammDet: 'So sánh điều kiện khách hàng 127 s/cellcon với ước tính KDC cũ (60 s mỗi bước), chở tối đa 6 hay 5 hộp',
     },
     calTitle: '3. Đối chiếu với bản chạy thử FlexSim cũ (23 mã riêng line FUSER, 5 ca)',
     calLead: 'Tách riêng phần xe thực sự chạy việc và phần bị chờ xếp hàng nối đuôi ở bãi đỗ (do không có nhánh rẽ tránh nhau như trong ảnh chụp FlexSim).',
@@ -1131,12 +1240,12 @@ const UI_TEXT = {
     calEquiv: (ctu, blk, acr) => `CTU ${ctu}% (riêng chờ xếp hàng ${blk}%), ACR ${acr}%`,
     calRefStop: (s, ctu, acr) => `Dừng lúc ${s} s (CTU ${ctu}%, ACR ${acr}%)`,
     calRefOk: (tr, cr, ar) => `Không dừng, ${tr} chuyến (CTU ${cr.join(' đến ')}%, ACR ${ar.join(' đến ')}%)`,
-    diffTitle: '4. Ghi chú kiểm tra 2 bản Excel nguồn (03/12 và 09/12)',
+    diffTitle: '4. Kiểm tra file Excel nguồn duy nhất (Dữ liệu mô phỏng 4 line 1 (2).xlsx)',
     diffToggle: 'Bấm để mở chi tiết',
-    diffFixed: 'Hai bản Excel ngày 03/12 và 09/12 có cùng 488 mã hàng và khoảng cách. Khác biệt duy nhất là 8 ô Data!K253:K260 đã sửa lỗi gõ SDT19 thành STD19.',
-    diffOld: 'Bản 03/12',
-    diffNew: 'Bản 09/12',
-    diffCount: n => `Số ô thay đổi: ${n} ô`,
+    diffFixed: 'Toàn bộ dự án dùng duy nhất file Dữ liệu mô phỏng 4 line 1 (2).xlsx: 0 lỗi #, 0 link ngoài, 0 mã trùng cờ, 0 lỗi STD19; đủ 488/488 quãng đường riêng (P/S CTU, T/U AMM, V/W AGV) và điều kiện A31–A33 (25 m/phút, sạc 20 s, AGV 100+100 s/thùng, AMM 127 s/cellcon).',
+    diffFile: 'File nguồn',
+    diffHash: 'Mã SHA-256',
+    diffClean: 'Trạng thái kiểm tra',
   },
   ja: {
     docTitle: 'AMS 4ライン 部品供給シミュレーション（3D・2D・集計表）',
@@ -1162,8 +1271,16 @@ const UI_TEXT = {
     donutAll: '1直平均',
     donutCum: '累計',
     donutTitle: '1直平均と開始時刻からの累計表示を切替',
-    hdrLegend: '状態カラー凡例',
-    legendItems: ['実車走行', '空車走行', '待機・渋滞', '積込・供給', '充電中 (30秒)', '待機（空き）'],
+    hdrLegend: '状態カラー（チェックで抽出）',
+    btnStateAll: '全て表示',
+    hdrBlocking: '待機・渋滞の内訳（1直）',
+    blkTrack: '通路渋滞',
+    blkBatch: '300s混載待',
+    blkMinor: '小停止',
+    blkUnitMin: '分',
+    blkTopHdr: '主な渋滞箇所（分/直・待機比率）：',
+    blkNone: '待機・渋滞データなし',
+    legendItems: ['実車走行', '空車走行', '待機・渋滞', '積込・供給', '充電中 (20秒)', '待機（空き）'],
     hdrInspector: '選択中の車両',
     inspectorEmpty: '2D平面図の車両、または下のタイムチャートの行をクリックすると詳細を表示します。',
     btnPlay: '再生',
@@ -1210,20 +1327,20 @@ const UI_TEXT = {
     tblCols: f => ['案・条件', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f}（待機）`, 'AGV(箱/回)', 'AMM(個/回)', 'CTU待ち(95%)', 'シャッター(往復)', 'ライン停止(5直)'],
     p95Title: 'CTU供給要求の95%がこの時間以内に完了',
     pkgTitle: '1. 4ライン全体 構成案の比較（488品番・1,095.07箱/直）',
-    pkgLead: 'PTHTCT現場ルール準拠：ACR・CTUは1対1搬送（充電30秒）、AGVは300秒内で別工程のみ最大3箱混載・テーブル下空箱回収、AMMは上段トレイのみ（セルコン最大6個・空箱回収後に供給、各60秒）。青行が推奨案です。',
+    pkgLead: '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）準拠：速度 25 m/分・充電 20秒、ACR・CTUは1対1（原点C）、AGVはシャッター横の原点A発着（V/W 235～263 m、受入100秒＋供給・空箱回収100秒/箱、300秒内で別工程のみ最大3箱）、AMMは127秒/セルコン。青行が推奨案です。',
     pkgCap: '5回独立試行の平均結果（各5直連続稼働）',
-    pkgNote: '注記：<b>CTU待ち(95%)</b>は供給要求の95%が完了するまでの時間です。AGV新規導入費の参考値（PTHTCT資料 2026/11、1台 8,857 USD = 本体 5,218 + 自動枠 3,639）：16台 <b>141,712 USD</b>、18台 <b>159,426 USD</b>（ACR・CTU・AMMは未計上）。',
+    pkgNote: '注記：<b>CTU待ち(95%)</b>は供給要求の95%が完了するまでの時間です。AGV新規導入費の参考値（PTHTCT資料 2026/11、1台 8,857 USD = 本体 5,218 + 自動枠 3,639）：14台 <b>123,998 USD</b>、15台 <b>132,855 USD</b>、16台 <b>141,712 USD</b>（ACR・CTU・AMMは未計上）。',
     caps: {
       acr: 'ACR台数の比較（出庫 + HAN-CON補充、入庫なし）',
-      ctu: 'CTU台数の比較（1対1、直進 0.50 m/s・旋回 0.164 m/s、充電30秒、稼働率100%）',
-      agv: 'AGV台数の比較（別工程のみ最大3箱、300秒締切、テーブル下回収、昇降30秒）',
-      amm: 'AMM台数の比較（上段のみセルコン最大6個、各作業60秒）',
+      ctu: 'CTU台数の比較（1対1、速度 25 m/分、充電20秒、稼働率100%）',
+      agv: 'AGV台数の比較（原点AのV/W距離、25 m/分、別工程のみ最大3箱、受入100秒＋供給回収100秒、充電20秒）',
+      amm: 'AMM台数の比較（上段のみセルコン最大6個、127秒/個、充電20秒）',
       q1: 'ACR共用入庫量（およびBlock 2/3分割）の影響',
       q2: '出庫コンベア 97秒（片道）と 194秒（2区間）の比較、HAN-CON補充の有無',
-      q3: 'AGV運用ルール別の影響（別工程制限、テーブル下回収、300秒締切、昇降時間、待機所A -80m）',
-      q4: 'CTU稼働率（100%～85%・試運転27.3%）および充電時間（10 / 20 / 30秒）の影響',
+      q3: 'AGV条件別の影響（別工程制限、テーブル下回収、供給回収 74 / 100 / 120秒、原点A vs 遠方待機所）',
+      q4: 'CTU稼働率（100%～85%・試運転27.3%）、充電時間（10 / 20 / 30秒）、実測速度の影響',
       q4Note: '試運転27.3%行の注記：実測の不具合率 8/11回発生（1回あたり復旧6分）として計算しています。重故障で15～30分停止する場合は25台でも不足します。',
-      ammDet: 'AMM作業条件の比較（旧40秒 vs 想定60秒/動作、最大6個 vs 5個、蓋開け1回 vs 毎停止）',
+      ammDet: '顧客条件 127秒/個 と旧KDC想定（各60秒）の比較、最大6個 vs 5個',
     },
     calTitle: '3. 旧FlexSim試算結果との対比（FUSER単独 23品番・5直）',
     calLead: '実作業分の稼働率と、待機ポイントで追い越し不可の1列待ちが発生した際の待ち時間（Blocked Before Home Point）を分離して表示しています。',
@@ -1236,12 +1353,12 @@ const UI_TEXT = {
     calEquiv: (ctu, blk, acr) => `CTU ${ctu}%（うち列待ち ${blk}%）、ACR ${acr}%`,
     calRefStop: (s, ctu, acr) => `${s} s で停止（CTU ${ctu}%、ACR ${acr}%）`,
     calRefOk: (tr, cr, ar) => `停止なし、${tr}回（CTU ${cr.join('～')}%、ACR ${ar.join('～')}%）`,
-    diffTitle: '4. 元Excelファイル差分メモ（12/03版 と 12/09版）',
+    diffTitle: '4. 基準Excelファイル検証（Dữ liệu mô phỏng 4 line 1 (2).xlsx）',
     diffToggle: 'クリックして詳細を表示',
-    diffFixed: '12/03版と12/09版の488品番および距離データは同一です。差分は Data!K253:K260 の8セル（誤記 SDT19 → STD19 修正）のみです。',
-    diffOld: '12/03版',
-    diffNew: '12/09版',
-    diffCount: n => `変更セル数：${n} セル`,
+    diffFixed: 'プロジェクト全体で単一ファイル Dữ liệu mô phỏng 4 line 1 (2).xlsx を基準化：数式エラー0件・外部リンク0件・重複フラグ0件・STD19誤記0件。全488品番の車種別距離（CTU P/S・AMM T/U・AGV V/W）と条件A31～A33（25 m/分、充電20秒、AGV 100+100秒/箱、AMM 127秒/個）を反映済み。',
+    diffFile: '基準ファイル',
+    diffHash: 'SHA-256',
+    diffClean: '検証結果',
   },
 };
 
@@ -1270,19 +1387,19 @@ const STATE_LABELS = {
 const SCENARIO_LABELS = {
   vi: {
     '4line_recommended': 'Gói B (Đề xuất): 53 xe - nhập kho 300 th/ca, CTU không lỗi 95%',
-    '4line_lean': 'Gói A (Chỉ xuất hàng): 47 xe - nhập kho ca khác, CTU không lỗi 100%',
-    '4line_robust': 'Gói C (Dự phòng cao): 61 xe - nhập 516 th/ca, CTU không lỗi 90%',
+    '4line_lean': 'Gói A (Chỉ xuất hàng): 46 xe - nhập kho ca khác, CTU không lỗi 100%',
+    '4line_robust': 'Gói C (Dự phòng cao): 59 xe - nhập 516 th/ca, CTU không lỗi 90%',
     '4line_flexsim_old': 'Cấu hình thử cũ: 19 xe (3 ACR, 5 CTU, 10 AGV, 1 AMM)',
-    '4line_rigid_fail': 'Thử giữ kệ cũ (3 th CTU / 2 th AGV): 49 xe',
+    '4line_rigid_fail': 'Thử giữ kệ cũ (3 th CTU / 2 th AGV): 47 xe',
     'fuser23_1x1': 'Thử đối chiếu 23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)',
     'fuser23_3x5': 'Thử đối chiếu 23 mã FUSER: 3 ACR + 5 CTU (không dừng line)',
   },
   ja: {
     '4line_recommended': '案B（推奨）：53台（入庫300箱/直、CTU稼働率95%）',
-    '4line_lean': '案A（出庫のみ）：47台（別直入庫、CTU稼働率100%）',
-    '4line_robust': '案C（余裕構成）：61台（入庫516箱/直、CTU稼働率90%）',
+    '4line_lean': '案A（出庫のみ）：46台（別直入庫、CTU稼働率100%）',
+    '4line_robust': '案C（余裕構成）：59台（入庫516箱/直、CTU稼働率90%）',
     '4line_flexsim_old': '旧試算構成：19台（ACR 3、CTU 5、AGV 10、AMM 1）',
-    '4line_rigid_fail': '固定棚検証（CTU 3箱 / AGV 2箱）：49台',
+    '4line_rigid_fail': '固定棚検証（CTU 3箱 / AGV 2箱）：47台',
     'fuser23_1x1': '比較用 FUSER 23品番：ACR 1 + CTU 1（ライン停止あり）',
     'fuser23_3x5': '比較用 FUSER 23品番：ACR 3 + CTU 5（ライン停止なし）',
   },
@@ -1293,50 +1410,56 @@ const ZONE_LABELS = {
     ams_block2: 'Kho AMS Block 2 (5 tầng)',
     conveyor_out: 'Băng tải xuất kho',
     conveyor_in: 'Cổng nhập Oricon',
-    empty_bay: 'Khu trả vỏ Oricon',
-    ctu_home: 'Bãi đỗ và sạc CTU (30 s)',
-    han_c_rack: 'Kệ HAN-C 7 m (36 thùng)',
-    agv_staging: 'Bãi soạn hàng AGV 3 tầng',
+    empty_bay: 'Khu trả vỏ (32)',
+    ctu_home: 'Bãi chờ CTU',
+    han_c_rack: '4 Cellcon / HAN-C',
+    amm_home: 'Bãi chờ AMM',
+    agv_staging: 'Bãi chờ AGV',
   },
   ja: {
     ams_block3: 'AMS Block 3（5段棚）',
     ams_block2: 'AMS Block 2（5段棚）',
     conveyor_out: '出庫コンベア',
-    conveyor_in: 'オリコン入庫ゲート',
-    empty_bay: '空箱返却エリア',
-    ctu_home: 'CTU待機・充電（30秒）',
-    han_c_rack: 'HAN_C棚 7m（36箱）',
-    agv_staging: 'AGV 3段棚 積込エリア',
+    conveyor_in: 'オリコン入庫',
+    empty_bay: '空箱返却(32)',
+    ctu_home: 'CTU待機エリア',
+    han_c_rack: '4 Cellcon / HAN_C棚',
+    amm_home: 'AMM待機エリア',
+    agv_staging: 'AGV待機エリア',
   },
 };
 const SEG_LABELS = {
   vi: {
-    ACR_B2_EXIT: 'lối ra Block 2',
-    ACR_B3_EXIT: 'lối ra Block 3',
-    SHUTTER_OUT: 'cửa cuốn (chiều ra)',
-    SHUTTER_RET: 'cửa cuốn (chiều về)',
-    TRUNK_OUT: 'đường chính (chiều ra)',
-    TRUNK_RET: 'đường chính (chiều về)',
-    UPPER_FUSER: 'nhánh FUSER',
-    UPPER_CONVEYING: 'nhánh CONVEYING',
-    LOWER_DLP: 'nhánh DLP',
-    LOWER_IMAGE: 'nhánh IMAGE',
-    EMPTY_BAY: 'khu trả vỏ Oricon',
-    CTU_CHARGE_Q: 'khu sạc CTU',
+    ACR_B2_EXIT: 'Lối ra kho Block 2',
+    ACR_B3_EXIT: 'Lối ra kho Block 3',
+    SHUTTER_OUT: 'Cửa cuốn (chiều ra)',
+    SHUTTER_RET: 'Cửa cuốn (chiều về)',
+    TRUNK_OUT: 'Đường chính (chiều ra)',
+    TRUNK_RET: 'Đường về chung',
+    UPPER_FUSER: 'Hành lang giữa FUSER',
+    UPPER_CONVEYING: 'Hành lang giữa CONVEYING',
+    LOWER_DLP: 'Hành lang giữa DLP',
+    LOWER_IMAGE: 'Hành lang giữa IMAGE',
+    EMPTY_BAY: 'Khu trả vỏ Oricon (36)',
+    CTU_CHARGE_Q: 'Hàng chờ sạc CTU (C)',
+    AGV_BATCH_WAIT: 'Chờ gom hàng 300 s (AGV)',
+    CTU_MINOR_STOP: 'Xử lý lỗi nhỏ CTU',
   },
   ja: {
     ACR_B2_EXIT: 'Block 2 出口',
     ACR_B3_EXIT: 'Block 3 出口',
-    SHUTTER_OUT: '共用シャッター（出庫側）',
-    SHUTTER_RET: '共用シャッター（帰還側）',
-    TRUNK_OUT: 'メイン通路（出庫側）',
-    TRUNK_RET: 'メイン通路（帰還側）',
-    UPPER_FUSER: 'FUSER 通路',
-    UPPER_CONVEYING: 'CONVEYING 通路',
-    LOWER_DLP: 'DLP 通路',
-    LOWER_IMAGE: 'IMAGE 通路',
-    EMPTY_BAY: '空箱返却エリア',
-    CTU_CHARGE_Q: 'CTU充電待機列',
+    SHUTTER_OUT: '共用シャッター（出庫）',
+    SHUTTER_RET: '共用シャッター（帰還）',
+    TRUNK_OUT: 'メイン通路（出庫）',
+    TRUNK_RET: '共用帰還通路',
+    UPPER_FUSER: 'FUSER 中央通路',
+    UPPER_CONVEYING: 'CONVEYING 中央通路',
+    LOWER_DLP: 'DLP 中央通路',
+    LOWER_IMAGE: 'IMAGE 中央通路',
+    EMPTY_BAY: '空オリコン返却（36番）',
+    CTU_CHARGE_Q: 'CTU充電待ち（C）',
+    AGV_BATCH_WAIT: 'AGV 300秒混載待ち',
+    CTU_MINOR_STOP: 'CTU 小停止復旧',
   },
 };
 const FLEETS = ['ACR', 'CTU', 'AGV', 'AMM'];
@@ -1353,8 +1476,28 @@ let playing = false;
 let speed = 30;
 let donutCumMode = false;
 let visibleFleets = new Set(FLEETS);
+let selectedStates = new Set(); // empty = show all states; non-empty = highlight checked state indices
 let selectedVehicleId = null;
 let lastFrameMs = performance.now();
+
+function isStateHighlighted(stateIdx) {
+  return selectedStates.size === 0 || selectedStates.has(stateIdx);
+}
+
+function syncLegendFilterUI() {
+  const filtering = selectedStates.size > 0;
+  document.getElementById('btn-state-all').hidden = !filtering;
+  document.querySelectorAll('#legend-grid .legend-item').forEach(lbl => {
+    const idx = Number(lbl.dataset.stateIdx);
+    const cb = lbl.querySelector('input[type="checkbox"]');
+    const checked = selectedStates.has(idx);
+    if (cb) cb.checked = checked;
+    lbl.classList.toggle('is-selected', checked);
+    lbl.classList.toggle('is-dimmed', filtering && !checked);
+  });
+  const blkBox = document.getElementById('blocking-box');
+  if (blkBox) blkBox.classList.toggle('is-focus', selectedStates.has(2));
+}
 
 // Loaded 2D SVG images
 const svgImages = {};
@@ -1388,6 +1531,9 @@ function friendlyNote(raw) {
     'Collect empty (Under Table)': 'テーブル下の空箱を回収',
     'Collect empty Cellcon (P)': 'セルコン空箱を回収（P・樹脂）',
     'Collect empty Cellcon (S)': 'セルコン空箱を回収（S・金属）',
+    'Drop/sort empty HAN-CON': '空HAN-CONを返却・仕分け',
+    '→AGV staging A': 'AGV充電A（シャッター横）へ帰還',
+    '→AMM Charge A & HAN_C棚': 'EV通過→AMM充電A・HAN_C棚へ帰還',
   } : {
     'Idle at home': 'Đang nghỉ tại bãi',
     'Shutter out': 'Đi qua cửa cuốn ra xưởng',
@@ -1397,6 +1543,9 @@ function friendlyNote(raw) {
     'Collect empty (Under Table)': 'Lấy vỏ rỗng ở gầm bàn (Under Table)',
     'Collect empty Cellcon (P)': 'Lấy vỏ hộp Cellcon nhựa',
     'Collect empty Cellcon (S)': 'Lấy vỏ hộp Cellcon sắt',
+    'Drop/sort empty HAN-CON': 'Trả và phân loại vỏ HAN-CON tại kệ',
+    '→AGV staging A': 'Về điểm sạc AGV (A vàng sát cửa cuốn)',
+    '→AMM Charge A & HAN_C棚': 'Qua EV về điểm sạc AMM (A xanh lá) và kệ HAN-C',
   };
   if (exact[s]) return exact[s];
   let m;
@@ -1404,11 +1553,22 @@ function friendlyNote(raw) {
     const place = segMap[m[1]] || m[1];
     return isJa ? `${place} で通過待ち` : `Đang chờ đường tại ${place}`;
   }
+  if ((m = s.match(/^Thru ([A-Z0-9_]+)$/))) {
+    const place = segMap[m[1]] || m[1];
+    return isJa ? `${place} を直進通過` : `Đi xuyên qua ${place}`;
+  }
+  if (s === 'Wait batch window' || s === 'Wait batch cutoff') {
+    return isJa ? 'AGV 300秒混載ウィンドウ内で待機' : 'Chờ gom hàng AGV trong cửa sổ 300 s';
+  }
+  if ((m = s.match(/^Cross→(.+)$/))) {
+    return isJa ? `${m[1]} 通路へ切替移動` : `Chuyển sang hành lang ${m[1]}`;
+  }
   if ((m = s.match(/^CTU minor stop (\d+)s$/))) {
     return isJa ? `CTU小停止の復旧（${m[1]}秒）` : `Xử lý lỗi nhỏ của CTU (${m[1]} s)`;
   }
-  if ((m = s.match(/^Charge (\d+)s/))) {
-    return isJa ? `CTU急速充電（${m[1]}秒）` : `Sạc nhanh pin CTU (${m[1]} s)`;
+  if ((m = s.match(/^Charge (\d+)s(?: @(.+))?$/))) {
+    const loc = m[2] ? ` (${m[2]})` : '';
+    return isJa ? `充電ポイント${loc}で急速充電（${m[1]}秒）` : `Sạc pin tại điểm sạc${loc} (${m[1]} s)`;
   }
   if ((m = s.match(/^IN#(\d+) (pick|put|→Gate|→Shelf)$/))) {
     const n = Number(m[1]) + 1;
@@ -1450,6 +1610,7 @@ function friendlyRowLabel(label, key) {
       .replaceAll('–', '～')
       .replace('FUSER-23: 1 ACR + 1 CTU (Stop benchmark)', 'FUSER 23品番：ACR 1 + CTU 1（停止あり）')
       .replace('FUSER-23: 3 ACR + 5 CTU (Home-queue blocked)', 'FUSER 23品番：ACR 3 + CTU 5（停止なし）')
+      .replace('Chỉ xuất hàng + HAN-CON', '出庫 + HAN-CONのみ')
       .replace('chỉ Outbound + HAN-CON', '出庫 + HAN-CONのみ')
       .replace('Outbound only', '出庫のみ')
       .replace('cân bằng 1:1', '入出庫1:1')
@@ -1462,18 +1623,24 @@ function friendlyRowLabel(label, key) {
       .replace('Băng tải 97 s (1 chiều)', 'コンベア 97秒（片道）')
       .replace('Băng tải 194 s (97+97 s)', 'コンベア 194秒（97+97秒）')
       .replace('Băng tải 194 s (tắt tải phụ HAN-CON)', 'コンベア 194秒（HAN-CON補充なし）')
-      .replace('Gom cũ (cho phép cùng CĐ, gộp trả vỏ, nới 300s, XYZ 20s)', '旧混載（同工程可・同時回収・300秒延長・昇降20秒）')
-      .replace('Thêm luật ≠ công đoạn (vẫn gộp trả vỏ, nới 300s, XYZ 20s)', '別工程のみ追加（同時回収・300秒延長・昇降20秒）')
-      .replace('Thêm tách điểm trả Under Table (nới 300s, XYZ 30s)', 'テーブル下回収を分離（300秒延長・昇降30秒）')
-      .replace('Khóa chuẩn + bãi AGV A (−80 m/vòng), XYZ 30s', '標準ルール + 待機所A（-80m/周）、昇降30秒')
-      .replace('Khóa chuẩn: ', '標準ルール：')
-      .replace('Chạy lẻ 1 thùng/chuyến', '単品搬送（1箱/回）')
-      .replace('tốc độ Excel 25 m/ph', 'Excel速度 25 m/分')
+      .replace('Gom tự do (cùng CĐ, gộp trả vỏ, nới 300s, cấp+thu 74s)', '自由混載（同工程可・同時回収・300秒延長・供給回収74秒）')
+      .replace('Thêm luật ≠ công đoạn (gộp trả vỏ, nới 300s, cấp+thu 74s)', '別工程のみ追加（同時回収・300秒延長・供給回収74秒）')
+      .replace('Cắt cứng 300s, ≠ CĐ, tách Under Table, cấp+thu 74s', '300秒締切・別工程のみ・テーブル下分離・供給回収74秒')
+      .replace('Chuẩn Excel (2): gốc A, ≠ CĐ, cấp+thu 100s (43+14+43)', 'Excel(2)標準：原点A・別工程のみ・供給回収100秒')
+      .replace('Dự phòng thao tác AGV chậm (cấp+thu 120s)', 'AGV荷役余裕案（供給回収120秒）')
+      .replace('Đối chiếu bãi xa cũ (+86 m/vòng như AMM), cấp+thu 100s', '比較：旧遠方待機所（+86m/周）・供給回収100秒')
+      .replace('Chạy lẻ 1 thùng/chuyến, gốc A, cấp+thu 100s', '単品搬送（1箱/回）・原点A・供給回収100秒')
+      .replace('V/W gốc A, ≤3 khác CĐ, 100+100s', '原点A(V/W)・別工程最大3箱・100+100秒')
+      .replace('25 m/ph, sạc 20s', '25 m/分・充電20秒')
+      .replace('127s/hộp, sạc 20s', '127秒/個・充電20秒')
+      .replace('Chuẩn Excel (2) 127 s/cellcon', 'Excel(2)標準 127秒/個')
+      .replace('KDC cũ 60/60/60 s', '旧KDC想定 60秒/動作')
+      .replace('tốc độ đo 0,50/0,164 m/s (sạc 30 s)', '実測速度 0.50/0.164 m/s（充電30秒）')
       .replace('sạc 10 s (C1J cũ)', '充電10秒（旧C1J）')
-      .replace('sạc 20 s (Excel)', '充電20秒（Excel）')
-      .replace('sạc 30 s (Atlas)', '充電30秒（実機Atlas）')
+      .replace('sạc 20 s (Excel 2)', '充電20秒（Excel 2）')
+      .replace('sạc 30 s (RFID thực tế)', '充電30秒（RFID実測）')
+      .replaceAll('sạc 20 s', '充電20秒')
       .replaceAll('sạc 30 s', '充電30秒')
-      .replaceAll('30s chg', '充電30秒')
       .replaceAll('1-1', '1対1')
       .replace('A=27,3% (chạy thử 3/11 OK)', '試運転 27.3%（3/11 OK）')
       .replaceAll('A=100%', '稼働率100%')
@@ -1481,26 +1648,12 @@ function friendlyRowLabel(label, key) {
       .replaceAll('A=95%', '稼働率95%')
       .replaceAll('A=90%', '稼働率90%')
       .replaceAll('A=85%', '稼働率85%')
-      .replace('cũ 40 s/hộp (v2 đối chiếu)', '旧40秒/個（比較用）')
-      .replace('HAN-CON đã gom sẵn (kho đổi 30s)', 'HAN-CON事前集約（倉庫交換30秒）')
-      .replace('kho 60s/hộp', '倉庫積込60秒/個')
-      .replace('chừa 1 slot đổi', '交換用1枠空き')
+      .replace('chừa 1 ô đổi', '交換用1枠空き')
       .replace('mở nắp 1×/chuyến', '蓋開け1回/周')
       .replace('mở nắp MỖI điểm dừng', '蓋開け毎停止')
       .replace('(N+1)', '（予備1台含む）')
-      .replaceAll('cắt cứng 300s', '300秒固定締切')
-      .replaceAll('cắt 300s', '300秒締切')
-      .replaceAll('≠ CĐ', '別工程のみ')
-      .replaceAll('khác CĐ', '別工程のみ')
-      .replaceAll('Under Table', 'テーブル下回収')
-      .replaceAll('XYZ 20s', '昇降20秒')
-      .replaceAll('XYZ 30s', '昇降30秒')
-      .replaceAll('XYZ 45s', '昇降45秒')
-      .replaceAll('XYZ 60s', '昇降60秒')
       .replaceAll('max 6', '最大6個')
       .replaceAll('max 5', '最大5個')
-      .replaceAll('KDC 60/60/60s', 'KDC想定 60秒/動作')
-      .replaceAll('60/60/60s', '60秒/動作')
       .replaceAll('≤3 ', '最大3箱・')
       .replaceAll('≤6 ', '最大6個・');
   }
@@ -1511,14 +1664,14 @@ function friendlyRowLabel(label, key) {
     .replaceAll('→', ' sang ')
     .replace('FUSER-23: 1 ACR + 1 CTU (Stop benchmark)', '23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)')
     .replace('FUSER-23: 3 ACR + 5 CTU (Home-queue blocked)', '23 mã FUSER: 3 ACR + 5 CTU (không dừng line)')
-    .replace('Outbound only', 'chỉ xuất hàng')
     .replace('chỉ Outbound + HAN-CON', 'chỉ xuất hàng + HAN-CON')
     .replace('cân bằng 1:1', 'bằng lượng xuất')
     .replace('2 sóng cao điểm', '2 khung giờ đông')
     .replace('2 sóng', '2 khung giờ đông')
     .replaceAll('Inbound ', 'Nhập kho ')
     .replaceAll('1-1', '1 đổi 1')
-    .replaceAll('30s chg', 'sạc 30 s')
+    .replaceAll('25 m/ph', '25 m/phút')
+    .replaceAll('sạc 20s', 'sạc 20 s')
     .replaceAll('A=100%', 'không lỗi 100%')
     .replaceAll('A=98%', 'không lỗi 98%')
     .replaceAll('A=95%', 'không lỗi 95%')
@@ -1529,25 +1682,16 @@ function friendlyRowLabel(label, key) {
     .replaceAll('≠ công đoạn', 'khác công đoạn')
     .replaceAll('khác CĐ', 'khác công đoạn')
     .replaceAll('cùng CĐ', 'cùng công đoạn')
+    .replaceAll('Cắt cứng 300s', 'Gom tối đa 300 s')
     .replaceAll('cắt cứng 300s', 'gom tối đa 300 s')
-    .replaceAll('cắt 300s', 'gom tối đa 300 s')
     .replaceAll('nới 300s', 'gia hạn 300 s')
-    .replaceAll('XYZ 20s', 'giao nhận 20 s')
-    .replaceAll('XYZ 30s', 'giao nhận 30 s')
-    .replaceAll('XYZ 45s', 'giao nhận 45 s')
-    .replaceAll('XYZ ', 'giao nhận ')
     .replaceAll('Under Table', 'gầm bàn')
-    .replace('bãi AGV A (−80 m/vòng)', 'dời bãi AGV gần cửa (giảm 80 m/vòng)')
     .replace('sạc 10 s (C1J cũ)', 'sạc 10 s (map cũ)')
-    .replace('sạc 30 s (Atlas)', 'sạc 30 s (thực tế)')
     .replace('max 6', 'tối đa 6 hộp')
     .replace('max 5', 'tối đa 5 hộp')
-    .replace('chừa 1 slot đổi', 'chừa 1 ô đổi vỏ')
     .replace('(N+1)', '(1 chính + 1 dự phòng)')
-    .replace('(v2 đối chiếu)', '(giả định cũ)')
     .replace('1×/chuyến', '1 lần/chuyến')
-    .replace('KDC 60/60/60s', 'thao tác 60 s/bước')
-    .replace('60/60/60s', '60 s/bước');
+    .replace('KDC cũ 60/60/60 s', 'ước tính KDC cũ 60 s/bước');
 }
 
 function escapeHtml(str) {
@@ -1841,49 +1985,67 @@ function init3D() {
       templates3d[name] = parseGLB(GLB_B64[name]);
     }
 
-    // Floor: Warehouse (left, cool slate) + Workshop (right, subtle ESD tint)
+    // Floor: Warehouse (left, X = -86..0) + Workshop (right, X = 0..+92) — true 1:1 Total layout.2 scale
     const whFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(40, 42),
+      new THREE.PlaneGeometry(86, 48),
       new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.95 })
     );
     whFloor.rotation.x = -Math.PI / 2;
-    whFloor.position.set(-20, 0, 0);
+    whFloor.position.set(-43, 0, 2);
     scene.add(whFloor);
 
     const wsFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(66, 42),
+      new THREE.PlaneGeometry(92, 48),
       new THREE.MeshStandardMaterial({ color: 0xd2e3dc, roughness: 0.95 })
     );
     wsFloor.rotation.x = -Math.PI / 2;
-    wsFloor.position.set(33, 0, 0);
+    wsFloor.position.set(46, 0, 2);
     scene.add(wsFloor);
 
-    const grid = new THREE.GridHelper(106, 53, 0x94a3b8, 0xbecad6);
-    grid.position.set(12, 0.01, 0);
+    const grid = new THREE.GridHelper(180, 36, 0x94a3b8, 0xbecad6);
+    grid.position.set(3, 0.01, 2);
     scene.add(grid);
 
-    // Dividing wall at X=0 with SINGLE shared shutter doorway opening (Z = 0 .. 4.8)
+    // Dividing wall at X=0 with SINGLE shared shutter doorway opening (Z = -2.4 .. +2.4)
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75, transparent: true, opacity: 0.72 });
-    const wallN = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.2, 20.5), wallMat);
-    wallN.position.set(0, 2.1, -10.25);
+    const wallN = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 19.6), wallMat);
+    wallN.position.set(0, 2.2, -12.2);
     scene.add(wallN);
-    const wallS = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.2, 16.0), wallMat);
-    wallS.position.set(0, 2.1, 12.8);
+    const wallS = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 23.6), wallMat);
+    wallS.position.set(0, 2.2, 14.2);
     scene.add(wallS);
     const header = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 1.1, 5.2),
+      new THREE.BoxGeometry(0.65, 1.2, 5.2),
       new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5 })
     );
-    header.position.set(0, 3.65, 2.4);
+    header.position.set(0, 3.8, 0.0);
     scene.add(header);
-    const doorLbl = makeLabelSprite(tUI().door3d, '#9a3412', '#fff7ed', 6.8, () => tUI().door3d);
-    doorLbl.position.set(0, 5.1, 2.4);
+    const doorLbl = makeLabelSprite(tUI().door3d, '#9a3412', '#fff7ed', 9.2, () => tUI().door3d);
+    doorLbl.position.set(0, 5.8, 0.0);
     scene.add(doorLbl);
 
-    // Zone pads
+    // Zone pads & EV corridor (true 1:1 Total layout.2 warehouse geometry)
     const geo = DES_TRACES.geometry;
+    if (geo.ev_corridor) {
+      const ev = geo.ev_corridor;
+      const evMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(ev.w, ev.d),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.82 })
+      );
+      evMesh.rotation.x = -Math.PI / 2;
+      evMesh.position.set(ev.x, 0.018, ev.z);
+      scene.add(evMesh);
+      const evLbl = makeLabelSprite('EV', '#ffffff', '#0f172a', 5.2);
+      evLbl.position.set(ev.x, 3.0, 0.5);
+      scene.add(evLbl);
+    }
     for (const [zk, z] of Object.entries(geo.zones)) {
-      const col = zk.includes('ams') ? 0xc7d2fe : zk.includes('agv') ? 0xfef3c7 : zk.includes('han_c') ? 0xf3e8ff : 0xe2e8f0;
+      const col = zk.includes('ams') ? 0xc7d2fe
+        : zk.includes('agv') ? 0xfef08a
+        : zk.includes('amm') || zk.includes('han_c') ? 0xdcfce7
+        : zk === 'ctu_home' ? 0xe0f2fe
+        : zk === 'empty_bay' ? 0x86efac
+        : 0xe2e8f0;
       const pad = new THREE.Mesh(
         new THREE.PlaneGeometry(z.w, z.d),
         new THREE.MeshStandardMaterial({ color: col, roughness: 0.92 })
@@ -1891,14 +2053,59 @@ function init3D() {
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(z.x, 0.02, z.z);
       scene.add(pad);
-      const sp = makeLabelSprite(zoneLabel(zk, z.label), '#1e293b', '#f8fafc', Math.min(8.5, z.w * 0.68), () => zoneLabel(zk, z.label));
-      sp.position.set(z.x, 3.4, z.z);
-      scene.add(sp);
+      if (zk !== 'amm_home') {
+        const sp = makeLabelSprite(zoneLabel(zk, z.label), '#1e293b', '#f8fafc', Math.min(11.5, Math.max(6.2, z.w * 0.78)), () => zoneLabel(zk, z.label));
+        const lz = zk === 'ctu_home' ? z.z + 3.2 : zk === 'agv_staging' ? z.z - 3.6 : z.z;
+        sp.position.set(z.x, 4.4, lz);
+        scene.add(sp);
+      }
     }
 
-    // AMS Block 2 & Block 3 racks (ams_rack_5tier.glb)
-    for (const baseZ of [-11.8, -8.4, -5.0, 3.4, 6.8, 10.2]) {
-      for (const rx of [-30.0, -26.0, -22.0]) {
+    // 3 Official Charging Points from Total layout.2 (Blue C = CTU, Green A = AMM, Yellow A = AGV)
+    if (Array.isArray(geo.charging_points)) {
+      for (const cp of geo.charging_points) {
+        const disc = new THREE.Mesh(
+          new THREE.CircleGeometry(1.45, 28),
+          new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), roughness: 0.45 })
+        );
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.set(cp.x, 0.045, cp.z);
+        scene.add(disc);
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.46, 1.92, 28),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(cp.ring || '#dc2626'), side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(cp.x, 0.05, cp.z);
+        scene.add(ring);
+        const post = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.20, 0.25, 1.9, 16),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
+        );
+        post.position.set(cp.x + 1.65, 0.95, cp.z);
+        scene.add(post);
+        const beacon = new THREE.Mesh(
+          new THREE.SphereGeometry(0.35, 16, 12),
+          new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), emissive: new THREE.Color(cp.color), emissiveIntensity: 0.5 })
+        );
+        beacon.position.set(cp.x + 1.65, 2.05, cp.z);
+        scene.add(beacon);
+        const fg = cp.fleet === 'AGV' ? '#0f172a' : '#ffffff';
+        const cpLbl = makeLabelSprite(
+          currentLang === 'ja' ? cp.label_ja : cp.label_vi,
+          cp.color,
+          fg,
+          9.4,
+          () => (currentLang === 'ja' ? cp.label_ja : cp.label_vi)
+        );
+        cpLbl.position.set(cp.x, 3.2, cp.z);
+        scene.add(cpLbl);
+      }
+    }
+
+    // AMS Block 2 & Block 3 racks (ams_rack_5tier.glb at X = -76.5..-68)
+    for (const baseZ of [-11.0, -7.5, -4.0, 4.0, 7.5, 11.0]) {
+      for (const rx of [-76.0, -72.0, -68.0]) {
         const rack = templates3d['ams_rack_5tier.glb'].clone();
         rack.position.set(rx, 0, baseZ);
         scene.add(rack);
@@ -1906,54 +2113,62 @@ function init3D() {
     }
 
     // Roller conveyors (conveyor_seg.glb): outbound VirtualExitConveyor + inbound gate
-    for (const cx of [-16.2, -14.2, -12.2]) {
+    for (const cx of [-65.5, -63.8, -62.2]) {
       const cv = templates3d['conveyor_seg.glb'].clone();
-      cv.position.set(cx, 0, 1.2);
+      cv.position.set(cx, 0, 4.0);
       scene.add(cv);
     }
     for (const cz of [-4.4, -2.4, -0.4, 1.6]) {
       const cv = templates3d['conveyor_seg.glb'].clone();
       cv.rotation.y = Math.PI / 2;
-      cv.position.set(-15.8, 0, cz);
+      cv.position.set(-65.2, 0, cz);
       scene.add(cv);
     }
 
-    // HAN_C棚 7m gravity rack + CELL-入庫 robot
+    // HAN_C棚 7m gravity rack + CELL-入庫 robot (South-West beside AMM green A per Total layout.2)
     const hanc = templates3d['han_c_rack.glb'].clone();
-    hanc.position.set(-10.5, 0, -8.5);
+    hanc.position.set(-62.0, 0, 18.0);
     scene.add(hanc);
 
-    // Sample cargo boxes in EmptyBoxReturn & AGV staging so all 12 GLBs appear visibly in-scene
+    // Sample cargo boxes in EmptyBoxReturn (32), HAN_C棚 & AGV staging so all 12 GLBs appear visibly in-scene
     const sampleOri = templates3d['oricon_box.glb'].clone();
-    sampleOri.position.set(-6.0, 0, 8.8);
+    sampleOri.position.set(-16.5, 0, 4.2);
     scene.add(sampleOri);
     const sampleCell = templates3d['cellcon_box.glb'].clone();
-    sampleCell.position.set(-6.6, 0, -8.5);
+    sampleCell.position.set(-58.0, 0, 18.0);
     scene.add(sampleCell);
     const sampleCarton = templates3d['non_oricon_carton.glb'].clone();
-    sampleCarton.position.set(-12.0, 0, -15.2);
+    sampleCarton.position.set(-19.0, 0, -12.4);
     scene.add(sampleCarton);
 
-    // 4 Independent U-lines (19.5 m x 5.2 m) with real workbench_3tier.glb & std_rack.glb
+    // 4 Independent U-lines (19.5 m x 5.2 m) with CENTRAL through-line vehicle corridor (Detail layout)
     const lineMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.88 });
+    const aisleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.92 });
     for (const ln of geo.lines) {
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.08, ln.width), lineMat);
-      apron.position.set(ln.x + ln.length / 2, 0.04, ln.z);
-      scene.add(apron);
-      const sp = makeLabelSprite(`${ln.unit} (20 STD, 19,5x5,2 m)`, '#0f172a', '#f8fafc', 9.2);
-      sp.position.set(ln.x + ln.length / 2, 2.75, ln.z);
+      // North & South operator strips flanking central vehicle corridor
+      for (const side of [-1, 1]) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.08, 1.85), lineMat);
+        strip.position.set(ln.x + ln.length / 2, 0.04, ln.z + side * 1.68);
+        scene.add(strip);
+      }
+      const aisle = new THREE.Mesh(new THREE.PlaneGeometry(ln.length, 1.50), aisleMat);
+      aisle.rotation.x = -Math.PI / 2;
+      aisle.position.set(ln.x + ln.length / 2, 0.03, ln.z);
+      scene.add(aisle);
+      const sp = makeLabelSprite(`${ln.unit} (20 STD, 19,5x5,2 m)`, '#0f172a', '#f8fafc', 11.2);
+      sp.position.set(ln.x + ln.length / 2, 3.3, ln.z);
       scene.add(sp);
     }
     for (const st of geo.stations) {
-      const isBot = st.std_num <= 10;
-      const zRack = isBot ? st.z - 0.92 : st.z + 0.92;
-      const zWb = isBot ? st.z - 1.92 : st.z + 1.92;
+      const isSouth = st.std_num <= 10;
+      const zRack = st.rack_z !== undefined ? st.rack_z : (isSouth ? st.z + 1.35 : st.z - 1.35);
+      const zWb = isSouth ? st.z + 2.25 : st.z - 2.25;
       const pad = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.45, 0.55),
+        new THREE.PlaneGeometry(1.45, 0.62),
         new THREE.MeshBasicMaterial({ color: heatColorHex(st.tot_b) })
       );
       pad.rotation.x = -Math.PI / 2;
-      pad.position.set(st.x, 0.035, st.z);
+      pad.position.set(st.x, 0.09, zRack);
       scene.add(pad);
       if (st.std_num % 2 === 1) {
         const sr = templates3d['std_rack.glb'].clone();
@@ -1961,7 +2176,7 @@ function init3D() {
         scene.add(sr);
         const wb = templates3d['workbench_3tier.glb'].clone();
         wb.position.set(st.x, 0.08, zWb);
-        wb.rotation.y = isBot ? 0 : Math.PI;
+        wb.rotation.y = isSouth ? Math.PI : 0;
         scene.add(wb);
       }
     }
@@ -1969,7 +2184,7 @@ function init3D() {
     // Track polylines
     for (const [tk, pts] of Object.entries(geo.tracks)) {
       const isRet = tk.endsWith('_ret');
-      const verts = pts.map(p => new THREE.Vector3(p[0], 0.05, p[1]));
+      const verts = pts.map(p => new THREE.Vector3(p[0], 0.06, p[1]));
       const lg = new THREE.BufferGeometry().setFromPoints(verts);
       const lm = new THREE.LineBasicMaterial({ color: isRet ? 0xc2410c : 0x1e293b });
       scene.add(new THREE.Line(lg, lm));
@@ -1989,11 +2204,11 @@ function init3D() {
 function setCameraPreset(name) {
   if (!controls || !camera) return;
   const presets = {
-    overview:  { pos: [8, 46, 44], target: [8, 0, 0] },
-    warehouse: { pos: [-16, 20, 21], target: [-14, 0.5, 1] },
-    upper:     { pos: [32, 19, 10], target: [32, 0.5, -7.4] },
-    lower:     { pos: [32, 19, 27], target: [32, 0.5, 9.0] },
-    hanc:      { pos: [-10.5, 7.5, -1.0], target: [-10.5, 0.9, -8.5] },
+    overview:  { pos: [4, 78, 76], target: [4, 0, -1] },
+    warehouse: { pos: [-38, 46, 48], target: [-38, 0.5, 3] },
+    upper:     { pos: [58, 25, 8], target: [58, 0.5, -12.5] },
+    lower:     { pos: [58, 25, 16], target: [58, 0.5, -5.5] },
+    hanc:      { pos: [-56, 15, 32], target: [-56, 0.9, 18.0] },
   };
   const p = presets[name] || presets.overview;
   camera.position.set(...p.pos);
@@ -2010,18 +2225,19 @@ function rebuild3DVehicles() {
     const holder = new THREE.Group();
     const model = templates3d[FLEET_GLB[v.fleet]].clone();
     holder.add(model);
-    const haloMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, side: THREE.DoubleSide });
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
     const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.position.y = 0.06;
+    halo.position.y = 0.08;
     holder.add(halo);
     vehicleLayer.add(holder);
-    vehicleMeshes[v.id] = { holder, model, haloMat };
+    vehicleMeshes[v.id] = { holder, model, halo, haloMat };
   }
 }
 
 function update3D(evalMap) {
   if (!threeOk) return;
   const sc = DES_TRACES.scenarios[currentKey];
+  const filtering = selectedStates.size > 0;
   for (const v of sc.vehicles) {
     const entry = vehicleMeshes[v.id];
     if (!entry) continue;
@@ -2029,9 +2245,15 @@ function update3D(evalMap) {
     entry.holder.visible = vis;
     if (!vis) continue;
     const ev = evalMap[v.id];
+    const match = isStateHighlighted(ev.stateIdx);
     entry.holder.position.set(ev.x, 0.02, ev.z);
     entry.holder.rotation.y = ev.yaw;
+    const sVeh = filtering ? (match ? 1.15 : 0.72) : 1.0;
+    entry.model.scale.set(sVeh, sVeh, sVeh);
+    const sHalo = filtering ? (match ? 2.1 : 0.45) : 1.15;
+    entry.halo.scale.set(sHalo, 1, sHalo);
     entry.haloMat.color.set(STATE_COLORS[ev.stateIdx]);
+    entry.haloMat.opacity = filtering ? (match ? 1.0 : 0.16) : 0.92;
     entry.model.traverse(obj => {
       if (obj.name === 'cargo_slot_empty') obj.visible = ev.empty > 0;
       else if (obj.name === 'cargo_active' || obj.name === 'cargo_held') obj.visible = ev.full > 0;
@@ -2046,15 +2268,15 @@ function update3D(evalMap) {
 }
 
 // ---------------------------------------------------------------------------
-// 2D Top-Down Canvas (embeds the 4 real .svg sprites + 80 STD heatmap)
+// 2D Top-Down Canvas (True 1:1 Total layout.2 + 4 real .svg sprites + 80 STD heatmap)
 // ---------------------------------------------------------------------------
 const canvas2d = document.getElementById('canvas-2d');
 const ctx2d = canvas2d.getContext('2d');
-let view2dBox = { minX: -36, maxX: 59, minZ: -19, maxZ: 18 };
+let view2dBox = { minX: -82, maxX: 86, minZ: -21, maxZ: 24 };
 let hitVehicles2d = [];
 
 function worldTo2d(wx, wz, cw, ch) {
-  const pad = 18;
+  const pad = 16;
   const sx = (cw - 2 * pad) / (view2dBox.maxX - view2dBox.minX);
   const sz = (ch - 2 * pad) / (view2dBox.maxZ - view2dBox.minZ);
   const s = Math.min(sx, sz);
@@ -2076,40 +2298,68 @@ function render2D(evalMap) {
   ctx2d.fillStyle = '#dde6f0';
   ctx2d.fillRect(0, 0, cw, ch);
 
-  const [x0, y0, s] = worldTo2d(-35, -18, cw, ch);
+  const [x0, y0, s] = worldTo2d(-80, -19, cw, ch);
   const [xw] = worldTo2d(0, 0, cw, ch);
-  const [x1, y1] = worldTo2d(58, 17, cw, ch);
+  const [x1, y1] = worldTo2d(84, 22, cw, ch);
   ctx2d.fillStyle = '#e5ebf2';
   ctx2d.fillRect(x0, y0, xw - x0, y1 - y0);
   ctx2d.fillStyle = '#dbeae3';
   ctx2d.fillRect(xw, y0, x1 - xw, y1 - y0);
 
-  // Subtle 5m grid
+  // Subtle 10m grid (1 col = 1 m true scale)
   ctx2d.strokeStyle = 'rgba(100,116,139,0.18)';
   ctx2d.lineWidth = 1;
-  for (let gx = -35; gx <= 55; gx += 5) {
+  for (let gx = -80; gx <= 80; gx += 10) {
     const [px] = worldTo2d(gx, 0, cw, ch);
     ctx2d.beginPath(); ctx2d.moveTo(px, y0); ctx2d.lineTo(px, y1); ctx2d.stroke();
   }
-  for (let gz = -15; gz <= 15; gz += 5) {
+  for (let gz = -15; gz <= 20; gz += 5) {
     const [, py] = worldTo2d(0, gz, cw, ch);
     ctx2d.beginPath(); ctx2d.moveTo(x0, py); ctx2d.lineTo(x1, py); ctx2d.stroke();
   }
 
   const geo = DES_TRACES.geometry;
+  // Yellow vertical EV corridor dividing deep warehouse (left) & AGV/shutter (right)
+  if (geo.ev_corridor) {
+    const ev = geo.ev_corridor;
+    const [ex, ey] = worldTo2d(ev.x - ev.w / 2, ev.z - ev.d / 2, cw, ch);
+    ctx2d.fillStyle = 'rgba(250, 204, 21, 0.72)';
+    ctx2d.fillRect(ex, ey, ev.w * s, ev.d * s);
+    const [evCx, evCy] = worldTo2d(ev.x, 0.5, cw, ch);
+    ctx2d.fillStyle = '#ffffff';
+    ctx2d.strokeStyle = '#0f172a';
+    ctx2d.lineWidth = 1.2;
+    ctx2d.fillRect(evCx - 11, evCy - 7, 22, 14);
+    ctx2d.strokeRect(evCx - 11, evCy - 7, 22, 14);
+    ctx2d.fillStyle = '#0f172a';
+    ctx2d.font = '700 8.8px "Segoe UI", sans-serif';
+    ctx2d.textAlign = 'center';
+    ctx2d.fillText('EV', evCx, evCy + 3);
+  }
+
   // Zones
   for (const [zk, z] of Object.entries(geo.zones)) {
     const [zx, zy] = worldTo2d(z.x - z.w / 2, z.z - z.d / 2, cw, ch);
-    ctx2d.fillStyle = zk.includes('ams') ? '#c7d2fe' : zk.includes('agv') ? '#fef3c7' : zk.includes('han_c') ? '#f3e8ff' : '#cbd5e1';
+    ctx2d.fillStyle = zk.includes('ams') ? '#c7d2fe'
+      : zk.includes('agv') ? '#fef9c3'
+      : zk.includes('amm') || zk.includes('han_c') ? '#dcfce7'
+      : zk === 'ctu_home' ? '#e0f2fe'
+      : zk === 'empty_bay' ? '#86efac'
+      : '#cbd5e1';
     ctx2d.strokeStyle = '#64748b';
     ctx2d.lineWidth = 1;
     ctx2d.fillRect(zx, zy, z.w * s, z.d * s);
     ctx2d.strokeRect(zx, zy, z.w * s, z.d * s);
     ctx2d.fillStyle = '#1e293b';
-    ctx2d.font = `600 ${Math.max(8, Math.min(10.5, s * 0.85))}px "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif`;
+    ctx2d.font = `600 ${Math.max(7.6, Math.min(9.2, s * 1.55))}px "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif`;
     ctx2d.textAlign = 'center';
-    if (z.w >= 4.0) {
-      const ly = zk === 'conveyor_out' ? zy + z.d * s + 10 : zy + 11;
+    if (z.w >= 3.5 && zk !== 'amm_home') {
+      const ly = zk === 'conveyor_out' ? zy - 3
+        : zk === 'agv_staging' ? zy - 4
+        : zk === 'ctu_home' ? zy + z.d * s + 9
+        : zk === 'han_c_rack' ? zy + z.d * s + 10
+        : zk === 'empty_bay' ? zy + z.d * s + 10
+        : zy + 10;
       ctx2d.fillText(zoneLabel(zk, z.label), zx + (z.w * s) / 2, ly);
     }
   }
@@ -2118,7 +2368,7 @@ function render2D(evalMap) {
   const [, dMin] = worldTo2d(0, geo.shutter.z_min, cw, ch);
   const [, dMax] = worldTo2d(0, geo.shutter.z_max, cw, ch);
   ctx2d.strokeStyle = '#334155';
-  ctx2d.lineWidth = Math.max(3, s * 0.4);
+  ctx2d.lineWidth = Math.max(2.6, s * 0.45);
   ctx2d.beginPath();
   ctx2d.moveTo(xw, y0); ctx2d.lineTo(xw, dMin);
   ctx2d.moveTo(xw, dMax); ctx2d.lineTo(xw, y1);
@@ -2126,14 +2376,36 @@ function render2D(evalMap) {
   ctx2d.strokeStyle = '#ea580c';
   ctx2d.lineWidth = 2;
   ctx2d.setLineDash([4, 3]);
-  ctx2d.strokeRect(xw - 4, dMin, 8, dMax - dMin);
+  ctx2d.strokeRect(xw - 3.5, dMin, 7, dMax - dMin);
   ctx2d.setLineDash([]);
 
-  // Directed single-lane tracks
+  // 4 U-lines with CENTRAL through-line vehicle corridor (Detail layout)
+  for (const ln of geo.lines) {
+    const [lx, ly] = worldTo2d(ln.x, ln.z - ln.width / 2, cw, ch);
+    const lw = ln.length * s;
+    const lh = ln.width * s;
+    ctx2d.fillStyle = '#f8fafc';
+    ctx2d.strokeStyle = '#334155';
+    ctx2d.lineWidth = 1.2;
+    ctx2d.fillRect(lx, ly, lw, lh);
+    ctx2d.strokeRect(lx, ly, lw, lh);
+    // Shaded central 1-way vehicle corridor running straight through the middle
+    const [, ay] = worldTo2d(ln.x, ln.z - 0.85, cw, ch);
+    ctx2d.fillStyle = 'rgba(148,163,184,0.28)';
+    ctx2d.fillRect(lx + 0.5, ay, lw - 1.0, 1.70 * s);
+    // Line title placed cleanly outside outer edge (North of FUSER/CONV, South of DLP/IMAGE)
+    const isUpper = ln.corridor === 'UPPER';
+    ctx2d.fillStyle = '#0f172a';
+    ctx2d.font = `700 ${Math.max(8.5, Math.min(10.5, s * 1.75))}px "Segoe UI", sans-serif`;
+    ctx2d.textAlign = 'center';
+    ctx2d.fillText(ln.unit, lx + lw / 2, isUpper ? (ly - 4) : (ly + lh + 10));
+  }
+
+  // Directed single-lane tracks drawn cleanly THROUGH the center of each line
   for (const [tk, pts] of Object.entries(geo.tracks)) {
     const isRet = tk.endsWith('_ret');
-    ctx2d.strokeStyle = isRet ? 'rgba(194,65,12,0.55)' : 'rgba(30,41,59,0.6)';
-    ctx2d.lineWidth = 1.4;
+    ctx2d.strokeStyle = isRet ? 'rgba(194,65,12,0.68)' : 'rgba(15,23,42,0.72)';
+    ctx2d.lineWidth = isRet ? 1.4 : 1.5;
     ctx2d.beginPath();
     pts.forEach((p, idx) => {
       const [px, py] = worldTo2d(p[0], p[1], cw, ch);
@@ -2143,37 +2415,41 @@ function render2D(evalMap) {
     ctx2d.stroke();
   }
 
-  // 4 U-lines + 80 STD heatmap boxes
-  for (const ln of geo.lines) {
-    const [lx, ly] = worldTo2d(ln.x, ln.z - ln.width / 2, cw, ch);
-    ctx2d.fillStyle = '#f8fafc';
-    ctx2d.strokeStyle = '#334155';
-    ctx2d.lineWidth = 1.3;
-    ctx2d.fillRect(lx, ly, ln.length * s, ln.width * s);
-    ctx2d.strokeRect(lx, ly, ln.length * s, ln.width * s);
-    ctx2d.fillStyle = '#0f172a';
-    ctx2d.font = `700 ${Math.max(9.5, Math.min(12.5, s * 1.05))}px "Segoe UI", sans-serif`;
-    ctx2d.textAlign = 'center';
-    ctx2d.fillText(ln.unit, lx + (ln.length * s) / 2, ly + (ln.width * s) / 2 + 4);
-  }
+  // 80 STD heatmap boxes along inner North/South edges facing the central aisle
   for (const st of geo.stations) {
-    const [px, py] = worldTo2d(st.x, st.z, cw, ch);
+    const rz = st.rack_z !== undefined ? st.rack_z : st.z;
+    const [px, py] = worldTo2d(st.x, rz, cw, ch);
     ctx2d.fillStyle = st.tot_b >= 50 ? '#dc2626' : st.tot_b >= 25 ? '#f97316' : st.tot_b >= 10 ? '#eab308' : '#22c55e';
-    ctx2d.fillRect(px - s * 0.65, py - s * 0.25, s * 1.3, s * 0.5);
+    const bw = Math.max(4.0, s * 1.35);
+    const bh = Math.max(3.0, s * 0.65);
+    ctx2d.fillRect(px - bw / 2, py - bh / 2, bw, bh);
   }
 
-  // Vehicles with embedded SVG top-down sprites
+  // Vehicles with embedded SVG top-down sprites + interactive state highlight/dim
   hitVehicles2d = [];
   const sc = DES_TRACES.scenarios[currentKey];
-  for (const v of sc.vehicles) {
-    if (!visibleFleets.has(v.fleet)) continue;
+  const filtering = selectedStates.size > 0;
+  // Draw dimmed vehicles first, then highlighted vehicles crisp on top
+  const orderedVehs = sc.vehicles.filter(v => visibleFleets.has(v.fleet));
+  orderedVehs.sort((a, b) => Number(isStateHighlighted(evalMap[a.id].stateIdx)) - Number(isStateHighlighted(evalMap[b.id].stateIdx)));
+  for (const v of orderedVehs) {
     const ev = evalMap[v.id];
+    const match = isStateHighlighted(ev.stateIdx);
     const [px, py] = worldTo2d(ev.x, ev.z, cw, ch);
-    const rad = Math.max(7.5, s * 0.88);
+    const baseRad = Math.max(6.2, Math.min(8.8, s * 1.45));
+    const rad = filtering && match ? baseRad * 1.25 : baseRad;
     ctx2d.save();
+    ctx2d.globalAlpha = filtering ? (match ? 1.0 : 0.20) : 1.0;
     ctx2d.translate(px, py);
+    if (filtering && match) {
+      ctx2d.beginPath();
+      ctx2d.arc(0, 0, rad + 3.5, 0, Math.PI * 2);
+      ctx2d.strokeStyle = ev.stateIdx === 2 ? '#dc2626' : STATE_COLORS[ev.stateIdx];
+      ctx2d.lineWidth = 2.2;
+      ctx2d.stroke();
+    }
     ctx2d.fillStyle = STATE_COLORS[ev.stateIdx];
-    ctx2d.strokeStyle = v.id === selectedVehicleId ? '#0f172a' : 'rgba(15,23,42,0.55)';
+    ctx2d.strokeStyle = v.id === selectedVehicleId ? '#0f172a' : 'rgba(15,23,42,0.58)';
     ctx2d.lineWidth = v.id === selectedVehicleId ? 2.6 : 1.1;
     ctx2d.beginPath();
     ctx2d.arc(0, 0, rad, 0, Math.PI * 2);
@@ -2182,11 +2458,64 @@ function render2D(evalMap) {
     const img = svgImages[v.fleet];
     if (img && img.complete && img.naturalWidth > 0) {
       ctx2d.rotate(-ev.yaw + Math.PI);
-      const sz = rad * 1.45;
+      const sz = rad * 1.42;
       ctx2d.drawImage(img, -sz / 2, -sz / 2, sz, sz);
     }
     ctx2d.restore();
+    if (filtering && match) {
+      ctx2d.save();
+      ctx2d.font = '700 8.5px ui-monospace, Consolas, monospace';
+      const tw = ctx2d.measureText(v.id).width + 6;
+      ctx2d.fillStyle = 'rgba(15,23,42,0.88)';
+      ctx2d.fillRect(px - tw / 2, py - rad - 15, tw, 11.5);
+      ctx2d.fillStyle = '#ffffff';
+      ctx2d.textAlign = 'center';
+      ctx2d.textBaseline = 'top';
+      ctx2d.fillText(v.id, px, py - rad - 13.5);
+      ctx2d.restore();
+    }
     hitVehicles2d.push({ v, ev, px, py, rad });
+  }
+
+  // 3 Official Charging Points from Total layout.2 drawn crisp on top (Blue C = CTU, Green A = AMM, Yellow A = AGV)
+  if (Array.isArray(geo.charging_points)) {
+    for (const cp of geo.charging_points) {
+      const [cpx, cpy] = worldTo2d(cp.x, cp.z, cw, ch);
+      const r = Math.max(7.5, Math.min(10.5, s * 1.65));
+      ctx2d.save();
+      ctx2d.beginPath();
+      ctx2d.arc(cpx, cpy, r + 2.5, 0, Math.PI * 2);
+      ctx2d.strokeStyle = cp.ring || '#dc2626';
+      ctx2d.lineWidth = 2.0;
+      ctx2d.stroke();
+      ctx2d.beginPath();
+      ctx2d.arc(cpx, cpy, r, 0, Math.PI * 2);
+      ctx2d.fillStyle = cp.color;
+      ctx2d.fill();
+      ctx2d.strokeStyle = '#0f172a';
+      ctx2d.lineWidth = 1.3;
+      ctx2d.stroke();
+      ctx2d.fillStyle = cp.fleet === 'AGV' ? '#0f172a' : '#ffffff';
+      ctx2d.font = `800 ${Math.max(8.8, r * 1.02)}px "Segoe UI", sans-serif`;
+      ctx2d.textAlign = 'center';
+      ctx2d.textBaseline = 'middle';
+      ctx2d.fillText(cp.code, cpx, cpy + 0.5);
+      const tag = currentLang === 'ja' ? `${cp.fleet}充電(${cp.code})` : `Sạc ${cp.fleet}(${cp.code})`;
+      ctx2d.font = '700 8.2px "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif';
+      const tw = ctx2d.measureText(tag).width + 7;
+      const ty = cp.fleet === 'CTU' ? cpy - r - 15
+        : cp.fleet === 'AGV' ? cpy + r + 4
+        : cpy + r + 4;
+      ctx2d.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx2d.fillRect(cpx - tw / 2, ty, tw, 12);
+      ctx2d.strokeStyle = cp.color;
+      ctx2d.lineWidth = 1.0;
+      ctx2d.strokeRect(cpx - tw / 2, ty, tw, 12);
+      ctx2d.fillStyle = '#0f172a';
+      ctx2d.textBaseline = 'top';
+      ctx2d.fillText(tag, cpx, ty + 1.5);
+      ctx2d.restore();
+    }
   }
 
   // Compact heatmap key bottom-left inside 2D canvas
@@ -2263,18 +2592,26 @@ function renderGantt() {
     ctxGantt.fillText(lbl, px, 13);
   }
 
-  // Vehicle rows
+  // Vehicle rows (dim unselected states when legend checkbox filter is active)
+  const filtering = selectedStates.size > 0;
   ganttVehicles.forEach((v, i) => {
     const y = GANTT_TOP_H + i * GANTT_ROW_H;
     ctxGantt.fillStyle = v.id === selectedVehicleId ? '#dbeafe' : (i % 2 === 0 ? '#f8fafc' : '#ffffff');
     ctxGantt.fillRect(0, y, wrapW, GANTT_ROW_H);
+    ctxGantt.save();
+    ctxGantt.globalAlpha = filtering && !selectedStates.has(5) ? 0.28 : 1.0;
     ctxGantt.fillStyle = '#e2e8f0';
     ctxGantt.fillRect(GANTT_LABEL_W, y + 2, plotW, GANTT_ROW_H - 4);
+    ctxGantt.restore();
     for (const seg of v.segs) {
       const sx = GANTT_LABEL_W + (seg[0] / hSec) * plotW;
-      const sw = Math.max(1.0, ((seg[1] - seg[0]) / hSec) * plotW);
+      const match = isStateHighlighted(seg[2]);
+      const sw = Math.max(filtering && match ? 1.8 : 1.0, ((seg[1] - seg[0]) / hSec) * plotW);
+      ctxGantt.save();
+      ctxGantt.globalAlpha = filtering ? (match ? 1.0 : 0.12) : 1.0;
       ctxGantt.fillStyle = STATE_COLORS[seg[2]];
       ctxGantt.fillRect(sx, y + 2, sw, GANTT_ROW_H - 4);
+      ctxGantt.restore();
     }
     ctxGantt.fillStyle = v.id === selectedVehicleId ? '#1d4ed8' : '#0f172a';
     ctxGantt.font = '600 9.5px ui-monospace, Consolas, monospace';
@@ -2435,6 +2772,47 @@ function updateTelemetry(evalMap) {
   } else {
     insp.textContent = ui.inspectorEmpty;
   }
+
+  renderBlockingBreakdown(sc);
+}
+
+function renderBlockingBreakdown(sc) {
+  const box = document.getElementById('blocking-box');
+  if (!box) return;
+  const ui = tUI();
+  const bs = sc.blocked_summary;
+  if (!bs || !bs.by_fleet) {
+    box.textContent = ui.blkNone;
+    return;
+  }
+  const segMap = SEG_LABELS[currentLang] || SEG_LABELS.vi;
+  let fHtml = '<div class="blk-fleet-grid">';
+  for (const fn of FLEETS) {
+    const bf = bs.by_fleet[fn];
+    if (!bf || bf.n_veh === 0) continue;
+    const parts = [`${ui.blkTrack} ${bf.track_pct.toFixed(1)}%`];
+    if (bf.batch_wait_pct > 0.05) parts.push(`${ui.blkBatch} ${bf.batch_wait_pct.toFixed(1)}%`);
+    if (bf.minor_stop_pct > 0.05) parts.push(`${ui.blkMinor} ${bf.minor_stop_pct.toFixed(1)}%`);
+    fHtml += `<div class="blk-fleet-chip"><strong>${fn} (${bf.n_veh}): ${bf.total_pct.toFixed(1)}%</strong> (${bf.total_min_per_shift.toFixed(0)} ${ui.blkUnitMin})<div class="blk-fleet-sub">${parts.join(' · ')}</div></div>`;
+  }
+  fHtml += '</div>';
+
+  const topSegs = Object.entries(bs.by_segment || {})
+    .filter(([, v]) => v.total_min_per_shift > 0.05)
+    .sort((a, b) => b[1].total_min_per_shift - a[1].total_min_per_shift)
+    .slice(0, 6);
+  let sHtml = '';
+  if (topSegs.length) {
+    const maxMin = topSegs[0][1].total_min_per_shift || 1;
+    sHtml = `<div class="blk-seg-hdr">${escapeHtml(ui.blkTopHdr)}</div><div class="blk-seg-list">` +
+      topSegs.map(([k, v]) => {
+        const nm = segMap[k] || k;
+        const pctW = Math.max(4, Math.min(100, (v.total_min_per_shift / maxMin) * 100));
+        return `<div class="blk-seg-row" title="${escapeHtml(nm)}: ${v.total_min_per_shift} ${ui.blkUnitMin} (${v.share_of_blocked_pct}%)"><span class="blk-seg-name">${escapeHtml(nm)}</span><span class="blk-bar-wrap"><span class="blk-bar-fill" style="width:${pctW.toFixed(0)}%"></span></span><span class="blk-seg-val">${v.total_min_per_shift.toFixed(0)}${ui.blkUnitMin}·${v.share_of_blocked_pct.toFixed(0)}%</span></div>`;
+      }).join('') + '</div>';
+  }
+  box.innerHTML = fHtml + sHtml;
+  box.classList.toggle('is-focus', selectedStates.has(2));
 }
 
 // ---------------------------------------------------------------------------
@@ -2700,7 +3078,7 @@ function populateAnalytics() {
     </div>`;
 
   const d = DES_REPORT.excel_diff;
-  const diffText = d.only_sdt19_typo_fixed ? ui.diffFixed : (d.conclusion || d.reason || '');
+  const diffText = d.clean_verified ? ui.diffFixed : (d.conclusion || d.reason || '');
   document.getElementById('card-diff').innerHTML = `
     <details class="tech-details"${diffOpen ? ' open' : ''}>
       <summary>
@@ -2709,9 +3087,9 @@ function populateAnalytics() {
       </summary>
       <div class="diff-banner">${escapeHtml(diffText)}</div>
       <div class="meta-row">
-        <span>${ui.diffOld}: ${escapeHtml(d.old_file || '-')} (${(d.old_bytes || 0).toLocaleString('en-US')} byte)</span>
-        <span>${ui.diffNew}: ${escapeHtml(d.new_file || '-')} (${(d.new_bytes || 0).toLocaleString('en-US')} byte)</span>
-        <span>${ui.diffCount(d.value_diff_count ?? '-')}</span>
+        <span>${ui.diffFile}: ${escapeHtml(d.new_file || '-')} (${(d.new_bytes || 0).toLocaleString('en-US')} byte)</span>
+        <span>${ui.diffHash}: ${escapeHtml(d.new_sha256_16 || '-')}</span>
+        <span>${ui.diffClean}: ${d.clean_verified ? 'OK (488 / 0 err / 0 ext)' : 'CHECK'}</span>
       </div>
     </details>`;
 }
@@ -2724,9 +3102,9 @@ function renderGuide() {
         <h2>1. 基本操作（30秒で再生）</h2>
         <ol class="guide-steps">
           <li>上部の <b>案の選択</b> から確認したい構成を選びます（初期表示は <b>案B（推奨）：53台</b>）。</li>
-          <li><b>3D表示</b>（工場全体の立体表示）または <b>2D平面図</b>（動作が軽く、車両クリックが容易）を選びます。</li>
+          <li><b>3D表示</b>（1:1実寸の工場立体表示・各ライン中央通路直進）または <b>2D平面図</b>（動作が軽く、車両クリックが容易）を選びます。</li>
           <li>下部の青い <b>再生</b> ボタン（または <b>Space</b> キー）を押します。再生倍率は <b>30x ～ 180x</b> が見やすい目安です。</li>
-          <li>時刻スライダーを動かすか、下の <b>タイムチャート</b> を直接クリックすると任意の時刻へ移動できます（1直は 07:45 開始・7.6時間）。</li>
+          <li>右欄の <b>状態カラー（チェックで抽出）</b> で <b>待機・渋滞</b> にチェックを入れると、渋滞中の車両とタイムチャート上の待機区間だけを強調し、下の <b>待機・渋滞の内訳</b> で車種別％と主な渋滞箇所を確認できます。</li>
         </ol>
       </div>
       <div class="guide-card">
@@ -2747,7 +3125,7 @@ function renderGuide() {
           <tr><th><span class="swatch" style="display:inline-block;background:var(--st-empty)"></span> 橙（空車走行）</th><td>倉庫へ帰還中（空箱回収を含む）または次の積込場所へ移動中。</td></tr>
           <tr><th><span class="swatch" style="display:inline-block;background:var(--st-blocked)"></span> 青（待機・渋滞）</th><td>片道1車線での先行車待ち、シャッター通過待ち、またはCTU小停止の復旧中。</td></tr>
           <tr><th><span class="swatch" style="display:inline-block;background:var(--st-load)"></span> 紫（積込・供給）</th><td>STD棚での交換、テーブル下の空箱回収、昇降作業、またはピッキング待機中。</td></tr>
-          <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> 緑（充電中）</th><td>CTUが待機エリアで急速充電中（実機設定：1周あたり30秒）。</td></tr>
+          <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> 緑（充電中）</th><td>Total layout.2 記載の3箇所の充電ポイントで各20秒充電：<b>青丸C（CTU・EV左側）</b>、<b>緑丸A（AMM・EV左側下方）</b>、<b>黄丸A（AGV・EV右側シャッター横）</b>。</td></tr>
           <tr><th><span class="swatch" style="display:inline-block;background:var(--st-idle)"></span> 灰（待機・空き）</th><td>次の供給指示を待っている空き状態。</td></tr>
           <tr><th>STD棚の色（負荷）</th><td>1直あたりの供給箱数：緑（10未満）、黄（10～25）、橙（25～50）、赤（50箱/直以上）。</td></tr>
         </tbody></table>
@@ -2768,9 +3146,9 @@ function renderGuide() {
       <div class="guide-card full">
         <h2>5. 推奨の確認手順（約2分）</h2>
         <ol class="guide-steps">
-          <li><b>推奨案の動きを確認（45秒）：</b>初期表示の <b>案B（推奨）：53台</b> のまま <b>3D表示</b> で倍率 <b>60x</b>・<b>再生</b> を押します。<b>倉庫・シャッター</b> 視点に切り替えると、CTU・AGV・AMMが共用シャッター1箇所を通過する状況を確認できます。全体配置と赤い高負荷STD棚は <b>2D平面図</b> が見やすくなります。</li>
+          <li><b>推奨案の動きを確認（45秒）：</b>初期表示の <b>案B（推奨）：53台</b> のまま <b>3D表示</b> で倍率 <b>60x</b>・<b>再生</b> を押します。<b>待機・渋滞</b> にチェックを入れると、FUSER→CONVEYING や DLP→IMAGE のライン中央通路で発生する連なり待ちと、AGV 300秒混載待ちを即座に区別できます。</li>
           <li><b>台数不足ケースを確認（30秒）：</b><b>案の選択</b> を <b>比較用 FUSER 23品番：ACR 1 + CTU 1（ライン停止あり）</b> に切り替え、赤い <b>停止時点へ</b> を押すと、初回停止時刻 <b>11,155秒</b>（STD15・品番 3V2ND25730）へ移動します。</li>
-          <li><b>集計表で条件を比較（45秒）：</b><b>集計表</b> タブの表1で <b>47台・53台・61台</b> および旧構成（19台）を比較します。入庫量やCTU不具合率の影響は、表2の <b>ACR入庫量</b>・<b>CTU稼働率・充電</b> タブで確認できます。</li>
+          <li><b>集計表で条件を比較（45秒）：</b><b>集計表</b> タブの表1で <b>46台・53台・59台</b> および旧構成（19台）を比較します。入庫量やCTU不具合率の影響は、表2の <b>ACR入庫量</b>・<b>CTU稼働率・充電</b> タブで確認できます。</li>
         </ol>
         <p class="table-note">注記：本ファイルは事前計算済みデータを内蔵したオフライン表示用です。条件変更時は <code>mo-phong-des/des_engine.py</code> を更新し、<code>des_engine.py</code> と <code>build_replay.py</code> を再実行してください。</p>
       </div>
@@ -2782,9 +3160,9 @@ function renderGuide() {
       <h2>1. Cách mở và chạy nhanh (30 giây)</h2>
       <ol class="guide-steps">
         <li>Ở ô <b>Phương án</b> trên thanh đầu trang, chọn gói xe muốn xem (mặc định đang mở sẵn <b>Gói B đề xuất: 53 xe</b>).</li>
-        <li>Chọn chế độ <b>Xem 3D</b> (nhìn phối cảnh nhà xưởng) hoặc <b>Sơ đồ 2D</b> (nhìn phẳng từ trên xuống, nhẹ máy và dễ bấm chọn từng xe).</li>
-        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc nhấn phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe di chuyển rõ nhịp.</li>
-        <li>Kéo thanh trượt thời gian hoặc bấm trực tiếp vào một vị trí trên bảng <b>Lịch trình từng xe</b> để nhảy ngay đến giờ cần kiểm tra (1 ca bắt đầu từ 07:45 và dài 7,6 giờ).</li>
+        <li>Chọn chế độ <b>Xem 3D</b> (đúng tỷ lệ 1:1 <code>Total layout.2</code>, xe chạy thẳng xuyên giữa lòng 4 line) hoặc <b>Sơ đồ 2D</b> (nhẹ máy, dễ soi vị trí xe).</li>
+        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe di chuyển rõ nhịp.</li>
+        <li>Tích vào ô <b>Chờ đường / kẹt</b> ở khung <b>Ý nghĩa màu sắc</b> bên phải để làm nổi bật riêng các xe đang bị chờ trên bản đồ 2D/3D và lịch trình Gantt, đồng thời xem chi tiết <b>% kẹt đường, chờ gom 300 s, lỗi nhỏ CTU</b> và Top đoạn đường tắc nặng nhất ở khung ngay bên dưới.</li>
       </ol>
     </div>
     <div class="guide-card">
@@ -2805,7 +3183,7 @@ function renderGuide() {
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-empty)"></span> Cam (Chạy không tải)</th><td>Xe đang quay về kho (có thể kèm vỏ rỗng) hoặc đi đón thùng mới.</td></tr>
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-blocked)"></span> Xanh dương (Chờ đường)</th><td>Xe đang dừng chờ xe phía trước trên đường 1 chiều, chờ qua cửa cuốn hoặc xử lý lỗi nhỏ.</td></tr>
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-load)"></span> Tím (Lấy / giao thùng)</th><td>Xe đang đổi thùng tại giá STD, lấy vỏ gầm bàn, nâng hạ hoặc chờ soạn hàng.</td></tr>
-        <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> Xanh lá (Đang sạc)</th><td>Xe CTU đang dừng sạc nhanh tại bãi (30 giây mỗi vòng theo cài đặt thực tế).</td></tr>
+        <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> Xanh lá (Đang sạc)</th><td>Xe sạc 20 giây mỗi vòng đúng tại 3 điểm sạc khoanh đỏ trên <b>Total layout.2</b>: <b>vòng xanh dương C (CTU, trái EV)</b>, <b>vòng xanh lá A (AMM, dưới trái EV cạnh 4 Cellcon Rack)</b> và <b>vòng vàng A (AGV, trên phải EV sát cửa cuốn)</b>.</td></tr>
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-idle)"></span> Xám (Nghỉ tại bãi)</th><td>Xe rảnh, đang chờ lệnh gọi hàng mới.</td></tr>
         <tr><th>Màu ô giá STD</th><td>Lượng thùng giá STD đó nhận trong 1 ca: xanh lá (dưới 10), vàng (10 đến 25), cam (25 đến 50), đỏ (từ 50 thùng/ca trở lên).</td></tr>
       </tbody></table>
@@ -2826,9 +3204,9 @@ function renderGuide() {
     <div class="guide-card full">
       <h2>5. Gợi ý trình tự xem nhanh (khoảng 2 phút)</h2>
       <ol class="guide-steps">
-        <li><b>Xem phương án đề xuất (45 giây):</b> Giữ nguyên <b>Gói B (Đề xuất): 53 xe</b> ở tab <b>Xem 3D</b>, bấm tốc độ <b>60x</b> rồi bấm <b>Chạy</b>. Bấm nút <b>Kho và cửa cuốn</b> để quan sát cả CTU, AGV và AMM cùng đi qua 1 cửa cuốn chung. Nếu cần nhìn rõ toàn bộ 4 line và các giá STD màu đỏ (tải cao), chuyển sang tab <b>Sơ đồ 2D</b>.</li>
+        <li><b>Xem phương án đề xuất (45 giây):</b> Giữ nguyên <b>Gói B (Đề xuất): 53 xe</b> ở tab <b>Xem 3D</b> hoặc <b>Sơ đồ 2D</b>, bấm tốc độ <b>60x</b> rồi bấm <b>Chạy</b>. Tích vào ô <b>Chờ đường / kẹt</b> để nhìn ngay điểm kẹt dọc hành lang giữa FUSER → CONVEYING và DLP → IMAGE so với phần chờ gom 300 s của AGV.</li>
         <li><b>Xem ví dụ bị thiếu xe (30 giây):</b> Đổi ô <b>Phương án</b> sang <b>Thử đối chiếu 23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)</b>, rồi bấm nút đỏ <b>Đến lúc dừng line</b>. Thanh thời gian nhảy thẳng tới giây <b>11.155</b> (mã 3V2ND25730 ở STD15 hết hàng).</li>
-        <li><b>Mở bảng so sánh điều kiện (45 giây):</b> Chuyển sang tab <b>Bảng số liệu</b>. Bảng 1 so sánh ngay 3 gói <b>47, 53 và 61 xe</b> cùng cấu hình nháp cũ (19 xe). Khi cần xem rõ lý do số ACR đổi từ 9 lên 18 xe hoặc ảnh hưởng lỗi CTU, bấm vào hai thẻ <b>Nhập kho ACR</b> và <b>Tỷ lệ lỗi và sạc CTU</b> ở bảng 2.</li>
+        <li><b>Mở bảng so sánh điều kiện (45 giây):</b> Chuyển sang tab <b>Bảng số liệu</b>. Bảng 1 so sánh ngay 3 gói <b>46, 53 và 59 xe</b> cùng cấu hình nháp cũ (19 xe). Khi cần xem rõ lý do số ACR đổi từ 9 lên 18 xe hoặc ảnh hưởng lỗi CTU, bấm vào hai thẻ <b>Nhập kho ACR</b> và <b>Tỷ lệ lỗi và sạc CTU</b> ở bảng 2.</li>
       </ol>
       <p class="table-note">Lưu ý: File này hiển thị lại kết quả đã chạy sẵn từ máy (không cần mạng internet). Khi phòng PTHTCT chốt số nhập kho, tỷ lệ lỗi CTU hoặc vị trí bãi AGV mới, cập nhật tham số trong file <code>mo-phong-des/des_engine.py</code> rồi chạy lại <code>des_engine.py</code> và <code>build_replay.py</code> để xuất bản HTML mới.</p>
     </div>
@@ -2869,10 +3247,13 @@ function applyLanguage(lang, rerender = true) {
   donutBtn.textContent = donutCumMode ? ui.donutCum : ui.donutAll;
   donutBtn.title = ui.donutTitle;
   document.getElementById('hdr-legend').textContent = ui.hdrLegend;
+  document.getElementById('btn-state-all').textContent = ui.btnStateAll;
+  document.getElementById('hdr-blocking').textContent = ui.hdrBlocking;
   document.querySelectorAll('#legend-grid .legend-item').forEach((item, idx) => {
     const labelSpan = item.querySelector('span:last-child');
     if (labelSpan && ui.legendItems[idx]) labelSpan.textContent = ui.legendItems[idx];
   });
+  syncLegendFilterUI();
   document.getElementById('hdr-inspector').textContent = ui.hdrInspector;
   const playBtn = document.getElementById('btn-play');
   playBtn.textContent = playing ? ui.btnPause : ui.btnPlay;
@@ -2899,6 +3280,22 @@ function applyLanguage(lang, rerender = true) {
 
 document.querySelectorAll('[data-lang]').forEach(btn => {
   btn.addEventListener('click', () => applyLanguage(btn.dataset.lang, true));
+});
+
+document.querySelectorAll('#legend-grid input[type="checkbox"]').forEach(cb => {
+  cb.addEventListener('change', () => {
+    const idx = Number(cb.dataset.stateIdx);
+    if (cb.checked) selectedStates.add(idx);
+    else selectedStates.delete(idx);
+    syncLegendFilterUI();
+    renderFrame();
+  });
+});
+
+document.getElementById('btn-state-all').addEventListener('click', () => {
+  selectedStates.clear();
+  syncLegendFilterUI();
+  renderFrame();
 });
 
 init3D();

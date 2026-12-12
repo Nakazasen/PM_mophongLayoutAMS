@@ -1,5 +1,18 @@
 {
-  "generated_date": "2026-12-10",
+  "generated_date": "2026-12-12",
+  "source_excel": "Dữ liệu mô phỏng 4 line 1 (2).xlsx",
+  "source_excel_sha256_16": "954482a84ecc1325",
+  "customer_baseline": {
+    "speed_m_per_min": 25.0,
+    "speed_m_s": 0.416667,
+    "charge_s": 20.0,
+    "agv_load_per_box_s": 100.0,
+    "agv_line_supply_collect_s": 100.0,
+    "agv_distances_source": "Data cols V & W (measured from AGV origin A on Total layout.2: 235.0-263.3 m/loop)",
+    "amm_total_op_per_cellcon_s": 127.0,
+    "amm_distances_source": "Data cols T & U (measured from AMM origin A on Total layout.2: 309.3-371.9 m/loop)",
+    "ctu_distances_source": "Data cols P & S (measured from CTU origin C on Total layout.2: 280.5-334.0 m/loop)"
+  },
   "source_root_readonly": "\\\\fstvn01\\Data\\10_Production Engineering Department(製造技術部)\\02.製造技術課\\PE Dept\\13. TRAINNING-教育\\5. Tài liệu đào tạo phòng PTHTCT",
   "archive_3d_audit": {
     "reusable_3d_found": false,
@@ -178,7 +191,6 @@
     "Inbound Oricon boxes per shift sharing ACR Block 2 & 3 (and arrival pattern).",
     "Whether Excel conveyor 97 s is one-way or already covers both directions.",
     "Whether AGV 300 s batching window is a hard cutoff from first request + exact X-Y-Z dwell time per box.",
-    "Target steady-state CTU availability (vs. 3/11 OK = 27.3% during trial).",
-    "Diff check on user re-saved Excel file dated 2026-12-09 10:55 (2,539,390 B vs 2,533,746 B original)."
+    "Target steady-state CTU availability (vs. 3/11 OK = 27.3% during trial)."
   ]
 }
