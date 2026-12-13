@@ -54,15 +54,15 @@ PM_mophongLayoutAMS/
 │   ├── 03-bam-gio-va-map-CTU/                          # [Cục bộ + Google Drive] Bấm giờ xuất kho, map CTU 207s, lệnh RFID, 2 file .7z
 │   └── 04-ban-ve-ban-ke-va-kho-AMS/                    # [Cục bộ + Google Drive] AMS Flow, Hancon rack, Location Master, CAD bàn BTT1/BTT2
 ├── bao-cao/                                            # Thành phẩm cuối để mở xem & trình bày (không lẫn mã nguồn)
-│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~15,83 MB, 20 GLB, 80 trạm K + 80 công nhân + 4 giá CELL-CON + HAN_C棚 PA 2 + phân loại P/S, VI | 日本語)
+│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~15,88 MB, 20 GLB, 6 tab gồm Thử chỉnh số xe & Điểm vấn đề, 80 trạm K + 80 công nhân + 4 giá CELL-CON + HAN_C棚 PA 2 + phân loại P/S, VI | 日本語)
 │   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx      # Slide 10 trang 16:9 tiếng Việt
 │   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx # Slide 10 trang 16:9 tiếng Nhật
 │   ├── ban-do-lien-ket-v2.html                         # Báo cáo kiểm toán BOM & nghiệp vụ đầy đủ
 │   └── luu-tru-cu/ban-do-lien-ket.html                 # Bản v1 cũ (giữ nguyên để đối chiếu)
 ├── mo-phong-des/                                       # Phase 2: Engine DES v4.1 (mạng ControlPoint 2,0 m không xuyên nhau), tối ưu CPU & nén delta
 │   ├── des_engine.py                                   # Bộ mô phỏng DES v4.1 (479 ô ControlPoint 2,0 m, băng tải ra 20 thùng chặn ngược ACR, tồn HAN_C棚 96 vỏ, 5 ngày × 5 seeds)
-│   ├── build_replay.py                                 # Script đóng gói bao-cao/replay_des_4lines.html (InstancedMesh 80 trạm K, CTU đổi đồng thời 2 tay, chống đè nhãn 3D, donut tương tác, tab Thử chỉnh số xe chạy trực tiếp trong trình duyệt)
-│   ├── test_des_engine.py                              # Bộ test tự động 16 hạng mục (SHA-256, 0 đè xe, chặn ngược băng tải, 20 GLB, 3 cụm Cellcon/HAN_C/EV3, Q5 PULL, Playwright E2E)
+│   ├── build_replay.py                                 # Script đóng gói bao-cao/replay_des_4lines.html (InstancedMesh 80 trạm K, CTU đổi đồng thời 2 tay, chống đè nhãn 3D, donut tương tác, tab Thử chỉnh số xe chạy trực tiếp trong trình duyệt, tab Điểm vấn đề liệt kê 11 mã vượt chuẩn + 12 điểm mù + checklist họp VI/JP)
+│   ├── test_des_engine.py                              # Bộ test tự động 16 hạng mục (SHA-256, 0 đè xe, chặn ngược băng tải, 20 GLB, 3 cụm Cellcon/HAN_C/EV3, Q5 PULL, tab Điểm vấn đề 11 mã & Soi 3D, Playwright E2E)
 │   ├── des_summary.txt                                 # Bảng tóm tắt kết quả DES dạng chữ
 │   ├── des_report.json                                 # Toàn bộ số liệu đầu ra có cấu trúc
 │   └── des_traces.json.gz                              # Dữ liệu nén gzip delta_cs_cm_v1 (~8,23 MB, gồm lịch sử băng tải & đổi thùng tại 80 trạm)
@@ -104,7 +104,7 @@ cd PM_mophongLayoutAMS
 ### 2. Mở nghiệm thu ngay (chạy offline, không cần cài Python hay web server)
 
 ```powershell
-# 1. Trình mô phỏng 2D/3D offline (4 tab: Xem 3D, Sơ đồ 2D, Bảng số liệu, Hướng dẫn dùng; đổi VI | 日本語)
+# 1. Trình mô phỏng 2D/3D offline (6 tab: Xem 3D, Sơ đồ 2D, Thử chỉnh số xe, Bảng số liệu, Điểm vấn đề, Hướng dẫn dùng; đổi VI | 日本語)
 start bao-cao\replay_des_4lines.html
 
 # 2. Slide 10 trang báo cáo phương án (bản tiếng Việt & bản tiếng Nhật)
@@ -185,7 +185,7 @@ Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngà
   - `AMM (2 xe)`: `2,40%` (`21,9 ph/ca`) — 100% chờ 1 làn trên hành lang giữa & đường về.
   - **Top điểm kẹt đường thực tế trên mạng `ControlPoint 2,0 m`:** hành lang giữa `DLP` (`846,5 ph/ca`, `22,4%` — nơi `AGV` dừng `100 s/thùng` chắn đoàn `CTU` đi tiếp sang `IMAGE`), hành lang giữa `CONVEYING` (`542,6 ph/ca`, `14,4%`), hành lang giữa `FUSER` (`447,4 ph/ca`, `11,8%`), chờ gom hàng `AGV` (`388,1 ph/ca`, `10,2%`), dừng lỗi nhỏ `CTU` (`367,6 ph/ca`, `9,7%`), trả vỏ `Oricon` tại điểm `32` (`201,3 ph/ca`, `5,3%`), đường về chung phía Nam (`171,1 ph/ca`), hành lang `IMAGE` (`163,9 ph/ca`), nhánh xuất `ACR Block 3` (`155,1 ph/ca`), đường chính ra xưởng (`118,9 ph/ca`), nhánh xuất `ACR Block 2` (`101,6 ph/ca`), đường về trong kho (`99,2 ph/ca`), hàng chờ cổng lấy/sạc `CTU` (`81,0 ph/ca`) và đường ra trong kho (`68,1 ph/ca`).
   - **Cơ hội Kaizen giảm xe:** Chính cơ chế chặn cứng 1 làn sau `AGV` dừng `100 s/thùng` làm đội thêm `+4` đến `+6 CTU` và `+1 AGV` so với kịch bản có chỗ né (`v3.2`). Nếu bố trí điểm tránh cho `AGV` hoặc rút thời gian dừng thao tác `100 s` tại `DLP` và `CONVEYING`, có thể tiết kiệm ngay **`4–5 CTU` và `1 AGV`**.
-- **Tăng sức chứa tại line cho 4 mã vỏ lớn là bắt buộc:** Thử giữ kệ 3 thùng CTU / 2 thùng AGV vẫn dừng **`199,2` lần trong 5 ca** (~40 lần/ca). Cần bố trí `3V2L700140`: `8–10` thùng (`CONVEYING STD6`), `3V2XC29011`: `7` thùng (`CONVEYING STD18`), `3V2ND29010`: `6–7` thùng (`CONVEYING STD11`), `3V2L712010`: `5` thùng (`DLP STD15`), cộng thêm 5 mã AGV dự phòng nâng từ 2 lên 3 thùng; 479 mã còn lại giữ nguyên.
+- **Tăng sức chứa tại line cho đủ 11 mã chạy siêu nhanh là bắt buộc (xem chi tiết từng mã & nút `Soi 3D` tại tab `Điểm vấn đề` trong `replay_des_4lines.html`):** Thử giữ kệ cứng 3 thùng CTU / 2 thùng AGV vẫn dừng **`199,2` lần trong 5 ca** (`5/5` lượt chạy). Cụ thể ở Phương án B/C có **4 mã CTU vượt quá 3 thùng** (`3V2L700140` `CONVEYING STD6`: **`10` th** — PA A `8` th, `3V2ND29010` `CONVEYING STD11`: **`7` th** — PA A `6` th, `3V2ND00080` `CONVEYING STD7`: **`4` th**, `3V2ND29040` `CONVEYING STD12`: **`4` th**) và **7 mã AGV vượt quá 2 thùng** (`3V2XC29011` `CONVEYING STD18`: **`7` th**, `3V2L712010` `DLP STD15`: **`5` th**, `3V2L714020` `DLP STD4`: **`4` th**, `3V2L711100` `DLP STD14`: **`4` th**, `302L714010` `DLP STD1`: **`3` th**, `3V2ND25330` `FUSER STD10`: **`3` th**, `302L711010` `DLP STD12`: **`3` th**); 477 mã còn lại (kể cả toàn bộ 75 mã `AMM`) giữ nguyên chuẩn.
 - **Độ nhạy chính (chi tiết xem `mo-phong-des/des_summary.txt` hoặc tab `Bảng số liệu` trong `replay_des_4lines.html`):**
   - **Nhập kho dùng chung `ACR`:** `0 th/ca → 9 ACR` (`73,8%`), `150 th/ca → 11 ACR` (`78,6%`), `300 th/ca → 14 ACR` (`76,7%`, chia Block 50:50 = `7+7` đạt `76,6%`, `0` dừng), `516 th/ca → 18 ACR` (`76,9%`).
   - **Băng tải xuất kho (`97 s` vs `194 s`), sức chứa vật lý `20 thùng` (chặn ngược ACR) & luồng `HAN-CON`:** đổi `97 → 194 s` làm `CTU avg_LT` tăng `823,7 → 919,5 s`, không đổi số xe; tải cấp `HAN-CON` là `5,56` chuyến/ca (đi thẳng mép Đông băng tải AMS vào `CELL-入庫` & `HAN_C棚`, không chiếm chuyến `CTU`, tồn tối thiểu `94/96`, hồi qua `Baffa` `0,68 th/ca`). Sức chứa vật lý băng tải xuất kho là `20 thùng`: ở Phương án A/B/C đạt `0` lần chặn ngược ACR.
@@ -205,7 +205,7 @@ Thư mục dự án trên Google Drive: https://drive.google.com/drive/folders/1
 
 Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, các tài liệu nội bộ công ty, video họp nặng và bản sao thành phẩm phát hành được lưu đồng bộ trên Google Drive riêng tư:
 - **Thư mục `bao-cao/` (4 file thành phẩm mới nhất):** https://drive.google.com/drive/folders/1XVbC0kmEEA7rk8_Fw_ZY17iSblFGLIpZ
-  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (`15,83 MB`)
+  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (`15,88 MB` · `15.877.134 B`)
   - [`ban-do-lien-ket-v2.html`](https://drive.google.com/file/d/12ow-ucN4LRJyQBEQtal1NAcI3G2hVd3_/view) (`2,14 MB`)
   - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx`](https://drive.google.com/file/d/1nZM8en5MFE6ZssQQJWiCzMwCNCbv5Ngw/view) (`2,96 MB`)
   - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx`](https://drive.google.com/file/d/1o6s1qbLZ8ek5OxAV2ib1145nyy-QTK9D/view) (`3,17 MB`)
@@ -214,10 +214,10 @@ Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, c�
 
 ---
 
-## 5 điểm cần xác nhận trước khi khóa đơn đặt hàng
+## 5 điểm cần xác nhận trước khi khóa đơn đặt hàng *(chi tiết 12 điểm mù & checklist họp xem trực tiếp tại tab `Điểm vấn đề` trong `bao-cao/replay_des_4lines.html`)*
 
-1. **Sản lượng & khung giờ nhập kho dùng chung `ACR Block 2 & 3`:** chốt nhập lệch ca (`0 th/ca → 9 ACR`) hay nhập song song (`300 → 14 ACR`, `516 → 18 ACR`).
-2. **Kế hoạch khắc phục lỗi `CTU`:** xử lý lỗi đọc QR / kẹt tay gắp từ mức chạy thử `27,3%` (`3/11 OK`) lên ổn định `90%–95%`.
-3. **Băng tải xuất kho (`97 s` hay `194 s`) & quy tắc cắt cứng `300 s` của `AGV`.**
-4. **Rà lại 3 điểm số đo thực tế trong `(2).xlsx`:** chênh lệch 2 nhánh chữ U `AGV` (`+3,4` đến `+16,3 m`), `AMM IMAGE STD18` (`159,5 / 177,3 m`), và `AMM FUSER STD11–STD18` (`348,5 → 371,9 m`).
-5. **Duyệt tăng sức chứa cho 4 mã vỏ lớn (`5–9` thùng) & bổ sung báo giá `ACR`, `CTU`, `AMM`**, kèm kiểm tra hiện trường tầm với tầng 3 bàn `BVL-BTT-001-A` (`~1.404 mm` so với `1.300 mm` của `AMM`), độ rộng cửa cuốn cho 2 làn xe đi/về song song, và cơ hội bố trí điểm tránh `AGV` tại `DLP` & `CONVEYING` để giảm `4–5 CTU`.
+1. **Xử lý đủ 11 mã chạy siêu nhanh vượt sức chứa giá STD** (đặc biệt `3V2L700140`: `10 th`, `3V2XC29011`: `7 th`, `3V2ND29010`: `7 th`, `3V2L712010`: `5 th` — chọn mở rộng giá phụ, đổi quy cách đóng gói `入数`, hay tách cấp riêng) & rà soát **nhân công + số cổng xếp/dỡ tại kho ngoài Oricon (`gốc A`)** cho `544 thùng AGV/ca` (`15,1 giờ-người/ca`).
+2. **Sản lượng & khung giờ nhập kho dùng chung `ACR Block 2 & 3`:** chốt nhập lệch ca (`0 th/ca → 9 ACR`) hay nhập song song (`300 → 14 ACR`, `516 → 18 ACR`).
+3. **Cân bằng điện năng sạc `20 s/chuyến` & kế hoạch khắc phục lỗi `CTU`:** xác nhận cân bằng pin `20 s` với NCC thiết bị, số cọc sạc thực tế và lộ trình nâng độ ổn định `CTU` từ mức chạy thử `27,3%` (`3/11 OK`) lên `90%–95%`.
+4. **Chốt tham số đầu vào còn mở:** băng tải xuất kho (`97 s` hay `194 s`), quy tắc cắt cứng `300 s` của `AGV`, thao tác `AMM` (`127 s` Excel vs `180 s` kỹ thuật), và chính sách chạy nạp đệm/sạc pin trong giờ nghỉ trưa `11:30–12:30`.
+5. **Kiểm tra mặt bằng thực tế & cơ hội Kaizen:** xác nhận cửa cuốn `230 lượt/giờ` + giao cắt hành lang `EV` với xe thành phẩm, diện tích bãi đậu `27 CTU + 16 AGV`, tầm với tầng 3 bàn `BVL-BTT-001-A` (`~1.404 mm` so với `1.300 mm` của `AMM`), và cơ hội bố trí hốc tránh `AGV` tại `DLP` & `CONVEYING` để giảm `4–5 CTU`.

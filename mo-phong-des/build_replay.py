@@ -230,7 +230,7 @@ body {
   appearance: none;
   background: transparent;
   border: 0;
-  padding: 7px 12px;
+  padding: 7px 10px;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -1749,6 +1749,313 @@ details.tech-details[open] summary { margin-block-end: 10px; }
   .donut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stage-card { block-size: 310px; }
 }
+/* Issues & Discussion Tab */
+.issues-hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-block-end: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.issues-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.issues-hero h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.issues-hero p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  max-inline-size: 76ch;
+}
+.issues-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.issues-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+.issues-kpi-pill.is-crit { background: var(--crit-bg); color: var(--crit-ink); border-color: #fca5a5; }
+.issues-kpi-pill.is-warn { background: var(--warn-bg); color: var(--warn-ink); border-color: #fcd34d; }
+.issues-kpi-pill.is-info { background: var(--accent-soft); color: var(--accent); border-color: #93c5fd; }
+.issues-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-block-end: 10px;
+}
+.issues-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.fast-table-wrap {
+  max-block-size: none;
+  overflow-x: auto;
+  container-type: inline-size;
+}
+.fast-table th, .fast-table td {
+  white-space: normal;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 1.38;
+  vertical-align: top;
+  padding: 7px 8px;
+}
+.fast-table thead th {
+  text-align: start;
+  white-space: nowrap;
+}
+.fast-table tbody th {
+  max-inline-size: 230px;
+  min-inline-size: 165px;
+}
+.fast-table tbody td {
+  text-align: start;
+}
+.fast-table td.num-col, .fast-table th.num-col {
+  text-align: end;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.fast-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  display: block;
+}
+.fast-name {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+  display: block;
+  margin-block-start: 2px;
+}
+.fast-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+  display: block;
+  margin-block-start: 2px;
+}
+.badge-mode {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.badge-mode.is-ctu { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
+.badge-mode.is-agv { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.badge-over {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--crit-bg);
+  color: var(--crit-ink);
+  border: 1px solid #fca5a5;
+}
+.badge-over.is-mid {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-color: #fcd34d;
+}
+.btn-jump-3d {
+  appearance: none;
+  border: 1px solid #93c5fd;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-jump-3d:hover {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+.issues-proof-callout {
+  margin-block-start: 10px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid #fca5a5;
+  background: var(--crit-bg);
+  color: var(--crit-ink);
+  font-size: 12px;
+  line-height: 1.48;
+}
+.issues-group-hdr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.issues-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.issue-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.issue-card.is-crit { border-inline-start-color: var(--crit-ink); }
+.issue-card.is-warn { border-inline-start-color: #d97706; }
+.issue-card.is-info { border-inline-start-color: var(--accent); }
+.issue-card.is-wide { grid-column: 1 / -1; }
+.issue-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.issue-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.badge-sev {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge-sev.is-crit { background: var(--crit-bg); color: var(--crit-ink); }
+.badge-sev.is-warn { background: var(--warn-bg); color: var(--warn-ink); }
+.badge-sev.is-info { background: var(--accent-soft); color: var(--accent); }
+.issue-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 10px;
+  font-size: 12px;
+  line-height: 1.46;
+}
+.issue-dl dt {
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.issue-dl dd {
+  margin: 0;
+  color: var(--ink);
+}
+.issue-ask {
+  margin-block-start: auto;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-soft);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.issue-mini-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  margin-block-start: 4px;
+  font-size: 11.5px;
+}
+.issue-mini-table th, .issue-mini-table td {
+  position: static;
+  text-align: start;
+  white-space: normal;
+  font-family: var(--font-sans);
+  padding: 5px 7px;
+  border-block-end: 1px solid var(--border-soft);
+  vertical-align: top;
+}
+.issue-mini-table thead th {
+  background: #f1f5f9;
+  font-weight: 700;
+}
+.checklist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-alt);
+  font-size: 12.5px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.checklist-item input[type="checkbox"] {
+  margin-block-start: 3px;
+  inline-size: 15px;
+  block-size: 15px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.checklist-item.is-done {
+  background: var(--ok-bg);
+  border-color: #86efac;
+}
+.checklist-item.is-done .checklist-txt {
+  text-decoration: line-through;
+  color: var(--ok-ink);
+}
+@media (max-width: 920px) {
+  .issues-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 720px) {
+  .fast-table tbody th { min-inline-size: 135px; }
+}
 </style>
 </head>
 <body>
@@ -1767,6 +2074,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
     <button type="button" role="tab" id="tab-2d" aria-selected="false" tabindex="-1">Sơ đồ 2D</button>
     <button type="button" role="tab" id="tab-whatif" aria-selected="false" tabindex="-1">Thử chỉnh số xe</button>
     <button type="button" role="tab" id="tab-analytics" aria-selected="false" tabindex="-1">Bảng số liệu</button>
+    <button type="button" role="tab" id="tab-issues" aria-selected="false" tabindex="-1">Điểm vấn đề</button>
     <button type="button" role="tab" id="tab-guide" aria-selected="false" tabindex="-1">Hướng dẫn dùng</button>
   </div>
   <div class="lang-switch" role="group" aria-label="Ngôn ngữ / 言語">
@@ -1885,7 +2193,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
             <button type="button" class="chip-btn" id="btn-saw-scope" aria-pressed="false">Ngày này</button>
           </div>
           <div class="std-insp-box" id="std-insp-box">
-            Bấm vào 1 giá STD trên 3D/2D hoặc 1 mã ở danh sách trên để xem tồn kho từng chiếc &amp; biểu đồ răng cưa.
+            Bấm vào 1 giá STD trên 3D/2D hoặc 1 mã ở danh sách trên để xem tồn kho từng chiếc &amp; biểu đồ tồn kho trên giá.
           </div>
 
           <div class="section-hdr"><h2 id="hdr-blocking">Chi tiết chờ đường / kẹt (TB 5 ca)</h2></div>
@@ -1961,6 +2269,10 @@ details.tech-details[open] summary { margin-block-end: 10px; }
       <div class="card" id="card-calibration"></div>
       <div class="card" id="card-diff"></div>
     </div>
+  </section>
+
+  <section class="main-panel" role="tabpanel" id="panel-issues" aria-labelledby="tab-issues" hidden="until-found">
+    <div class="analytics-inner" id="issues-inner"></div>
   </section>
 
   <section class="main-panel" role="tabpanel" id="panel-guide" aria-labelledby="tab-guide" hidden="until-found">
@@ -2067,6 +2379,7 @@ const UI_TEXT = {
     tab2d: 'Sơ đồ 2D',
     tabWhatif: 'Thử chỉnh số xe',
     tabAnalytics: 'Bảng số liệu',
+    tabIssues: 'Điểm vấn đề',
     tabGuide: 'Hướng dẫn dùng',
     optGroupMain: 'Phương án đủ 4 line (488 mã linh kiện)',
     optGroupBench: 'Kiểm chứng khớp mẫu FlexSim cũ (chỉ 23 mã FUSER)',
@@ -2110,7 +2423,7 @@ const UI_TEXT = {
     hdrStdInsp: 'Tồn kho giá STD đang chọn',
     btnSawShift: 'Ngày này',
     btnSawAll: 'Cả 5 ngày',
-    stdEmpty: 'Bấm vào 1 giá STD trên 3D/2D hoặc 1 mã ở danh sách trên để xem tồn kho từng chiếc & biểu đồ răng cưa.',
+    stdEmpty: 'Bấm vào 1 giá STD trên 3D/2D hoặc 1 mã ở danh sách trên để xem tồn kho từng chiếc & biểu đồ tồn kho trên giá.',
     stdInitNoteByMode: mode => mode === 'zero'
       ? 'Đầu Ngày 1 = 0: toàn bộ 488 mã bắt đầu trống tại 07:45, hệ thống gọi cấp đợt 1 đồng loạt để đo thời gian chờ khởi động.'
       : mode === 'one_box'
@@ -2131,7 +2444,7 @@ const UI_TEXT = {
     wlSafe: 'An toàn',
     wlCrit: 'Cạn tồn (0)',
     stdLineTitle: (u, s) => `${u} · ${s}`,
-    stdSawTitle: (code, scope) => `Răng cưa tồn kho: ${code} (${scope})`,
+    stdSawTitle: (code, scope) => `Biểu đồ tồn kho trên giá: ${code} (${scope})`,
     stdRateFmt: (u, q) => `${u}/máy · ${q}/th`,
     invLegend2d: 'Tồn kho STD:',
     invBins: [['An toàn', '#16a34a'], ['Chờ cấp (≤ ngưỡng)', '#f59e0b'], ['Vừa cấp +1', '#10b981'], ['Cạn tồn', '#dc2626']],
@@ -2262,6 +2575,7 @@ const UI_TEXT = {
     tab2d: '2D平面図',
     tabWhatif: '台数調整',
     tabAnalytics: '集計表',
+    tabIssues: '検討課題',
     tabGuide: '使い方',
     optGroupMain: '4ライン全体案（488品番）',
     optGroupBench: '旧FlexSim試算との照合（FUSER単独 23品番）',
@@ -2305,7 +2619,7 @@ const UI_TEXT = {
     hdrStdInsp: '選択中 STD棚の在庫詳細',
     btnSawShift: '当日',
     btnSawAll: '全5日',
-    stdEmpty: '3D/2DのSTD棚、または上のリストをクリックすると品番別の現在在庫とノコギリ波グラフを表示します。',
+    stdEmpty: '3D/2DのSTD棚、または上のリストをクリックすると品番別の現在在庫と棚在庫の推移グラフを表示します。',
     stdInitNoteByMode: mode => mode === 'zero'
       ? '1日目初期在庫 = 0：07:45時点で全488品番が空の状態から第1波一斉配車を行い、立上り待ち時間を計測。'
       : mode === 'one_box'
@@ -2326,7 +2640,7 @@ const UI_TEXT = {
     wlSafe: '安全',
     wlCrit: '欠品 (0)',
     stdLineTitle: (u, s) => `${u} · ${s}`,
-    stdSawTitle: (code, scope) => `在庫推移（ノコギリ波）：${code}（${scope}）`,
+    stdSawTitle: (code, scope) => `棚在庫の推移：${code}（${scope}）`,
     stdRateFmt: (u, q) => `${u}個/台 · ${q}個/箱`,
     invLegend2d: 'STD在庫状態:',
     invBins: [['安全', '#16a34a'], ['搬送待ち(発注点以下)', '#f59e0b'], ['供給直後+1', '#10b981'], ['欠品', '#dc2626']],
@@ -3269,6 +3583,7 @@ function wireTablist(tablistEl, onSelect) {
 const panelSim = document.getElementById('panel-sim');
 const panelWhatif = document.getElementById('panel-whatif');
 const panelAnalytics = document.getElementById('panel-analytics');
+const panelIssues = document.getElementById('panel-issues');
 const panelGuide = document.getElementById('panel-guide');
 const view3d = document.getElementById('view-3d');
 const view2d = document.getElementById('view-2d');
@@ -3276,21 +3591,27 @@ const camPresetsEl = document.getElementById('cam-presets');
 const stageTipEl = document.getElementById('stage-tip');
 
 const activateMainTab = wireTablist(document.getElementById('main-tablist'), id => {
-  if (id === 'tab-whatif' || id === 'tab-analytics' || id === 'tab-guide') {
+  if (id === 'tab-whatif' || id === 'tab-analytics' || id === 'tab-issues' || id === 'tab-guide') {
     if (typeof hideDonutInspect === 'function') hideDonutInspect();
-    activeView = id === 'tab-whatif' ? 'whatif' : (id === 'tab-analytics' ? 'analytics' : 'guide');
+    activeView = id === 'tab-whatif' ? 'whatif'
+      : (id === 'tab-analytics' ? 'analytics'
+        : (id === 'tab-issues' ? 'issues' : 'guide'));
     panelSim.setAttribute('hidden', 'until-found');
     panelWhatif.toggleAttribute('hidden', activeView !== 'whatif');
     if (activeView !== 'whatif') panelWhatif.setAttribute('hidden', 'until-found');
     panelAnalytics.toggleAttribute('hidden', activeView !== 'analytics');
     if (activeView !== 'analytics') panelAnalytics.setAttribute('hidden', 'until-found');
+    panelIssues.toggleAttribute('hidden', activeView !== 'issues');
+    if (activeView !== 'issues') panelIssues.setAttribute('hidden', 'until-found');
     panelGuide.toggleAttribute('hidden', activeView !== 'guide');
     if (activeView !== 'guide') panelGuide.setAttribute('hidden', 'until-found');
     if (activeView === 'whatif') renderWhatIf();
+    if (activeView === 'issues') renderIssues();
   } else {
     activeView = id === 'tab-3d' ? '3d' : '2d';
     panelWhatif.setAttribute('hidden', 'until-found');
     panelAnalytics.setAttribute('hidden', 'until-found');
+    panelIssues.setAttribute('hidden', 'until-found');
     panelGuide.setAttribute('hidden', 'until-found');
     panelSim.removeAttribute('hidden');
     panelSim.setAttribute('aria-labelledby', id);
@@ -3315,6 +3636,7 @@ const activateMainTab = wireTablist(document.getElementById('main-tablist'), id 
 
 panelWhatif.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-whatif'), false));
 panelAnalytics.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-analytics'), false));
+panelIssues.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-issues'), false));
 panelGuide.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-guide'), false));
 panelSim.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-2d'), false));
 document.getElementById('btn-switch-2d').addEventListener('click', () => activateMainTab(document.getElementById('tab-2d'), false));
@@ -10384,6 +10706,516 @@ function renderWhatIf() {
   updateWhatIfView();
 }
 
+let issuesGroupFilter = 'all';
+let issuesFastModeFilter = 'all';
+let issuesFastPlanMode = 'B'; // 'B' (PA B/C: CTU 95/90%) or 'A' (PA A: CTU 100%)
+let issuesCheckedSet = new Set();
+try {
+  const rawChk = localStorage.getItem('ams_issues_checked_v1');
+  if (rawChk) {
+    const arr = JSON.parse(rawChk);
+    if (Array.isArray(arr)) arr.forEach(x => issuesCheckedSet.add(String(x)));
+  }
+} catch (_err) { /* ignore storage errors */ }
+
+function saveIssuesChecks() {
+  try { localStorage.setItem('ams_issues_checked_v1', JSON.stringify(Array.from(issuesCheckedSet))); } catch (_err) { /* ignore */ }
+}
+
+function computeFastOverflowParts(planMode) {
+  if (!DES_TRACES || !DES_TRACES.skus || !DES_TRACES.sku_sim) return [];
+  const rawSkus = DES_TRACES.skus;
+  const skuSim = DES_TRACES.sku_sim;
+  const taktS = 115.0;
+  const speedMs = 25.0 / 60.0;
+  const ctuAvailPad = planMode === 'A' ? 0.0 : 450.0;
+  const stCounts = {};
+  for (let i = 0; i < rawSkus.length; i++) {
+    const k = `${rawSkus[i][2]}|${rawSkus[i][3]}`;
+    stCounts[k] = (stCounts[k] || 0) + 1;
+  }
+  const out = [];
+  for (let i = 0; i < rawSkus.length; i++) {
+    const r = rawSkus[i];
+    const sm = skuSim[i];
+    const modeIdx = r[5];
+    if (modeIdx !== 0 && modeIdx !== 1) continue;
+    const partNo = r[0], partName = r[1], unit = r[2], std = r[3], usage = r[6], qtyBox = r[7];
+    const goM = sm[0], backM = sm[1], procK = sm[2];
+    const boxesShift = sm[4] !== undefined ? sm[4] : (238.0 * usage / Math.max(1e-6, qtyBox));
+    const secPerBox = (qtyBox / Math.max(1e-6, usage)) * taktS;
+    const stKey = `${unit}|${std}`;
+    if (modeIdx === 0) {
+      const goS = goM / speedMs;
+      const baseLt = 340.0 + 194.0 + 13.0 + goS + 13.0;
+      const designLt = baseLt + 3.0 * 340.0 + 450.0 + ctuAvailPad;
+      const threshLt = baseLt + 2.0 * 340.0 + 450.0 + ctuAvailPad;
+      const threshPcs = Math.ceil(threshLt / taktS) * usage;
+      let maxB = Math.max(3, Math.ceil(designLt / secPerBox) + 1);
+      if (threshPcs + qtyBox > maxB * qtyBox) maxB = Math.ceil((threshPcs + qtyBox) / qtyBox);
+      if (maxB > 3) {
+        out.push({
+          idx: i, mode: 'CTU', stdCap: 3, partNo, partName, unit, procK, std, stKey,
+          sharedCodes: stCounts[stKey] || 1, usage, qtyBox, boxesShift, secPerBox,
+          goM, backM, baseLt, threshLt, threshPcs, threshBoxes: Math.ceil(threshPcs / qtyBox - 1e-9),
+          maxB, overBy: maxB - 3,
+        });
+      }
+    } else {
+      const goS = Math.max(40.0, goM) / speedMs;
+      const baseLt = 300.0 + goS + 43.0 + 120.0;
+      const designLt = baseLt + 300.0 + 550.0 + 350.0;
+      const threshLt = baseLt + 420.0 + 350.0;
+      const threshPcs = Math.max(qtyBox, Math.ceil(threshLt / taktS) * usage);
+      let maxB = Math.max(2, Math.ceil(designLt / secPerBox) + 1);
+      if (threshPcs + qtyBox > maxB * qtyBox) maxB = Math.ceil((threshPcs + qtyBox) / qtyBox);
+      if (maxB > 2) {
+        out.push({
+          idx: i, mode: 'AGV', stdCap: 2, partNo, partName, unit, procK, std, stKey,
+          sharedCodes: stCounts[stKey] || 1, usage, qtyBox, boxesShift, secPerBox,
+          goM, backM, baseLt, threshLt, threshPcs, threshBoxes: Math.ceil(threshPcs / qtyBox - 1e-9),
+          maxB, overBy: maxB - 2,
+        });
+      }
+    }
+  }
+  out.sort((a, b) => (a.mode === b.mode ? (b.maxB - a.maxB || a.secPerBox - b.secPerBox) : (a.mode === 'CTU' ? -1 : 1)));
+  return out;
+}
+
+function renderIssues() {
+  const el = document.getElementById('issues-inner');
+  if (!el) return;
+  const isJa = currentLang === 'ja';
+  const allFast = computeFastOverflowParts(issuesFastPlanMode);
+  const ctuFastCnt = allFast.filter(x => x.mode === 'CTU').length;
+  const agvFastCnt = allFast.filter(x => x.mode === 'AGV').length;
+  const visibleFast = issuesFastModeFilter === 'all' ? allFast : allFast.filter(x => x.mode === issuesFastModeFilter);
+
+  const fmt1 = v => isJa ? v.toFixed(1) : v.toFixed(1).replace('.', ',');
+  const fmtInt = v => Math.round(v).toLocaleString(isJa ? 'ja-JP' : 'vi-VN');
+
+  const fastRowsHtml = visibleFast.map((p, idx) => {
+    const modeCls = p.mode === 'CTU' ? 'is-ctu' : 'is-agv';
+    const overCls = p.overBy >= 4 ? '' : 'is-mid';
+    const condHtml = p.mode === 'CTU'
+      ? (p.baseLt > p.secPerBox
+        ? (isJa
+          ? `1対1搬送（基本供給 ${fmt1(p.baseLt / 60)}分 > 1箱消費 ${fmt1(p.secPerBox / 60)}分）、コンベア194s・片道1車線${issuesFastPlanMode === 'A' ? '・稼働率100%' : '・CTU小停止(95/90%)'}`
+          : `Chạy 1 đổi 1 (cấp cơ sở ${fmt1(p.baseLt / 60)} ph > tốc độ hết thùng ${fmt1(p.secPerBox / 60)} ph), băng tải 194 s, đường 1 làn${issuesFastPlanMode === 'A' ? ', CTU 100%' : ', dự phòng lỗi nhỏ CTU (95/90%)'}`)
+        : (isJa
+          ? `1対1搬送（待機込供給 ${fmt1(p.threshLt / 60)}分 > 1箱消費 ${fmt1(p.secPerBox / 60)}分）、コンベア194s・片道1車線${issuesFastPlanMode === 'A' ? '・稼働率100%' : '・CTU小停止(95/90%)'}`
+          : `Chạy 1 đổi 1 (tổng cấp kèm chờ ${fmt1(p.threshLt / 60)} ph > tốc độ hết thùng ${fmt1(p.secPerBox / 60)} ph), băng tải 194 s, đường 1 làn${issuesFastPlanMode === 'A' ? ', CTU 100%' : ', dự phòng lỗi nhỏ CTU (95/90%)'}`))
+      : (isJa
+        ? `同一工程(${escapeHtml(p.procK)})混載不可・300s混載窓・供給回収100s/箱・片道1車線（待機込 ${fmt1(p.threshLt / 60)}分）`
+        : `Cấm gom cùng công đoạn (${escapeHtml(p.procK)}), cửa sổ gom 300 s, cấp & thu vỏ 100 s/thùng, đường 1 làn (tổng cấp kèm chờ ${fmt1(p.threshLt / 60)} ph)`);
+    return `<tr>
+      <td class="num-col">${idx + 1}</td>
+      <td><span class="badge-mode ${modeCls}">${p.mode}</span></td>
+      <th scope="row">
+        <span class="fast-code">${escapeHtml(p.partNo)}</span>
+        <span class="fast-name">${escapeHtml(p.partName)}</span>
+      </th>
+      <td>
+        <b>${escapeHtml(p.unit)}</b> · ${escapeHtml(p.procK)} · <b>${escapeHtml(p.std)}</b>
+        <span class="fast-sub">${isJa ? `同一STDに計 ${p.sharedCodes} 品番配置` : `Giá ${escapeHtml(p.std)} đang chứa chung ${p.sharedCodes} mã`}</span>
+      </td>
+      <td>
+        <b>${fmtInt(p.qtyBox)}</b> ${isJa ? '個/箱' : 'chiếc/th'} · ${fmtInt(p.usage)} ${isJa ? '個/台' : 'chiếc/máy'}
+        <span class="fast-sub"><b>${fmt1(p.boxesShift)}</b> ${isJa ? '箱/直' : 'th/ca'} · <b>${fmt1(p.secPerBox / 60)} ${isJa ? '分/箱' : 'ph/thùng'}</b></span>
+      </td>
+      <td>
+        ${isJa ? `往 ${fmt1(p.goM)}m / 復 ${fmt1(p.backM)}m` : `Đi ${fmt1(p.goM)} m / Về ${fmt1(p.backM)} m`}
+        <span class="fast-sub">${isJa ? `基本 ${fmt1(p.baseLt / 60)}分 · 安全込 ${fmt1(p.threshLt / 60)}分` : `Cơ sở ${fmt1(p.baseLt / 60)} ph · Kèm chờ ${fmt1(p.threshLt / 60)} ph`}</span>
+      </td>
+      <td>
+        <b>${isJa ? `必要 ${p.maxB}箱` : `Cần ${p.maxB} thùng`}</b>
+        <span class="badge-over ${overCls}">+${p.overBy} ${isJa ? '箱' : 'th'}</span>
+        <span class="fast-sub">${isJa ? `標準 ${p.stdCap}箱 · 発注点 ≤ ${fmtInt(p.threshPcs)}個 (${p.threshBoxes}箱)` : `Giá chuẩn ${p.stdCap} th · Gọi khi ≤ ${fmtInt(p.threshPcs)} chiếc (${p.threshBoxes} th)`}</span>
+      </td>
+      <td>${condHtml}</td>
+      <td><button type="button" class="btn-jump-3d" data-jump-st="${escapeHtml(p.stKey)}" data-jump-sku="${p.idx}">${isJa ? '3Dで確認' : 'Soi 3D'}</button></td>
+    </tr>`;
+  }).join('');
+
+  const issueCards = isJa ? [
+    {
+      id: 'A1', group: 'A', sev: 'crit', sevTxt: '最優先で決定',
+      title: 'A1. 高消費11品番に対するSTD棚の物理容量不足（最大10箱/品番）',
+      fact: '上記表の11品番（CTU 4品番・AGV 7品番）は、標準棚上限（CTU 3箱 / AGV 2箱）を超え、最大10箱（3V2L700140）や7箱（3V2XC29011・3V2ND29010）のバッファが必要です。標準棚容量に固定すると52台でも 199.2回/直（5/5回）ライン停止します。',
+      blind: '現行STD棚の実寸上に同一品番を5～10箱載せられるか、他品番と干渉しないかが未検証です。',
+      ask: '協議事項：11品番について①補助棚増設、②荷姿（入数）変更、③別ルート供給のいずれで対応するか決定。',
+    },
+    {
+      id: 'A2', group: 'A', sev: 'crit', sevTxt: '最優先で決定',
+      title: 'A2. 非オリコン倉庫（原点A）でのAGV 16台向け仕分け要員・積込間口',
+      fact: 'AGV供給量は 543.8箱/直（約71.5箱/時）。条件A32の受入100秒/箱を掛けると、1直7.6時間内で延べ 15.1人・時間分の積込作業が発生します。現状は倉庫側の作業者待ちゼロ・空箱降ろし0秒（ライン側100秒に包含）前提です。',
+      blind: '作業者人数や並列積込バース数に上限がある場合、原点AでAGV待ち行列が急増します。',
+      ask: '協議事項：原点Aに常時何名（最低2～3名フル稼働相当）と何バースを配置できるか、空箱降ろし工数を分離するか確認。',
+    },
+    {
+      id: 'A3', group: 'A', sev: 'crit', sevTxt: '最優先で決定',
+      title: 'A3. 実バッテリー収支（充電残量%）と「毎周20秒充電」の成立性',
+      fact: 'Excel条件通り毎周20秒停車を再現していますが、消費電力(Wh)と充電量(Wh)の電池残量モデルは未組込です。案BのCTU 27台は 67.6回/時 のため単一充電点Cの占有率が 37.5%（RFID実測30秒なら56.3%、充電待ち81分/直）に達します。',
+      blind: '渋滞21%を含む12～15分走行＋2段アーム昇降の消費電力を20秒充電で補えない場合、直中に本充電・電池交換で稼働台数が3～5台減ります。',
+      ask: '協議事項：設備メーカーと20秒機会充電の電力収支と、充電ポール本数（1基か複数か）を確定。',
+    },
+    {
+      id: 'A4', group: 'A', sev: 'crit', sevTxt: '最優先で決定',
+      title: 'A4. CTU稼働率（仮定95% vs 試運転27.3%）と1車線内での故障復旧体制',
+      fact: '現場試運転は3/11 OK（27.3%）。案Bの仮定95%（平均復旧3分）でも 122.8回/直（約16回/時・3.7分毎）の小停止が発生します。稼働率が85%へ低下すると31台でも 1,294回/直 停止し破綻します。',
+      blind: '現在は各車が3分で独立復旧する前提で、保全要員の人数制限や、1車線中央通路で10～15分立ち往生した際の後続ライン全停止リスクは未再現です。',
+      ask: '協議事項：量産前にCTU稼働率 ≥95% へ改善する計画、保全対応人数、および通路内故障時の退避手順を確認。',
+    },
+    {
+      id: 'B5', group: 'B', sev: 'warn', sevTxt: 'レイアウト・動線',
+      title: 'B5. 共用シャッター通過 230回/時 とEV黄色通路の他車両交差',
+      fact: '案Bでは共用シャッター通過が平均 203.7回/時・ピーク 230.4回/時（平均15.6秒に1台、1直約1,550回）に達します。',
+      blind: '防塵シャッター開閉待機時間に加え、Total layout.2上の完成品AGV（濃青動線）・フォークリフト・EV1～EV4出入り作業者との交差待ちが未加算です。',
+      ask: '協議事項：シャッター常時開放の可否（防塵・空調影響）と、EV通路の優先制御ルールを確認。',
+    },
+    {
+      id: 'B6', group: 'B', sev: 'warn', sevTxt: 'レイアウト・動線',
+      title: 'B6. CTU 27台＋AGV 16台の物理待機・整列スペース検証',
+      fact: '始業前後・休憩時・負荷低下時に原点C周辺へ最大27台のCTU、原点A周辺へ最大16台のAGVが滞留します。',
+      blind: 'シミュレーション上の待機セル群は簡易整列であり、Total layout.2の実寸法上で10～15台連なった際にEV通路や1番/32番口を塞がないか未照合です。',
+      ask: '協議事項：原点C・原点Aの実際の待機枠寸法を図面上で1:1確認し、はみ出し有無を検証。',
+    },
+    {
+      id: 'B7', group: 'B', sev: 'warn', sevTxt: 'レイアウト・動線',
+      title: 'B7. ライン中央1車線のAGV 100秒停車による渋滞（CTU +4～6台増の主因）',
+      fact: '片道1車線追越不可でAGVが100秒/箱停車するため、DLP中央通路（846.5分/直・22.4%）とCONVEYING中央通路（542.6分/直・14.4%）が最大ボトルネックとなり、CTUが4～6台増えています。',
+      blind: '元課題には退避ポケット設置やAGV荷役時間短縮による投資削減試算が含まれていません。',
+      ask: '協議事項：DLP・CONVEYINGへのAGV退避スペース追加、またはAGV荷役100秒→50～60秒短縮の実現性を検討。',
+    },
+    {
+      id: 'B8', group: 'B', sev: 'warn', sevTxt: 'レイアウト・動線',
+      title: 'B8. Cellcon 4架・HAN_C棚・EV3仕分けステーションの詳細サイクル未組込',
+      fact: '3設備の物理配置と空HAN-C 96箱・Baffaの収支は再現済みですが、ロボット単体の細部動作までは簡略化しています。',
+      blind: '灰ロボット（CELL-入庫）の1箱ずつの移載サイクル、橙ロボットのP/S仕分け時間、AMM単色カメラQR読取エラー、75品番個別の4架在庫管理は未モデル化です。',
+      ask: '協議事項：35箱/直（約5.6箱HAN-C/直）の負荷に対し、各ロボットおよびPLC昇降機のサイクル余裕とQRエラー復帰手順を確認。',
+    },
+    {
+      id: 'C9', group: 'C', sev: 'info', sevTxt: '前提条件・運用', wide: true,
+      title: 'C9. 顧客Excelと現場条件の間で未確定・差異がある5つの主要パラメータ',
+      fact: '以下の5項目は元ファイルに明記がないか現場仕様と差異があり、結論台数（特にACRとAMM）を大きく左右します。',
+      blind: '未確定のまま進めると、量産立ち上げ時にACR最大9台差やAMM 1台構成でのライン停止リスクが残ります。',
+      ask: '協議事項：上記5項目について正式な基準値を決定し、採用案（A / B / C）を確定。',
+      tableHtml: `<table class="issue-mini-table">
+        <thead><tr><th>項目</th><th>顧客Excel記載</th><th>現場条件・検討差</th><th>台数・稼働への影響</th></tr></thead>
+        <tbody>
+          <tr><td><b>1. ACR共用入庫量</b></td><td>記載なし</td><td>0 / 300 / 516箱/直が未確定</td><td>ACRが <b>9台 → 14台 → 18台</b>（最大9台差）</td></tr>
+          <tr><td><b>2. AMMロボット作業</b></td><td>127秒/セルコン (A33)</td><td>技術試算は 180秒/個（蓋60+供給60+回収60）</td><td>2台なら余裕、1台へ削減するとライン停止発生</td></tr>
+          <tr><td><b>3. AMS出庫コンベア</b></td><td>97秒 (A27・片道/往復不明)</td><td>安全側で往復194秒を採用</td><td>CTU発注点・待機時間に直接影響</td></tr>
+          <tr><td><b>4. カーブ実測速度</b></td><td>一律 25 m/分</td><td>CTU実測は直線30・カーブ9.87 m/分（AGV/AMM未測）</td><td>屈曲が多いルートの所要時間に差が生じる可能性</td></tr>
+          <tr><td><b>5. AGV 300秒混載窓</b></td><td>300秒例示 (A15–A21)</td><td>300秒固定打切りか、追加要求で延長するか未明記</td><td>平均混載率 2.10箱 vs 2.67箱/回に影響</td></tr>
+        </tbody>
+      </table>`,
+    },
+    {
+      id: 'C10', group: 'C', sev: 'info', sevTxt: '前提条件・運用',
+      title: 'C10. 機種切替（段取り替え）時の部品回収・一斉投入ショック',
+      fact: '現在は単一機種（488品番・タクト115秒）を5日間連続稼働する前提です。',
+      blind: '実際の機種切替では旧機種残材の回収と新機種部品の一斉投入が重なり、1日目初期在庫=0に近い負荷急増が発生します。',
+      ask: '協議事項：機種切替頻度と切替時の先行配車・残材回収ルール（自動か手作業か）を確認。',
+    },
+    {
+      id: 'C11', group: 'C', sev: 'info', sevTxt: '前提条件・運用',
+      title: 'C11. 昼休憩（11:30–12:30）および小休憩中の車両稼働ポリシー',
+      fact: '5日間集計表（案A/B/C）は休憩中断なしの連続稼働で評価し、再生ビューではライン・車両同時停止として表示しています。',
+      blind: '昼休み1時間に車両だけ先行稼働させてSTD棚補充・渋滞解消・充電を行えるなら、午後の余裕が大きく改善します。',
+      ask: '協議事項：昼休憩中に自動搬送車のみ補充・充電を継続できるか、安全上完全停止とするか確認。',
+    },
+    {
+      id: 'C12', group: 'C', sev: 'info', sevTxt: '前提条件・運用', wide: true,
+      title: 'C12. 欠品時のライン連動停止とIT/倉庫トラブルの簡略化範囲',
+      fact: '1品番が欠品した際、モデル上は欠品回数を記録しますが同一ラインの他品番消費は停止しません（案A/B/Cは欠品0回のため影響なし）。',
+      blind: 'AMS倉庫本体の在庫切れ、棚上の幽霊在庫、上位システム間の指示欠落、北端NG箱排出によるコンベア中断は未組込です。',
+      ask: '協議事項：異常時（欠品・IT通信断・NG箱）の現場リカバリ手順を別途運用ルールとして整備。',
+    },
+  ] : [
+    {
+      id: 'A1', group: 'A', sev: 'crit', sevTxt: 'Chốt gấp',
+      title: 'A1. Sức chứa vật lý giá STD không đủ cho 11 mã chạy siêu nhanh (tối đa 10 thùng/mã)',
+      fact: '11 mã trong bảng trên (4 mã CTU, 7 mã AGV) buộc phải vượt sức chứa tiêu chuẩn (CTU 3 thùng / AGV 2 thùng), cao nhất tới 10 thùng (3V2L700140) và 7 thùng (3V2XC29011, 3V2ND29010). Khi ép đúng kệ cứng 3 CTU / 2 AGV, dù có 52 xe vẫn dừng line 199,2 lần/ca (5/5 lượt).',
+      blind: 'Chưa đối chiếu kích thước thực tế giá STD xem có đặt vừa 5–10 thùng cho 1 mã mà không chiếm chỗ các mã khác dùng chung giá hay không.',
+      ask: 'Cần cùng bàn: Với 11 mã trên, chọn ① lắp thêm giá phụ, ② tăng số lượng đóng gói (入数), hay ③ tách phương án cấp riêng?',
+    },
+    {
+      id: 'A2', group: 'A', sev: 'crit', sevTxt: 'Chốt gấp',
+      title: 'A2. Nhân công & số cổng xếp/dỡ cho 16 xe AGV tại kho ngoài Oricon (gốc A)',
+      fact: 'Sản lượng AGV đạt 543,8 thùng/ca (~71,5 thùng/giờ). Với định mức nhận 100 s/thùng (điều kiện A32), tổng công xếp hàng lên tới 15,1 giờ-người trong 1 ca 7,6 giờ. Mô phỏng hiện coi có đủ người/cổng song song (không xếp hàng chờ người) và thời gian dỡ 544 vỏ rỗng/ca = 0 s riêng (gộp vào 100 s ở line).',
+      blind: 'Nếu chỉ bố trí 1–2 trạm xếp hoặc thiếu người soạn hàng, 16 xe AGV sẽ ùn ứ ngay tại kho gốc A.',
+      ask: 'Cần cùng bàn: Tại gốc A bố trí tối đa mấy công nhân đứng cấp/dỡ liên tục (cần ít nhất 2–3 người không nghỉ) và mấy ô đậu AGV song song?',
+    },
+    {
+      id: 'A3', group: 'A', sev: 'crit', sevTxt: 'Chốt gấp',
+      title: 'A3. Cân bằng năng lượng pin thực tế (% pin) so với dừng sạc cố định 20 s/chuyến',
+      fact: 'Mô phỏng bám sát Excel dừng sạc 20 s mỗi chuyến, nhưng chưa mô hình hóa dung lượng pin (Wh / % pin). Ở Phương án B, 27 CTU chạy 67,6 chuyến/giờ chiếm 37,5% công suất 1 cọc sạc C (nếu dùng 30 s theo thực tế tăng lên 56,3%, hàng chờ sạc tốn 81 ph/ca).',
+      blind: 'Chưa kiểm chứng sạc nhanh 20 s có bù đủ điện cho 1 vòng 12–15 phút (kể cả 21% thời gian kẹt đường + nâng hạ 2 cánh tay) hay giữa ca xe sẽ tụt pin phải đi sạc sâu 30–60 phút (mất 3–5 xe).',
+      ask: 'Cần cùng bàn: Xác nhận với nhà cung cấp xe bảng cân bằng điện năng 20 s/vòng và chốt số lượng cọc sạc thực tế (1 hay nhiều cọc).',
+    },
+    {
+      id: 'A4', group: 'A', sev: 'crit', sevTxt: 'Chốt gấp',
+      title: 'A4. Độ ổn định cơ khí CTU (95% giả định vs 27,3% thử nghiệm) & chết xe trên đường 1 làn',
+      fact: 'Chạy thử thực tế CTU mới đạt 3/11 OK (27,3%). Phương án B giả định đạt 95% (sửa lỗi 3 phút/lần), vẫn phát sinh 122,8 lần lỗi nhỏ/ca (~16 lần/giờ, cứ ~3,7 phút có 1 xe đứng lỗi). Nếu độ ổn định tụt xuống 85%, kể cả 31 CTU vẫn dừng line 1.294 lần/ca.',
+      blind: 'Mô phỏng cho xe tự hồi phục độc lập sau 3 phút (chưa giới hạn số nhân viên bảo trì khi 3–4 xe cùng lỗi) và chưa xét sự cố xe chết cứng 10–15 phút giữa hành lang 1 làn làm khóa chết cả 2 line phía sau.',
+      ask: 'Cần cùng bàn: Lộ trình nâng độ ổn định CTU từ 27,3% lên ≥ 95%, số nhân sự trực lỗi và quy trình cứu hộ khi xe hỏng giữa hành lang 1 làn.',
+    },
+    {
+      id: 'B5', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & giao thông',
+      title: 'B5. Cửa cuốn chung (đỉnh 230 lượt/giờ) & giao cắt hành lang vàng thang máy EV',
+      fact: 'Phương án B có trung bình 203,7 lượt/giờ, giờ đông nhất 230,4 lượt/giờ (cứ 15,6 giây có 1 xe đi qua, ~1.550 lượt/ca).',
+      blind: 'Chưa tính thời gian đóng/mở cảm biến cửa cuốn phòng sạch và chưa cộng luồng xe AGV thành phẩm (đường xanh đậm trên Total layout.2), xe nâng, công nhân ra vào thang máy EV1–EV4 cắt ngang tuyến cấp hàng.',
+      ask: 'Cần cùng bàn: Có chấp nhận mở cửa cuốn gần như liên tục (ảnh hưởng bụi/điều hòa) không, và quy tắc nhường đường tại hành lang vàng EV?',
+    },
+    {
+      id: 'B6', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & giao thông',
+      title: 'B6. Diện tích bãi đậu vật lý cho 27 CTU + 16 AGV quanh gốc C và gốc A',
+      fact: 'Lúc đầu ca, giờ nghỉ hoặc vơi việc, khu vực quanh gốc C cần chỗ đỗ tới 27 CTU và khu quanh gốc A cần chỗ cho tới 16 AGV.',
+      blind: 'Mô phỏng xếp xe theo các ô chờ thu gọn, chưa đối chiếu 1:1 kích thước mặt bằng trên Total layout.2 xem khi 10–15 xe xếp hàng cùng lúc có tràn ra chắn hành lang EV hoặc cửa xuất Điểm 1 / Điểm 32 hay không.',
+      ask: 'Cần cùng bàn: Vẽ kiểm tra thực tế đủ 27 ô đỗ CTU và 16 ô đỗ AGV trên bản vẽ mặt bằng trước khi chốt số xe.',
+    },
+    {
+      id: 'B7', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & giao thông',
+      title: 'B7. Hành lang giữa line 1 làn khóa cứng khi AGV dừng 100 s/thùng (tốn thêm 4–6 CTU)',
+      fact: 'Đường 1 làn không vượt khiến AGV dừng 100 s/thùng gây tắc nặng tại DLP (846,5 ph/ca = 22,4%) và CONVEYING (542,6 ph/ca = 14,4%), làm đội thêm +4 đến +6 xe CTU.',
+      blind: 'Bài toán gốc không ghi luật vượt hay hốc tránh nên mô phỏng chạy theo phương án thận trọng khóa cứng 1 làn 100%.',
+      ask: 'Cần cùng bàn: Có thể mở hốc tránh cho AGV tại DLP/CONVEYING hoặc rút thời gian thao tác AGV xuống 50–60 s để giảm 4–6 xe CTU tiết kiệm chi phí đầu tư không?',
+    },
+    {
+      id: 'B8', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & giao thông',
+      title: 'B8. Chi tiết nhịp robot 3 cụm Cellcon / HAN_C棚 / Trạm phân loại cạnh EV3',
+      fact: '3 cụm thiết bị đã tách đúng mặt bằng và kiểm soát chính xác 96 vỏ HAN-CON + Baffa (35 hộp Cellcon/ca ≈ 5,6 thùng HAN-CON/ca).',
+      blind: 'Chưa mô phỏng chu kỳ gắp lẻ từng hộp của robot xám CELL-入庫, robot cam phân loại P/S, lỗi đọc QR đơn sắc không AI của AMM, hay tồn riêng lẻ từng mã trong 75 mã trên 4 giá CELL-CON.',
+      ask: 'Cần cùng bàn: Xác nhận công suất gắp của robot xám/cam, 2 thang nâng PLC trên giá HAN_C棚 và cách xử lý khi camera AMM không đọc được QR.',
+    },
+    {
+      id: 'C9', group: 'C', sev: 'info', sevTxt: 'Đầu vào & vận hành', wide: true,
+      title: 'C9. Năm tham số đầu vào chưa có xác nhận chốt hoặc chênh lệch giữa Excel và hiện trường',
+      fact: 'Bảng dưới tổng hợp 5 điểm còn bỏ ngỏ/khác nhau giữa file Excel khách hàng và thông số kỹ thuật hiện trường — ảnh hưởng trực tiếp tới số xe ACR và AMM.',
+      blind: 'Nếu chưa chốt các tham số này, riêng đội ACR có biên độ lệch tới 9 xe (9 → 18 xe) và AMM có nguy cơ dừng line nếu cắt xuống 1 xe.',
+      ask: 'Cần cùng bàn: Chốt chính thức từng giá trị trong 5 dòng trên để khóa cấu hình Phương án A / B / C.',
+      tableHtml: `<table class="issue-mini-table">
+        <thead><tr><th>Tham số</th><th>Excel khách hàng</th><th>Thực tế hiện trường / dự kiến</th><th>Ảnh hưởng tới số xe</th></tr></thead>
+        <tbody>
+          <tr><td><b>1. Nhập kho dùng chung ACR</b></td><td>Không ghi</td><td>Chưa chốt (0 / 300 / 516 th/ca)</td><td>Số ACR lệch tới <b>9 xe</b> (9 → 14 → 18 xe)</td></tr>
+          <tr><td><b>2. Thao tác tay gắp AMM</b></td><td>127 s/cellcon (A33)</td><td>Mức dự kiến kỹ thuật 180 s (60+60+60 s)</td><td>2 AMM vẫn dư; nếu giảm còn 1 AMM sẽ <b>dừng line</b></td></tr>
+          <tr><td><b>3. Băng tải xuất kho AMS</b></td><td>97 s (A27, chưa rõ 1 hay 2 chiều)</td><td>Mô phỏng chạy thận trọng 194 s</td><td>Ảnh hưởng thời gian chờ & ngưỡng gọi hàng CTU</td></tr>
+          <tr><td><b>4. Tốc độ vào cua thực tế</b></td><td>Đều 25 m/phút</td><td>CTU đo thật thẳng 30, cua 9,87 m/ph (AGV/AMM chưa đo)</td><td>Tuyến nhiều khúc cua có thể chậm hơn tính toán đều</td></tr>
+          <tr><td><b>5. Cửa sổ gom AGV 300 s</b></td><td>Nêu ví dụ 300 s (A15–A21)</td><td>Cắt cứng 300 s hay gia hạn thêm khi có thùng mới?</td><td>Đổi hệ số gom (2,10 so với 2,67 thùng/chuyến)</td></tr>
+        </tbody>
+      </table>`,
+    },
+    {
+      id: 'C10', group: 'C', sev: 'info', sevTxt: 'Đầu vào & vận hành',
+      title: 'C10. Đổi mã hàng / chuyển đổi model giữa ca sản xuất',
+      fact: 'Mô phỏng chạy ổn định 1 model cố định (488 mã linh kiện, Takt 115 s) liên tục suốt 5 ngày.',
+      blind: 'Thực tế khi đổi model phải thu hồi thùng tồn dư model cũ và nạp đồng loạt mã mới — tạo cú sốc tải giống “Đầu Ngày 1” thu nhỏ giữa ca mà chưa có số liệu đánh giá.',
+      ask: 'Cần cùng bàn: Tần suất đổi model mỗi tuần/ca và quy trình thu hồi/nạp mới khi đổi mã (dùng xe tự hành hay cấp tay trước)?',
+    },
+    {
+      id: 'C11', group: 'C', sev: 'info', sevTxt: 'Đầu vào & vận hành',
+      title: 'C11. Chính sách vận hành đội xe trong giờ nghỉ trưa (11:30–12:30) và giải lao',
+      fact: 'Bảng chốt 5 ngày (Phương án A/B/C) chạy liên tục không ngắt giờ nghỉ; chế độ xem mô phỏng 3D/2D đang dừng đồng bộ cả line và xe theo giờ nghỉ.',
+      blind: 'Nếu trong 1 tiếng nghỉ trưa cho phép đội xe chạy tiếp để nạp đầy giá STD, xả hàng chờ và sạc pin, tải đầu giờ chiều sẽ nhẹ hơn rõ rệt.',
+      ask: 'Cần cùng bàn: Chốt quy định giờ nghỉ trưa 11:30–12:30 xe tự hành có được chạy tiếp nạp hàng/sạc pin hay phải dừng hẳn cùng dây chuyền?',
+    },
+    {
+      id: 'C12', group: 'C', sev: 'info', sevTxt: 'Đầu vào & vận hành', wide: true,
+      title: 'C12. Giới hạn mô hình khi dừng dây chuyền & rủi ro hệ thống IT / kho trung tâm',
+      fact: 'Khi 1 mã thiếu hàng, mô phỏng ghi nhận sự cố nhưng không dừng nhịp Takt của các mã còn lại (không ảnh hưởng các phương án đạt 0 dừng line như A/B/C).',
+      blind: 'Chưa mô hình hóa tình huống hết tồn kho trung tâm AMS, tồn lệch trên kệ, rớt lệnh hệ thống điều phối hay nhánh xuất thùng lỗi NG chen ngang băng tải.',
+      ask: 'Cần cùng bàn: Xây dựng quy trình xử lý sự cố IT/hết kho trung tâm song song với hệ thống tự hành.',
+    },
+  ];
+
+  const checklistItems = isJa ? [
+    { id: 'c1', txt: '<b>高消費11品番（特に 3V2L700140: 10箱・3V2XC29011: 7箱・3V2ND29010: 7箱・3V2L712010: 5箱）</b>：STD棚への積載可否と対策（補助棚・入数見直し・別供給）を確定する。' },
+    { id: 'c2', txt: '<b>非オリコン倉庫（原点A）</b>：AGV 544箱/直に対する作業者人数（最低2～3名相当）と並列積込バース数を確定する。' },
+    { id: 'c3', txt: '<b>ACR共用入庫量</b>：0 / 300 / 516箱/直のいずれを前提とするか決定し、ACR台数（9～18台）をロックする。' },
+    { id: 'c4', txt: '<b>20秒充電の電力収支＆CTU稼働率</b>：設備メーカーと電力バランスを確認し、量産前CTU稼働率 ≥95% 達成計画を確定する。' },
+    { id: 'c5', txt: '<b>シャッター230回/時・EV交差・昼休憩運用</b>：シャッター開放可否、完成品AGV交差ルール、および昼休み中の補充・充電可否を確定する。' },
+  ] : [
+    { id: 'c1', txt: '<b>11 mã chạy siêu nhanh (đặc biệt 3V2L700140: 10 th, 3V2XC29011: 7 th, 3V2ND29010: 7 th, 3V2L712010: 5 th)</b>: Chốt khả năng đặt trên giá STD hay lắp giá phụ / đổi quy cách đóng gói / tách cấp riêng.' },
+    { id: 'c2', txt: '<b>Kho ngoài Oricon (gốc A)</b>: Chốt số công nhân đứng cấp/dỡ liên tục (cần tối thiểu 2–3 người) và số cổng đậu song song cho 544 thùng AGV/ca.' },
+    { id: 'c3', txt: '<b>Sản lượng nhập kho dùng chung ACR</b>: Chốt mốc chính thức (0 / 300 / 516 thùng/ca) để khóa số xe ACR (biên độ 9–18 xe).' },
+    { id: 'c4', txt: '<b>Cân bằng pin sạc 20 s & Độ ổn định CTU</b>: Xác nhận cân bằng điện năng 20 s/chuyến với nhà cung cấp xe và lộ trình đưa độ ổn định CTU từ 27,3% lên ≥ 95%.' },
+    { id: 'c5', txt: '<b>Cửa cuốn 230 lượt/giờ, giao cắt EV & giờ nghỉ trưa</b>: Chốt mở cửa cuốn liên tục, quy tắc giao cắt xe thành phẩm tại hành lang EV và việc xe có chạy nạp đệm/sạc trong giờ trưa 11:30–12:30 không.' },
+  ];
+
+  const groupDefs = isJa
+    ? [
+        { k: 'A', label: 'グループA — 最優先で決定すべき4課題（設備台数・稼働成立に直結）' },
+        { k: 'B', label: 'グループB — レイアウト・動線・付帯設備の4課題' },
+        { k: 'C', label: 'グループC — 未確定パラメータ・実運用シナリオの4課題' },
+      ]
+    : [
+        { k: 'A', label: 'Nhóm A — 4 điểm kỹ thuật cần chốt gấp (ảnh hưởng trực tiếp chạy thật & số xe)' },
+        { k: 'B', label: 'Nhóm B — 4 điểm mù mặt bằng, giao thông & thiết bị phụ trợ' },
+        { k: 'C', label: 'Nhóm C — 4 khoảng trống tham số đầu vào & kịch bản vận hành nhà máy' },
+      ];
+
+  const visibleGroups = issuesGroupFilter === 'all' ? groupDefs : groupDefs.filter(g => g.k === issuesGroupFilter);
+  const cardsSectionHtml = visibleGroups.map(g => {
+    const cards = issueCards.filter(c => c.group === g.k);
+    return `<div class="issues-group-hdr">${g.label}</div>
+      <div class="issues-grid">
+        ${cards.map(c => `<article class="issue-card is-${c.sev}${c.wide ? ' is-wide' : ''}">
+          <div class="issue-head">
+            <h3 class="issue-title">${c.title}</h3>
+            <span class="badge-sev is-${c.sev}">${c.sevTxt}</span>
+          </div>
+          <dl class="issue-dl">
+            <dt>${isJa ? '数値・現状' : 'Số liệu hiện tại'}</dt><dd>${c.fact}</dd>
+            <dt>${isJa ? '盲点・リスク' : 'Điểm mù / Rủi ro'}</dt><dd>${c.blind}</dd>
+          </dl>
+          ${c.tableHtml || ''}
+          <div class="issue-ask">${c.ask}</div>
+        </article>`).join('')}
+      </div>`;
+  }).join('');
+
+  const checkedCount = checklistItems.filter(it => issuesCheckedSet.has(it.id)).length;
+
+  el.innerHTML = `
+    <div class="issues-hero">
+      <div class="issues-hero-top">
+        <div>
+          <h2>${isJa ? '検討課題・未確定事項リスト（会議協議用）' : 'Bảng điểm vấn đề & điểm mù cần cùng thảo luận'}</h2>
+          <p>${isJa
+            ? '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）、レイアウト図（Total layout.2）、および5日間シミュレーション（案B 59台）を突き合わせて抽出した、量産前に確認・合意が必要な全12項目と高消費11品番の詳細一覧です。'
+            : 'Tổng hợp đầy đủ 12 điểm mù kỹ thuật, tham số chưa chốt và danh sách chi tiết toàn bộ 11 mã linh kiện tiêu thụ siêu nhanh cần đối chiếu trực tiếp giữa bài toán gốc (Excel khách hàng), mặt bằng Total layout.2 và kết quả mô phỏng 5 ngày (Phương án B: 59 xe).'}</p>
+        </div>
+        <div class="issues-kpis">
+          <span class="issues-kpi-pill is-crit">${isJa ? '高消費超過：11品番（CTU 4・AGV 7）' : 'Vượt giá STD: 11 mã (4 CTU · 7 AGV)'}</span>
+          <span class="issues-kpi-pill is-warn">${isJa ? '協議課題：12件（A4 / B4 / C4）' : 'Điểm cần bàn: 12 mục (A4 · B4 · C4)'}</span>
+          <span class="issues-kpi-pill is-info">${isJa ? `確認済：${checkedCount}/${checklistItems.length}` : `Đã chốt họp: ${checkedCount}/${checklistItems.length}`}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>${isJa
+        ? `1. 標準STD棚容量を超える全11品番の詳細一覧（CTU > 3箱：${ctuFastCnt}品番 / AGV > 2箱：${agvFastCnt}品番）`
+        : `1. Danh sách chi tiết đầy đủ 11 mã linh kiện vượt sức chứa giá STD chuẩn (CTU > 3 thùng: ${ctuFastCnt} mã · AGV > 2 thùng: ${agvFastCnt} mã)`}</h2>
+      <p class="lead">${isJa
+        ? '全488品番から抽出（AMM 75品番は全品2箱以下で超過なし）。各品番の正確な品番・品名・工程・STD棚・入数・消費ピッチ・距離・発注点・必要箱数を一覧化しています。「3Dで確認」を押すと該当STD棚へ即座に移動します。'
+        : 'Trích xuất trực tiếp từ đủ 488 mã linh kiện trong file Excel khách hàng (75 mã AMM đều ≤ 2 hộp nên không vượt). Liệt kê đủ mã linh kiện, tên linh kiện, công đoạn, giá STD, số chiếc/thùng, tốc độ hết 1 thùng, quãng đường, ngưỡng gọi hàng và số thùng cần bố trí. Bấm "Soi 3D" để nhảy thẳng tới đúng giá STD đó trên mô hình.'}</p>
+      <div class="issues-toolbar">
+        <div class="issues-filter-group" role="group" aria-label="${isJa ? '車種で絞り込み' : 'Lọc theo loại xe'}">
+          <button type="button" class="chip-btn" data-fast-mode="all" aria-pressed="${issuesFastModeFilter === 'all'}">${isJa ? `すべて (${allFast.length})` : `Tất cả (${allFast.length} mã)`}</button>
+          <button type="button" class="chip-btn" data-fast-mode="CTU" aria-pressed="${issuesFastModeFilter === 'CTU'}">${isJa ? `CTU のみ (${ctuFastCnt})` : `Chỉ CTU (${ctuFastCnt} mã > 3 th)`}</button>
+          <button type="button" class="chip-btn" data-fast-mode="AGV" aria-pressed="${issuesFastModeFilter === 'AGV'}">${isJa ? `AGV のみ (${agvFastCnt})` : `Chỉ AGV (${agvFastCnt} mã > 2 th)`}</button>
+        </div>
+        <div class="issues-filter-group" role="group" aria-label="${isJa ? '基準案を切替' : 'Chọn phương án đối chiếu'}">
+          <button type="button" class="chip-btn" data-fast-plan="B" aria-pressed="${issuesFastPlanMode === 'B'}">${isJa ? '案B・案C基準（CTU 95/90%）' : 'Theo Phương án B / C (CTU 95–90%)'}</button>
+          <button type="button" class="chip-btn" data-fast-plan="A" aria-pressed="${issuesFastPlanMode === 'A'}">${isJa ? '案A基準（CTU 100%）' : 'Theo Phương án A (CTU 100%)'}</button>
+        </div>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="fast-parts-cap" class="table-wrapper fast-table-wrap">
+        <table class="fast-table">
+          <caption id="fast-parts-cap">${isJa
+            ? `対象 ${visibleFast.length} 品番（Takt 115s・238台/直・速度 25 m/分・${issuesFastPlanMode === 'A' ? '案A 稼働率100%' : '案B/C 稼働率95～90%'}）`
+            : `Hiển thị ${visibleFast.length}/${allFast.length} mã vượt chuẩn (Takt 115 s · 238 máy/ca · 25 m/phút · ${issuesFastPlanMode === 'A' ? 'Phương án A: CTU 100%' : 'Phương án B/C: CTU 95–90%'})`}</caption>
+          <thead>
+            <tr>
+              <th class="num-col">#</th>
+              <th>${isJa ? '車種' : 'Loại xe'}</th>
+              <th>${isJa ? '品番・品名' : 'Mã & Tên linh kiện'}</th>
+              <th>${isJa ? 'ライン・工程・STD' : 'Line · Công đoạn · Giá STD'}</th>
+              <th>${isJa ? '入数・消費速度 (Excel)' : 'Đóng gói & Tiêu thụ (Excel)'}</th>
+              <th>${isJa ? '距離・供給所要時間' : 'Quãng đường & Thời gian cấp'}</th>
+              <th>${isJa ? '必要箱数・発注点' : 'Sức chứa cần & Ngưỡng gọi'}</th>
+              <th>${isJa ? '超過要因・適用条件' : 'Điều kiện & Ràng buộc gây vượt'}</th>
+              <th>${isJa ? '確認' : 'Xem'}</th>
+            </tr>
+          </thead>
+          <tbody>${fastRowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="issues-proof-callout">
+        ${isJa
+          ? '<b>シミュレーション検証根拠（固定棚テスト）：</b>STD棚を標準上限（CTU 3箱 / AGV 2箱）に厳密固定した場合、52台投入しても <b>199.2回/直（5/5回試行すべて）でライン停止</b> します。したがって上記11品番の棚容量・荷姿・供給方式の合意が「停止ゼロ」実現の必須条件です。'
+          : '<b>Bằng chứng từ chạy thử kệ cứng trong mô phỏng:</b> Khi giới hạn cứng đúng sức chứa chuẩn (CTU tối đa 3 thùng / AGV tối đa 2 thùng), dù bố trí 52 xe vẫn bị <b>dừng line 199,2 lần/ca (5/5 lượt chạy đều dừng)</b>. Do đó, việc chốt phương án xử lý cho đúng 11 mã liệt kê ở trên là điều kiện bắt buộc để chạy thực tế đạt 0 dừng line.'}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="issues-toolbar" style="margin-block-end:4px;">
+        <h2 style="margin:0;">${isJa ? '2. 技術的盲点・未確定条件（全12項目）' : '2. Chi tiết 12 điểm vấn đề & điểm mù cần thảo luận'}</h2>
+        <div class="issues-filter-group" role="group" aria-label="${isJa ? '課題グループで絞り込み' : 'Lọc nhóm vấn đề'}">
+          <button type="button" class="chip-btn" data-issue-grp="all" aria-pressed="${issuesGroupFilter === 'all'}">${isJa ? 'すべて (12)' : 'Tất cả (12)'}</button>
+          <button type="button" class="chip-btn" data-issue-grp="A" aria-pressed="${issuesGroupFilter === 'A'}">${isJa ? 'A: 最優先 (4)' : 'Nhóm A: Chốt gấp (4)'}</button>
+          <button type="button" class="chip-btn" data-issue-grp="B" aria-pressed="${issuesGroupFilter === 'B'}">${isJa ? 'B: 動線・設備 (4)' : 'Nhóm B: Mặt bằng (4)'}</button>
+          <button type="button" class="chip-btn" data-issue-grp="C" aria-pressed="${issuesGroupFilter === 'C'}">${isJa ? 'C: 前提・運用 (4)' : 'Nhóm C: Đầu vào (4)'}</button>
+        </div>
+      </div>
+      ${cardsSectionHtml}
+    </div>
+
+    <div class="card">
+      <div class="issues-toolbar">
+        <h2 style="margin:0;">${isJa ? '3. 会議で合意すべき5つの確認チェックリスト（自動保存）' : '3. Checklist 5 quyết định cần chốt trong buổi họp (tự lưu trên máy)'}</h2>
+        <button type="button" class="chip-btn" id="btn-issues-reset-chk">${isJa ? 'チェック解除' : 'Xóa dấu tích'}</button>
+      </div>
+      <ul class="checklist-list">
+        ${checklistItems.map(it => {
+          const done = issuesCheckedSet.has(it.id);
+          return `<li><label class="checklist-item${done ? ' is-done' : ''}">
+            <input type="checkbox" data-issue-chk="${it.id}"${done ? ' checked' : ''}>
+            <span class="checklist-txt">${it.txt}</span>
+          </label></li>`;
+        }).join('')}
+      </ul>
+    </div>
+  `;
+
+  el.querySelectorAll('[data-fast-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      issuesFastModeFilter = btn.dataset.fastMode;
+      renderIssues();
+    });
+  });
+  el.querySelectorAll('[data-fast-plan]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      issuesFastPlanMode = btn.dataset.fastPlan;
+      renderIssues();
+    });
+  });
+  el.querySelectorAll('[data-issue-grp]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      issuesGroupFilter = btn.dataset.issueGrp;
+      renderIssues();
+    });
+  });
+  el.querySelectorAll('[data-issue-chk]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const cid = cb.dataset.issueChk;
+      if (cb.checked) issuesCheckedSet.add(cid);
+      else issuesCheckedSet.delete(cid);
+      saveIssuesChecks();
+      renderIssues();
+    });
+  });
+  const rstBtn = el.querySelector('#btn-issues-reset-chk');
+  if (rstBtn) {
+    rstBtn.addEventListener('click', () => {
+      issuesCheckedSet.clear();
+      saveIssuesChecks();
+      renderIssues();
+    });
+  }
+  el.querySelectorAll('[data-jump-st]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const stKey = btn.dataset.jumpSt;
+      const skuIdx = Number(btn.dataset.jumpSku);
+      activateMainTab(document.getElementById('tab-3d'), false);
+      selectStation(stKey, true, Number.isFinite(skuIdx) ? skuIdx : null, null);
+    });
+  });
+}
+
 function renderGuide() {
   const el = document.getElementById('guide-inner');
   if (currentLang === 'ja') {
@@ -10402,7 +11234,7 @@ function renderGuide() {
         <ul class="guide-list">
           <li><span class="guide-key">3D表示</span><span>左ドラッグで回転、右ドラッグで平行移動、マウスホイールで拡大縮小できます。</span></li>
           <li><span class="guide-key">視点ボタン（6種）</span><span>3D画面の左上：工場全体、倉庫・コンベア、FUSER・CONV、DLP・IMAGE、HAN_C棚、工程クローズアップへ即座に移動します。右上の <b>全画面</b> ボタンで拡大表示できます。</span></li>
-          <li><span class="guide-key">1日目(月)～5日目(金)・STD棚在庫</span><span>再生バーで <b>1日目(月)～5日目(金)</b> の全5日間（136,850秒・実稼働7.6h/日）を切替可能。工場時刻 <b>07:45～17:15</b> の休憩（10:00–10:10、昼 11:30–12:30、15:00–15:10）はライン・車両とも同時停止します。<b>リアルタイム在庫</b> では80箇所のSTD棚が在庫状態（緑＝安全、黄＝発注点以下で搬送待ち＋車両への信号線、緑点滅＝供給直後、赤＝欠品）で変化し、棚クリックで品番別在庫とノコギリ波グラフを表示します。</span></li>
+          <li><span class="guide-key">1日目(月)～5日目(金)・STD棚在庫</span><span>再生バーで <b>1日目(月)～5日目(金)</b> の全5日間（136,850秒・実稼働7.6h/日）を切替可能。工場時刻 <b>07:45～17:15</b> の休憩（10:00–10:10、昼 11:30–12:30、15:00–15:10）はライン・車両とも同時停止します。<b>リアルタイム在庫</b> では80箇所のSTD棚が在庫状態（緑＝安全、黄＝発注点以下で搬送待ち＋車両への信号線、緑点滅＝供給直後、赤＝欠品）で変化し、棚クリックで品番別在庫と棚在庫の推移グラフを表示します。</span></li>
           <li><span class="guide-key">1日目初期在庫 3パターン</span><span>上部 <b>案の選択</b> および集計表の <b>1日目初期在庫</b> タブで <b>初期在庫=0（488品番空）</b>・<b>各1箱</b>・<b>安定在庫</b> の3パターンを比較できます。</span></li>
           <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>画面の右上：車種ごとの表示 / 非表示を切り替え、特定車種だけを追跡できます。</span></li>
           <li><span class="guide-key">2D平面図</span><span>車両アイコンをクリックすると、右欄の <b>選択中の車両</b> に座標・積載箱数・現在の作業を表示します。</span></li>
@@ -10462,7 +11294,7 @@ function renderGuide() {
       <ul class="guide-list">
         <li><span class="guide-key">Xem 3D</span><span>Kéo chuột trái để xoay góc nhìn. Kéo chuột phải để trượt bản đồ. Cuộn con lăn chuột để phóng to hoặc thu nhỏ.</span></li>
         <li><span class="guide-key">6 nút góc nhìn &amp; Toàn màn hình</span><span>Góc trên khung 3D: bấm để chuyển nhanh góc nhìn (Toàn xưởng, Kho &amp; băng tải, FUSER và CONV, DLP và IMAGE, Kệ Cellcon, Cận cảnh trạm K) hoặc bấm <b>Toàn màn hình</b> để phóng rộng.</span></li>
-        <li><span class="guide-key">Chọn Ngày 1 (T2)–Ngày 5 (T6) &amp; Tồn kho STD</span><span>Chọn <b>Ngày 1 (T2)</b> đến <b>Ngày 5 (T6)</b> ngay trên thanh phát (đủ 5 ngày = 136.850 s, đồng hồ khớp lịch xưởng <b>07:45–17:15</b>; các khung nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10 dây chuyền và xe cùng tạm dừng). Chế độ <b>Tồn kho trực tiếp</b> tô màu 80 giá STD theo tồn thực tế (xanh an toàn, vàng chờ cấp kèm tia nối tới đúng xe đang chạy tới, chớp xanh vừa giao +1 thùng, đỏ cạn tồn); bấm vào bất kỳ giá STD nào để xem từng mã linh kiện và biểu đồ răng cưa.</span></li>
+        <li><span class="guide-key">Chọn Ngày 1 (T2)–Ngày 5 (T6) &amp; Tồn kho STD</span><span>Chọn <b>Ngày 1 (T2)</b> đến <b>Ngày 5 (T6)</b> ngay trên thanh phát (đủ 5 ngày = 136.850 s, đồng hồ khớp lịch xưởng <b>07:45–17:15</b>; các khung nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10 dây chuyền và xe cùng tạm dừng). Chế độ <b>Tồn kho trực tiếp</b> tô màu 80 giá STD theo tồn thực tế (xanh an toàn, vàng chờ cấp kèm tia nối tới đúng xe đang chạy tới, chớp xanh vừa giao +1 thùng, đỏ cạn tồn); bấm vào bất kỳ giá STD nào để xem từng mã linh kiện và biểu đồ tồn kho trên giá.</span></li>
         <li><span class="guide-key">3 kịch bản tồn đầu Ngày 1</span><span>Chọn ngay ở ô <b>Phương án</b> hoặc tab <b>Tồn đầu Ngày 1</b> trong Bảng số liệu để so sánh <b>Đầu Ngày 1 = 0</b> (trống 488 mã, đo thời gian chờ khởi động), <b>Sẵn 1 thùng/mã</b> và <b>Đủ tồn kho ban đầu</b>.</span></li>
         <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>Nằm góc trên bên phải: bấm để ẩn hoặc hiện từng loại xe khi muốn soi riêng một đội.</span></li>
         <li><span class="guide-key">Sơ đồ 2D</span><span>Bấm trực tiếp vào một hình tròn xe bất kỳ để xem tọa độ, số thùng đầy/rỗng và việc xe đang làm ở khung <b>Xe đang chọn</b>.</span></li>
@@ -10522,6 +11354,7 @@ function applyLanguage(lang, rerender = true) {
   document.getElementById('tab-2d').textContent = ui.tab2d;
   document.getElementById('tab-whatif').textContent = ui.tabWhatif;
   document.getElementById('tab-analytics').textContent = ui.tabAnalytics;
+  document.getElementById('tab-issues').textContent = ui.tabIssues;
   document.getElementById('tab-guide').textContent = ui.tabGuide;
   document.getElementById('fb-title').textContent = ui.fbTitle;
   document.getElementById('fb-desc').innerHTML = ui.fbDesc;
@@ -10598,6 +11431,7 @@ function applyLanguage(lang, rerender = true) {
   populateScenarioSelect();
   populateAnalytics();
   renderWhatIf();
+  renderIssues();
   renderGuide();
   syncShiftButtons();
   map2dBgDirty = true;

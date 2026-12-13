@@ -925,6 +925,43 @@ class TestReplayHTML(unittest.TestCase):
             self.assertTrue(page.locator("#btn-state-all").is_hidden())
             self.assertEqual(page.locator('#donut-grid .donut-chip').count(), 0)
 
+            # Verify Issues & Discussion tab (11 fast parts, mode/plan/group filters, zero jargon, VI/JA, jump to 3D)
+            page.click("#tab-issues")
+            page.wait_for_timeout(120)
+            self.assertEqual(page.locator("#tab-issues").get_attribute("aria-selected"), "true")
+            issues_txt_vi = page.locator("#issues-inner").text_content() or ""
+            expected_fast_codes = (
+                "3V2L700140", "3V2ND29010", "3V2ND00080", "3V2ND29040",
+                "3V2XC29011", "3V2L712010", "3V2L714020", "3V2L711100",
+                "302L714010", "3V2ND25330", "302L711010",
+            )
+            for code in expected_fast_codes:
+                self.assertIn(code, issues_txt_vi, f"Missing fast part {code} in Issues tab")
+            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 11)
+            for banned in ("PTHTCT", "KDC", "WG-5", "ControlPoint", "ROP", "SKU"):
+                self.assertNotIn(banned, issues_txt_vi, f"Forbidden internal jargon {banned!r} in Issues tab (VI)")
+            page.click('#issues-inner [data-fast-mode="CTU"]')
+            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 4)
+            page.click('#issues-inner [data-fast-mode="AGV"]')
+            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
+            page.click('#issues-inner [data-fast-mode="all"]')
+            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 11)
+            # Check JP language in Issues tab
+            page.click("#btn-lang-ja")
+            page.wait_for_timeout(120)
+            issues_txt_ja = page.locator("#issues-inner").text_content() or ""
+            self.assertIn("検討課題", page.locator("#tab-issues").text_content() or "")
+            self.assertIn("3V2L700140", issues_txt_ja)
+            for banned in ("PTHTCT", "KDC", "WG-5", "ControlPoint", "ROP", "SKU"):
+                self.assertNotIn(banned, issues_txt_ja, f"Forbidden internal jargon {banned!r} in Issues tab (JA)")
+            page.click("#btn-lang-vi")
+            page.wait_for_timeout(80)
+            # Jump directly from first fast part (3V2L700140 @ CONVEYING ASSY|STD6) to 3D inspector
+            page.click('#issues-inner [data-jump-st="CONVEYING ASSY|STD6"]')
+            page.wait_for_timeout(140)
+            self.assertEqual(page.locator("#tab-3d").get_attribute("aria-selected"), "true")
+            self.assertIn("3V2L700140", page.locator("#std-insp-box").text_content() or "")
+
             # Verify guide tab & Japanese language switch
             page.click("#tab-guide")
             page.wait_for_timeout(100)
