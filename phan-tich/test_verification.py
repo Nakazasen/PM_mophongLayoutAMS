@@ -412,7 +412,20 @@ class TestHtmlV2Playwright(unittest.TestCase):
         page_errs = []
 
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            launch_kw: dict = {"headless": True}
+            local_app = os.path.join(os.environ.get("LOCALAPPDATA", ""), "ms-playwright")
+            if os.path.isdir(local_app):
+                import glob
+                for pat in (
+                    "chromium-*/chrome-win64/chrome.exe",
+                    "chromium-*/chrome-win/chrome.exe",
+                    "chromium_headless_shell-*/chrome-headless-shell-win64/chrome-headless-shell.exe",
+                ):
+                    matches = sorted(glob.glob(os.path.join(local_app, pat)), reverse=True)
+                    if matches:
+                        launch_kw["executable_path"] = matches[0]
+                        break
+            browser = p.chromium.launch(**launch_kw)
             # Check mobile (375), tablet (768, 770), laptop (1024) zero overflow + sticky header clearance
             for vw, vh in ((375, 812), (768, 1024), (770, 1024), (1024, 768)):
                 mp = browser.new_page(viewport={"width": vw, "height": vh})

@@ -194,18 +194,49 @@
       "upper_oricon_top_y": 1119
     },
     "han_c_rack": {
-      "source": "運搬設備説明資料2026.11.18.pptx Slide 3-5",
-      "length": 7000,
-      "tiers": 3,
+      "source": "Thông số giá Hancon rỗng.xlsx (33 specs PA 2) & 運搬設備説明資料2026.11.18.pptx Slide 4",
+      "proposal": "PA 2",
+      "length_mm": 7000,
+      "storage_rail_mm": 6000,
+      "inner_width_mm": 670,
+      "max_height_mm": 2600,
+      "tiers": 8,
+      "lanes_per_tier": 1,
+      "tier_pitch_mm": 235,
+      "slope_deg": [3, 5],
       "boxes_per_tier": 12,
-      "total_hancon_boxes": 36,
+      "total_hancon_boxes": 96,
+      "east_delivery_height_mm": [600, 1000],
+      "sensors_count": 16,
       "empty_cellcon_batch_threshold": 6
+    },
+    "cellcon_racks_4x": {
+      "source": "CELL-CON供給方法報告資料(説明)_2026.08.pptx Slide 7 & Total layout.2 image15.png",
+      "count": 4,
+      "body_length_mm": 2300,
+      "total_length_mm": 2900,
+      "width_mm": 500,
+      "rack_height_mm": 2600,
+      "lift_tower_height_mm": 3050,
+      "tiers": 12,
+      "lanes_per_tier": 2,
+      "tier_pitch_mm": 170,
+      "skus_per_rack": 24,
+      "total_skus_capacity": 96,
+      "total_boxes_capacity": 1152,
+      "west_feeder": "Grey 6-axis CELL-入庫 robot on N-S linear rail fed directly by AMS vertical East conveyor"
+    },
+    "cellcon_sorter_ev": {
+      "source": "運搬設備説明資料2026.11.18.pptx Slides 2, 3, 5, 8, 9",
+      "location": "Beside Elevator (EV3)",
+      "components": ["Orange 6-axis robot", "2-lane P/S QR sorting chute", "Baffa empty HAN-CON recycling buffer"]
     },
     "containers": {
       "oricon_approx": [530, 366, 330],
-      "hancon_height": 177,
-      "cellcon_plastic_P": [190, 189, 140],
-      "cellcon_metal_S": [170, 174.5, 130]
+      "hancon_outer_mm": [639, 434, 183],
+      "hancon_weight_kg": 3.3,
+      "cellcon_outer_mm_both_P_and_S": [190, 189, 140],
+      "cellcon_distinction": "QR serial via monochrome AMM camera (same outer envelope for P plastic & S metal)"
     }
   },
   "open_questions": [

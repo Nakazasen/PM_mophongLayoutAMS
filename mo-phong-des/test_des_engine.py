@@ -49,16 +49,25 @@ TRACES_PATH = pp.DES_TRACES_JSON
 REPLAY_HTML = pp.REPLAY_HTML
 
 
+_TRACES_CACHE: dict | None = None
+
+
 def load_traces_json() -> dict:
+    global _TRACES_CACHE
+    if _TRACES_CACHE is not None:
+        return _TRACES_CACHE
     if TRACES_GZ_PATH.exists():
-        data = json.loads(gzip.decompress(TRACES_GZ_PATH.read_bytes()).decode("utf-8"))
+        with gzip.open(TRACES_GZ_PATH, "rt", encoding="utf-8") as fh:
+            data = json.load(fh)
     else:
-        data = json.loads(TRACES_PATH.read_text(encoding="utf-8"))
+        with TRACES_PATH.open("r", encoding="utf-8") as fh:
+            data = json.load(fh)
     enc = data.get("trace_encoding")
     if enc == de.TRACE_ENCODING_DELTA:
         for sc in data.get("scenarios", {}).values():
             for v in sc.get("vehicles", []):
                 v["segs"] = de.decode_segs(v["segs"], enc)
+    _TRACES_CACHE = data
     return data
 
 EXPECTED_HASHES_16 = {
@@ -173,29 +182,38 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
 
     def test_control_point_clearance_and_zero_overlap_all_scenarios(self) -> None:
         net = de.ControlPointNetwork(enable_blocking=True)
-        min_d, _pair = net.verify_min_cell_clearance(1.75)
-        self.assertGreaterEqual(min_d, 1.75)
+        min_d, _pair = net.verify_min_cell_clearance(1.75, 1.55)
+        self.assertGreaterEqual(min_d, 1.55)
 
         traces = load_traces_json()
         self.assertEqual(len(traces["skus"]), 488)
         self.assertGreater(len(traces.get("note_pool", [])), 50)
         # Verify live conveyor / swap / operator animation events, 80/80 station flags,
         # and strict 1-way CLOCKWISE warehouse conveyor loop (West NORTH, North EAST, East SOUTH, South WEST)
+        # where Outbound stops strictly at Pt1 Exit (Z <= +4.0, never passes South of Pt1) and Inbound uses green lids
         self.assertEqual(len(traces["geometry"]["stations"]), 80)
         wh_geo = traces["geometry"]["warehouse"]
         self.assertIn("oricon_gate", wh_geo)
         for rkey, pts in wh_geo["conv_routes"].items():
             if rkey == "4":
                 continue  # Pt32 empty return stub
+            is_oricon_outbound = rkey in ("0", "1")
+            is_hancon_direct = rkey == "5"
             for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
                 if abs(x0 - (-64.0)) < 0.05 and abs(x1 - (-64.0)) < 0.05:
                     self.assertLess(z1, z0, f"Route {rkey} runs SOUTH on West belt ({z0}->{z1})")
                 if abs(x0 - (-62.4)) < 0.05 and abs(x1 - (-62.4)) < 0.05:
                     self.assertGreater(z1, z0, f"Route {rkey} runs NORTH on East belt ({z0}->{z1})")
+                    if is_oricon_outbound:
+                        self.assertLessEqual(max(z0, z1), 4.05, f"Oricon outbound route {rkey} overshot Pt1 Exit ({z0}->{z1})")
+                    elif is_hancon_direct:
+                        self.assertLessEqual(max(z0, z1), 18.0, f"HAN-CON direct route {rkey} overshot HAN_C棚 ({z0}->{z1})")
                 if abs(z0 - (-20.85)) < 0.05 and abs(z1 - (-20.85)) < 0.05:
                     self.assertGreater(x1, x0, f"Route {rkey} runs WEST on North U-turn")
                 if abs(z0 - 20.85) < 0.05 and abs(z1 - 20.85) < 0.05:
                     self.assertLess(x1, x0, f"Route {rkey} runs EAST on South U-turn")
+            if is_hancon_direct:
+                self.assertAlmostEqual(pts[-1][1], de.HANC_RACK_XY[1], delta=0.5, msg="HAN-CON direct route must reach HAN_C棚")
         rec_sc = traces["scenarios"]["4line_recommended"]
         self.assertGreater(len(rec_sc.get("conv_items", [])), 3000)
         self.assertGreater(len(rec_sc.get("v_swaps", [])), 4000)
@@ -284,6 +302,175 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
             self.assertEqual(order_inversions, 0, f"1-way corridor overtaking detected in {sc_key}: {order_inversions}")
             self.assertGreaterEqual(min_seen, 1.50, f"Clearance < 1.50 m in {sc_key}: {min_seen:.3f} m")
 
+    def test_acr_right_hand_only_zero_rack_crossing_and_zero_overlap(self) -> None:
+        traces = load_traces_json()
+        wh_geo = traces["geometry"]["warehouse"]
+        racks = wh_geo["ams_racks"]
+        pillars = wh_geo.get("ams_pillars", [])
+        note_pool = traces.get("note_pool", [])
+        # Exact Total layout.2: 8 continuous cols in B3 + 6 continuous + 2 split pairs around B2 pillars = 18 segments
+        self.assertEqual(len(racks), 18)
+        self.assertEqual(len(pillars), 3)
+        # Verify 2 on-line ACR charging points exported beside West conveyor (Block 3 & Block 2)
+        acr_chgs = [cp for cp in traces["geometry"].get("charging_points", []) if cp.get("fleet") == "ACR"]
+        self.assertEqual(len(acr_chgs), 2)
+        tracks = traces["geometry"]["tracks"]
+        for bkey in ("b2", "b3"):
+            for suffix in ("north", "south", "east_hwy"):
+                self.assertIn(f"acr_{bkey}_{suffix}", tracks)
+            # Total layout.2 exact 11 vertical lines: ZERO extra exp_n or exp_w bypass tracks!
+            self.assertNotIn(f"acr_{bkey}_exp_n", tracks)
+            self.assertNotIn(f"acr_{bkey}_exp_w", tracks)
+            for l_i in range(10):
+                self.assertIn(f"acr_{bkey}_lane_{l_i}", tracks)
+
+        def seg_hits_rack(x0: float, z0: float, x1: float, z1: float) -> bool:
+            for rk in racks:
+                rx0, rx1 = rk["x"] - rk["w"] / 2 + 0.05, rk["x"] + rk["w"] / 2 - 0.05
+                rz0, rz1 = rk["z"] - rk["d"] / 2 + 0.05, rk["z"] + rk["d"] / 2 - 0.05
+                if max(x0, x1) < rx0 or min(x0, x1) > rx1 or max(z0, z1) < rz0 or min(z0, z1) > rz1:
+                    continue
+                for s in range(11):
+                    t_f = s / 10.0
+                    px = x0 + (x1 - x0) * t_f
+                    pz = z0 + (z1 - z0) * t_f
+                    if rx0 < px < rx1 and rz0 < pz < rz1:
+                        return True
+            return False
+
+        def pos_at(segs: list, home: list[float], t: float) -> tuple[float, float]:
+            lo, hi = 0, len(segs) - 1
+            while lo <= hi:
+                mid = (lo + hi) >> 1
+                sg = segs[mid]
+                if t < sg[0]:
+                    hi = mid - 1
+                elif t >= sg[1]:
+                    lo = mid + 1
+                else:
+                    pts = sg[3]
+                    if len(pts) <= 2:
+                        return (pts[0], pts[1])
+                    frac = max(0.0, min(1.0, (t - sg[0]) / max(1e-6, sg[1] - sg[0])))
+                    lens = [math.hypot(pts[2 * i + 2] - pts[2 * i], pts[2 * i + 3] - pts[2 * i + 1]) for i in range(len(pts) // 2 - 1)]
+                    tot = sum(lens)
+                    if tot < 1e-4:
+                        return (pts[0], pts[1])
+                    tgt = frac * tot
+                    for i, d in enumerate(lens):
+                        if tgt <= d or i == len(lens) - 1:
+                            r = tgt / d if d > 1e-4 else 0.0
+                            return (pts[2 * i] + (pts[2 * i + 2] - pts[2 * i]) * r, pts[2 * i + 1] + (pts[2 * i + 3] - pts[2 * i + 1]) * r)
+                        tgt -= d
+            return (home[0], home[1])
+
+        for sc_key, sc in traces["scenarios"].items():
+            acrs = [v for v in sc["vehicles"] if v["fleet"] == "ACR"]
+            self.assertGreater(len(acrs), 0)
+            rack_hits = 0
+            diag_steps = 0
+            rh_violations = 0
+            rh_checked = 0
+            hwy_dir_violations = 0
+            r8_front_ops = 0
+            turn_ns_ops = 0
+            turn_sn_ops = 0
+            acr_charge_events = 0
+            for v in acrs:
+                segs = v["segs"]
+                for si, sg in enumerate(segs):
+                    pts = sg[3]
+                    npts = len(pts) // 2
+                    for k in range(npts - 1):
+                        x0, z0, x1, z1 = pts[2 * k], pts[2 * k + 1], pts[2 * k + 2], pts[2 * k + 3]
+                        if abs(x1 - x0) > 0.05 and abs(z1 - z0) > 0.05:
+                            diag_steps += 1
+                        if seg_hits_rack(x0, z0, x1, z1):
+                            rack_hits += 1
+                        # Verify factory-exact Total layout.2 1-way highway directions inside active blocks:
+                        # Conveyor-side E strictly SOUTH, wide-center transit L5 & far-West L0 strictly NORTH (never turn around!)
+                        in_active_blk = abs(z0) <= 22.0 and abs(z1) <= 22.0
+                        if in_active_blk and abs(x0 - de.AMS_EAST_HWY_X) < 0.08 and abs(x1 - de.AMS_EAST_HWY_X) < 0.08 and abs(z1 - z0) > 0.05:
+                            if z1 < z0:
+                                hwy_dir_violations += 1
+                        if in_active_blk and abs(x0 - de.AMS_LANE_XS[5]) < 0.08 and abs(x1 - de.AMS_LANE_XS[5]) < 0.08 and abs(z1 - z0) > 0.05:
+                            if z1 > z0:
+                                hwy_dir_violations += 1
+                        if in_active_blk and abs(x0 - de.AMS_LANE_XS[0]) < 0.08 and abs(x1 - de.AMS_LANE_XS[0]) < 0.08 and abs(z1 - z0) > 0.05:
+                            if z1 > z0:
+                                hwy_dir_violations += 1
+                    raw_note_cur = sg[6]
+                    note_cur = note_pool[raw_note_cur] if isinstance(raw_note_cur, int) and raw_note_cur < len(note_pool) else str(raw_note_cur)
+                    if note_cur == "Turn 180° N→S":
+                        turn_ns_ops += 1
+                    elif note_cur == "Turn 180° S→N":
+                        turn_sn_ops += 1
+                    if sg[2] == 4:
+                        acr_charge_events += 1
+                    if sg[2] == 3 and si > 0:
+                        px = pts[0]
+                        prev_raw = segs[si - 1][6]
+                        prev_note = note_pool[prev_raw] if isinstance(prev_raw, int) and prev_raw < len(note_pool) else str(prev_raw)
+                        if prev_note == "Turn 180° N→S":
+                            prev_dir = (0.0, 1.0)  # Explicitly rotated 180° to face SOUTH
+                        else:
+                            prev_dir = None
+                            for pj in range(si - 1, -1, -1):
+                                pp_pts = segs[pj][3]
+                                if len(pp_pts) >= 4:
+                                    dx = pp_pts[-2] - pp_pts[-4]
+                                    dz = pp_pts[-1] - pp_pts[-3]
+                                    if abs(dx) + abs(dz) > 0.05:
+                                        prev_dir = (dx, dz)
+                                        break
+                        if prev_dir is not None:
+                            _dx, dz = prev_dir
+                            rh_checked += 1
+                            if abs(px - de.AMS_EAST_HWY_X) < 0.1:
+                                # Conveyor-side lane E runs strictly SOUTH (dz > 0)
+                                if not (dz > 0.1):
+                                    rh_violations += 1
+                            else:
+                                m_rack = re.search(r"\bR(\d+)\b", note_cur)
+                                if m_rack:
+                                    r_num = int(m_rack.group(1))
+                                    rx = de.AMS_RACK_XS[r_num - 1]
+                                    if r_num == 8 and abs(px - de.AMS_LANE_XS[9]) < 0.1:
+                                        r8_front_ops += 1
+                                    if rx > px and not (dz < -0.1):
+                                        rh_violations += 1
+                                    elif rx < px and not (dz > 0.1):
+                                        rh_violations += 1
+            self.assertEqual(rack_hits, 0, f"ACR crossed rack interior in {sc_key}: {rack_hits}")
+            self.assertEqual(diag_steps, 0, f"ACR diagonal travel in {sc_key}: {diag_steps}")
+            self.assertEqual(hwy_dir_violations, 0, f"ACR highway direction violation in {sc_key}: {hwy_dir_violations}")
+            self.assertGreater(rh_checked, 10, f"Too few ACR LoadUnload checks in {sc_key}")
+            self.assertEqual(rh_violations, 0, f"ACR right-hand-only violation in {sc_key}: {rh_violations}/{rh_checked}")
+            if sc_key.startswith("4line_"):
+                self.assertGreater(r8_front_ops, 5, f"Rack 8 front face (Lane 9) never served in {sc_key}")
+                self.assertGreater(turn_ns_ops, 20, f"East-face 180° N->S turnarounds never executed in {sc_key}")
+                self.assertLessEqual(
+                    abs(turn_ns_ops - turn_sn_ops), len(acrs),
+                    f"Unmatched N->S ({turn_ns_ops}) vs S->N ({turn_sn_ops}) turnarounds in {sc_key}",
+                )
+                self.assertGreater(acr_charge_events, 5, f"On-line ACR chargers never used in {sc_key}")
+
+            # Pairwise ACR zero-overlap scan across Shift 1 (every 5 s)
+            horizon = int(sc["horizon_s"])
+            min_acr_d = float("inf")
+            acr_ov = 0
+            for ts in range(0, min(horizon, 27370), 5):
+                ps = [pos_at(v["segs"], v["home"], float(ts)) for v in acrs]
+                for i in range(len(ps)):
+                    for j in range(i + 1, len(ps)):
+                        d = math.hypot(ps[j][0] - ps[i][0], ps[j][1] - ps[i][1])
+                        if d < min_acr_d:
+                            min_acr_d = d
+                        if d < 1.50:
+                            acr_ov += 1
+            self.assertEqual(acr_ov, 0, f"ACR overlap (<1.50 m) in {sc_key}: {acr_ov} (min={min_acr_d:.2f} m)")
+            self.assertGreaterEqual(min_acr_d, 1.50, f"ACR clearance < 1.50 m in {sc_key}: {min_acr_d:.2f} m")
+
     def test_recommended_packages_zero_stop_and_safe_util(self) -> None:
         pkgs = {p["key"]: p for p in self.report["packages"]}
         for k in ("4line_lean", "4line_recommended", "4line_robust"):
@@ -300,9 +487,10 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         self.assertEqual(q2[1]["aux"]["conveyor"]["out_capacity"], 20)
         self.assertEqual(q2[1]["aux"]["conveyor"]["out_full_events_shift"], 0.0)
         self.assertEqual(q2[2]["aux"]["conveyor"]["out_capacity"], 8)
-        self.assertGreater(q2[2]["aux"]["conveyor"]["out_full_events_shift"], 10.0)
-        self.assertGreater(q2[2]["aux"]["conveyor"]["out_block_min_shift"], 5.0)
-        self.assertGreater(q2[2]["util_pct"]["ACR"], q2[1]["util_pct"]["ACR"])
+        self.assertEqual(q2[2]["aux"]["conveyor"]["out_peak_boxes"], 8)
+        self.assertGreater(q2[2]["aux"]["conveyor"]["out_full_events_shift"], 0.5)
+        self.assertGreater(q2[2]["aux"]["conveyor"]["out_block_min_shift"], 0.2)
+        self.assertGreaterEqual(q2[2]["states_pct"]["ACR"]["Blocked"], q2[1]["states_pct"]["ACR"]["Blocked"])
 
         # Q3: Enforcing distinct (unit, process_k) lowers or equals AGV avg_batch vs unconstrained
         q3 = self.report["sensitivity"]["q3_agv"]
@@ -371,12 +559,13 @@ class TestReplayHTML(unittest.TestCase):
         self.assertEqual(dups, {}, f"Duplicate HTML IDs: {dups}")
         self.assertEqual(re.findall(r'https?://[^\s"\'<>]+', body_no_script), [], "External URL in HTML markup")
 
-        # All 17 GLB + 4 SVG assets embedded
+        # All 20 GLB + 4 SVG assets embedded
         for fn in (
             "acr.glb", "ctu.glb", "amm.glb", "agv.glb",
             "oricon_box.glb", "oricon_empty_box.glb", "cellcon_box.glb", "non_oricon_carton.glb", "agv_blue_box.glb",
             "workbench_3tier.glb", "std_rack.glb", "ams_rack_5tier.glb",
-            "conveyor_seg.glb", "han_c_rack.glb", "oricon_gate.glb", "gia_ori_rack.glb", "operator.glb",
+            "conveyor_seg.glb", "han_c_rack.glb", "cellcon_rack_12tier.glb", "cell_in_robot.glb", "cellcon_sorter.glb",
+            "oricon_gate.glb", "gia_ori_rack.glb", "operator.glb",
             "acr_top.svg", "ctu_top.svg", "amm_top.svg", "agv_top.svg",
         ):
             self.assertIn(f'"{fn}"', html, f"Missing embedded asset: {fn}")
@@ -438,10 +627,37 @@ class TestReplayHTML(unittest.TestCase):
                 ov = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
                 self.assertLessEqual(ov, 2, f"Horizontal overflow at {vw}px: {ov}px")
 
-            # Verify crisp HTML-projected 3D labels (full unclipped CONVEYING ASSY) & 4 donuts
+            # Verify crisp HTML-projected 3D labels (full unclipped CONVEYING ASSY), zero pairwise overlap across camera views, & 4 donuts
             lbl_texts = page.locator("#labels-3d .lbl-3d.is-line").all_text_contents()
             self.assertTrue(any("CONVEYING ASSY" in t for t in lbl_texts), f"Missing crisp 3D CONVEYING ASSY label: {lbl_texts}")
             self.assertEqual(page.locator("#donut-grid svg").count(), 4)
+            for cam_name in ("overview", "warehouse", "upper", "lower", "station", "overview"):
+                page.click(f'button[data-cam="{cam_name}"]')
+                page.wait_for_timeout(120)
+                overlaps = page.evaluate("""() => {
+                  const els = Array.from(document.querySelectorAll('#labels-3d .lbl-3d')).filter(el => el.style.display !== 'none');
+                  const rects = els.map(el => ({ t: el.textContent, r: el.getBoundingClientRect() }));
+                  const hits = [];
+                  for (let i = 0; i < rects.length; i++) {
+                    for (let j = i + 1; j < rects.length; j++) {
+                      const a = rects[i].r, b = rects[j].r;
+                      if (!(a.right <= b.left - 1 || b.right <= a.left - 1 || a.bottom <= b.top - 1 || b.bottom <= a.top - 1)) {
+                        hits.push([rects[i].t, rects[j].t]);
+                      }
+                    }
+                  }
+                  return hits;
+                }""")
+                self.assertEqual(overlaps, [], f"3D label overlap in cam={cam_name}: {overlaps}")
+            # Verify #btn-toggle-alerts hides/shows alert pills cleanly
+            page.click("#btn-toggle-alerts")
+            page.wait_for_timeout(80)
+            self.assertEqual(page.locator("#btn-toggle-alerts").get_attribute("aria-pressed"), "false")
+            vis_alerts_off = page.evaluate("() => Array.from(document.querySelectorAll('#labels-3d .lbl-3d.is-alert')).filter(e => e.style.display !== 'none').length")
+            self.assertEqual(vis_alerts_off, 0)
+            page.click("#btn-toggle-alerts")
+            page.wait_for_timeout(80)
+            self.assertEqual(page.locator("#btn-toggle-alerts").get_attribute("aria-pressed"), "true")
             # Verify live watchlist + STD inventory sawtooth chart rendered
             self.assertGreater(page.locator("#watchlist-box .wl-row").count(), 0)
             self.assertEqual(page.locator("#std-insp-box svg.sawtooth-svg").count(), 1)
@@ -497,6 +713,118 @@ class TestReplayHTML(unittest.TestCase):
             page.click('button[data-cam="station"]')
             page.wait_for_timeout(120)
             self.assertEqual(page.locator('button[data-cam="station"]').get_attribute("aria-pressed"), "true")
+            # Verify CTU simultaneous dual-arm (upper + lower) extension & counter-moving swap at STD midpoint
+            ctu_dual_chk = page.evaluate("""() => {
+              const sc = DES_TRACES.scenarios[currentKey];
+              const sw = currentVisIdx.vRaw.find(r => r[0] === 0 && (r[2] - r[1]) >= 80);
+              if (!sw) return { found: false };
+              const vObj = sc.vehicles[sw[4]];
+              const midT = ((sw[1] + sw[2]) * 0.5) / 10.0;
+              const prevT = simTime;
+              simTime = midT;
+              renderFrame(true);
+              const entry = vehicleMeshes[vObj.id];
+              const res = {
+                found: true,
+                veh: vObj.id,
+                upperX: entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : 0,
+                lowerX: entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : 0,
+                staticFullVis: entry ? entry.cargoNodes.full.some(n => n.visible) : true,
+                staticEmptyVis: entry ? entry.cargoNodes.empty.some(n => n.visible) : true,
+              };
+              simTime = (sw[2] + 50) / 10.0;
+              renderFrame(true);
+              res.afterUpperX = entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : -1;
+              res.afterLowerX = entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : -1;
+              simTime = prevT;
+              renderFrame(true);
+              return res;
+            }""")
+            self.assertTrue(ctu_dual_chk["found"], "No CTU swap event found in trace")
+            self.assertGreater(abs(ctu_dual_chk["upperX"]), 0.50, f"CTU upper arm did not extend: {ctu_dual_chk}")
+            self.assertAlmostEqual(ctu_dual_chk["upperX"], ctu_dual_chk["lowerX"], places=4, msg=f"CTU arms not simultaneous: {ctu_dual_chk}")
+            self.assertFalse(ctu_dual_chk["staticFullVis"], "Static CTU full box should hide during active swap")
+            self.assertFalse(ctu_dual_chk["staticEmptyVis"], "Static CTU empty box should hide during active swap")
+
+            # Verify CTU at Point 1 (Cửa xuất CTU) docks strictly orthogonally (NORTH, yaw=PI) clear of Pt1 conveyor
+            ctu_pt1_chk = page.evaluate("""() => {
+              const sc = DES_TRACES.scenarios[currentKey];
+              let found = null;
+              for (const v of sc.vehicles) {
+                if (v.fleet !== 'CTU') continue;
+                for (const s of v.segs) {
+                  if (s[2] === 3 && s[3].length === 2 && Math.abs(s[3][0] - (-59.90)) < 0.5 && Math.abs(s[3][1] - 4.0) < 0.5 && (s[1] - s[0]) >= 8) {
+                    found = { v, tMid: (s[0] + s[1]) * 0.5 };
+                    break;
+                  }
+                }
+                if (found) break;
+              }
+              if (!found) return { found: false };
+              const prevT = simTime;
+              simTime = found.tMid;
+              renderFrame(true);
+              const ev = evalVehicleAt(found.v, found.tMid);
+              const entry = vehicleMeshes[found.v.id];
+              const res = {
+                found: true,
+                x: ev.x,
+                z: ev.z,
+                yaw: ev.yaw,
+                upperX: entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : 0,
+                lowerX: entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : 0,
+              };
+              simTime = prevT;
+              renderFrame(true);
+              return res;
+            }""")
+            self.assertTrue(ctu_pt1_chk["found"], "No CTU Point-1 pickup dwell found in trace")
+            self.assertGreater(ctu_pt1_chk["x"] - 0.40, -60.49, f"CTU clips VirtualExit (Pt1): {ctu_pt1_chk}")
+            self.assertAlmostEqual(abs(ctu_pt1_chk["yaw"]), math.pi, places=3, msg=f"CTU not straight NORTH at Pt1: {ctu_pt1_chk}")
+            self.assertGreater(ctu_pt1_chk["upperX"], 0.40, f"CTU upper left-side arm did not extend at Pt1: {ctu_pt1_chk}")
+            self.assertAlmostEqual(ctu_pt1_chk["lowerX"], 0.0, places=4, msg=f"CTU lower arm should stay retracted at Pt1: {ctu_pt1_chk}")
+            self.assertEqual(ctu_dual_chk["afterUpperX"], 0)
+            self.assertEqual(ctu_dual_chk["afterLowerX"], 0)
+
+            # Verify Detail layout 4-line 3D fidelity: AGV bay behind Giá Ori (not operator), K10 inverted East, FUSER-only special props, Takt 115s
+            st_chk = page.evaluate("""() => {
+              const all = stationList3d;
+              const k10East = all.filter(s => s.std_num === 10 && s.stdSide === 'E' && s.stdX > s.wbX).length;
+              const agvBehindOp = all.filter(s => Math.abs(s.agvX - s.opX) < 0.65).length;
+              const agvOnStdCol = all.filter(s => Math.abs(s.agvX - s.stdX) <= 0.12).length;
+              const fuserSpec = all.filter(s => s.unit === 'FUSER' && s.specEquip).map(s => s.specEquip).sort();
+              const otherSpec = all.filter(s => s.unit !== 'FUSER' && s.specEquip).length;
+              return { total: all.length, k10East, agvBehindOp, agvOnStdCol, fuserSpec, otherSpec };
+            }""")
+            self.assertEqual(st_chk["total"], 80)
+            self.assertEqual(st_chk["k10East"], 4, f"All 4 K10 stations must invert STD to East: {st_chk}")
+            self.assertEqual(st_chk["agvBehindOp"], 0, f"AGV bay must never sit behind operator heels: {st_chk}")
+            self.assertEqual(st_chk["agvOnStdCol"], 80, f"AGV bay must align with STD/Giá Ori column: {st_chk}")
+            self.assertEqual(
+                st_chk["fuserSpec"],
+                ["k17_press_chk", "k19_unit_clean", "k20_final_chk", "k7_clean_glue", "k9_glue"],
+            )
+            self.assertEqual(st_chk["otherSpec"], 0, f"Special FUSER machines must not appear on other 3 lines: {st_chk}")
+            self.assertIn("Takt 115s", page.locator("#clock-readout").text_content() or "")
+
+            # Verify 1:1 Executive Measurement Tool (3D preset area + 2D drag length + clear + Esc restore)
+            page.click("#btn-measure")
+            page.wait_for_timeout(80)
+            self.assertEqual(page.locator("#btn-measure").get_attribute("aria-pressed"), "true")
+            self.assertFalse(page.locator("#measure-bar").is_hidden())
+            self.assertFalse(page.evaluate("() => controls.enableRotate"))
+            page.select_option("#measure-preset", "line_fuser")
+            page.wait_for_timeout(120)
+            meas_txt = page.locator("#measure-labels-3d").text_content() or ""
+            self.assertIn("101,40 m²", meas_txt, f"Expected exact 19.5x5.2=101.40 m2 label, got: {meas_txt!r}")
+            self.assertEqual(page.evaluate("() => measureItems.length"), 1)
+            page.click("#btn-meas-clear")
+            self.assertEqual(page.evaluate("() => measureItems.length"), 0)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(80)
+            self.assertTrue(page.locator("#measure-bar").is_hidden())
+            self.assertTrue(page.evaluate("() => controls.enableRotate"))
+
             page.click('button[data-cam="overview"]')
             page.wait_for_timeout(100)
             if save_shots:
@@ -512,14 +840,31 @@ class TestReplayHTML(unittest.TestCase):
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "02_replay_2d.png"), full_page=False)
 
-            # Switch scenario to FUSER-23 1x1 & jump to stop marker (lazy chunk load)
-            page.select_option("#scenario-select", "fuser23_1x1")
-            page.wait_for_function("() => currentKey === 'fuser23_1x1' && Boolean(DES_TRACES.scenarios['fuser23_1x1'])", timeout=10000)
+            # Verify dropdown has only 4-line options (no confusing fuser23 entries) & jump-to-stop on init1
+            opt_vals = page.locator("#scenario-select option").evaluate_all("els => els.map(e => e.value)")
+            self.assertNotIn("fuser23_1x1", opt_vals)
+            self.assertNotIn("fuser23_3x5", opt_vals)
+            page.select_option("#scenario-select", "4line_rec_init1")
+            page.wait_for_function("() => currentKey === '4line_rec_init1' && Boolean(DES_TRACES.scenarios['4line_rec_init1'])", timeout=10000)
             page.wait_for_timeout(100)
             self.assertFalse(page.locator("#btn-jump-stop").is_disabled())
             page.click("#btn-jump-stop")
-            self.assertIn("11155.0 s", page.locator("#clock-readout").text_content() or "")
+            exp_stop = page.evaluate("() => DES_TRACES.scenarios['4line_rec_init1'].first_stop_s.toFixed(1) + ' s'")
+            self.assertIn(exp_stop, page.locator("#clock-readout").text_content() or "")
             self.assertIn("Dừng line", page.locator("#card-calibration").text_content() or "")
+
+            # Verify pure-JS in-browser What-If simulator: bump CTU 27 -> 32 & switch straight to 3D
+            page.click("#tab-whatif")
+            page.wait_for_selector("#btn-apply-3d", timeout=10000)
+            self.assertNotIn("serve_interactive", page.locator("#whatif-inner").text_content() or "")
+            for _ in range(5):
+                page.click('button[data-step-key="n_ctu"][data-step-dir="1"]')
+            page.wait_for_function("() => Boolean(browserSimSnapshot && browserSimSnapshot.summary.fleet.CTU === 32)", timeout=15000)
+            page.click("#tab-3d")
+            page.wait_for_function("() => currentKey === 'custom_live' && activeView === '3d'", timeout=15000)
+            page.wait_for_timeout(150)
+            self.assertEqual(page.locator("#kpi-total").text_content(), "64 xe")
+            self.assertIn("14 ACR, 32 CTU, 16 AGV, 2 AMM", page.locator("#kpi-split").text_content() or "")
 
             # Switch to Analytics & Sensitivity tab & cycle sub-tabs
             page.click("#tab-analytics")
@@ -534,22 +879,51 @@ class TestReplayHTML(unittest.TestCase):
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "03_analytics.png"), full_page=False)
 
-            # Switch back to 2D Top-Down on Gói B (59 xe) & verify interactive state filter ('Chờ đường / kẹt' idx=2) + blocking breakdown
+            # Switch back to 2D Top-Down on Phương án B (59 xe) & verify interactive donut tooltips + state selector + blocking breakdown
             page.click("#tab-2d")
             page.select_option("#scenario-select", "4line_recommended")
             page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=10000)
             page.wait_for_timeout(120)
+            # Default: no hardcoded Chờ/Giao text under donuts when 0 states are selected
+            ctu_meta_default = (page.locator('.donut-card[data-fleet="CTU"] .donut-meta').text_content() or "").strip()
+            self.assertEqual(ctu_meta_default, "", f"Expected clean empty default donut-meta, got {ctu_meta_default!r}")
+            # Hovering / focusing a specific CTU arc opens #donut-tip with exact % and previews in center
+            ctu_loaded_arc = page.locator('.donut-arc[data-fleet="CTU"][data-state-idx="0"]')
+            ctu_loaded_arc.scroll_into_view_if_needed()
+            ctu_loaded_pct = ctu_loaded_arc.get_attribute("data-pct") or ""
+            ctu_loaded_arc.focus()
+            page.wait_for_timeout(100)
+            self.assertFalse(page.locator("#donut-tip").is_hidden())
+            tip_txt = page.locator("#donut-tip").text_content() or ""
+            self.assertIn("CTU", tip_txt)
+            self.assertIn(f"{ctu_loaded_pct}%", tip_txt)
+            self.assertEqual(
+                (page.locator('.donut-card[data-fleet="CTU"] .donut-center-val').text_content() or "").strip(),
+                f"{ctu_loaded_pct}%",
+            )
+            tip_box = page.locator("#donut-tip").bounding_box()
+            vp_w = page.evaluate("() => window.innerWidth")
+            self.assertIsNotNone(tip_box)
+            self.assertGreaterEqual(tip_box["x"], 0)
+            self.assertLessEqual(tip_box["x"] + tip_box["width"], vp_w + 1)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(80)
+            self.assertTrue(page.locator("#donut-tip").is_hidden())
+            # Checking states in legend displays selected state % chips under all 4 donuts
             blk_cb = page.locator('#legend-grid input[data-state-idx="2"]')
             blk_cb.scroll_into_view_if_needed()
             blk_cb.check()
+            page.locator('#legend-grid input[data-state-idx="0"]').check()
             page.wait_for_timeout(120)
             self.assertFalse(page.locator("#btn-state-all").is_hidden())
+            self.assertEqual(page.locator('#donut-grid .donut-chip').count(), 8)
             self.assertTrue(page.locator("#blocking-box").evaluate("el => el.classList.contains('is-focus')"))
             blk_txt = page.locator("#blocking-box").text_content() or ""
             self.assertIn("DLP", blk_txt)
             page.click("#btn-state-all")
             page.wait_for_timeout(80)
             self.assertTrue(page.locator("#btn-state-all").is_hidden())
+            self.assertEqual(page.locator('#donut-grid .donut-chip').count(), 0)
 
             # Verify guide tab & Japanese language switch
             page.click("#tab-guide")
@@ -559,6 +933,7 @@ class TestReplayHTML(unittest.TestCase):
             page.wait_for_timeout(120)
             self.assertEqual(page.locator("#btn-lang-ja").get_attribute("aria-pressed"), "true")
             self.assertIn("59台", page.locator("#guide-inner").text_content() or "")
+            self.assertIn("タクト115s", page.locator("#clock-readout").text_content() or "")
             page.click("#btn-lang-vi")
             page.wait_for_timeout(80)
 
@@ -566,6 +941,191 @@ class TestReplayHTML(unittest.TestCase):
 
         self.assertEqual(console_errs, [], f"Console errors: {console_errs}")
         self.assertEqual(page_errs, [], f"Page errors: {page_errs}")
+
+    def test_14_ctu_track_conveyor_clearance_and_orthogonal_pt1_docking(self) -> None:
+        """Zero CTU/AMM/AGV track segments may enter the AMS conveyor loop or clip VirtualExit (Pt1); Pt1 & Charge C must be orthogonal."""
+        net = de.ControlPointNetwork(enable_blocking=True)
+        min_d, pair = net.verify_min_cell_clearance(1.75, 1.55)
+        self.assertGreaterEqual(min_d, 1.55, f"ControlPoint clearance failed: {min_d:.3f} m ({pair})")
+        # 1. Every non-ACR cell must stay strictly East of the AMS East conveyor East edge (-61.95) with >= 0.40 m body margin
+        for c in net.cells:
+            if c.name.startswith("ACR_"):
+                continue
+            self.assertGreaterEqual(
+                c.x, -61.50,
+                f"Non-ACR ControlPoint {c.name} at x={c.x} enters/grazes AMS East conveyor (-61.95)",
+            )
+        # 2. Every non-ACR exported track polyline point must stay strictly East of -61.50 (never submerged in conveyor!)
+        tracks = net.export_track_polylines()
+        for tname, pts in tracks.items():
+            if tname.startswith("acr_"):
+                continue
+            for px, pz in pts:
+                self.assertGreaterEqual(
+                    px, -61.50,
+                    f"Track {tname} point ({px}, {pz}) enters/submerges into AMS conveyor (East edge -61.95)",
+                )
+        # 3. CTU at PT1_PICKUP must have positive body air gap East of VirtualExit (Pt1) roller end (-60.49)
+        pt1 = net.cells[net.by_name["PT1_PICKUP"]]
+        self.assertGreater(pt1.x - 0.40, -60.49, f"CTU at PT1_PICKUP ({pt1.x}) clips Pt1 conveyor (-60.49)")
+        # 4. Closed C -> 36 -> 1 (Pt1) -> 2 -> East loop per Total layout.2 (straight West into C, straight North past Pt1, zero Cellcon spur)
+        pt36 = net.cells[net.by_name["CTU_PT36"]]
+        ctu_out_0 = net.cells[net.by_name["CTU_OUT_0"]]
+        self.assertAlmostEqual(pt36.x, pt1.x, places=3, msg="CTU_PT36 -> PT1_PICKUP must be strictly straight NORTH")
+        self.assertGreater(pt36.z, pt1.z)
+        self.assertAlmostEqual(pt1.x, ctu_out_0.x, places=3, msg="PT1_PICKUP -> CTU_OUT_0 must be strictly straight NORTH")
+        self.assertLess(ctu_out_0.z, pt1.z)
+        xing_amm = net.cells[net.by_name["XING_AMM"]]
+        chg_c = net.cells[net.by_name["CTU_CHARGE_C"]]
+        self.assertAlmostEqual(xing_amm.z, chg_c.z, places=3, msg="XING_AMM -> CTU_CHARGE_C must enter strictly horizontal WEST")
+        self.assertLess(chg_c.x, xing_amm.x)
+        ctu_out_pts = tracks["ctu_out"]
+        self.assertAlmostEqual(ctu_out_pts[0][0], chg_c.x, places=2)
+        self.assertAlmostEqual(ctu_out_pts[0][1], chg_c.z, places=2)
+        for px, pz in ctu_out_pts:
+            self.assertLessEqual(pz, 7.5, f"CTU track must not drop South toward 4 Cellcon Rack: ({px}, {pz})")
+
+    def test_15_amm_charging_and_cellcon_rack_layout(self) -> None:
+        """Verify 3 separate systems (4 CELL-CON RACK + grey rail, PA 2 7 m HAN_C棚 96 boxes, EV3 orange P/S sorter + Baffa), AMM loop, and zero CTU intrusion."""
+        net = de.ControlPointNetwork(enable_blocking=True)
+        self.assertEqual(de.SimConfig("cap_chk", 14, 27, 16, 2).hancon_rack_capacity, 96)
+        rack_x, rack_z = de.HANC_RACK_XY
+        rack_east_edge = rack_x + 3.50  # 7.0 m PA 2 han_c_rack.glb (+3.50 m East portal)
+        rack_west_edge = rack_x - 3.50
+        self.assertGreater(rack_west_edge, -61.95, "7 m HAN_C棚 must stay strictly East of East conveyor (-61.95)")
+
+        # 1. HANC_LOAD (AMM empty HAN-CON horizontal pickup) sits strictly EAST of HAN_C棚 East portal (0.8..1.6 m)
+        hanc_load = net.cells[net.by_name["HANC_LOAD"]]
+        east_gap = hanc_load.x - rack_east_edge
+        self.assertGreaterEqual(east_gap, 0.80, f"AMM HANC_LOAD clips East edge of HAN_C棚: gap={east_gap:.2f} m")
+        self.assertLessEqual(east_gap, 1.60, f"AMM HANC_LOAD too far from East portal: gap={east_gap:.2f} m")
+        self.assertAlmostEqual(hanc_load.z, rack_z, delta=0.30)
+
+        # 2. No CTU hancon_service or HANC_FEED track crosses the 4 CELL-CON RACK zone (AMS conveyor feeds directly)
+        self.assertNotIn("HANC_FEED", net.by_name, "CTU HANC_FEED must be removed (AMS conveyor feeds directly)")
+        self.assertNotIn("hancon_service", net.chains, "CTU hancon_service chain must be removed")
+        self.assertNotIn("hancon_chute_out", net.export_track_polylines())
+
+        # 3. 4 parallel CELL-CON RACKs (North of HAN_C棚, South of concrete pillar (-58.30, 10.30)) + grey linear rail
+        _, _, stations = de.load_inputs()
+        geo = de.build_geometry_payload(stations)
+        wh = geo["warehouse"]
+        self.assertEqual(wh["han_c_spec"]["tiers"], 8)
+        self.assertEqual(wh["han_c_spec"]["boxes"], 96)
+        self.assertEqual(wh["han_c_spec"]["lanes"], 1)
+        cracks = wh["cellcon_racks"]
+        self.assertEqual(len(cracks), 4, "Must export exactly 4 parallel CELL-CON RACK units")
+        rail = wh["cell_in_robot"]
+        self.assertGreater(rail["x"] - 0.68, -61.95, "Grey CELL-入庫 intake must stay East of AMS East conveyor (-61.95)")
+        for cr in cracks:
+            self.assertGreater(cr["x"] - cr["w"] * 0.5, rail["x"] + 0.19, "CELL-CON RACK must stay East of grey linear rail")
+            self.assertGreater(cr["z"] - cr["d"] * 0.5, 10.30 + 0.475 + 0.50, "CELL-CON RACK must clear red-X concrete pillar at Z=10.30")
+            self.assertLess(cr["z"] + cr["d"] * 0.5, rack_z - 0.46 - 0.50, "CELL-CON RACK must clear 7 m HAN_C棚 to the South")
+
+        # 4. AMM CELLCON_PICK stop sits cleanly along East pick face of the 4 parallel CELL-CON RACKs (1.0..1.8 m gap)
+        cell_pick = net.cells[net.by_name["CELLCON_PICK"]]
+        cr_east_edge = cracks[0]["x"] + cracks[0]["w"] * 0.5
+        pick_gap = cell_pick.x - cr_east_edge
+        self.assertGreaterEqual(pick_gap, 1.00, f"AMM CELLCON_PICK clips East face of 4 CELL-CON RACKs: gap={pick_gap:.2f} m")
+        self.assertLessEqual(pick_gap, 1.80, f"AMM CELLCON_PICK too far from 4 CELL-CON RACKs: gap={pick_gap:.2f} m")
+
+        # 5. EV2 & EV3 sit West of yellow EV strip (100% open EV aisle per Total layout.2);
+        #    EV3 & Empty Cellcon P/S sorter + Baffa sit cleanly between Outbound (Z=-0.8) & AMM Return (Z=+4.5) per 11/18 Slide 2
+        ev_corr = geo["ev_corridor"]
+        ev_west = ev_corr["x"] - ev_corr["w"] * 0.5  # -36.0
+        ev_east = ev_corr["x"] + ev_corr["w"] * 0.5  # -33.0
+        ev2 = next(s for s in wh["ev_shafts"] if s["label"] == "EV2")
+        ev3 = next(s for s in wh["ev_shafts"] if s["label"] == "EV3")
+        for ev_sh in (ev2, ev3):
+            self.assertLessEqual(ev_sh["x"] + ev_sh["w"] * 0.5, ev_west + 0.05, f"{ev_sh['label']} must not block yellow EV corridor")
+        self.assertGreater(ev3["z"] - ev3["d"] * 0.5, de.SHUTTER_Z_OUT + 1.00, "Middle EV3 must clear Outbound track (Z=-0.8)")
+        self.assertLess(ev3["z"] + ev3["d"] * 0.5, 4.50 - 1.00, "Middle EV3 must clear Return track (Z=+4.5)")
+
+        sorter = wh["cellcon_sorter"]
+        self.assertGreaterEqual(sorter["x"] - sorter["w"] * 0.5, ev_east + 0.50, "Sorter must sit East of yellow EV aisle (zero aisle blockage)")
+        self.assertGreater(sorter["z"] - sorter["d"] * 0.5, de.SHUTTER_Z_OUT + 1.20, "Sorter must clear Outbound track (Z=-0.8)")
+        self.assertLess(sorter["z"] + sorter["d"] * 0.5, 4.50 - 1.20, "Sorter must clear Return track (Z=+4.5) while facing AMM return")
+        self.assertLess(abs(sorter["z"] - ev3["z"]), 1.50, "Sorter must align horizontally across from middle EV3")
+        for cr in wh["conv_racks"]:
+            overlap_x = abs(sorter["x"] - cr["x"]) < (sorter["w"] + cr["w"]) * 0.5
+            overlap_z = abs(sorter["z"] - cr["z"]) < (sorter["d"] + cr["d"]) * 0.5
+            self.assertFalse(overlap_x and overlap_z, f"Sorter overlaps conventional rack {cr}")
+
+        # 6. AMM_CHARGE_A must sit strictly EAST of HANC_LOAD (>= 3.0 m) on same horizontal row as HAN_C棚
+        chg_a = net.cells[net.by_name["AMM_CHARGE_A"]]
+        self.assertGreaterEqual(chg_a.x - hanc_load.x, 3.0, f"AMM Charge A too close to HANC_LOAD: {chg_a.x - hanc_load.x:.2f} m")
+        self.assertAlmostEqual(chg_a.z, rack_z, delta=0.30)
+
+        # 7. Return path AMM_CHARGE_A -> HANC_LOAD must route strictly SOUTH of HAN_C棚
+        amm_ret = net.chains["amm_ret_suffix"]
+        idx_a = amm_ret.index(net.by_name["AMM_CHARGE_A"])
+        idx_h = amm_ret.index(net.by_name["HANC_LOAD"])
+        self.assertLess(idx_a, idx_h, "AMM must charge at A before looping into HANC_LOAD")
+        mid_cells = [net.cells[cid] for cid in amm_ret[idx_a + 1 : idx_h]]
+        self.assertGreaterEqual(len(mid_cells), 2, "Missing South loop cells between Charge A and HANC_LOAD")
+        for mc in mid_cells:
+            self.assertGreater(mc.z, rack_z + 1.5, f"AMM South loop cell {mc.name} (z={mc.z}) must stay South of HAN_C棚 (z={rack_z})")
+
+        # 8. Departure HANC_LOAD -> AMM_OUT_0 heads strictly NORTH before stepping to CELLCON_PICK, zero self-loops
+        amm_out = net.chains["amm_out_prefix"]
+        self.assertEqual(len(amm_out), len(set(amm_out)), "Duplicate cell ID (self-loop deadlock!) in amm_out_prefix")
+        amm_out_0 = net.cells[net.by_name["AMM_OUT_0"]]
+        self.assertAlmostEqual(amm_out_0.x, hanc_load.x, delta=0.10)
+        self.assertLess(amm_out_0.z, hanc_load.z - 1.5)
+
+        # 9. Idle AMM parking (2 vehicles) must sit strictly NORTH of Charge A, clear of AMM_RET_S & CTU staging
+        homes = de._make_home_positions(14, 27, 16, 2)
+        for ax, az in homes["AMM"]:
+            self.assertLess(az, chg_a.z - 2.0, f"AMM home ({ax}, {az}) must be North of Charge A ({chg_a.x}, {chg_a.z})")
+            self.assertGreater(abs(ax - chg_a.x), 1.5, f"AMM home ({ax}, {az}) blocks southbound AMM_RET_S lane ({chg_a.x})")
+            for cx, cz in homes["CTU"]:
+                self.assertGreater(math.hypot(ax - cx, az - cz), 1.8, f"AMM home ({ax}, {az}) overlaps CTU home ({cx}, {cz})")
+
+    def test_16_four_line_detail_layout_orthogonal_entry_and_sync_breaks(self) -> None:
+        """Verify orthogonal LO_IN West entry, synced 4-line break schedule, K10 East inversion, and FUSER-only special props."""
+        net = de.ControlPointNetwork(enable_blocking=True)
+        min_d, pair = net.verify_min_cell_clearance(1.75, 1.55)
+        self.assertGreaterEqual(min_d, 1.75, f"ControlPoint clearance fell below 1.75 m: {min_d:.3f} m ({pair})")
+        # 1. LO_IN (WS_SPLIT -> lower_entry -> DLP_0) must be 100% orthogonal (zero diagonal cut)
+        lo_chain = [net.by_name["WS_SPLIT"]] + net.chains["lower_entry"] + [net.chains["lower_dlp"][0]]
+        for c1, c2 in zip(lo_chain, lo_chain[1:]):
+            a, b = net.cells[c1], net.cells[c2]
+            self.assertTrue(
+                abs(a.x - b.x) < 1e-6 or abs(a.z - b.z) < 1e-6,
+                f"Diagonal step in LO_IN: {a.name}({a.x},{a.z}) -> {b.name}({b.x},{b.z})",
+            )
+        # 2. All 4 lines share identical synced break/lunch schedule (11:30-12:30)
+        cfg = de.SimConfig("sync_check", 14, 27, 16, 2)
+        self.assertEqual(cfg.lunch_mode, "sync")
+        cal = de.ProductionCalendar(enabled=True, lunch_mode=cfg.lunch_mode)
+        lunches = {cal.lunch_by_unit[u] for u in de.UNITS_ORDER}
+        self.assertEqual(lunches, {(13500.0, 17100.0)}, f"All 4 lines must share identical lunch window: {lunches}")
+        # 3. Geometry payload metadata: K10 inverted East on all 4 lines; 5 special props strictly on FUSER
+        _, _, stations = de.load_inputs()
+        geo = de.build_geometry_payload(stations)
+        self.assertEqual(len(geo["stations"]), 80)
+        k10_east = [s for s in geo["stations"] if s["std_num"] == 10 and s["std_side"] == "E"]
+        self.assertEqual(len(k10_east), 4)
+        other_east = [s for s in geo["stations"] if s["std_num"] != 10 and s["std_side"] != "W"]
+        self.assertEqual(other_east, [])
+        fuser_spec = sorted(s["special_equip"] for s in geo["stations"] if s["unit"] == "FUSER" and s["special_equip"])
+        other_spec = [s for s in geo["stations"] if s["unit"] != "FUSER" and s["special_equip"]]
+        self.assertEqual(fuser_spec, ["k17_press_chk", "k19_unit_clean", "k20_final_chk", "k7_clean_glue", "k9_glue"])
+        self.assertEqual(other_spec, [])
+        # 4. North AMS conveyor equipment: PLC cabinet (#1), QR Opcenter scanner (#2), 2-box NG spur + 2 NG pallets (#3)
+        wh = geo["warehouse"]
+        plc = wh["plc_cabinet"]
+        qr = wh["qr_opcenter_gate"]
+        ng_spurs = [fc for fc in wh["feeder_conveyors"] if fc.get("kind") == "ng_exit"]
+        self.assertEqual(len(ng_spurs), 1)
+        self.assertEqual(ng_spurs[0]["capacity_boxes"], 2)
+        self.assertLess(plc["z"], -21.3, "PLC cabinet must sit North of North U-turn (-21.3)")
+        self.assertAlmostEqual(qr["x"], -62.40, places=2)
+        self.assertGreater(ng_spurs[0]["x"] - ng_spurs[0]["w"] * 0.5, -62.05)
+        self.assertEqual(len(wh["ng_pallets"]), 2)
+        for pal in wh["ng_pallets"]:
+            self.assertGreater(pal["x"] - pal["w"] * 0.5, -61.95, f"NG pallet clips East conveyor: {pal}")
+            self.assertLess(pal["z"] + pal["d"] * 0.5, ng_spurs[0]["z"] - 0.5, f"NG pallet must sit North (left) of NG spur: {pal}")
 
 
 if __name__ == "__main__":

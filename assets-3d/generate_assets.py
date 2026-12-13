@@ -111,6 +111,7 @@ MATERIALS: dict[str, dict[str, Any]] = {
     "skin_tone": {"color": "#eab691", "metallic": 0.01, "roughness": 0.72},
     "gia_ori_sky": {"color": "#38bdf8", "metallic": 0.14, "roughness": 0.42},
     "cellcon_clear": {"color": "#e0f2fe", "metallic": 0.04, "roughness": 0.26},
+    "cross_purple": {"color": "#7c3aed", "metallic": 0.28, "roughness": 0.42},
 }
 
 
@@ -1107,19 +1108,23 @@ def build_amm() -> tuple[SceneNode, dict[str, Any]]:
     frame.box("steel_dark", 0.24, 0.078, 0.20, (0.0, y_mid + 0.053, (z_f + z_m) * 0.5))
     frame.box("led_cyan", 0.04, 0.008, 0.004, (-0.07, y_mid + 0.064, (z_f + z_m) * 0.5 + 0.101))
 
-    # 2 stacked large black ribbed folding totes with light-grey lids (rear bay)
+    # 2 stacked HAN-CON folding totes (639 x 434 x 183 mm exact per KDTVN spec) in rear bay
     tote_z = (z_m + z_r) * 0.5 - 0.01
     slot1 = root.child("cargo_slot_1", translation=(0.0, deck + 0.03, tote_z))
-    add_oricon_tote(slot1, sx=0.47, sy=0.36, sz=0.64, base_y=0.0, body_mat="tote_black", rim_mat="tote_lid_grey", open_lids=False, hudson_tags=False)
-    # Closed split grey lid on lower tote (used for empty Cellcon return / reserve tray)
-    slot1.box("tote_lid_grey", 0.45, 0.014, 0.62, (0.0, 0.365, 0.0))
+    add_oricon_tote(slot1, sx=0.434, sy=0.183, sz=0.639, base_y=0.0, body_mat="tote_black", rim_mat="tote_lid_grey", open_lids=False, hudson_tags=False)
+    # Closed split grey lid on lower tote (reserve tray — currently unused per Q&A KDC 07/2026)
+    slot1.box("tote_lid_grey", 0.418, 0.012, 0.622, (0.0, 0.188, 0.0))
 
     slot2 = root.child("cargo_slot_2", translation=(0.0, y_mid + 0.015, tote_z))
-    add_oricon_tote(slot2, sx=0.47, sy=0.35, sz=0.64, base_y=0.0, body_mat="tote_black", rim_mat="tote_lid_grey", open_lids=True, hudson_tags=False)
-    # Four nested Cellcon boxes resting inside the open upper large tote
-    for cx, cz, cmat in ((-0.11, -0.15, "cellcon_teal"), (0.11, -0.15, "cellcon_dark"), (-0.11, 0.12, "cellcon_dark"), (0.11, 0.12, "cellcon_teal")):
-        sub = slot2.child(f"cell_{cx:+.2f}_{cz:+.2f}", translation=(cx, 0.19, cz))
-        add_cellcon_box(sub, sx=0.19, sy=0.13, sz=0.22, base_y=0.0, mat=cmat)
+    add_oricon_tote(slot2, sx=0.434, sy=0.183, sz=0.639, base_y=0.0, body_mat="tote_black", rim_mat="tote_lid_grey", open_lids=False, closed_lid=False, hudson_tags=False)
+    # Six nested Cellcon boxes (190 x 189 x 140 mm, 2 x 3 grid) resting inside the open upper HAN-CON tote
+    for cx, cz, cmat in (
+        (-0.102, -0.198, "cellcon_teal"), (0.102, -0.198, "cellcon_dark"),
+        (-0.102,  0.000, "cellcon_dark"), (0.102,  0.000, "cellcon_teal"),
+        (-0.102,  0.198, "cellcon_teal"), (0.102,  0.198, "cellcon_dark"),
+    ):
+        sub = slot2.child(f"cell_{cx:+.2f}_{cz:+.2f}", translation=(cx, 0.024, cz))
+        add_cellcon_box(sub, sx=0.190, sy=0.140, sz=0.189, base_y=0.0, mat=cmat)
 
     # Smooth metallic-grey 6-axis collaborative robot arm mounted on top pedestal (ref_amm.png pose)
     arm_base = root.child("arm_base", translation=(0.0, y_ped + 0.020, 0.34))
@@ -1152,9 +1157,9 @@ def build_amm() -> tuple[SceneNode, dict[str, Any]]:
     # Side 3D vision camera head
     gripper.box("alu_frame", 0.085, 0.062, 0.078, (0.0, 0.01, -0.12))
     gripper.box("lidar_glass", 0.055, 0.028, 0.010, (0.0, -0.005, -0.16))
-    # Held dark Cellcon picking box
+    # Held dark Cellcon picking box (190 x 189 x 140 mm exact)
     held = gripper.child("cargo_held", translation=(0.0, -0.205, 0.0))
-    add_cellcon_box(held, sx=0.22, sy=0.14, sz=0.24, base_y=0.0, mat="cellcon_dark")
+    add_cellcon_box(held, sx=0.190, sy=0.140, sz=0.189, base_y=0.0, mat="cellcon_dark")
 
     beacon = root.child("beacon_led", translation=(0.24, y_ped + 0.020, z_f - 0.04))
     add_beacon(beacon, (0.0, 0.0, 0.0), mat="beacon_green", radius=0.032)
@@ -1734,114 +1739,384 @@ def _add_sloped_roller_lane(
     return ang, span
 
 
-def _add_lift_portal(node: SceneNode, xc: float, z0: float, z1: float, height: float, deck_y: float) -> None:
-    """Cobalt-blue 4-post end elevator portal tower matching equip1118_image17.png."""
-    bar = 0.052
+def _add_hancon_empty_tote(
+    node: SceneNode,
+    sx: float = 0.434,
+    sy: float = 0.183,
+    sz: float = 0.639,
+    base_y: float = 0.0,
+    filled_cellcon: bool = False,
+) -> None:
+    """Lean open-top HAN-CON tote (639 x 434 x 183 mm, placed transverse along X=434 mm, Z=639 mm)."""
+    wall = 0.016
+    cy = base_y + sy * 0.5
+    node.box("tote_black", sx, 0.018, sz, (0.0, base_y + 0.009, 0.0))
+    for sz_s in (-1.0, 1.0):
+        node.box("tote_black", sx, sy - 0.030, wall, (0.0, cy - 0.006, sz_s * (sz * 0.5 - wall * 0.5)))
+    for sx_s in (-1.0, 1.0):
+        node.box("tote_black", wall, sy - 0.030, sz - 2 * wall, (sx_s * (sx * 0.5 - wall * 0.5), cy - 0.006, 0.0))
+    # Light-grey folding rim collar (distinctive HAN-CON top profile)
+    rim_y = base_y + sy - 0.016
+    for sz_s in (-1.0, 1.0):
+        node.box("tote_lid_grey", sx + 0.010, 0.030, 0.022, (0.0, rim_y, sz_s * (sz * 0.5 - 0.006)))
+    for sx_s in (-1.0, 1.0):
+        node.box("tote_lid_grey", 0.022, 0.030, sz + 0.010, (sx_s * (sx * 0.5 - 0.006), rim_y, 0.0))
+    node.box("label_white", 0.004, 0.056, 0.095, (sx * 0.5 + 0.003, cy, 0.0))
+    if filled_cellcon:
+        for cx, cz, cmat in (
+            (-0.098, -0.195, "cellcon_teal"), (0.098, -0.195, "cellcon_dark"),
+            (-0.098,  0.000, "cellcon_dark"), (0.098,  0.000, "cellcon_teal"),
+            (-0.098,  0.195, "cellcon_teal"), (0.098,  0.195, "cellcon_dark"),
+        ):
+            node.box(cmat, 0.184, 0.132, 0.184, (cx, base_y + 0.086, cz))
+            node.box("oricon_sky", 0.188, 0.012, 0.188, (cx, base_y + 0.156, cz))
+
+
+def _add_lean_cellcon_box(node: SceneNode, cx: float, cy: float, cz: float, mat: str, rot: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
+    """Ultra-lean 190 x 189 x 140 mm Cellcon box for densely stocked 12-tier racks."""
+    node.box(mat, 0.190, 0.124, 0.189, (cx, cy + 0.062, cz), rot=rot)
+    node.box("oricon_sky", 0.194, 0.016, 0.193, (cx, cy + 0.132, cz), rot=rot)
+
+
+def _add_lift_portal(
+    node: SceneNode,
+    xc: float,
+    z0: float,
+    z1: float,
+    height: float,
+    deck_y: float,
+    deck_parent: SceneNode | None = None,
+    deck_name: str = "",
+) -> None:
+    """Cobalt-blue 4-post PLC electric end elevator portal tower (PA 2 spec)."""
+    bar = 0.048
     hx = 0.25
     zc = (z0 + z1) * 0.5
+    span_z = z1 - z0
     for sx_s in (-1.0, 1.0):
         for zp in (z0, z1):
-            node.box("portal_navy", 0.14, 0.014, 0.14, (xc + sx_s * hx, 0.007, zp))
+            node.box("portal_navy", 0.12, 0.014, 0.12, (xc + sx_s * hx, 0.007, zp))
             node.box("portal_navy", bar, height - 0.014, bar, (xc + sx_s * hx, 0.014 + (height - 0.014) * 0.5, zp))
-        node.box("portal_navy", bar, bar, z1 - z0 + bar, (xc + sx_s * hx, height - 0.026, zc))
+        node.box("portal_navy", bar, bar, span_z + bar, (xc + sx_s * hx, height - 0.024, zc))
     for zp in (z0, z1):
-        node.box("portal_navy", hx * 2 + bar, bar, bar, (xc, height - 0.026, zp))
-    node.box("steel_dark", hx * 2 - 0.02, 0.042, z1 - z0 - 0.04, (xc, deck_y - 0.021, zc))
-    for off in (-0.16, -0.05, 0.05, 0.16):
-        node.cyl("alu_silver", 0.014, 0.014, z1 - z0 - 0.08, (xc + off, deck_y - 0.004, zc), rot=(math.pi * 0.5, 0.0, 0.0), segments=8)
+        node.box("portal_navy", hx * 2 + bar, bar, bar, (xc, height - 0.024, zp))
+    # Top PLC hoist motor housing + amber status beacon
+    node.box("steel_dark", 0.24, 0.11, 0.18, (xc, height + 0.055, zc))
+    node.box("led_amber", 0.05, 0.05, 0.05, (xc, height + 0.135, z0 + 0.05))
+    # Vertical lift carriage deck (optionally animatable child node)
+    if deck_parent is not None and deck_name:
+        carriage = deck_parent.child(deck_name, translation=(xc, deck_y, zc))
+        carriage.box("steel_dark", hx * 2 - 0.02, 0.036, span_z - 0.04, (0.0, -0.018, 0.0))
+        for off in (-0.16, 0.0, 0.16):
+            carriage.box("alu_silver", 0.026, 0.018, span_z - 0.08, (off, 0.004, 0.0))
+    else:
+        node.box("steel_dark", hx * 2 - 0.02, 0.036, span_z - 0.04, (xc, deck_y - 0.018, zc))
+        for off in (-0.16, 0.0, 0.16):
+            node.box("alu_silver", 0.026, 0.018, span_z - 0.08, (xc + off, deck_y + 0.004, zc))
 
 
 def build_han_c_rack() -> tuple[SceneNode, dict[str, Any]]:
     """
-    7.0 m HAN_C棚 gravity-flow roller rack + cobalt-blue end lift portals + left-side
-    CELL-入庫 6-axis feeder/sorting robot — modeled from 運搬設備説明資料2026.11.18.pptx
-    (Slides 3–5, 3 tiers x 12 boxes = 36 HAN-CON, 177 mm box height, image17 & image19).
+    7.00 m Empty HAN-CON Gravity Rack (HAN_C棚 — PA 2 Official Spec):
+      - Source: Thông số giá Hancon rỗng.xlsx (33 specs) & 運搬設備説明資料2026.11.18.pptx Slide 4
+      - Structure: 1 single lane (inner W = 670 mm, outer W = 820 mm) x 8 tiers, ALL sloped 1-way
+        West -> East (3.76 deg, pitch 235 mm, total H = 2.52 m < 2,600 mm)
+      - Capacity: 8 tiers x 12 transverse HAN-CON totes (639 x 434 x 183 mm) = 96 empty HAN-CON
+      - 2 independent PLC electric lift portals (West feed from purple cross-transfer spur;
+        East delivery deck at y = 0.78 m inside 600-1,000 mm AMM horizontal roller window)
+      - 16 photo-eye sensors (8 full-in West + 8 empty-out East)
     """
     root = SceneNode("HAN_C_Rack_Root")
     rack = root.child("gravity_rack")
-    x0, x1 = -2.25, 2.75  # 5.0 m sloped roller bank; portals + robot bring total length to 7.00 m
-    z_fwd = 0.28
-    z_ret = -0.32
-    lane_w = 0.44
-    n_roll = 26
-
-    # Front row (+Z): 3 forward-sloped HAN-CON supply lanes (warehouse left -> AMM right)
-    fwd_tiers = [(0.58, 0.36), (1.14, 0.92), (1.70, 1.48)]
-    # Rear row (-Z): 2 extra forward lanes + bottom reverse-sloped empty return lane (空HAN-C)
-    rear_tiers = [(0.26, 0.48, "safety_yellow"), (1.14, 0.92, "start_green"), (1.70, 1.48, "start_green")]
+    x0, x1 = -2.74, 2.74  # 5.48 m sloped storage span (12 x 0.434 = 5.208 m + end stops)
+    inner_w = 0.67
+    half_z = inner_w * 0.5  # 0.335 m
+    rail_z = half_z + 0.022
+    dy_slope = -0.36  # atan(0.36 / 5.48) = 3.76 deg (inside 3-5 deg spec)
+    dx_span = x1 - x0
+    slope_len = math.hypot(dx_span, dy_slope)
+    ang = math.atan2(dy_slope, dx_span)
+    pitch_y = 0.235  # 230-240 mm spec
+    base_y_west = 0.56
 
     cargo_meta: list[dict[str, Any]] = []
     slot_idx = 0
 
-    for y_l, y_r in fwd_tiers:
-        ang, _ = _add_sloped_roller_lane(rack, x0, x1, y_l, y_r, z_fwd, lane_w, n_roll, "start_green")
-        for frac in (0.09, 0.56) if y_l > 1.0 else (0.10, 0.88):
+    # 8 1-way sloped gravity lanes (West -> East) + 16 photo-eye sensors
+    for tier in range(8):
+        y_l = base_y_west + tier * pitch_y
+        y_r = y_l + dy_slope
+        my = (y_l + y_r) * 0.5
+        # Side guide rails (silver aluminum) + twin roller track strips + East stopper bar
+        for sz_s in (-1.0, 1.0):
+            rack.box("alu_frame", slope_len, 0.042, 0.024, (0.0, my - 0.014, sz_s * rail_z), rot=(0.0, 0.0, ang))
+        for rz in (-0.21, 0.21):
+            rack.box("alu_silver", slope_len - 0.04, 0.016, 0.095, (0.0, my - 0.012, rz), rot=(0.0, 0.0, ang))
+        # 5 cross tie bars per tier
+        for ri in range(5):
+            tf = (ri + 0.5) / 5.0
+            rx = x0 + dx_span * tf
+            ry = y_l + dy_slope * tf
+            rack.box("steel_dark", 0.022, 0.016, inner_w - 0.03, (rx, ry - 0.014, 0.0))
+        # East mechanical stopper + 16 sensors (8 West full + 8 East empty)
+        rack.box("start_green", 0.018, 0.044, inner_w + 0.04, (x1, y_r - 0.008, 0.0))
+        rack.box("led_amber", 0.024, 0.024, 0.020, (x0 + 0.06, y_l + 0.028, rail_z + 0.020))
+        rack.box("led_cyan", 0.024, 0.024, 0.020, (x1 - 0.06, y_r + 0.028, rail_z + 0.020))
+
+        # Populate representative transverse empty HAN-CON totes directly on rack (merged mesh = ultra-lean GLB)
+        fracs = (0.14, 0.84) if tier % 2 == 0 else (0.48,)
+        for frac in fracs:
             slot_idx += 1
-            tx = x0 + (x1 - x0) * frac
-            ty = y_l + (y_r - y_l) * frac
-            slot = root.child(f"cargo_slot_{slot_idx}", translation=(tx, ty, z_fwd), euler=(0.0, 0.0, ang))
-            add_oricon_tote(slot, sx=0.53, sy=0.177, sz=0.366, base_y=0.0, closed_lid=True, rim_mat="tote_lid_grey", hudson_tags=False)
-            cargo_meta.append({"name": f"cargo_slot_{slot_idx}", "pos_m": [round(tx, 2), round(ty, 2), z_fwd], "note": "HAN-CON 177 mm làn cấp"})
+            tx = x0 + dx_span * frac
+            ty = y_l + dy_slope * frac
+            # Lean 4-part transverse HAN-CON (639 x 434 x 183 mm, charcoal body + grey rim + white label)
+            rack.box("tote_black", 0.434, 0.153, 0.639, (tx, ty + 0.076, 0.0), rot=(0.0, 0.0, ang))
+            rack.box("tote_lid_grey", 0.444, 0.030, 0.649, (tx, ty + 0.168, 0.0), rot=(0.0, 0.0, ang))
+            rack.box("chassis_dark", 0.398, 0.008, 0.602, (tx, ty + 0.181, 0.0), rot=(0.0, 0.0, ang))
+            rack.box("label_white", 0.004, 0.052, 0.092, (tx + 0.219, ty + 0.088, 0.0), rot=(0.0, 0.0, ang))
+            cargo_meta.append({"name": f"tier_{tier + 1}_slot_{slot_idx}", "pos_m": [round(tx, 2), round(ty, 2), 0.0], "note": f"Vỏ 空HAN-C tầng {tier + 1}/8"})
 
-    for y_l, y_r, tmat in rear_tiers:
-        ang, _ = _add_sloped_roller_lane(rack, x0, x1, y_l, y_r, z_ret, lane_w, n_roll, tmat)
-        if tmat == "safety_yellow":
-            tx = x0 + (x1 - x0) * 0.42
-            ty = y_l + (y_r - y_l) * 0.42
-            empty_slot = root.child("cargo_slot_empty", translation=(tx, ty, z_ret), euler=(0.0, 0.0, ang))
-            add_oricon_tote(empty_slot, sx=0.53, sy=0.177, sz=0.366, base_y=0.0, closed_lid=False, rim_mat="tote_lid_grey", hudson_tags=False)
-            cargo_meta.append({"name": "cargo_slot_empty", "pos_m": [round(tx, 2), round(ty, 2), z_ret], "note": "Vỏ 空HAN-C làn hồi"})
-        else:
-            slot_idx += 1
-            tx = x0 + (x1 - x0) * 0.32
-            ty = y_l + (y_r - y_l) * 0.32
-            slot = root.child(f"cargo_slot_{slot_idx}", translation=(tx, ty, z_ret), euler=(0.0, 0.0, ang))
-            add_oricon_tote(slot, sx=0.53, sy=0.177, sz=0.366, base_y=0.0, closed_lid=True, rim_mat="tote_lid_grey", hudson_tags=False)
-            cargo_meta.append({"name": f"cargo_slot_{slot_idx}", "pos_m": [round(tx, 2), round(ty, 2), z_ret], "note": "HAN-CON 177 mm làn phụ"})
+    # 4 intermediate upright portal frames along the 5.48 m rack
+    upright_h = 2.40
+    for ux in (-1.88, -0.62, 0.62, 1.88):
+        for sz_s in (-1.0, 1.0):
+            uz = sz_s * (rail_z + 0.022)
+            rack.box("steel_dark", 0.08, 0.014, 0.08, (ux, 0.007, uz))
+            rack.box("alu_silver", 0.036, upright_h, 0.036, (ux, upright_h * 0.5, uz))
+        rack.box("alu_silver", 0.032, 0.032, (rail_z + 0.022) * 2.0, (ux, upright_h - 0.016, 0.0))
 
-    # Intermediate silver vertical pipe support uprights matching equip1118_image17.png
-    for ux in (-1.85, 0.25, 2.35):
-        for uz in (z_ret - 0.24, -0.02, z_fwd + 0.24):
-            rack.cyl("steel_dark", 0.036, 0.036, 0.012, (ux, 0.006, uz), segments=10)
-            rack.cyl("alu_silver", 0.019, 0.019, 1.84, (ux, 0.93, uz), segments=10)
-        rack.strut("alu_silver", (ux, 1.84, z_ret - 0.24), (ux, 1.84, z_fwd + 0.24), 0.014, cylindrical=True, segments=8)
+    # West PLC feed portal (x = -3.02) & East AMM delivery portal (x = +3.02, deck at y = 0.78 m, total H = 2.56 m < 2.60 m)
+    _add_lift_portal(rack, -3.02, -(rail_z + 0.04), +(rail_z + 0.04), 2.40, 1.97, deck_parent=root, deck_name="west_lift_deck")
+    _add_lift_portal(rack, +3.02, -(rail_z + 0.04), +(rail_z + 0.04), 2.40, 0.78, deck_parent=root, deck_name="east_lift_deck")
 
-    # Left warehouse feed lift portal (x = -2.58) & right AMM pickup lift portal (x = +3.18 -> right edge +3.50 m)
-    _add_lift_portal(rack, -2.58, z_ret - 0.22, z_fwd + 0.22, 1.98, 1.70)
-    _add_lift_portal(rack, 3.18, z_ret - 0.22, z_fwd + 0.22, 1.98, 0.92)
-    slot_idx += 1
-    top_feed = root.child(f"cargo_slot_{slot_idx}", translation=(-2.58, 1.70, z_fwd))
-    add_oricon_tote(top_feed, sx=0.53, sy=0.177, sz=0.366, base_y=0.0, closed_lid=True, rim_mat="tote_lid_grey", hudson_tags=False)
-    cargo_meta.append({"name": f"cargo_slot_{slot_idx}", "pos_m": [-2.58, 1.70, z_fwd], "note": "Thùng HAN-CON trên thang nạp trái"})
+    # Attach empty HAN-CON directly onto each animated lift deck so the tote rides vertically with the lift!
+    for deck_node in root.children:
+        if deck_node.name == "west_lift_deck":
+            _add_hancon_empty_tote(deck_node, sx=0.434, sy=0.183, sz=0.639, base_y=0.012)
+        elif deck_node.name == "east_lift_deck":
+            _add_hancon_empty_tote(deck_node, sx=0.434, sy=0.183, sz=0.639, base_y=0.012)
+    cargo_meta.append({"name": "west_lift_deck", "pos_m": [-3.02, 1.97, 0.0], "note": "Vỏ 空HAN-C trên thang nâng nạp Tây"})
+    cargo_meta.append({"name": "east_lift_deck", "pos_m": [3.02, 0.78, 0.0], "note": "Vỏ 空HAN-C sẵn sàng cho AMM đầu Đông (780 mm)"})
 
-    # Left-end P (plastic) / S (metal) dual return chute stub + CELL-入庫 6-axis robot (left edge = -3.50 m)
-    rack.box("alu_frame", 0.56, 0.06, 0.56, (-3.22, 0.72, z_ret))
-    for lx in (-3.44, -2.98):
-        for lz in (z_ret - 0.24, z_ret + 0.24):
-            rack.box("alu_frame", 0.032, 0.70, 0.032, (lx, 0.35, lz))
-    rack.box("cellcon_teal", 0.52, 0.018, 0.22, (-3.22, 0.758, z_ret - 0.13))  # P: plastic lane
-    rack.box("cobot_grey", 0.52, 0.018, 0.22, (-3.22, 0.758, z_ret + 0.13))    # S: metal lane
-    rack.box("steel_dark", 0.54, 0.046, 0.016, (-3.22, 0.772, z_ret))
+    # West purple cross-transfer spur stub (x = -3.50 .. -3.26) connecting to AMS vertical East conveyor
+    rack.box("steel_dark", 0.24, 0.74, 0.72, (-3.38, 0.37, 0.0))
+    rack.box("cross_purple", 0.26, 0.06, 0.76, (-3.38, 0.77, 0.0))
+    rack.box("alu_silver", 0.22, 0.02, 0.64, (-3.38, 0.81, 0.0))
 
-    ped_x, ped_z = -3.22, z_fwd
-    rack.box("safety_yellow", 0.44, 0.06, 0.44, (ped_x, 0.03, ped_z))
-    rack.box("chassis_mid", 0.36, 0.72, 0.36, (ped_x, 0.42, ped_z))
-    robot = root.child("cell_in_robot", translation=(ped_x, 0.78, ped_z))
-    robot.cyl("hudson_orange", 0.11, 0.088, 0.16, (0.0, 0.08, 0.0), segments=14)
-    robot.sphere("cobot_joint", 0.078, (0.0, 0.19, 0.0))
-    robot.strut("hudson_orange", (0.0, 0.19, 0.0), (0.14, 0.62, -0.06), 0.056, cylindrical=True, segments=12)
-    robot.sphere("cobot_joint", 0.066, (0.14, 0.62, -0.06))
-    robot.strut("hudson_orange", (0.14, 0.62, -0.06), (0.48, 0.54, -0.22), 0.044, cylindrical=True, segments=12)
-    robot.sphere("cobot_joint", 0.050, (0.48, 0.54, -0.22))
-    robot.cyl("steel_dark", 0.032, 0.032, 0.11, (0.48, 0.46, -0.22), segments=10)
-    robot.box("alu_silver", 0.16, 0.036, 0.12, (0.48, 0.39, -0.22))
+    # East short AMM horizontal roller interface lip (x = +3.26 .. +3.50 at y = 0.76 m)
+    for sz_s in (-1.0, 1.0):
+        rack.box("alu_frame", 0.24, 0.04, 0.03, (3.38, 0.76, sz_s * 0.34))
+        rack.box("alu_frame", 0.03, 0.76, 0.03, (3.46, 0.38, sz_s * 0.34))
+    rack.box("alu_silver", 0.20, 0.02, 0.64, (3.38, 0.77, 0.0))
 
     meta = {
-        "role": "Hệ kệ trượt trọng lực HAN_C棚 dài 7,0 m + 2 tháp nâng đầu cuối xanh navy + robot 6 trục CELL-入庫 phân loại Cellcon nhựa (P) / kim loại (S)",
-        "capacity": "3 tầng × 12 thùng/tầng = 36 thùng HAN-CON (cao 177 mm) mỗi dãy + làn đáy hồi vỏ 空HAN-C (PA 2)",
-        "reference": "運搬設備説明資料2026.11.18.pptx (Slide 3–5, image17 & image19)",
-        "animatable_nodes": ["cell_in_robot", *[c["name"] for c in cargo_meta]],
+        "role": "Giá lưu trữ vỏ HAN-CON rỗng HAN_C棚 dài 7,0 m (PA 2: 1 hàng × 8 tầng trượt trọng lực 1 chiều Tây→Đông, 2 thang nâng PLC đầu vào/ra, 16 cảm biến)",
+        "capacity": "8 tầng × 1 hàng × 12 thùng xếp ngang (639 × 434 × 183 mm) = 96 vỏ 空HAN-C; đầu Đông cấp ngang cho AMM ở cao độ 600–1.000 mm",
+        "reference": "Thông số giá Hancon rỗng.xlsx (33 mục PA 2) · 運搬設備説明資料2026.11.18.pptx Slide 4",
+        "animatable_nodes": ["west_lift_deck", "east_lift_deck"],
         "cargo_slots": cargo_meta,
+    }
+    return root, meta
+
+
+def build_cellcon_rack_12tier() -> tuple[SceneNode, dict[str, Any]]:
+    """
+    1 unit of the 4 parallel CELL-CON RACK gravity flow shelves (North of HAN_C棚):
+      - Source: CELL-CON供給方法報告資料(説明)_2026.08.pptx Slide 7 & Total layout.2 image15.png
+      - Dimensions: 2,300 mm rack body + 2 x 300 mm slim end lift towers = 2,900 mm total L
+                    x 500 mm W x 2,600 mm rack H (3,050 mm lift tower H)
+      - Structure: 3 perforated navy posts/end (2 narrow lanes ~240 mm each) x 12 tiers (pitch 170 mm),
+        all sloped 1-way West -> East, storing 190 x 189 x 140 mm Cellcon boxes
+      - Capacity: 12 tiers x 2 lanes x 12 boxes = 288 Cellcon/rack (4 racks = 96 SKUs / 1,152 boxes)
+    """
+    root = SceneNode("Cellcon_Rack_12Tier_Root")
+    rack = root.child("cellcon_rack_body")
+    x0, x1 = -1.15, 1.15  # 2,300 mm rack body
+    dx = x1 - x0
+    dy = -0.12  # ~3.0 deg 1-way West -> East slope
+    span = math.hypot(dx, dy)
+    ang = math.atan2(dy, dx)
+    rack_h = 2.60
+    tower_h = 3.05
+
+    # 3 perforated cobalt-navy vertical uprights per end + center (creating 2 narrow lanes: z = -0.125, +0.125)
+    for ux in (-1.15, 0.0, 1.15):
+        for uz in (-0.24, 0.0, 0.24):
+            rack.box("portal_navy", 0.036, rack_h, 0.030, (ux, rack_h * 0.5, uz))
+        rack.box("portal_navy", 0.034, 0.034, 0.50, (ux, rack_h - 0.017, 0.0))
+        rack.box("portal_navy", 0.034, 0.034, 0.50, (ux, 0.04, 0.0))
+    # Top longitudinal tie rails
+    for uz in (-0.24, 0.24):
+        rack.box("portal_navy", dx, 0.034, 0.030, (0.0, rack_h - 0.017, uz))
+
+    # 12 sloped tiers (pitch 170 mm) x 2 lanes stocked with 190 x 189 x 140 mm Cellcon boxes
+    for tier in range(12):
+        y_l = 0.42 + tier * 0.170
+        y_r = y_l + dy
+        my = (y_l + y_r) * 0.5
+        # Three slender guide rails across 500 mm width + twin roller track strips
+        for uz in (-0.23, 0.0, 0.23):
+            rack.box("alu_frame", span, 0.022, 0.016, (0.0, my - 0.010, uz), rot=(0.0, 0.0, ang))
+        for lz in (-0.120, 0.120):
+            rack.box("alu_silver", span - 0.02, 0.010, 0.170, (0.0, my - 0.008, lz), rot=(0.0, 0.0, ang))
+        # East red/green pick-stop rail
+        rack.box("start_green", 0.014, 0.026, 0.48, (x1, y_r, 0.0))
+        # Stock representative Cellcon boxes on every tier (staggered 1-2 per lane -> crisp dense visual, ultra-lean GLB)
+        for lane_i, lz in enumerate((-0.120, 0.120)):
+            fracs = (0.18, 0.86) if (tier + lane_i) % 2 == 0 else (0.52,)
+            for bi, frac in enumerate(fracs):
+                bx = x0 + dx * frac
+                by = y_l + dy * frac
+                cmat = "cellcon_teal" if (tier + lane_i + bi) % 3 == 0 else ("cellcon_dark" if (tier + bi) % 2 == 0 else "cellcon_clear")
+                _add_lean_cellcon_box(rack, bx, by, lz, cmat, rot=(0.0, 0.0, ang))
+
+    # 2 slim grey/silver vertical mini-lift towers (West x = -1.30, East x = +1.30; 300 mm deep each, 3.05 m H)
+    for side_name, tx, lift_y_a, lift_y_b in (
+        ("west", -1.30, 1.78, 1.12),
+        ("east", +1.30, 0.92, 1.38),
+    ):
+        for sx_s in (-0.13, 0.13):
+            for uz in (-0.24, 0.0, 0.24):
+                rack.box("alu_frame", 0.028, tower_h, 0.026, (tx + sx_s, tower_h * 0.5, uz))
+        rack.box("chassis_mid", 0.30, 0.07, 0.52, (tx, tower_h + 0.035, 0.0))
+        rack.box("steel_dark", 0.30, 0.04, 0.52, (tx, 0.02, 0.0))
+        # Two independent mini lift trays per tower (one per column)
+        for lane_tag, lz, ly in (("a", -0.120, lift_y_a), ("b", +0.120, lift_y_b)):
+            tray = root.child(f"{side_name}_lift_{lane_tag}", translation=(tx, ly, lz))
+            tray.box("steel_dark", 0.24, 0.022, 0.21, (0.0, -0.011, 0.0))
+            _add_lean_cellcon_box(tray, 0.0, 0.0, 0.0, "cellcon_teal" if lane_tag == "a" else "cellcon_dark")
+
+    meta = {
+        "role": "1 giá CELL-CON RACK 12 tầng × 2 hàng (trong cụm 4 giá song song phía Bắc HAN_C棚) — mỗi giá lưu 24 mã Cellcon (190 × 189 × 140 mm)",
+        "capacity": "12 tầng × 2 hàng × 12 hộp = 288 hộp Cellcon/giá (4 giá = 96 mã / 1.152 hộp, đủ 75 mã Cellcon của 4 line)",
+        "reference": "CELL-CON供給方法報告資料(説明)_2026.08.pptx Slide 7 · Total layout.2 image15.png",
+        "animatable_nodes": ["west_lift_a", "west_lift_b", "east_lift_a", "east_lift_b"],
+        "cargo_slots": [],
+    }
+    return root, meta
+
+
+def build_cell_in_robot() -> tuple[SceneNode, dict[str, Any]]:
+    """
+    Grey 6-axis CELL-入庫 feeder robot running on a North-South linear rail (7th axis)
+    between the AMS vertical East conveyor and the West face of the 4 parallel CELL-CON RACKs.
+      - Source: Total layout.2 image15.png (top-left schematic) & 運搬設備説明資料2026.11.18.pptx Slide 3
+      - Local Z spans 3.60 m (-1.80 .. +1.80) along the 4 Cellcon racks; local +X faces East toward racks.
+    """
+    root = SceneNode("Cell_In_Robot_Root")
+    base = root.child("linear_rail")
+    rail_len = 3.60
+    # Heavy linear track beam + twin brushed-silver linear guides + safety yellow curb strips
+    base.box("steel_dark", 0.36, 0.18, rail_len, (0.0, 0.09, 0.0))
+    for rx in (-0.12, 0.12):
+        base.box("alu_silver", 0.036, 0.032, rail_len - 0.08, (rx, 0.196, 0.0))
+    for rx in (-0.19, 0.19):
+        base.box("safety_yellow", 0.024, 0.018, rail_len, (rx, 0.009, 0.0))
+    # End bumpers + cable drag chain
+    for rz in (-rail_len * 0.5 + 0.04, rail_len * 0.5 - 0.04):
+        base.box("chassis_dark", 0.38, 0.14, 0.06, (0.0, 0.25, rz))
+    base.box("belt_black", 0.05, 0.04, rail_len - 0.3, (-0.21, 0.14, 0.0))
+
+    # 2 West-side HAN-C intake transfer tables (connected to AMS vertical East conveyor)
+    for tz in (-1.20, 1.20):
+        base.box("conveyor_cream", 0.52, 0.06, 0.72, (-0.46, 0.76, tz))
+        for lx in (-0.68, -0.24):
+            for lz in (tz - 0.32, tz + 0.32):
+                base.box("alu_frame", 0.032, 0.74, 0.032, (lx, 0.37, lz))
+        tote_node = base.child(f"intake_hanc_{'n' if tz < 0 else 's'}", translation=(-0.46, 0.79, tz))
+        _add_hancon_empty_tote(tote_node, sx=0.434, sy=0.183, sz=0.639, base_y=0.0, filled_cellcon=True)
+
+    # Sliding carriage + metallic-grey 6-axis robot arm (animatable along Z!)
+    carriage = root.child("rail_carriage", translation=(0.0, 0.21, 0.0))
+    carriage.box("chassis_mid", 0.40, 0.52, 0.46, (0.0, 0.26, 0.0))
+    carriage.box("alu_silver", 0.42, 0.024, 0.48, (0.0, 0.532, 0.0))
+    turret = carriage.child("cell_in_robot", translation=(0.0, 0.544, 0.0))
+    turret.cyl("cobot_grey", 0.105, 0.088, 0.18, (0.0, 0.09, 0.0), segments=10)
+    turret.box("cobot_joint", 0.13, 0.12, 0.13, (0.0, 0.22, 0.0))
+    turret.strut("cobot_grey", (0.0, 0.22, 0.0), (0.14, 0.68, 0.0), 0.052, cylindrical=True, segments=8)
+    turret.box("cobot_joint", 0.11, 0.10, 0.11, (0.14, 0.68, 0.0))
+    turret.strut("cobot_grey", (0.14, 0.68, 0.0), (0.50, 0.60, 0.0), 0.042, cylindrical=True, segments=8)
+    turret.box("cobot_joint", 0.08, 0.08, 0.08, (0.50, 0.60, 0.0))
+    turret.cyl("steel_dark", 0.030, 0.030, 0.12, (0.50, 0.51, 0.0), segments=8)
+    turret.box("alu_silver", 0.16, 0.034, 0.14, (0.50, 0.44, 0.0))
+    _add_lean_cellcon_box(turret, 0.50, 0.29, 0.0, "cellcon_teal")
+
+    meta = {
+        "role": "Robot 6 trục màu xám CELL-入庫 chạy trên ray trượt tuyến tính dọc Bắc–Nam — gắp hộp Cellcon từ băng tải kho AMS nạp vào cả 4 giá CELL-CON RACK",
+        "capacity": "Hành trình ray 3,60 m bao phủ cả 4 giá CELL-CON RACK + 2 bàn trung chuyển thùng HAN-C đầy",
+        "reference": "Total layout.2 image15.png · 運搬設備説明資料2026.11.18.pptx Slide 3",
+        "animatable_nodes": ["rail_carriage", "cell_in_robot"],
+        "cargo_slots": [],
+    }
+    return root, meta
+
+
+def build_cellcon_sorter() -> tuple[SceneNode, dict[str, Any]]:
+    """
+    Empty Cellcon P/S Sorting Station (空CELL-C分類位置) + Baffa Buffer placed beside Elevator (EV3):
+      - Source: 運搬設備説明資料2026.11.18.pptx Slides 2, 3, 5, 8, 9
+      - Components: Orange 6-axis sorting robot + 2-tier x 2-lane P (plastic) / S (metal) QR chute
+        + Baffa empty HAN-CON recycling conveyor + Elevator outfeed stub (6P or 6S packed HAN-CON)
+      - Footprint: 2.20 m (X) x 1.45 m (Z)
+    """
+    root = SceneNode("Cellcon_Sorter_Root")
+    body = root.child("sorter_station")
+
+    # Safety floor mat border + pedestal for orange 6-axis robot (West side x = -0.72)
+    body.box("safety_yellow", 0.52, 0.04, 0.52, (-0.72, 0.02, 0.0))
+    body.box("chassis_mid", 0.40, 0.72, 0.40, (-0.72, 0.40, 0.0))
+    robot = root.child("sorter_robot", translation=(-0.72, 0.76, 0.0))
+    robot.cyl("hudson_orange", 0.11, 0.09, 0.16, (0.0, 0.08, 0.0), segments=10)
+    robot.box("cobot_joint", 0.13, 0.12, 0.13, (0.0, 0.20, 0.0))
+    robot.strut("hudson_orange", (0.0, 0.20, 0.0), (0.18, 0.64, -0.06), 0.052, cylindrical=True, segments=8)
+    robot.box("cobot_joint", 0.11, 0.10, 0.11, (0.18, 0.64, -0.06))
+    robot.strut("hudson_orange", (0.18, 0.64, -0.06), (0.56, 0.56, -0.18), 0.042, cylindrical=True, segments=8)
+    robot.box("cobot_joint", 0.08, 0.08, 0.08, (0.56, 0.56, -0.18))
+    robot.cyl("steel_dark", 0.030, 0.030, 0.12, (0.56, 0.47, -0.18), segments=8)
+    robot.box("alu_silver", 0.16, 0.034, 0.14, (0.56, 0.40, -0.18))
+    _add_lean_cellcon_box(robot, 0.56, 0.25, -0.18, "cellcon_dark")
+
+    # P (plastic - teal) / S (metal - grey) 2-tier x 2-lane sorting chute (center-North x = +0.25, z = -0.34)
+    chute_x, chute_z = 0.26, -0.34
+    for lx in (-0.34, 0.86):
+        for lz in (chute_z - 0.28, chute_z + 0.28):
+            body.box("alu_frame", 0.034, 1.24, 0.034, (lx, 0.62, lz))
+    for ty in (0.76, 1.12):
+        body.box("alu_frame", 1.24, 0.04, 0.58, (chute_x, ty, chute_z))
+        body.box("cellcon_teal", 1.18, 0.018, 0.24, (chute_x, ty + 0.028, chute_z - 0.14))  # P lane
+        body.box("cobot_grey", 1.18, 0.018, 0.24, (chute_x, ty + 0.028, chute_z + 0.14))    # S lane
+        body.box("steel_dark", 1.20, 0.044, 0.018, (chute_x, ty + 0.042, chute_z))
+    # QR barcode vision scanner arch over P/S chute
+    body.box("chassis_dark", 0.16, 0.42, 0.64, (chute_x - 0.22, 1.38, chute_z))
+    body.box("led_cyan", 0.04, 0.03, 0.46, (chute_x - 0.22, 1.18, chute_z))
+    # Queued empty Cellcon boxes in P & S lanes
+    for bx in (-0.06, 0.22, 0.50):
+        _add_lean_cellcon_box(body, bx, 0.79, chute_z - 0.14, "cellcon_teal")
+        _add_lean_cellcon_box(body, bx, 0.79, chute_z + 0.14, "cellcon_dark")
+    _add_lean_cellcon_box(body, 0.10, 1.15, chute_z - 0.14, "cellcon_teal")
+    _add_lean_cellcon_box(body, 0.36, 1.15, chute_z + 0.14, "cellcon_dark")
+
+    # Baffa buffer roller conveyor (South side x = +0.26, z = +0.36) holding empty HAN-C + packed EV HAN-C
+    baf_z = 0.36
+    for lx in (-0.34, 0.86):
+        for lz in (baf_z - 0.34, baf_z + 0.34):
+            body.box("alu_frame", 0.036, 0.76, 0.036, (lx, 0.38, lz))
+    body.box("conveyor_cream", 1.26, 0.055, 0.72, (chute_x, 0.76, baf_z))
+    body.box("alu_silver", 1.20, 0.018, 0.66, (chute_x, 0.795, baf_z))
+    body.box("start_green", 0.02, 0.04, 0.70, (0.88, 0.81, baf_z))
+    # Empty HAN-CON waiting on Baffa to recycle back to AMM
+    baffa_empty = body.child("baffa_empty_hanc", translation=(-0.02, 0.805, baf_z))
+    _add_hancon_empty_tote(baffa_empty, sx=0.434, sy=0.183, sz=0.639, base_y=0.0, filled_cellcon=False)
+    # Packed 6-box HAN-CON ready for Elevator dispatch
+    ev_packed = body.child("ev_packed_hanc", translation=(0.56, 0.805, baf_z))
+    _add_hancon_empty_tote(ev_packed, sx=0.434, sy=0.183, sz=0.639, base_y=0.0, filled_cellcon=True)
+
+    meta = {
+        "role": "Trạm phân loại vỏ Cellcon rỗng 空CELL-C分類位置 đặt cạnh thang máy Elevator — robot cam 6 trục + máng 2 làn P (nhựa) / S (kim loại) + băng tải đệm Baffa",
+        "capacity": "Đủ 6 hộp P hoặc 6 hộp S cùng loại → đóng thùng HAN-C đẩy vào Elevator; chưa đủ 6 → hồi vỏ 空HAN-C qua Baffa cho AMM tái sử dụng ngay",
+        "reference": "運搬設備説明資料2026.11.18.pptx Slide 2, 3, 5, 8, 9",
+        "animatable_nodes": ["sorter_robot"],
+        "cargo_slots": [],
     }
     return root, meta
 
@@ -1982,6 +2257,9 @@ def build_env_assets() -> list[tuple[str, Any]]:
         ("ams_rack_5tier.glb", build_ams_rack_5tier),
         ("conveyor_seg.glb", build_conveyor_seg),
         ("han_c_rack.glb", build_han_c_rack),
+        ("cellcon_rack_12tier.glb", build_cellcon_rack_12tier),
+        ("cell_in_robot.glb", build_cell_in_robot),
+        ("cellcon_sorter.glb", build_cellcon_sorter),
         ("oricon_gate.glb", build_oricon_gate),
         ("gia_ori_rack.glb", build_gia_ori_rack),
         ("operator.glb", build_operator),
@@ -1996,8 +2274,8 @@ def build_cargo_assets() -> list[tuple[str, SceneNode, str]]:
     ori_emp.box("safety_yellow", 0.38, 0.055, 0.008, (0.0, 0.14, 0.186))
     ori_emp.box("safety_yellow", 0.38, 0.055, 0.008, (0.0, 0.14, -0.186))
     cell = SceneNode("Cellcon_Box_Root")
-    add_cellcon_box(cell, sx=0.20, sy=0.14, sz=0.20, base_y=0.0, mat="cellcon_clear")
-    cell.box("oricon_sky", 0.204, 0.018, 0.204, (0.0, 0.135, 0.0))
+    add_cellcon_box(cell, sx=0.190, sy=0.140, sz=0.189, base_y=0.0, mat="cellcon_clear")
+    cell.box("oricon_sky", 0.194, 0.018, 0.193, (0.0, 0.135, 0.0))
     ctn = SceneNode("NonOricon_Carton_Root")
     add_non_oricon_carton(ctn, sx=0.45, sy=0.30, sz=0.35, base_y=0.0)
     agv_blue = SceneNode("Agv_Blue_Box_Root")
@@ -2182,7 +2460,10 @@ def write_preview_html(manifest: dict[str, Any], glb_files: list[str]) -> None:
       <button data-key="std_rack.glb">Giá STD 2 tầng</button>
       <button data-key="ams_rack_5tier.glb">Kệ AMS 5 tầng</button>
       <button data-key="conveyor_seg.glb">Băng tải 2 m</button>
-      <button class="full" data-key="han_c_rack.glb">Kệ HAN_C棚 7 m + Robot CELL-入庫</button>
+      <button data-key="han_c_rack.glb">Giá HAN_C棚 7 m (PA 2 · 8 tầng)</button>
+      <button data-key="cellcon_rack_12tier.glb">Giá CELL-CON 12 tầng (×4)</button>
+      <button data-key="cell_in_robot.glb">Robot xám CELL-入庫 (ray)</button>
+      <button data-key="cellcon_sorter.glb">Trạm phân loại P/S + Baffa</button>
     </div>
   </div>
   <div>
@@ -2494,6 +2775,12 @@ function animate() {{
     if (ash) ash.position.x = Math.sin(phase * 2.0) * 0.14;
     const cr = r.getObjectByName('cell_in_robot');
     if (cr) cr.rotation.y = Math.sin(phase * 0.8) * 0.35;
+    const rc = r.getObjectByName('rail_carriage');
+    if (rc) rc.position.z = Math.sin(phase * 0.45) * 1.15;
+    const sr = r.getObjectByName('sorter_robot');
+    if (sr) sr.rotation.y = Math.sin(phase * 0.95) * 0.45;
+    const eld = r.getObjectByName('east_lift_deck');
+    if (eld) eld.position.y = 0.78 + Math.sin(phase * 0.7) * 0.32;
   }}
   controls.update();
   renderer.render(scene, camera);

@@ -164,12 +164,60 @@ CORRIDOR_EAST_X = 81.5
 
 # Warehouse spatial landmarks — exact 1:1 Total layout.2 & PTHTCT coordinates
 EV_CORRIDOR_X = -34.5          # Yellow vertical EV aisle (col 70..73, X = -36..-33 m)
-AMS_AISLE_XS = (-85.0, -79.5, -74.0, -68.5)  # 4 vertical North-South ACR aisles per block (8 rack rows)
-CTU_PICKUP_XY = (-60.5, 4.0)   # Point 1 (green bar): AMS exit conveyor Oricon pickup
+# Exact 8 continuous North-South double-sided rack columns per AMS Block (4+4 around wide 2-lane center aisle):
+#   100% matching Total layout.2: Rack 0..3 West group, wide center gap (L4 & L5), Rack 4..7 East group
+AMS_RACK_XS: tuple[float, ...] = (-90.35, -87.50, -84.65, -81.80, -77.50, -74.65, -71.80, -68.95)
+AMS_RACK_W = 1.60              # Double-sided 5-tier rack width (2 back-to-back bays + spine)
+# Exact 10 vertical 1-way NORTH (↑) ACR rack lanes matching Total layout.2 1-for-1 (ZERO extra Exp_W or Exp_N lines!):
+#   L0 (-91.60) West of Rack 0 .. L3 (-83.23) | wide center gap: L4 (-80.55) & L5 (-78.75) | L6..L8 | L9 (-67.70) East of Rack 7
+AMS_LANE_XS: tuple[float, ...] = (-91.60, -88.93, -86.08, -83.23, -80.55, -78.75, -76.08, -73.23, -70.38, -67.70)
+AMS_AISLE_XS = AMS_LANE_XS     # Back-compat alias
+AMS_EXP_N_X = AMS_LANE_XS[5]   # Wide-gap strictly 1-way NORTH transit lane L5 (-78.75, never turns around)
+AMS_EXP_S_X = AMS_EXP_N_X      # Back-compat alias
+AMS_EXP_W_X = AMS_LANE_XS[0]   # Far-West strictly 1-way NORTH outer lane L0 (-91.60, never turns around)
+AMS_HOME_X = AMS_LANE_XS[9]    # Back-compat alias
+AMS_HOME_WEST_X = -93.60       # Overflow ACR staging West of L0 (only if > 10 ACRs/block in What-If)
+AMS_EAST_HWY_X = -65.80        # 1-way SOUTH Conveyor-side outer lane snug along West Conveyor (Charger -> VirtualExit -> VirtualEnter -> South)
+# 11 exact 2.05 m Z-grid levels per Block (idx 0 = North Perim, idx 1..9 = Rack Bays, idx 10 = South Perim)
+# Gap between B3 South (-0.95) and B2 North (+0.95) = 1.90 m (>= 1.75 m ControlPoint clearance)
+AMS_Z_B3: tuple[float, ...] = (-21.45, -19.40, -17.35, -15.30, -13.25, -11.20, -9.15, -7.10, -5.05, -3.00, -0.95)
+AMS_Z_B2: tuple[float, ...] = (0.95, 3.00, 5.05, 7.10, 9.15, 11.20, 13.25, 15.30, 17.35, 19.40, 21.45)
+AMS_HOME_Z_B3 = -23.35         # Off-track ACR home apron 1.90 m North of Block 3 North Perimeter
+AMS_HOME_Z_B2 = 23.35          # Off-track ACR home apron 1.90 m South of Block 2 South Perimeter
+# Ordered X positions for up to 10 ACR home bays per block (aligned directly with Lanes L9..L0)
+AMS_HOME_BAY_XS: tuple[float, ...] = tuple(reversed(AMS_LANE_XS))
+# Exact structural concrete pillar cutouts in Block 2 (Rack 3 & Rack 7 at Z=+10.30) + East conveyor pillar
+AMS_PILLAR_COORDS: tuple[tuple[float, float], ...] = ((-81.80, 10.30), (-68.95, 10.30), (-58.30, 10.30))
+# Exact West-side conveyor handover & on-line ACR charging Z indices (blk 0 = Block 2 South, blk 1 = Block 3 North)
+AMS_PORT_Z_IDX: dict[int, dict[str, int]] = {
+    0: {"chg": 0, "exit": 1, "enter": 7},   # Block 2: Charger @ Z=+0.95, VirtualExit @ Z=+3.00, VirtualEnter @ Z=+15.30
+    1: {"chg": 1, "exit": 2, "enter": 7},   # Block 3: Charger @ Z=-19.40, VirtualExit @ Z=-17.35, VirtualEnter @ Z=-7.10
+}
+ACR_CHARGE_B3_XY = (-65.05, -19.40)  # On-line ACR Charger Block 3 (just North of VirtualExitBlock3 beside West Conveyor)
+ACR_CHARGE_B2_XY = (-65.05, 1.05)    # On-line ACR Charger Block 2 (just North of VirtualExitBlock2 beside West Conveyor)
+ACR_OPP_CHARGE_S = 20.0              # Periodic ACR opportunity charge dwell (20 s matching Excel v2, every 3rd trip inside 340 s cycle)
+ACR_TURN_180_S = 3.0                 # Smooth 180-deg in-aisle spin-turn duration (s) when serving East rack face (1-way right-hand fork)
+ACR_SPEED_M_S = 1.50           # Real HaiPick/KDTVN ACR travel speed (1.5 m/s loaded, 1.8 m/s empty)
+ACR_PORT_DWELL_S = 20.0        # Conveyor spur roller handover dwell (s)
+
+
+def acr_lane_for_face(rack_idx: int, face: int) -> int:
+    """Map (rack_idx 0..7, face 1=West / 0=East) to exact Total layout.2 lane 0..9."""
+    if face == 1:  # West face sits EAST (+X, RIGHT when heading NORTH) of lane
+        return rack_idx if rack_idx <= 3 else (rack_idx + 1)
+    # East face sits WEST (-X, RIGHT when facing SOUTH after 180° end-of-aisle turnaround) of lane
+    return (rack_idx + 1) if rack_idx <= 3 else (rack_idx + 2)
+CTU_PICKUP_XY = (-59.90, 4.0)  # Point 1 (green bar): AMS exit conveyor Oricon pickup (0.19 m clear East of Pt1 roller end -60.49)
 CTU_EMPTY_XY = (-13.0, 4.0)    # Point 32 (空オリコン 引き取り口): CTU 13 s empty Oricon return on shared return track
-CTU_CHARGE_XY = (-60.5, 7.0)   # Blue circle C (AR120): CTU charging point (20 s), left of EV
-AMM_CHARGE_XY = (-53.0, 18.0)  # Green circle A (AZ131): AMM charging point (20 s), South of CTU, left of EV
-HANC_RACK_XY = (-61.5, 18.0)   # 4 Cellcon Rack / HAN_C棚 (AN131, 8-tier x 12 = 96 boxes): directly West of green A
+CTU_CHARGE_XY = (-57.70, 7.2)  # Blue circle C (AR120): CTU charging point (20 s), orthogonal South of CTU_RET_POST
+HANC_RACK_XY = (-58.35, 17.60)      # 1 x HAN_C棚 7.0 m empty-HAN-CON rack (PA 2: 8 tiers x 1 lane x 12 = 96 boxes, South of 4 Cellcon Racks)
+HANC_LOAD_XY = (-53.70, 17.60)      # AMM empty-HAN-CON horizontal roller pickup at EAST lift portal of HAN_C棚 (600-1,000 mm height)
+CELLCON_RACK_X = -58.95             # 4 parallel CELL-CON RACKs (2.90 x 0.52 x 2.60 m, 12 tiers x 2 lanes = 24 SKUs/rack, North of HAN_C棚)
+CELLCON_RACK_ZS = (12.35, 13.45, 14.55, 15.65)
+CELL_IN_ROBOT_XY = (-61.10, 14.00)  # Grey 6-axis CELL-入庫 robot on 3.60 m N-S linear rail between AMS East conveyor & 4 Cellcon Racks
+CELLCON_PICK_XY = (-56.00, 14.50)   # AMM Cellcon picking stop directly East of the 4 parallel CELL-CON RACKs (1.50 m arm reach)
+CELLCON_SORTER_XY = (-31.30, 2.35)  # Empty Cellcon P/S sorting station (空CELL-C分類位置 + Baffa): East of middle EV3 across yellow EV aisle, between Outbound (Z=-0.8) & AMM Return (Z=+4.5) per 11/18 Slide 2
+AMM_CHARGE_XY = (-49.50, 17.60)     # Green circle A (AZ131): AMM charging point (20 s), aligned horizontally East of HAN_C棚 & HANC_LOAD
 AGV_CHARGE_XY = (-19.0, -6.0)  # Yellow circle A (CH107): AGV charging point (20 s), North of main lane, right of EV
 EMPTY_BAY_XY = (-16.5, 4.0)    # Green bay visual beside Point 32 (空オリコン 引き取り口)
 POINT33_XY = (-13.0, 2.0)      # Point 33 junction: AGV turns North to yellow A; CTU/AMM continue West across EV
@@ -208,14 +256,17 @@ def build_outbound_waypoints(
     unit: str,
     std_num: int,
 ) -> list[tuple[float, float]]:
-    """Build single-lane directed polyline from warehouse origin through shutter straight down central aisle to STD."""
+    """Build single-lane directed orthogonal polyline from warehouse origin through shutter down central aisle to STD."""
     pts: list[tuple[float, float]] = [start_xy]
     if abs(start_xy[1] - SHUTTER_Z_OUT) > 0.2:
         pts.append((start_xy[0], SHUTTER_Z_OUT))
-    # Shared outbound shutter doorway lane (X=0, Z=-0.8) -> West split -> central aisle West->East
+    # Shared outbound shutter doorway lane (X=0, Z=-0.8) -> orthogonal West turn -> central aisle West->East
     pts.extend([(0.0, SHUTTER_Z_OUT), (28.0, SHUTTER_Z_OUT)])
     sx, sz, _ = station_xy(unit, std_num)
-    pts.extend([(CORRIDOR_WEST_SPLIT_X, sz), (sx, sz)])
+    turn_x = 28.0 if CORRIDOR_OF_UNIT[unit] == "UPPER" else 30.5
+    if turn_x != 28.0:
+        pts.append((turn_x, SHUTTER_Z_OUT))
+    pts.extend([(turn_x, sz), (sx, sz)])
     return _dedup_pts(pts)
 
 
@@ -230,16 +281,19 @@ def build_between_stops_waypoints(
     p2 = station_xy(u2, s2)[:2]
     c1, c2 = CORRIDOR_OF_UNIT[u1], CORRIDOR_OF_UNIT[u2]
     if c1 != c2:
-        # Must finish East exit of corridor 1 -> return along South trunk -> re-enter corridor 2 from West split
-        return _dedup_pts([
+        # Must finish East exit of corridor 1 -> return along South trunk -> re-enter corridor 2 orthogonally
+        turn_x = 28.0 if c2 == "UPPER" else 30.5
+        pts = [
             p1,
             (CORRIDOR_EAST_X, p1[1]),
             (CORRIDOR_EAST_X, SHUTTER_Z_RET),
             (28.0, SHUTTER_Z_RET),
             (28.0, SHUTTER_Z_OUT),
-            (CORRIDOR_WEST_SPLIT_X, p2[1]),
-            p2,
-        ])
+        ]
+        if turn_x != 28.0:
+            pts.append((turn_x, SHUTTER_Z_OUT))
+        pts.extend([(turn_x, p2[1]), p2])
+        return _dedup_pts(pts)
     return _dedup_pts([p1, p2])
 
 
@@ -697,22 +751,28 @@ class ControlPointNetwork:
         return d
 
     def _build_topology(self) -> None:
-        # 1. Warehouse Outbound (CTU Point 1, AMM 4 Cellcon Rack, AGV Yellow A)
-        pt1 = self._add("PT1_PICKUP", -60.5, 4.0, "CTU_CHARGE_Q")
-        ctu_out_mid = self._add_seq("CTU_OUT", [(-60.5, 1.6), (-60.5, -0.8), (-58.5, -0.8)], "WH_OUT")
-        out_merge_amm = self._add("OUT_MERGE_AMM", -56.5, -0.8, "WH_OUT")
+        # 1. Warehouse Outbound (CTU C -> 36 -> 1 -> 2 -> East, AMM 4 Cellcon Rack, AGV Yellow A)
+        #    All East-of-Conveyor CTU/AMM cells stay strictly X >= -60.50 (>= 1.45 m East of East belt edge -61.95)
+        #    and strictly straight NORTH through CTU_PT36 (-59.90, 6.2) -> PT1_PICKUP (-59.90, 4.0) -> CTU_OUT_0 (-59.90, 1.6)!
+        ctu_pt36 = self._add("CTU_PT36", CTU_PICKUP_XY[0], 6.2, "CTU_CHARGE_Q")
+        pt1 = self._add("PT1_PICKUP", CTU_PICKUP_XY[0], CTU_PICKUP_XY[1], "CTU_CHARGE_Q")
+        ctu_out_mid = self._add_seq("CTU_OUT", [(-59.90, 1.6), (-59.90, -0.8), (-57.70, -0.8)], "WH_OUT")
+        out_merge_amm = self._add("OUT_MERGE_AMM", -55.50, -0.8, "WH_OUT")
 
-        hanc = self._add("HANC_LOAD", -61.5, 18.0, "CTU_CHARGE_Q")
-        amm_out_pre = self._add_seq(
-            "AMM_OUT",
-            [(-60.2, 15.6), (-58.4, 13.6), (-56.5, 11.4), (-56.5, 9.1), (-56.5, 6.8)],
+        hanc = self._add("HANC_LOAD", HANC_LOAD_XY[0], HANC_LOAD_XY[1], "CTU_CHARGE_Q")
+        amm_out_0 = self._add("AMM_OUT_0", -53.70, 15.50, "WH_OUT")
+        cellcon_pick = self._add("CELLCON_PICK", CELLCON_PICK_XY[0], CELLCON_PICK_XY[1], "WH_OUT")
+        amm_out_rest = self._add_seq(
+            "AMM_OUT_N",
+            [(-56.00, 12.20), (-55.50, 9.60)],
             "WH_OUT",
         )
-        xing_amm = self._add("XING_AMM", -56.5, 4.5, "WH_RET", is_crossing=True)
-        amm_out_post = self._add("AMM_OUT_POST", -56.5, 1.9, "WH_OUT")
+        amm_out_pre = [amm_out_0, cellcon_pick, *amm_out_rest]
+        xing_amm = self._add("XING_AMM", -55.50, 7.2, "WH_RET", is_crossing=True)
+        amm_out_post = self._add_seq("AMM_OUT_POST", [(-55.50, 4.6), (-55.50, 1.9)], "WH_OUT")
 
-        # Main warehouse outbound across EV (-54.5 .. -15.0, 21 steps ~1.98 m)
-        wh_out_xs = [round(-56.5 + (i + 1) * (41.5 / 21.0), 2) for i in range(21)]
+        # Main warehouse outbound across EV (-53.48 .. -15.0, 20 steps ~2.025 m)
+        wh_out_xs = [round(-55.50 + (i + 1) * (40.50 / 20.0), 2) for i in range(20)]
         wh_out_ev = self._add_seq("WH_OUT_EV", [(x, SHUTTER_Z_OUT) for x in wh_out_xs], "WH_OUT")
         xing_33 = self._add("XING_33", -13.0, SHUTTER_Z_OUT, "WH_OUT", is_crossing=True)
         wh_out_after33 = self._add("WH_OUT_AFTER33", -10.5, SHUTTER_Z_OUT, "WH_OUT")
@@ -765,10 +825,13 @@ class ControlPointNetwork:
             "TRUNK_RET",
         )
 
-        # 4. Lower Corridor: DLP -> IMAGE (Z = -5.5)
+        # 4. Lower Corridor: DLP -> IMAGE (Z = -5.5), strict orthogonal West entry per Total layout.2 (2.50 m East of UP_IN)
         lower_entry = self._add_seq(
             "LO_IN",
-            [(30.3, -1.6), (32.3, -3.1), (34.4, -4.6), (36.6, -5.5)],
+            [
+                (30.5, SHUTTER_Z_OUT), (30.5, -3.2), (30.5, -5.5),
+                (32.6, -5.5), (34.7, -5.5), (36.8, -5.5),
+            ],
             "TRUNK_OUT",
         )
         dlp_cells: list[int] = []
@@ -818,48 +881,71 @@ class ControlPointNetwork:
         agv_ret_post33 = self._add_seq("AGV_RET", [(-13.0, -3.4), (-16.0, -3.4), (-19.0, -3.4)], "WH_RET")
         agv_charge = self._add("AGV_CHARGE_A", AGV_CHARGE_XY[0], AGV_CHARGE_XY[1], "CTU_CHARGE_Q")
 
-        # 7b. CTU & AMM Return West across EV (34 -> 35 -> EV -> -53.0)
+        # 7b. CTU & AMM Return West across EV (34 -> 35 -> EV -> -49.50 split)
         wh_ret_ev_pts = [(-15.5, 2.0), (-18.0, 2.0), (-20.5, 2.0), (-22.8, 3.2), (-25.0, 4.5)]
-        wh_ret_ev_pts.extend([(float(x), 4.5) for x in range(-27, -53, -2)])
+        wh_ret_ev_pts.extend([(float(x), 4.5) for x in range(-27, -49, -2)])
         wh_ret_ev = self._add_seq("WH_RET_EV", wh_ret_ev_pts, "WH_RET")
-        amm_ret_split = self._add("AMM_RET_SPLIT", -53.0, 4.5, "WH_RET")
+        amm_ret_split = self._add("AMM_RET_SPLIT", -49.50, 4.5, "WH_RET")
+        wh_ret_post_split = self._add_seq("WH_RET_W", [(-51.60, 4.5), (-51.60, 7.2)], "WH_RET")
 
-        # 7c. AMM South -> Green Charge A (-53, +18) -> 4 Cellcon Rack (-61.5, +18)
+        # 7c. AMM South past AMM parking -> Green Charge A (-49.5, 17.6) -> South loop (<-) -> East face of 4 Cellcon Rack (-53.7, 17.6)
         amm_ret_south = self._add_seq(
             "AMM_RET_S",
-            [(-53.0, 6.8), (-53.0, 9.0), (-53.0, 11.2), (-53.0, 13.5), (-53.0, 15.8)],
+            [(-49.50, 6.80), (-49.50, 9.00), (-49.50, 11.20), (-49.50, 13.40), (-49.50, 15.50)],
             "WH_RET",
         )
         amm_charge = self._add("AMM_CHARGE_A", AMM_CHARGE_XY[0], AMM_CHARGE_XY[1], "CTU_CHARGE_Q")
-        amm_ret_west = self._add_seq("AMM_RET_W", [(-55.8, 18.0), (-58.6, 18.0)], "WH_RET")
-
-        # 7d. CTU West across XING_AMM -> Blue Charge C (-60.5, +7.0)
-        ctu_ret_post = self._add("CTU_RET_POST", -58.5, 5.8, "CTU_CHARGE_Q")
-        ctu_charge = self._add("CTU_CHARGE_C", CTU_CHARGE_XY[0], CTU_CHARGE_XY[1], "CTU_CHARGE_Q")
-
-        # 8. Dedicated 1-way CTU->HAN_C棚 service chute (West of Blue C along vertical conveyor)
-        hanc_chute = self._add_seq(
-            "HANC_CHUTE",
-            [(-63.5, 6.0), (-63.5, 8.4), (-63.5, 10.8), (-63.5, 13.2), (-63.5, 15.6), (-63.5, 18.0)],
-            "WH_OUT",
+        amm_south_loop = self._add_seq(
+            "AMM_SOUTH",
+            [(-49.50, 20.10), (-51.60, 20.40), (-53.70, 20.10)],
+            "WH_RET",
         )
 
-        # 9. ACR East Conveyor Exit Handover Ports (Block 2 South & Block 3 North)
-        self._add("ACR_B2_EXIT", -65.5, 4.0, "ACR_B2_EXIT")
-        self._add("ACR_B3_EXIT", -65.5, -4.5, "ACR_B3_EXIT")
+        # 7d. CTU straight WEST across XING_AMM (-55.50, 7.2) directly into Blue Charge C (-57.70, 7.2) per Total layout.2
+        ctu_ret_post = self._add("CTU_RET_POST", -53.55, 7.2, "CTU_CHARGE_Q")
+        ctu_charge = self._add("CTU_CHARGE_C", CTU_CHARGE_XY[0], CTU_CHARGE_XY[1], "CTU_CHARGE_Q")
+
+        # 8. HAN-CON replenishment flows directly down AMS vertical East conveyor into CELL-入庫 (grey robot)
+        #    and purple cross-transfer spur -> HAN_C棚 (no CTU track crosses the 4 CELL-CON RACK zone Z=12.1..16.0).
+
+        # 9. Complete 1:1 Total layout.2 ACR Circular Network (Block 2 South & Block 3 North)
+        #    Exact 11 vertical lanes per block (ZERO extra Exp_W or Exp_N lines):
+        #      - Conveyor-side outer lane E (-65.80): strictly SOUTH (E_0 -> E_10): Charger -> VirtualExit -> VirtualEnter -> South
+        #      - South perimeter (Z_10):              strictly WEST  (E_10 -> S_9 .. S_0)
+        #      - 10 Rack Lanes L0..L9 (L4 & L5 = 2 parallel lanes in wide center gap): primary circular flow strictly NORTH (S_l -> A_9..A_1 -> N_l)
+        #      - North perimeter (Z_0):               strictly EAST  (N_0 .. N_9 -> E_0)
+        #    Strict 1-way RIGHT-HAND-ONLY rack pick/put:
+        #      - West rack face (face=1): ACR heads NORTH (RIGHT = +X East directly onto rack) -> straight out North Perim
+        #      - East rack face (face=0): ACR heads NORTH to end of lane (A_1) -> spins 180° (N->S) -> drives SOUTH to bay
+        #        (RIGHT = -X West directly onto rack) -> picks/puts -> spins 180° (S->N) -> returns NORTH out to North Perim ring!
+        for blk_idx, btag, z_arr, z_home, cause_str in (
+            (0, "B2", AMS_Z_B2, AMS_HOME_Z_B2, "ACR_B2_EXIT"),
+            (1, "B3", AMS_Z_B3, AMS_HOME_Z_B3, "ACR_B3_EXIT"),
+        ):
+            for k, zv in enumerate(z_arr):
+                self._add(f"ACR_{btag}_E_{k}", AMS_EAST_HWY_X, zv, cause_str)
+            for l_idx, lx in enumerate(AMS_LANE_XS):
+                self._add(f"ACR_{btag}_N_{l_idx}", lx, z_arr[0], cause_str)
+                self._add(f"ACR_{btag}_S_{l_idx}", lx, z_arr[10], cause_str)
+                for k in range(1, 10):
+                    self._add(f"ACR_{btag}_A{l_idx}_{k}", lx, z_arr[k], cause_str)
+            for slot_i, hx in enumerate(AMS_HOME_BAY_XS):
+                self._add(f"ACR_{btag}_H_{slot_i}", hx, z_home, cause_str)
+            for k in range(1, 5):
+                self._add(f"ACR_{btag}_HW_{k}", AMS_HOME_WEST_X, z_arr[k], cause_str)
 
         # Register crossing exit watchers so freeing ANY exit cell wakes blocked crossing waiters
         for exit_cid in (wh_out_after33, agv_ret_post33[0]):
             self.crossing_watchers.setdefault(exit_cid, []).append(xing_33)
-        for exit_cid in (amm_out_post, ctu_ret_post):
+        for exit_cid in (amm_out_post[0], ctu_charge):
             self.crossing_watchers.setdefault(exit_cid, []).append(xing_amm)
         for exit_cid in (upper_entry[0], lower_entry[0]):
             self.crossing_watchers.setdefault(exit_cid, []).append(ws_split)
 
         # Store named reusable chain slices for route assembly & 2D/3D track export
         self.chains = {
-            "ctu_out_prefix": [pt1, *ctu_out_mid, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
-            "amm_out_prefix": [hanc, *amm_out_pre, xing_amm, amm_out_post, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
+            "ctu_out_prefix": [ctu_pt36, pt1, *ctu_out_mid, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
+            "amm_out_prefix": [hanc, *amm_out_pre, xing_amm, *amm_out_post, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
             "agv_out_prefix": [*agv_out_seq, out_merge_agv],
             "shutter_ws_out": [sh_out_pre, sh_out_0, sh_out_1, sh_out_door, sh_out_2, *ws_trunk_out, ws_split],
             "upper_entry": upper_entry,
@@ -873,31 +959,214 @@ class ControlPointNetwork:
             "east_to_cross": [*east_drop, *ws_ret_east, ws_cross_ret],
             "cross_to_pt33": [*ws_ret_west, sh_ret_0, sh_ret_door, sh_ret_1, sh_ret_2, *wh_ret_30_31, pt32_empty, pt33_split],
             "agv_ret_suffix": [xing_33, *agv_ret_post33, agv_charge],
-            "ctu_ret_suffix": [*wh_ret_ev, amm_ret_split, xing_amm, ctu_ret_post, ctu_charge],
-            "amm_ret_suffix": [*wh_ret_ev, amm_ret_split, *amm_ret_south, amm_charge, *amm_ret_west, hanc],
-            "hancon_service": [pt1, *hanc_chute, hanc, *amm_out_pre, xing_amm, ctu_ret_post, ctu_charge],
+            "ctu_ret_suffix": [*wh_ret_ev, amm_ret_split, *wh_ret_post_split, ctu_ret_post, xing_amm, ctu_charge],
+            "amm_ret_suffix": [*wh_ret_ev, amm_ret_split, *amm_ret_south, amm_charge, *amm_south_loop, hanc],
         }
 
-    def verify_min_cell_clearance(self, min_m: float = 1.75) -> tuple[float, tuple[str, str]]:
-        """Check Euclidean distance between every pair of distinct cells in the shared network."""
-        best = float("inf")
-        pair = ("", "")
+    def verify_min_cell_clearance(self, min_m: float = 1.75, acr_min_m: float = 1.55) -> tuple[float, tuple[str, str]]:
+        """Check Euclidean distance between every pair of distinct cells (shared >= 1.75 m, compact ACR >= 1.55 m)."""
+        best_shared = float("inf")
+        pair_shared = ("", "")
+        best_acr = float("inf")
+        pair_acr = ("", "")
         n = len(self.cells)
         for i in range(n):
             a = self.cells[i]
-            if a.name.startswith("ACR_"):
-                continue
+            a_acr = a.name.startswith("ACR_")
             for j in range(i + 1, n):
                 b = self.cells[j]
-                if b.name.startswith("ACR_"):
-                    continue
                 d = math.hypot(b.x - a.x, b.z - a.z)
-                if d < best:
-                    best = d
-                    pair = (a.name, b.name)
-        if best < min_m:
-            raise AssertionError(f"CP cells too close: {pair[0]} <-> {pair[1]} = {best:.3f} m < {min_m} m")
-        return best, pair
+                if a_acr and b.name.startswith("ACR_"):
+                    if d < best_acr:
+                        best_acr = d
+                        pair_acr = (a.name, b.name)
+                else:
+                    if d < best_shared:
+                        best_shared = d
+                        pair_shared = (a.name, b.name)
+        if best_shared < min_m:
+            raise AssertionError(f"Shared CP cells too close: {pair_shared[0]} <-> {pair_shared[1]} = {best_shared:.3f} m < {min_m} m")
+        if best_acr < acr_min_m:
+            raise AssertionError(f"ACR CP cells too close: {pair_acr[0]} <-> {pair_acr[1]} = {best_acr:.3f} m < {acr_min_m} m")
+        return (best_shared, pair_shared) if best_shared <= best_acr else (best_acr, pair_acr)
+
+    def build_acr_route_cells(
+        self,
+        blk: int,
+        rack_idx: int,
+        face: int,
+        bay_z_idx: int,
+        is_inbound: bool,
+        home_slot: int,
+        charge_trip: bool = False,
+    ) -> tuple[list[int], dict[str, Any]]:
+        """Build 1:1 Total layout.2 circular ACR ControlPoint sequence with 1-way Right-Hand-Only 180° turnaround.
+
+        Circular 11-vertical-line layout (ZERO extra Exp_W / Exp_N lines):
+          - Conveyor-side outer lane E (-65.80): strictly SOUTH (E_0 -> E_10): Charger -> VirtualExit -> VirtualEnter -> South
+          - South perimeter (Z_10):              strictly WEST  (E_10 -> S_9 .. S_0)
+          - All 10 Rack Lanes L0..L9:            primary flow strictly NORTH (S_l -> A_9..A_1 -> N_l)
+              * L5 (-78.75, wide center gap East) & L0 (-91.60, far West) serve West faces only -> NEVER turn around -> safe 1-way NORTH transit!
+          - North perimeter (Z_0):               strictly EAST  (N_0 .. N_9 -> E_0)
+        Rack pick/put (strictly RIGHT-HAND-ONLY fork):
+          - West face (face=1): drives NORTH (S_l -> A_9..A_bay [pick/put RIGHT +X] -> A_1 -> N_l) -> North Perim -> E ↓
+          - East face (face=0): drives NORTH all the way to North end of lane (A_1) -> spins 180° (N->S) ->
+            drives SOUTH to bay (A_1..A_bay [pick/put RIGHT -X]) -> spins 180° (S->N) -> returns NORTH out to N_l -> North Perim -> E ↓!
+        """
+        btag = "B3" if blk == 1 else "B2"
+        bn = self.by_name
+        chg_k = AMS_PORT_Z_IDX[blk]["chg"]
+        exit_k = AMS_PORT_Z_IDX[blk]["exit"]
+        enter_k = AMS_PORT_Z_IDX[blk]["enter"]
+
+        def cid_e(k: int) -> int:
+            return bn[f"ACR_{btag}_E_{k}"]
+
+        def cid_n(l_i: int) -> int:
+            return bn[f"ACR_{btag}_N_{l_i}"]
+
+        def cid_s(l_i: int) -> int:
+            return bn[f"ACR_{btag}_S_{l_i}"]
+
+        def cid_a(l_i: int, k: int) -> int:
+            return bn[f"ACR_{btag}_A{l_i}_{k}"]
+
+        use_overflow_west = home_slot >= len(AMS_HOME_BAY_XS)
+        if use_overflow_west:
+            hw_k = (home_slot - len(AMS_HOME_BAY_XS)) % 4 + 1
+            home_cid = bn[f"ACR_{btag}_HW_{hw_k}"]
+            l_home = 0
+        else:
+            hw_k = 0
+            home_cid = bn[f"ACR_{btag}_H_{home_slot}"]
+            l_home = 9 - home_slot  # slot 0..9 aligns directly with Lanes L9..L0
+
+        lane = acr_lane_for_face(rack_idx, face)
+        needs_turnaround = (face == 0)
+
+        seq: list[int] = [home_cid]
+
+        def append_cells(cells: list[int]) -> None:
+            for c in cells:
+                if not seq or seq[-1] != c:
+                    seq.append(c)
+
+        def go_e_down(from_k: int, to_k: int) -> None:
+            append_cells([cid_e(k) for k in range(from_k, to_k + 1)])
+
+        def go_e10_to_s(target_l: int) -> None:
+            append_cells([cid_s(l_i) for l_i in range(9, target_l - 1, -1)])
+
+        def go_n_to_e0(start_l: int) -> None:
+            append_cells([cid_n(l_i) for l_i in range(start_l, 10)] + [cid_e(0)])
+
+        def go_s_up_to_n(start_l: int) -> int:
+            """1-way NORTH transit from South Perim up to North Perim via strictly-1-way L5 (wide center) or L0 (far West)."""
+            up_l = 5 if start_l >= 5 else 0
+            append_cells([cid_s(l_i) for l_i in range(start_l, up_l - 1, -1)])
+            append_cells([cid_a(up_l, k) for k in range(9, 0, -1)] + [cid_n(up_l)])
+            return up_l
+
+        def go_home_to_e0() -> None:
+            """Leave Home bay along the circular ring arriving at E_0."""
+            if use_overflow_west:
+                append_cells([cid_a(0, k) for k in range(hw_k, 0, -1)] + [cid_n(0)])
+                go_n_to_e0(0)
+                return
+            if blk == 1:
+                go_n_to_e0(l_home)
+            else:
+                up_l = go_s_up_to_n(l_home)
+                go_n_to_e0(up_l)
+
+        def go_e10_to_home() -> None:
+            """Return from E_10 along the circular ring into Home bay."""
+            if use_overflow_west:
+                go_e10_to_s(0)
+                append_cells([cid_a(0, k) for k in range(9, hw_k - 1, -1)] + [home_cid])
+                return
+            if blk == 0:
+                go_e10_to_s(l_home)
+                append_cells([home_cid])
+            else:
+                up_l = 5 if l_home >= 5 else 0
+                go_e10_to_s(up_l)
+                append_cells([cid_a(up_l, k) for k in range(9, 0, -1)])
+                append_cells([cid_n(l_i) for l_i in range(up_l, l_home + 1)] + [home_cid])
+
+        def traverse_rack_lane() -> tuple[int, int, int | None]:
+            """Traverse target lane from S_lane -> rack bay -> N_lane; returns (bay_idx, aisle_exit_idx, turn1_idx)."""
+            if not needs_turnaround:
+                # West face (face=1): heading NORTH puts target rack directly on RIGHT (+X East)
+                append_cells([cid_a(lane, k) for k in range(9, bay_z_idx - 1, -1)])
+                b_idx = len(seq) - 1
+                append_cells([cid_a(lane, k) for k in range(bay_z_idx - 1, 0, -1)] + [cid_n(lane)])
+                return b_idx, len(seq) - 1, None
+            # East face (face=0): drive NORTH to end of lane (A_1) -> spin 180° (N->S) -> drive SOUTH to bay
+            # (RIGHT = -X West onto rack) -> pick/put -> spin 180° (S->N) -> return NORTH out to N_lane!
+            append_cells([cid_a(lane, k) for k in range(9, 0, -1)])
+            t1_idx = len(seq) - 1
+            if bay_z_idx > 1:
+                append_cells([cid_a(lane, k) for k in range(2, bay_z_idx + 1)])
+            b_idx = len(seq) - 1
+            append_cells([cid_a(lane, k) for k in range(bay_z_idx - 1, 0, -1)] + [cid_n(lane)])
+            return b_idx, len(seq) - 1, t1_idx
+
+        charge_idx: int | None = None
+        turn1_idx: int | None = None
+        if is_inbound:
+            # Home -> E_0 -> E ↓ (optional charge @ E(chg_k)) -> E(enter_k) [pick Inbound] -> E_10 -> S ← -> Lane ↑ -> N → -> Home
+            go_home_to_e0()
+            if charge_trip:
+                go_e_down(0, chg_k)
+                charge_idx = len(seq) - 1
+                go_e_down(chg_k + 1, enter_k)
+            else:
+                go_e_down(0, enter_k)
+            port_idx = len(seq) - 1
+            go_e_down(enter_k + 1, 10)
+            go_e10_to_s(lane)
+            bay_idx, aisle_exit_idx, turn1_idx = traverse_rack_lane()
+            if not use_overflow_west and blk == 1 and l_home >= lane:
+                append_cells([cid_n(l_i) for l_i in range(lane + 1, l_home + 1)] + [home_cid])
+            else:
+                go_n_to_e0(lane)
+                go_e_down(0, 10)
+                go_e10_to_home()
+        else:
+            # Outbound: Home -> S_lane -> Lane ↑ (optional 180° turnaround) -> N → -> E_0 -> E(exit_k) [drop] -> E_10 -> (optional charge ring) -> Home
+            if not use_overflow_west and blk == 0 and l_home >= lane:
+                append_cells([cid_s(l_i) for l_i in range(l_home, lane - 1, -1)])
+            else:
+                go_home_to_e0()
+                go_e_down(0, 10)
+                go_e10_to_s(lane)
+            bay_idx, aisle_exit_idx, turn1_idx = traverse_rack_lane()
+            go_n_to_e0(lane)
+            go_e_down(0, exit_k)
+            port_idx = len(seq) - 1
+            go_e_down(exit_k + 1, 10)
+
+            if charge_trip:
+                go_e10_to_s(5)
+                append_cells([cid_a(5, k) for k in range(9, 0, -1)])
+                go_n_to_e0(5)
+                go_e_down(0, chg_k)
+                charge_idx = len(seq) - 1
+                go_e_down(chg_k + 1, 10)
+
+            go_e10_to_home()
+
+        return seq, {
+            "bay_idx": bay_idx,
+            "port_idx": port_idx,
+            "charge_idx": charge_idx,
+            "lane": lane,
+            "needed_dir": "S" if needs_turnaround else "N",
+            "aisle_exit_idx": aisle_exit_idx,
+            "turn1_idx": turn1_idx,
+            "needs_turnaround": needs_turnaround,
+        }
 
     def build_route_cells(
         self,
@@ -985,17 +1254,44 @@ class ControlPointNetwork:
         def pts_of(cids: list[int]) -> list[list[float]]:
             return [[self.cells[c].x, self.cells[c].z] for c in cids]
 
-        return {
-            "ctu_out": pts_of(self.chains["ctu_out_prefix"] + self.chains["shutter_ws_out"]),
+        amm_out_end = self.chains["amm_out_prefix"].index(self.by_name["OUT_MERGE_AMM"]) + 1
+        amm_ret_start = self.chains["amm_ret_suffix"].index(self.by_name["AMM_RET_SPLIT"])
+        tracks: dict[str, list[list[float]]] = {
+            # Closed seamless C -> 36 -> 1 (Pt1) -> 2 -> East loop matching Total layout.2 (zero gap & zero Cellcon spur)
+            "ctu_out": [
+                [CTU_CHARGE_XY[0], CTU_CHARGE_XY[1]],
+                [-59.05, 7.12],
+                [-59.72, 6.72],
+            ] + pts_of(self.chains["ctu_out_prefix"] + self.chains["shutter_ws_out"]),
             "upper_through_out": pts_of([self.by_name["WS_SPLIT"]] + self.chains["upper_entry"] + self.chains["upper_fuser"] + self.chains["upper_conveying"] + self.chains["upper_east"]),
             "lower_through_out": pts_of([self.by_name["WS_SPLIT"]] + self.chains["lower_entry"] + self.chains["lower_dlp"] + self.chains["lower_image"] + self.chains["lower_east"]),
             "shared_trunk_ret": pts_of([self.by_name["EAST_MERGE"]] + self.chains["east_to_cross"] + self.chains["cross_to_pt33"] + self.chains["ctu_ret_suffix"]),
             "agv_branch_out": pts_of([self.by_name["AGV_CHARGE_A"]] + self.chains["agv_out_prefix"]),
             "agv_branch_ret": pts_of([self.by_name["PT33_SPLIT"]] + self.chains["agv_ret_suffix"]),
-            "amm_branch_out": pts_of(self.chains["amm_out_prefix"][:10]),
-            "amm_branch_ret": pts_of([self.by_name["AMM_RET_SPLIT"]] + self.chains["amm_ret_suffix"][len(self.chains["amm_ret_suffix"]) - 9 :]),
-            "hancon_chute_out": pts_of(self.chains["hancon_service"][:8]),
+            "amm_branch_out": pts_of(self.chains["amm_out_prefix"][:amm_out_end]),
+            "amm_branch_ret": pts_of(self.chains["amm_ret_suffix"][amm_ret_start:]),
         }
+        # Export exact 1:1 Total layout.2 ACR circular tracks (10 vertical NORTH rack lanes L0..L9 + 1 SOUTH conveyor lane E)
+        for btag, bkey in (("B3", "b3"), ("B2", "b2")):
+            bn = self.by_name
+            # North perimeter WEST->EAST (N_0 .. N_9 -> E_0)
+            tracks[f"acr_{bkey}_north"] = pts_of(
+                [bn[f"ACR_{btag}_N_{l_i}"] for l_i in range(10)] + [bn[f"ACR_{btag}_E_0"]]
+            )
+            # South perimeter EAST->WEST (E_10 -> S_9 .. S_0)
+            tracks[f"acr_{bkey}_south"] = pts_of(
+                [bn[f"ACR_{btag}_E_10"]] + [bn[f"ACR_{btag}_S_{l_i}"] for l_i in range(9, -1, -1)]
+            )
+            # Conveyor-side outer lane strictly SOUTH (E_0 -> E_10)
+            tracks[f"acr_{bkey}_east_hwy"] = pts_of([bn[f"ACR_{btag}_E_{k}"] for k in range(11)])
+            # 10 Vertical Rack Lanes strictly NORTH primary flow (L0..L9; L4 & L5 in wide middle gap)
+            for l_i in range(10):
+                tracks[f"acr_{bkey}_lane_{l_i}"] = pts_of(
+                    [bn[f"ACR_{btag}_S_{l_i}"]]
+                    + [bn[f"ACR_{btag}_A{l_i}_{k}"] for k in range(9, 0, -1)]
+                    + [bn[f"ACR_{btag}_N_{l_i}"]]
+                )
+        return tracks
 
 
 # ---------------------------------------------------------------------------
@@ -1199,7 +1495,7 @@ LUNCH_SYNC: dict[str, tuple[float, float]] = {
 class ProductionCalendar:
     """Exact O(1) bijection between cumulative line production time and 07:45-17:15 wall-clock time."""
 
-    def __init__(self, enabled: bool = False, lunch_mode: str = "staggered", n_days: int = 5) -> None:
+    def __init__(self, enabled: bool = False, lunch_mode: str = "sync", n_days: int = 5) -> None:
         self.enabled = enabled
         self.lunch_mode = lunch_mode
         self.n_days = n_days
@@ -1342,14 +1638,14 @@ class SimConfig:
     amm_charge_s: float = 20.0  # Data!R = 20 s
     amm_safety_margin_s: float = 900.0
     amm_two_corridor_cross_m: float = 86.0
-    hancon_rack_capacity: int = 36
+    hancon_rack_capacity: int = 96
     # Shared 2.0 m ControlPoint blocking & buffer policy
     enable_blocking: bool = True
     rigid_buffers: bool = False  # True -> fixed 3-box CTU / 2-box AGV stress check
     init_stock_mode: str = "steady"  # "steady" (PULL ROP), "one_box" (1*qty_box), or "zero" (empty start)
-    # 3-Layer Production Calendar (optional back-scheduling; customer locked breaks = paused -> False)
+    # 3-Layer Production Calendar (all 4 assembly lines share 1 synced schedule: 10:00, 11:30-12:30, 15:00 paused)
     enable_calendar: bool = False
-    lunch_mode: str = "staggered"  # "staggered" (11:30/11:40/11:50/12:00) or "sync" (all 11:30-12:30)
+    lunch_mode: str = "sync"  # "sync" (all 4 lines 11:30-12:30 per customer confirmation) or "staggered"
     record_trace_shift1: bool = False
 
 
@@ -1442,18 +1738,96 @@ def _summarize_blocking(
     return {"by_fleet": by_fleet, "by_segment": by_segment}
 
 
-def _make_home_positions(n_acr: int, n_ctu: int, n_agv: int, n_amm: int) -> dict[str, list[tuple[float, float]]]:
-    # ACR homes inside the 4 vertical North-South aisles of Block 3 (North) & Block 2 (South)
-    acr_pos: list[tuple[float, float]] = []
-    for i in range(n_acr):
-        is_b3 = i % 2 == 1
-        aisle_x = AMS_AISLE_XS[(i // 2) % 4]
-        slot = (i // 2) // 4
-        z = (-19.5 + slot * 4.5) if is_b3 else (19.5 - slot * 4.5)
-        acr_pos.append((round(aisle_x, 2), round(z, 2)))
-    # CTU off-track staging South of return lane (Z=+4.5), East of AMM branch (X=-53), West of EV (X=-36)
+def _acr_valid_bay_zs(blk: int, rack_idx: int) -> tuple[int, ...]:
+    """Return valid Z bay indices (1..9) for a rack column, skipping Block 2 pillar cutouts at Z=+10.30."""
+    if blk == 0 and rack_idx in (3, 7):
+        return (1, 2, 3, 6, 7, 8, 9)
+    return (1, 2, 3, 4, 5, 6, 7, 8, 9)
+
+
+# ABC Slotting order across the 16 rack faces per block:
+# Top 5 fastest Class-A SKUs take compact Northbound lanes closest to conveyor; slot #5 serves Rack 7 front face (Lane 8) actively!
+# Remaining slots spread across Lanes 2..0 and East faces so fast SKUs never starve or share an aisle.
+ACR_ABC_FACE_SLOTS: tuple[tuple[int, int], ...] = (
+    (7, 1),  # Lane 7 (N, Rack 7 West/inner face)
+    (7, 0),  # Lane 8 (S, Rack 7 East/front face "mặt trước giá")
+    (6, 1),  # Lane 6 (N, Rack 6 West)
+    (5, 1),  # Lane 5 (N, Rack 5 West)
+    (4, 1),  # Lane 4 (N, Rack 4 West)
+    (3, 1),  # Lane 3 (N, Rack 3 West)
+    (2, 1),  # Lane 2 (N, Rack 2 West)
+    (1, 1),  # Lane 1 (N, Rack 1 West)
+    (0, 1),  # Lane 0 (N, Rack 0 West)
+    (6, 0),  # Lane 7 (S, Rack 6 East)
+    (5, 0),  # Lane 6 (S, Rack 5 East)
+    (4, 0),  # Lane 5 (S, Rack 4 East)
+    (3, 0),  # Lane 4 (S, Rack 3 East)
+    (2, 0),  # Lane 3 (S, Rack 2 East)
+    (1, 0),  # Lane 2 (S, Rack 1 East)
+    (0, 0),  # Lane 1 (S, Rack 0 East)
+)
+
+
+def _acr_aux_slot(blk: int, job_idx: int) -> tuple[int, int, int]:
+    """Deterministic (rack_idx, face, bay_z_idx) for INBOUND / HAN-CON jobs inside blk (0=B2, 1=B3)."""
+    rack_idx, face = ACR_ABC_FACE_SLOTS[job_idx % 16]
+    vzs = _acr_valid_bay_zs(blk, rack_idx)
+    bay_z = vzs[(job_idx // 16) % len(vzs)]
+    return (rack_idx, face, bay_z)
+
+
+def _assign_acr_sku_slots(
+    ctu_boms: list[BomSku],
+    sku_acr_block: dict[int, int],
+) -> dict[int, tuple[int, int, int, int]]:
+    """Assign each CTU SKU a deterministic ABC slot (blk, rack_idx, face, bay_z_idx) spreading fast SKUs across all 9 lanes."""
+    slots: dict[int, tuple[int, int, int, int]] = {}
+    for blk in (0, 1):
+        blk_boms = sorted(
+            (b for b in ctu_boms if sku_acr_block.get(b.idx, 0) == blk),
+            key=lambda x: (-x.boxes_day, x.idx),
+        )
+        for pos, b in enumerate(blk_boms):
+            rack_idx, face = ACR_ABC_FACE_SLOTS[pos % 16]
+            vzs = _acr_valid_bay_zs(blk, rack_idx)
+            bay_z = vzs[(pos // 16) % len(vzs)]
+            slots[b.idx] = (blk, rack_idx, face, bay_z)
+    return slots
+
+
+def _acr_home_coords_and_slots(acr_block_of_idx: list[int]) -> tuple[list[tuple[float, float]], list[int]]:
+    """Return exact off-track home coordinates (Z=-23.35 for Block 3, Z=+23.35 for Block 2) and slot index."""
+    coords: list[tuple[float, float]] = []
+    home_slots: list[int] = []
+    blk_cnt = [0, 0]
+    n_apron = len(AMS_HOME_BAY_XS)
+    for blk in acr_block_of_idx:
+        slot = blk_cnt[blk]
+        blk_cnt[blk] += 1
+        home_slots.append(slot)
+        if slot < n_apron:
+            zh = AMS_HOME_Z_B3 if blk == 1 else AMS_HOME_Z_B2
+            coords.append((AMS_HOME_BAY_XS[slot], zh))
+        else:
+            z_arr = AMS_Z_B3 if blk == 1 else AMS_Z_B2
+            coords.append((AMS_HOME_WEST_X, z_arr[(slot - n_apron) % 4 + 1]))
+    return coords, home_slots
+
+
+def _make_home_positions(
+    n_acr: int,
+    n_ctu: int,
+    n_agv: int,
+    n_amm: int,
+    acr_block_of_idx: list[int] | None = None,
+) -> dict[str, list[tuple[float, float]]]:
+    if acr_block_of_idx is None:
+        n_b2 = (n_acr + 1) // 2
+        acr_block_of_idx = [0] * n_b2 + [1] * (n_acr - n_b2)
+    acr_pos, _ = _acr_home_coords_and_slots(acr_block_of_idx)
+    # CTU off-track staging South of return lane (Z=+4.5), East of AMM staging bay (-47.4), West of EV3 (-36.1)
     ctu_pos = [
-        (round(-50.2 + (i % 7) * 2.15, 2), round(7.5 + (i // 7) * 2.2, 2))
+        (round(-45.0 + (i % 5) * 1.95, 2), round(7.2 + (i // 5) * 2.0, 2))
         for i in range(n_ctu)
     ]
     # AGV off-track staging & picking North of yellow A (Z=-6), East of EV (X=-33), West of shutter (X=0)
@@ -1461,19 +1835,12 @@ def _make_home_positions(n_acr: int, n_ctu: int, n_agv: int, n_amm: int) -> dict
         (round(-26.0 + (i % 8) * 2.2, 2), round(-9.2 - (i // 8) * 2.2, 2))
         for i in range(n_agv)
     ]
-    # AMM off-track staging East of green charging circle A (-53, +18)
+    # AMM off-track staging strictly NORTH of green charging circle A (-49.5, 17.6), matching Total layout.2 (AY123..BB131)
     amm_pos = [
-        (round(-50.0 + (i % 4) * 2.3, 2), round(18.8 + (i // 4) * 2.3, 2))
+        (round(-47.4, 2), round(9.6 + i * 2.4, 2)) if i < 3 else (round(-45.0 + (i - 3) * 2.1, 2), 19.6)
         for i in range(n_amm)
     ]
     return {"ACR": acr_pos, "CTU": ctu_pos, "AGV": agv_pos, "AMM": amm_pos}
-
-
-def _acr_rack_bay_xy(sidx: int, blk: int, aisle_x: float | None = None) -> tuple[float, float]:
-    ax = aisle_x if aisle_x is not None else AMS_AISLE_XS[sidx % 4]
-    slot = (sidx // 4) % 5
-    z = (-20.0 + slot * 3.8) if blk == 1 else (4.5 + slot * 3.8)
-    return (round(ax, 2), round(z, 2))
 
 
 def run_integrated_scenario(
@@ -1493,20 +1860,28 @@ def run_integrated_scenario(
     if cfg.acr_block_split is not None:
         n_b2, n_b3, b2_share = cfg.acr_block_split
         assert n_b2 + n_b3 == cfg.n_acr, "acr_block_split must sum to n_acr"
-        tot_b = sum(b.boxes_day for b in ctu_boms)
-        target_b2 = tot_b * b2_share
-        cur_b2 = 0.0
-        for b in sorted(ctu_boms, key=lambda x: -x.boxes_day):
-            if cur_b2 + b.boxes_day <= target_b2 + 1e-6 or cur_b2 < target_b2 * 0.5:
-                sku_acr_block[b.idx] = 0
-                cur_b2 += b.boxes_day
-            else:
-                sku_acr_block[b.idx] = 1
-        acr_block_of_idx = [0] * n_b2 + [1] * n_b3
     else:
-        for b in ctu_boms:
+        # Real factory physical separation: fixed Block 2 (South) vs Block 3 (North) ACR fleets
+        n_b2 = (cfg.n_acr + 1) // 2
+        n_b3 = cfg.n_acr - n_b2
+        b2_share = (n_b2 / cfg.n_acr) if cfg.n_acr > 0 else 1.0
+
+    tot_b = sum(b.boxes_day for b in ctu_boms)
+    hancon_est = 6.0 if (cfg.include_hancon_supply and cfg.acr_block_split is None and n_b3 > 0) else 0.0
+    target_b2 = max(0.0, (tot_b + hancon_est) * b2_share - hancon_est) if n_b3 > 0 else tot_b
+    target_b3 = max(0.0, tot_b - target_b2)
+    cur_b2 = 0.0
+    cur_b3 = 0.0
+    for b in sorted(ctu_boms, key=lambda x: (-x.boxes_day, x.idx)):
+        if n_b3 == 0 or (target_b2 - cur_b2) >= (target_b3 - cur_b3) - 1e-6:
             sku_acr_block[b.idx] = 0
-        acr_block_of_idx = [0] * cfg.n_acr
+            cur_b2 += b.boxes_day
+        else:
+            sku_acr_block[b.idx] = 1
+            cur_b3 += b.boxes_day
+    acr_block_of_idx = [0] * n_b2 + [1] * n_b3
+    _, acr_home_slots = _acr_home_coords_and_slots(acr_block_of_idx)
+    sku_acr_slot = _assign_acr_sku_slots(ctu_boms, sku_acr_block)
 
     def leg_time(dist_m: float, corner_m: float) -> float:
         if cfg.ctu_use_excel_speed:
@@ -1528,7 +1903,7 @@ def run_integrated_scenario(
         rng = random.Random(seed)
         rec_h = horizon_s if (cfg.record_trace_shift1 and seed_i == 0) else 0.0
         net = ControlPointNetwork(enable_blocking=cfg.enable_blocking)
-        homes = _make_home_positions(cfg.n_acr, cfg.n_ctu, cfg.n_agv, cfg.n_amm)
+        homes = _make_home_positions(cfg.n_acr, cfg.n_ctu, cfg.n_agv, cfg.n_amm, acr_block_of_idx=acr_block_of_idx)
         acrs = [VehicleTracker(f"ACR_{i + 1}", "ACR", homes["ACR"][i]) for i in range(cfg.n_acr)]
         ctus = [VehicleTracker(f"CTU_{i + 1}", "CTU", homes["CTU"][i]) for i in range(cfg.n_ctu)]
         agvs = [VehicleTracker(f"AGV_{i + 1}", "AGV", homes["AGV"][i]) for i in range(cfg.n_agv)]
@@ -1557,8 +1932,9 @@ def run_integrated_scenario(
                 else:
                     track_pad = 450.0 if cfg.enable_blocking else 0.0
                     avail_pad = 450.0 if cfg.ctu_availability < 0.999 else 0.0
-                    design_lt = base_lt + 2.5 * cfg.acr_cycle_s + track_pad + avail_pad
-                    rop_lt = base_lt + 1.5 * cfg.acr_cycle_s + track_pad + avail_pad
+                    # Real physical Block 2/3 split + narrow-aisle 1-ACR lock adds ~0.5 ACR cycle tail vs pooled queue
+                    design_lt = base_lt + 3.0 * cfg.acr_cycle_s + track_pad + avail_pad
+                    rop_lt = base_lt + 2.0 * cfg.acr_cycle_s + track_pad + avail_pad
                     rop_lt_use = rop_lt
                     rop = math.ceil(rop_lt / cfg.takt_s) * b.usage
                     max_b = max(3, math.ceil(design_lt / b.sec_per_box) + 1)
@@ -1638,19 +2014,17 @@ def run_integrated_scenario(
         agv_idle_ids: list[int] = list(range(cfg.n_agv))
         amm_pending: list[tuple[float, float, int]] = []
 
-        # ACR conveyor port single-slot resources + physical finite-capacity outbound accumulating conveyor
-        acr_port_free_at: dict[str, float] = {
-            "ACR_B2_EXIT": 0.0,
-            "ACR_B3_EXIT": 0.0,
-            "ACR_B2_IN": 0.0,
-            "ACR_B3_IN": 0.0,
+        # WCS narrow-aisle lock: enforces max 1 active ACR per isolated rack lane (Lanes 0..8)
+        # Prevents both opposite-direction deadlocks AND same-direction trailing waits behind a lifting ACR
+        acr_aisle_lock: dict[tuple[int, int], list[Any]] = {
+            (blk, ln): ["", 0] for blk in (0, 1) for ln in range(10)
         }
         conv_out_count = 0
         conv_out_peak = 0
         conv_pt1_peak = 0
         conv_out_full_events = 0
         conv_out_block_s = 0.0
-        conv_out_waiters: deque[tuple[Any, ...]] = deque()
+        conv_out_waiters: deque[tuple[ActiveMover, float]] = deque()
         unit_idx_map = {u: i for i, u in enumerate(UNITS_ORDER)}
         st_code_of_sku = [unit_idx_map[b.unit] * 20 + (b.std_num - 1) for b in skus_bom]
         conv_items: list[list[int]] = []  # [kind, t_enter_ds, t_arr_ds, t_exit_ds, ref_id]
@@ -1726,7 +2100,10 @@ def run_integrated_scenario(
                     else:
                         step_in = shift_s / max(1, count_sh)
                         off = (k + 0.5) * step_in
-                    blk = (idx_in % 2) if cfg.acr_block_split is not None else 0
+                    if n_b3 == 0:
+                        blk = 0
+                    else:
+                        blk = 0 if (int((idx_in + 1) * b2_share + 1e-9) > int(idx_in * b2_share + 1e-9)) else 1
                     push(base_t + off, "INBOUND_ARRIVE", (blk, idx_in))
                     idx_in += 1
 
@@ -1770,10 +2147,19 @@ def run_integrated_scenario(
                 try_wake_cell(xcid, now)
 
         def run_dwell_or_advance(mover: ActiveMover, now: float) -> None:
+            nonlocal conv_out_count, conv_out_peak
             step = mover.steps[mover.step_idx]
             dwells = step["dwells"]
             if mover.dwell_idx < len(dwells):
                 dur, d_state, dfull, dempty, dnote, demit, dcause, doff_x = dwells[mover.dwell_idx]
+                if dcause == "CONV_OUT_GATE":
+                    if net.enable_blocking and cfg.conv_out_capacity > 0 and conv_out_count >= cfg.conv_out_capacity:
+                        conv_out_waiters.append((mover, now))
+                        return
+                    conv_out_count += 1
+                    if conv_out_count > conv_out_peak:
+                        conv_out_peak = conv_out_count
+                    dcause = ""
                 mover.dwell_idx += 1
                 assert mover.curr_cell is not None
                 c = net.cells[mover.curr_cell]
@@ -1929,134 +2315,201 @@ def run_integrated_scenario(
                     best_i = i
             return best_i
 
-        # ---- ACR Dispatch (Vertical North-South Aisles in Block 3 & Block 2) ----
-        def start_acr_hops(v: VehicleTracker, now: float, hops: list[tuple[Any, ...]], done_event: tuple[str, Any]) -> None:
-            v.available_at = float("inf")
-            push(now, "ACR_HOP", (v, hops, 0, done_event))
-
-        def _execute_acr_port_dwell(
-            now: float,
-            v: VehicleTracker,
-            hops: list[tuple[Any, ...]],
-            idx: int,
-            done_event: tuple[str, Any],
-            port_name: str,
-            cause_name: str,
-            dwell_s: float,
-            pt: tuple[float, float],
-            fc: int,
-            ec: int,
-            note: str,
-            is_out_exit: bool,
-            in_cidx: int | None,
-        ) -> None:
-            nonlocal conv_out_count, conv_out_peak
-            if is_out_exit:
-                conv_out_count += 1
-                if conv_out_count > conv_out_peak:
-                    conv_out_peak = conv_out_count
-            if net.enable_blocking:
-                start_port = max(now, acr_port_free_at[port_name])
-                blk_s = start_port - now
-                if blk_s > 1e-9:
-                    v.add_interval(now, start_port, "Blocked", horizon_s, rec_h, [pt], fc, ec, f"{cause_name} wait", blk_cause=cause_name)
-                # Conveyor roller transfer takes 10 s slot; remaining dwell is ACR fork/align parallel outside conveyor lock
-                acr_port_free_at[port_name] = start_port + 10.0
-            else:
-                start_port = now
-            if in_cidx is not None and rec_h > 0.0 and in_cidx < len(conv_items):
-                conv_items[in_cidx][3] = int(round(start_port * 10.0))
-            end_port = start_port + dwell_s
-            v.add_interval(start_port, end_port, "LoadUnload", horizon_s, rec_h, [pt], fc, ec, note)
-            push(end_port, "ACR_HOP", (v, hops, idx + 1, done_event))
+        # ---- ACR Dispatch (Strict 1-Way Right-Hand-Only 252-Cell ControlPoint Network per Block) ----
+        acr_s_per_m = 1.0 / ACR_SPEED_M_S
 
         def wake_conv_out_waiter(now: float) -> None:
             nonlocal conv_out_full_events, conv_out_block_s
             while conv_out_waiters and (cfg.conv_out_capacity <= 0 or conv_out_count < cfg.conv_out_capacity):
-                (
-                    wv, whops, widx, wdone, wait_since,
-                    port_name, cause_name, dwell_s, pt, fc, ec, note,
-                ) = conv_out_waiters.popleft()
+                wmover, wait_since = conv_out_waiters.popleft()
                 blk_dur = max(0.0, now - wait_since)
                 conv_out_full_events += 1
                 conv_out_block_s += blk_dur
-                if blk_dur > 1e-9:
-                    wv.add_interval(wait_since, now, "Blocked", horizon_s, rec_h, [pt], fc, ec, "Outbound conveyor full", blk_cause="CONV_OUT_FULL")
-                _execute_acr_port_dwell(now, wv, whops, widx, wdone, port_name, cause_name, dwell_s, pt, fc, ec, note, True, None)
+                if blk_dur > 1e-9 and wmover.curr_cell is not None:
+                    wc = net.cells[wmover.curr_cell]
+                    wdwell = wmover.steps[wmover.step_idx]["dwells"][wmover.dwell_idx]
+                    wmover.tracker.add_interval(
+                        wait_since, now, "Blocked", horizon_s, rec_h,
+                        [(wc.x, wc.z)], wdwell[2], wdwell[3], "Outbound conveyor full", blk_cause="CONV_OUT_FULL",
+                    )
+                run_dwell_or_advance(wmover, now)
 
-        def step_acr_hop(now: float, v: VehicleTracker, hops: list[tuple[Any, ...]], idx: int, done_event: tuple[str, Any]) -> None:
-            if idx >= len(hops):
-                v.available_at = now
-                push(now, done_event[0], done_event[1])
-                return
-            hop = hops[idx]
-            if hop[0] == "ACT":
-                _, dur, state, pts, fc, ec, note = hop
-                v.add_interval(now, now + dur, state, horizon_s, rec_h, pts, fc, ec, note)
-                push(now + dur, "ACR_HOP", (v, hops, idx + 1, done_event))
-            else:  # PORT_DWELL: single-slot roller handover + physical outbound conveyor back-pressure
-                _, port_name, cause_name, dwell_s, pt, fc, ec, note, is_out_exit, in_cidx = hop
-                if is_out_exit and net.enable_blocking and cfg.conv_out_capacity > 0 and conv_out_count >= cfg.conv_out_capacity:
-                    conv_out_waiters.append((v, hops, idx, done_event, now, port_name, cause_name, dwell_s, pt, fc, ec, note))
-                    return
-                _execute_acr_port_dwell(now, v, hops, idx, done_event, port_name, cause_name, dwell_s, pt, fc, ec, note, is_out_exit, in_cidx)
+        def _acr_target_for_job(blk: int, job_type: str, sidx: int) -> tuple[int, int, int, int, str]:
+            """Return (rack_idx, face, bay_z_idx, lane, needed_dir) for an ACR job."""
+            if job_type == "OUTBOUND":
+                _, rack_idx, face, bay_z_idx = sku_acr_slot[sidx]
+            else:
+                rack_idx, face, bay_z_idx = _acr_aux_slot(blk, sidx)
+            lane = acr_lane_for_face(rack_idx, face)
+            return rack_idx, face, bay_z_idx, lane, ("N" if face == 1 else "S")
+
+        def _pick_acr_job_idx(blk: int, q: list[tuple[float, str, int, int | None]]) -> int | None:
+            """WCS narrow-aisle EDF urgency picker: max 1 active ACR per rack lane (0..8), accounting for in-flight boxes."""
+            q_cnt_by_sku: dict[int, int] = {}
+            for _, jt, si, _ in q:
+                if jt == "OUTBOUND":
+                    q_cnt_by_sku[si] = q_cnt_by_sku.get(si, 0) + 1
+            seen_sku: set[int] = set()
+            best_key: tuple[int, float] | None = None
+            best_i: int | None = None
+            for i, (rq, jt, sidx, _) in enumerate(q):
+                _, _, _, lane, _needed_dir = _acr_target_for_job(blk, jt, sidx)
+                _, cnt = acr_aisle_lock[(blk, lane)]
+                if cnt > 0:
+                    continue  # Narrow rack aisle currently occupied by a lifting ACR -> skip to free aisle
+                if jt == "OUTBOUND":
+                    if sidx in seen_sku:
+                        continue  # Always serve earliest queued order of this SKU first
+                    seen_sku.add(sidx)
+                    sk = live_skus[sidx]
+                    past_acr = max(0, sk.on_order - q_cnt_by_sku.get(sidx, 1))
+                    eff_parts = sk.on_hand + past_acr * sk.bom.qty_box
+                    urg = (eff_parts / sk.bom.usage) * cfg.takt_s - sk.go_s
+                    key = (0, urg)
+                elif jt == "HANCON":
+                    key = (1, rq)
+                else:
+                    key = (2, rq)
+                if best_key is None or key < best_key:
+                    best_key = key
+                    best_i = i
+            return best_i
 
         def try_dispatch_acr(now: float) -> None:
             for blk in (0, 1):
                 q = acr_queues[blk]
                 while q:
-                    vid = find_free_vehicle(acrs, now, allowed_blk=blk if cfg.acr_block_split is not None else None)
+                    vid = find_free_vehicle(acrs, now, allowed_blk=blk)
                     if vid is None:
                         break
-                    out_idx = next((i for i, item in enumerate(q) if item[1] != "INBOUND"), 0)
-                    req_t, job_type, sidx, in_cidx = q.pop(out_idx)
+                    pick_i = _pick_acr_job_idx(blk, q)
+                    if pick_i is None:
+                        break
+                    req_t, job_type, sidx, in_cidx = q.pop(pick_i)
                     v = acrs[vid]
                     v.trips += 1
                     v.boxes += 1
                     max_batch_seen["ACR"] = max(max_batch_seen["ACR"], 1)
 
-                    vis_blk = (1 if (sidx % 2 == 1) else 0) if job_type == "INBOUND" else (1 if (vid % 2 == 1) else 0)
-                    aisle_x = v.home_xy[0]
-                    bay_xy = _acr_rack_bay_xy(sidx, vis_blk, aisle_x=aisle_x)
-                    corridor_z = -2.2 if vis_blk == 1 else 2.2
-                    # Paired 4 west-side ACR port stations (same 4 locations for in/out, distinct +/-0.32 m lanes):
-                    # Block 3: z = -14.5 (slot 0) & -8.5 (slot 1); Block 2: z = +1.5 (slot 0) & +10.5 (slot 1)
-                    port_slot = ((sidx // 2) % 2) if job_type == "INBOUND" else ((vid // 2) % 2)
-                    if vis_blk == 1:
-                        base_z = -14.5 if port_slot == 0 else -8.5
-                    else:
-                        base_z = 1.5 if port_slot == 0 else 10.5
-                    exit_xy = (-65.5, round(base_z - 0.32, 2))
-                    in_xy = (-65.5, round(base_z + 0.32, 2))
-                    cause_name = "ACR_B3_EXIT" if vis_blk == 1 else "ACR_B2_EXIT"
-                    port_out = cause_name
-                    port_in = "ACR_B3_IN" if vis_blk == 1 else "ACR_B2_IN"
+                    rack_idx, face, bay_z_idx, lane, needed_dir = _acr_target_for_job(blk, job_type, sidx)
+                    lk = acr_aisle_lock[(blk, lane)]
+                    lk[0] = needed_dir
+                    lk[1] += 1
 
-                    c_dur = cfg.acr_cycle_s
-                    t_app = c_dur * 0.28
-                    t_pick = c_dur * 0.20
-                    t_carry = c_dur * 0.34
-                    t_drop = c_dur * 0.18
+                    is_inb = job_type == "INBOUND"
+                    do_charge = (v.trips % 3 == 0)
+                    seq, meta = net.build_acr_route_cells(
+                        blk, rack_idx, face, bay_z_idx, is_inb, acr_home_slots[vid], charge_trip=do_charge,
+                    )
+                    bay_idx = meta["bay_idx"]
+                    port_idx = meta["port_idx"]
+                    charge_idx = meta["charge_idx"]
+                    aisle_exit_idx = meta["aisle_exit_idx"]
+                    turn1_idx = meta["turn1_idx"]
+                    needs_turn = bool(meta["needs_turnaround"])
 
-                    if job_type == "INBOUND":
-                        hops = [
-                            ("ACT", t_app, "EmptyTravel", [v.home_xy, (aisle_x, corridor_z), in_xy], 0, 0, f"IN#{sidx}→Conv"),
-                            ("PORT_DWELL", port_in, cause_name, t_pick, in_xy, 0, 0, f"IN#{sidx} pick", False, in_cidx),
-                            ("ACT", t_carry, "LoadedTravel", [in_xy, (aisle_x, corridor_z), bay_xy], 1, 0, f"IN#{sidx}→Shelf"),
-                            ("ACT", t_drop, "LoadUnload", [bay_xy], 1, 0, f"IN#{sidx} put"),
-                        ]
-                        start_acr_hops(v, now, hops, ("INBOUND_DONE", vid))
+                    n_seq = len(seq)
+                    travel_ts = [0.0] * n_seq
+                    total_travel_s = 0.0
+                    for k in range(1, n_seq):
+                        dt = net.dist(seq[k - 1], seq[k]) * acr_s_per_m
+                        travel_ts[k] = dt
+                        total_travel_s += dt
+
+                    port_dwell = min(ACR_PORT_DWELL_S, cfg.acr_cycle_s * 0.25)
+                    charge_dwell = ACR_OPP_CHARGE_S if charge_idx is not None else 0.0
+                    turn_total_s = (2.0 * ACR_TURN_180_S) if needs_turn else 0.0
+                    rem_cycle = max(45.0, cfg.acr_cycle_s - total_travel_s - port_dwell - charge_dwell - turn_total_s)
+                    # Realistic narrow-aisle shelf lift/put (<= 125 s) so ACR frees the narrow aisle promptly,
+                    # while remaining Excel 340 s cycle turnaround runs off-track at Home bay (exact 340 s utilization)
+                    shelf_dwell = min(125.0, rem_cycle)
+                    home_sync_dwell = max(0.0, rem_cycle - shelf_dwell)
+                    b_lbl = "B3" if blk == 1 else "B2"
+
+                    if is_inb:
+                        tag = f"IN#{sidx}"
+                        bay_dwells: list[tuple[Any, ...]] = []
+                        if needs_turn and turn1_idx == bay_idx:
+                            bay_dwells.append((ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° N→S", None, "", 0.0))
+                        bay_dwells.append((shelf_dwell, "LoadUnload", 1, 0, f"{tag} put R{rack_idx + 1}", None, "", 0.0))
+                        if needs_turn:
+                            bay_dwells.append((ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° S→N", None, "", 0.0))
+                        dwells_map: dict[int, list[tuple[Any, ...]]] = {
+                            port_idx: [(port_dwell, "LoadUnload", 1, 0, f"{tag} pick @Enter", None, "", 0.0)],
+                            bay_idx: bay_dwells,
+                        }
+                        if needs_turn and turn1_idx is not None and turn1_idx != bay_idx:
+                            dwells_map[turn1_idx] = [(ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° N→S", None, "", 0.0)]
+                        if charge_idx is not None:
+                            dwells_map[charge_idx] = [(charge_dwell, "Charging", 0, 0, f"Charge {charge_dwell:.0f}s @ACR {b_lbl}", None, "", 0.0)]
+                        if home_sync_dwell > 0.5:
+                            dwells_map[n_seq - 1] = [(home_sync_dwell, "LoadUnload", 0, 0, "WCS turnaround", None, "", 0.0)]
+                        steps: list[dict[str, Any]] = []
+                        for k in range(n_seq):
+                            if k <= port_idx:
+                                st_s, fc, ec, nt = "EmptyTravel", 0, 0, f"{tag}→Enter"
+                            elif k <= bay_idx:
+                                st_s, fc, ec, nt = "LoadedTravel", 1, 0, f"{tag}→R{rack_idx + 1}"
+                            else:
+                                st_s, fc, ec, nt = "EmptyTravel", 0, 0, f"{tag}→Home"
+                            ev_arr = None
+                            if k == port_idx and in_cidx is not None:
+                                ev_arr = ("INBOUND_PICKED", in_cidx)
+                            elif aisle_exit_idx is not None and k == aisle_exit_idx:
+                                ev_arr = ("ACR_AISLE_EXIT", (blk, lane))
+                            steps.append({
+                                "cid": seq[k],
+                                "travel_s": travel_ts[k],
+                                "state": st_s,
+                                "full": fc,
+                                "empty": ec,
+                                "note": nt,
+                                "dwells": dwells_map.get(k, ()),
+                                "ret_prio": False,
+                                "on_arrive": ev_arr,
+                            })
+                        start_mover(v, steps, now, ("INBOUND_DONE", vid))
                     else:
                         if rec_h > 0.0 and job_type == "OUTBOUND" and now <= rec_h:
                             inv_dispatches.append([round(now, 1), sidx, veh_offset["ACR"] + vid, 0])
                         tag = f"HANC#{sidx}" if job_type == "HANCON" else live_skus[sidx].bom.part_no
-                        hops = [
-                            ("ACT", t_app, "EmptyTravel", [v.home_xy, bay_xy], 0, 0, f"{tag}→Shelf"),
-                            ("ACT", t_pick, "LoadUnload", [bay_xy], 1, 0, f"{tag} lift"),
-                            ("ACT", t_carry, "LoadedTravel", [bay_xy, (aisle_x, corridor_z), exit_xy], 1, 0, f"{tag}→Conv"),
-                            ("PORT_DWELL", port_out, cause_name, t_drop, exit_xy, 1, 0, f"{tag} drop conv", True, None),
-                        ]
-                        start_acr_hops(v, now, hops, ("ACR_FREE", (vid, vis_blk, port_slot, req_t, job_type, sidx)))
+                        bay_dwells = []
+                        if needs_turn and turn1_idx == bay_idx:
+                            bay_dwells.append((ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° N→S", None, "", 0.0))
+                        bay_dwells.append((shelf_dwell, "LoadUnload", 1, 0, f"{tag} lift R{rack_idx + 1}", None, "", 0.0))
+                        if needs_turn:
+                            bay_dwells.append((ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° S→N", None, "", 0.0))
+                        dwells_map = {
+                            bay_idx: bay_dwells,
+                            port_idx: [(port_dwell, "LoadUnload", 1, 0, f"{tag} drop @Exit", ("ACR_CONV_DROP", (blk, req_t, job_type, sidx)), "CONV_OUT_GATE", 0.0)],
+                        }
+                        if needs_turn and turn1_idx is not None and turn1_idx != bay_idx:
+                            dwells_map[turn1_idx] = [(ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° N→S", None, "", 0.0)]
+                        if charge_idx is not None:
+                            dwells_map[charge_idx] = [(charge_dwell, "Charging", 0, 0, f"Charge {charge_dwell:.0f}s @ACR {b_lbl}", None, "", 0.0)]
+                        if home_sync_dwell > 0.5:
+                            dwells_map[n_seq - 1] = [(home_sync_dwell, "LoadUnload", 0, 0, "WCS turnaround", None, "", 0.0)]
+                        steps = []
+                        for k in range(n_seq):
+                            if k <= bay_idx:
+                                st_s, fc, ec, nt = "EmptyTravel", 0, 0, f"{tag}→R{rack_idx + 1}"
+                            elif k <= port_idx:
+                                st_s, fc, ec, nt = "LoadedTravel", 1, 0, f"{tag}→Exit"
+                            else:
+                                st_s, fc, ec, nt = "EmptyTravel", 0, 0, f"{tag}→Home"
+                            ev_arr = ("ACR_AISLE_EXIT", (blk, lane)) if (aisle_exit_idx is not None and k == aisle_exit_idx) else None
+                            steps.append({
+                                "cid": seq[k],
+                                "travel_s": travel_ts[k],
+                                "state": st_s,
+                                "full": fc,
+                                "empty": ec,
+                                "note": nt,
+                                "dwells": dwells_map.get(k, ()),
+                                "ret_prio": False,
+                                "on_arrive": ev_arr,
+                            })
+                        start_mover(v, steps, now, ("ACR_RETURNED", vid))
 
         # ---- CTU Dispatch (Strict 1-to-1 on 2.0 m ControlPoint Network) ----
         def try_dispatch_ctu(now: float) -> None:
@@ -2066,9 +2519,7 @@ def run_integrated_scenario(
                     break
 
                 def _urgency(item: tuple[float, float, str, int, int | None]) -> float:
-                    _, rq, jt, si, _ci = item
-                    if jt == "HANCON":
-                        return 1e6 + rq
+                    _, _rq, _jt, si, _ci = item
                     sk = live_skus[si]
                     return (sk.on_hand / sk.bom.usage) * cfg.takt_s - sk.go_s
 
@@ -2079,33 +2530,13 @@ def run_integrated_scenario(
                 v.boxes += 1
                 max_batch_seen["CTU"] = max(max_batch_seen["CTU"], 1)
 
-                if job_type == "HANCON":
-                    seq = list(net.chains["hancon_service"])
-                    hanc_idx = seq.index(net.by_name["HANC_LOAD"])
-                    xing_idx = seq.index(net.by_name["XING_AMM"])
-                    dwells_map: dict[int, list[tuple[Any, ...]]] = {
-                        0: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, "HAN-CON pick", ("CONV_PICKED", out_cidx), "", 0.0)],
-                        hanc_idx: [(cfg.ctu_swap_s, "LoadUnload", 1, 1, "HAN-CON swap", ("HANCON_DELIVERED", None), "", 0.0)],
-                    }
-                    if cfg.ctu_charge_s > 0.0:
-                        dwells_map[len(seq) - 1] = [(cfg.ctu_charge_s, "Charging", 0, 0, f"Charge {cfg.ctu_charge_s:.0f}s @C", None, "", 0.0)]
-                    cargo_list = [
-                        ("LoadedTravel", 1, 0, "→HAN_C棚") if k <= hanc_idx else ("EmptyTravel", 0, 1, "HAN-CON ret")
-                        for k in range(len(seq))
-                    ]
-                    steps = build_scaled_steps(
-                        seq, hanc_idx, hanc_idx, leg_time(26.0, 4.5), leg_time(26.0, 4.5),
-                        dwells_map, cargo_list, ret_prio_indices={xing_idx},
-                    )
-                    start_mover(v, steps, now, ("CTU_FREE", vid))
-                    continue
-
                 sk = live_skus[sidx]
                 ctu_gv = veh_offset["CTU"] + vid
                 if rec_h > 0.0 and now <= rec_h:
                     inv_dispatches.append([round(now, 1), sidx, ctu_gv, 1])
                 u, sn = sk.bom.unit, sk.bom.std_num
                 seq, stop_pos = net.build_route_cells("CTU", [(sk.bom.corridor, [(u, sn)])])
+                pt1_idx = seq.index(net.by_name["PT1_PICKUP"])
                 st_idx = stop_pos[(0, u, sn)]
                 pt32_idx = seq.index(net.by_name["PT32_EMPTY"])
                 xing_amm_idx = seq.index(net.by_name["XING_AMM"])
@@ -2120,7 +2551,7 @@ def run_integrated_scenario(
                     down_on_line = rng.random() < 0.45
 
                 dwells_map = {
-                    0: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, f"{sk.bom.part_no} pick", ("CONV_PICKED", out_cidx), "", 0.0)],
+                    pt1_idx: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, f"{sk.bom.part_no} pick", ("CONV_PICKED", out_cidx), "", 0.0)],
                     st_idx: [],
                     pt32_idx: [(cfg.ctu_empty_drop_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", ("PT32_EMPTY_DROP", sidx), "", 0.0)],
                 }
@@ -2132,7 +2563,9 @@ def run_integrated_scenario(
 
                 cargo_list = []
                 for k in range(len(seq)):
-                    if k <= st_idx:
+                    if k < pt1_idx:
+                        cargo_list.append(("EmptyTravel", 0, 0, "C→36→1"))
+                    elif k <= st_idx:
                         cargo_list.append(("LoadedTravel", 1, 0, f"→{u} {sk.bom.std}"))
                     elif k <= pt32_idx:
                         cargo_list.append(("EmptyTravel", 0, 1, f"Ret {u}→32"))
@@ -2382,12 +2815,17 @@ def run_integrated_scenario(
                 first_st_idx = stop_indices[0]
                 last_st_idx = stop_indices[-1]
                 amm_chg_idx = seq.index(net.by_name["AMM_CHARGE_A"])
+                cellcon_pick_idx = seq.index(net.by_name["CELLCON_PICK"])
 
-                wh_load = cfg.amm_wh_flat_swap_s + nb * cfg.amm_wh_load_per_box_s
+                wh_total_load = cfg.amm_wh_flat_swap_s + nb * cfg.amm_wh_load_per_box_s
+                wh_hanc_swap = cfg.amm_wh_flat_swap_s if cfg.amm_wh_flat_swap_s > 0.0 else min(15.0, wh_total_load * 0.35)
+                wh_cell_pick = max(0.0, wh_total_load - wh_hanc_swap)
                 wh_drop = cfg.amm_wh_flat_swap_s + nb * cfg.amm_wh_drop_per_box_s
-                dwells_map: dict[int, list[tuple[Any, ...]]] = {
-                    0: [(wh_load, "LoadUnload", nb, 0, f"Load {nb} Cellcon @ HAN_C棚", None, "", 0.0)],
-                }
+                dwells_map: dict[int, list[tuple[Any, ...]]] = {}
+                if wh_hanc_swap > 0.0:
+                    dwells_map[0] = [(wh_hanc_swap, "LoadUnload", 0, 1, "Pull empty HAN-CON @ HAN_C棚", None, "", 0.0)]
+                if wh_cell_pick > 0.0:
+                    dwells_map[cellcon_pick_idx] = [(wh_cell_pick, "LoadUnload", nb, 0, f"Pick {nb} Cellcon @ 4 CELL-CON", None, "", 0.0)]
 
                 full_cnt = nb
                 empty_cnt = 0
@@ -2422,7 +2860,9 @@ def run_integrated_scenario(
                 cargo_list: list[tuple[str, int, int, str]] = []
                 cur_f, cur_e = nb, 0
                 for k in range(len(seq)):
-                    if k <= first_st_idx:
+                    if k < cellcon_pick_idx:
+                        cargo_list.append(("EmptyTravel", 0, 1, "空HAN-C→4 giá CELL-CON"))
+                    elif k <= first_st_idx:
                         cargo_list.append(("LoadedTravel", cur_f, cur_e, f"AMM({nb}c)→{first_sk.bom.unit} {first_sk.bom.std}"))
                     elif k <= last_st_idx:
                         cargo_list.append(("LoadedTravel" if cur_f > 0 else "EmptyTravel", cur_f, cur_e, f"AMM→next ({cur_f}f/{cur_e}e)"))
@@ -2575,6 +3015,9 @@ def run_integrated_scenario(
                 m_obj.step_idx = s_idx
                 m_obj.dwell_idx = 0
                 release_cell(p_cid, m_obj, now)
+                ev_arr = m_obj.steps[s_idx].get("on_arrive")
+                if ev_arr is not None:
+                    push(now, ev_arr[0], ev_arr[1])
                 run_dwell_or_advance(m_obj, now)
 
             elif kind == "MOVER_DWELL_NEXT":
@@ -2584,9 +3027,19 @@ def run_integrated_scenario(
                 dv, dsteps, ddone = payload
                 start_mover(dv, dsteps, now, ddone)
 
-            elif kind == "ACR_HOP":
-                v_obj, hops_list, h_idx, done_ev = payload
-                step_acr_hop(now, v_obj, hops_list, h_idx, done_ev)
+            elif kind == "ACR_AISLE_EXIT":
+                blk_ex, lane_ex = payload
+                lk = acr_aisle_lock[(blk_ex, lane_ex)]
+                if lk[1] > 0:
+                    lk[1] -= 1
+                    if lk[1] == 0:
+                        lk[0] = ""
+                try_dispatch_acr(now)
+
+            elif kind == "INBOUND_PICKED":
+                in_ci = payload
+                if in_ci is not None and rec_h > 0.0 and in_ci < len(conv_items):
+                    conv_items[in_ci][3] = int(round(now * 10.0))
 
             elif kind == "TICK":
                 tick_no: int = payload
@@ -2634,13 +3087,8 @@ def run_integrated_scenario(
                 blk, idx_in = payload
                 in_cidx: int | None = None
                 if rec_h > 0.0 and now <= rec_h:
-                    in_vis_blk = 1 if (idx_in % 2 == 1) else 0
-                    in_slot = (idx_in // 2) % 2
-                    # Inbound kinds: 8=B3(-14.5), 2=B3(-8.5), 9=B2(+1.5), 3=B2(+10.5)
-                    if in_vis_blk == 1:
-                        in_kind = 8 if in_slot == 0 else 2
-                    else:
-                        in_kind = 9 if in_slot == 0 else 3
+                    # Inbound kinds: 2 = Block 3 VirtualEnter buffer (Z=-7.10), 3 = Block 2 VirtualEnter buffer (Z=+15.30)
+                    in_kind = 2 if blk == 1 else 3
                     in_cidx = len(conv_items)
                     conv_items.append([
                         in_kind,
@@ -2656,17 +3104,17 @@ def run_integrated_scenario(
                 inbound_completed += 1
                 try_dispatch_acr(now)
 
-            elif kind == "ACR_FREE":
-                _, vis_blk, port_slot, req_t, job_type, sidx = payload
+            elif kind == "ACR_CONV_DROP":
+                vis_blk, req_t, job_type, sidx = payload
                 out_cidx: int | None = None
                 if rec_h > 0.0 and now <= rec_h:
-                    # Outbound kinds: 0=B3(-14.5), 6=B3(-8.5), 1=B2(+1.5), 7=B2(+10.5), 5=HAN-CON(+10.5)
+                    # Outbound kinds: 0 = Block 3 VirtualExit (-17.35), 1 = Block 2 VirtualExit (+3.00), 5 = HAN-CON (+3.00)
                     if job_type == "HANCON":
                         out_kind = 5
                     elif vis_blk == 1:
-                        out_kind = 0 if port_slot == 0 else 6
+                        out_kind = 0
                     else:
-                        out_kind = 1 if port_slot == 0 else 7
+                        out_kind = 1
                     out_cidx = len(conv_items)
                     conv_items.append([
                         out_kind,
@@ -2676,14 +3124,26 @@ def run_integrated_scenario(
                         sidx,
                     ])
                 push(now + cfg.conv_total_s, "CONV_READY", (req_t, job_type, sidx, out_cidx))
+
+            elif kind == "ACR_RETURNED":
                 try_dispatch_acr(now)
 
             elif kind == "CONV_READY":
                 req_t, job_type, sidx, out_cidx = payload
-                ctu_ready.append((now, req_t, job_type, sidx, out_cidx))
-                if len(ctu_ready) > conv_pt1_peak:
-                    conv_pt1_peak = len(ctu_ready)
-                try_dispatch_ctu(now)
+                if job_type == "HANCON":
+                    # Per Total layout.2 & 11.18 Slide 3: HAN-CON flows directly down AMS East conveyor
+                    # to grey CELL-入庫 robot & purple cross-transfer spur -> HAN_C棚 (no CTU diversion)
+                    if out_cidx is not None and rec_h > 0.0 and out_cidx < len(conv_items):
+                        conv_items[out_cidx][3] = int(round(now * 10.0))
+                    if conv_out_count > 0:
+                        conv_out_count -= 1
+                    wake_conv_out_waiter(now)
+                    push(now, "HANCON_DELIVERED", None)
+                else:
+                    ctu_ready.append((now, req_t, job_type, sidx, out_cidx))
+                    if len(ctu_ready) > conv_pt1_peak:
+                        conv_pt1_peak = len(ctu_ready)
+                    try_dispatch_ctu(now)
 
             elif kind == "CONV_PICKED":
                 picked_cidx = payload
@@ -2722,16 +3182,21 @@ def run_integrated_scenario(
 
             elif kind == "AMM_FREE":
                 _, mats_returned = payload
-                packed_any = False
+                packed_cnt = 0
                 for m in mats_returned:
                     cellcon_empty_buf[m] += 1
                     if cellcon_empty_buf[m] >= 6:
                         cellcon_empty_buf[m] -= 6
                         hancon_sorted_full[m] += 1
-                        packed_any = True
-                if not packed_any:
+                        packed_cnt += 1
+                if packed_cnt == 0:
+                    # No full 6P/6S pack completed: recycle the emptied 空HAN-C via Baffa back to empty pool
                     hancon_baffa_recycled += 1
-                hancon_rack_level = min(cfg.hancon_rack_capacity, hancon_rack_level + 1)
+                    hancon_rack_level = min(cfg.hancon_rack_capacity, hancon_rack_level + 1)
+                elif packed_cnt > 1:
+                    # Simultaneous 6P + 6S pack uses 1 extra empty HAN-CON beyond AMM's returned tote
+                    hancon_rack_level = max(0, hancon_rack_level - (packed_cnt - 1))
+                    hancon_rack_min = min(hancon_rack_min, hancon_rack_level)
                 try_dispatch_amm(now)
 
             elif kind == "SKU_DELIVER":
@@ -2759,10 +3224,15 @@ def run_integrated_scenario(
                         v_swaps.append([4, int(round(t_mid * 10.0)), int(round(now * 10.0)), sc_i, g_vidx])
 
         # Flush any still-blocked movers, ACR conveyor-full waiters, or batch-waiting AGVs up to horizon_s
-        for wv, _wh, _wi, _wd, wait_since, _pn, _cn, _ds, pt, fc, ec, _nt in conv_out_waiters:
-            if wait_since < horizon_s:
+        for wmover, wait_since in conv_out_waiters:
+            if wait_since < horizon_s and wmover.curr_cell is not None:
+                wc = net.cells[wmover.curr_cell]
+                wdwell = wmover.steps[wmover.step_idx]["dwells"][wmover.dwell_idx]
                 conv_out_block_s += horizon_s - wait_since
-                wv.add_interval(wait_since, horizon_s, "Blocked", horizon_s, rec_h, [pt], fc, ec, "Outbound conveyor full", blk_cause="CONV_OUT_FULL")
+                wmover.tracker.add_interval(
+                    wait_since, horizon_s, "Blocked", horizon_s, rec_h,
+                    [(wc.x, wc.z)], wdwell[2], wdwell[3], "Outbound conveyor full", blk_cause="CONV_OUT_FULL",
+                )
         conv_out_waiters.clear()
         for m in list(net.active_movers):
             if m.blocked_since is not None and m.blocked_since < horizon_s:
@@ -2984,6 +3454,7 @@ def run_integrated_scenario(
             "inbound_pattern": cfg.inbound_pattern,
             "acr_block_split": list(cfg.acr_block_split) if cfg.acr_block_split else None,
             "include_hancon_supply": cfg.include_hancon_supply,
+            "hancon_rack_capacity": cfg.hancon_rack_capacity,
             "conv_total_s": cfg.conv_total_s,
             "conv_out_capacity": cfg.conv_out_capacity,
             "agv_strict_window": cfg.agv_strict_window,
@@ -3110,9 +3581,11 @@ def run_fuser23_calibration(
 
     fuser_dist = {st.std_num: (st.ctu_go_m, st.ctu_back_m) for st in stations if st.unit == "FUSER"}
     net = ControlPointNetwork(enable_blocking=True)
-    acr_port_free_at = 0.0
+    n_b2_cal = (n_acr + 1) // 2
+    cal_acr_blks = [0] * n_b2_cal + [1] * (n_acr - n_b2_cal)
+    _, cal_home_slots = _acr_home_coords_and_slots(cal_acr_blks)
 
-    homes = _make_home_positions(n_acr, n_ctu, 0, 0)
+    homes = _make_home_positions(n_acr, n_ctu, 0, 0, acr_block_of_idx=cal_acr_blks)
     acrs = [VehicleTracker(f"ACR_{i + 1}", "ACR", homes["ACR"][i]) for i in range(n_acr)]
     ctus = [VehicleTracker(f"CTU_{i + 1}", "CTU", homes["CTU"][i]) for i in range(n_ctu)]
 
@@ -3267,8 +3740,12 @@ def run_fuser23_calibration(
                 mover.waiting_on_cid = target_cid
                 target_cell.waiters.append(mover)
 
+    cal_acr_aisle_lock: dict[tuple[int, int], list[Any]] = {
+        (blk, ln): ["", 0] for blk in (0, 1) for ln in range(10)
+    }
+
     def try_acr(now: float) -> None:
-        nonlocal acr_rr, acr_port_free_at
+        nonlocal acr_rr
         while acr_q:
             chosen = None
             for off in range(n_acr):
@@ -3279,32 +3756,59 @@ def run_fuser23_calibration(
                     break
             if chosen is None:
                 break
-            req_t, pidx = acr_q.pop(0)
+            req_t, pidx = acr_q[0]
             v = acrs[chosen]
+            vis_blk = cal_acr_blks[chosen]
+            # Place FUSER-23 parts on nearby West/inner bays (Racks 5..7) for compact 185 s FlexSim calibration loop
+            rack_idx = 5 + (pidx % 3)
+            face = 1
+            vzs = _acr_valid_bay_zs(vis_blk, rack_idx)
+            bay_z = vzs[(pidx // 3) % len(vzs)]
+            lane = acr_lane_for_face(rack_idx, face)
+            needed_dir = "N" if face == 1 else "S"
+            lk = cal_acr_aisle_lock[(vis_blk, lane)]
+            if lk[1] > 0:
+                break
+            lk[0] = needed_dir
+            lk[1] += 1
+            acr_q.pop(0)
             if rec_h > 0.0 and now <= rec_h:
                 inv_dispatches.append([round(now, 1), pidx, chosen, 0])
             v.trips += 1
             v.boxes += 1
-            aisle_x = v.home_xy[0]
-            vis_blk = 1 if (chosen % 2 == 1) else 0
-            bay_xy = _acr_rack_bay_xy(pidx, vis_blk, aisle_x=aisle_x)
-            corridor_z = -2.2 if vis_blk == 1 else 2.2
-            exit_xy = (-65.5, -14.5) if vis_blk == 1 else (-65.5, 1.5)
-            t = now
-            v.add_interval(t, t + acr_cal_s * 0.30, "EmptyTravel", active_horizon_s, rec_h, [v.home_xy, bay_xy], 0, 0, parts_state[pidx]["code"])
-            t += acr_cal_s * 0.30
-            v.add_interval(t, t + acr_cal_s * 0.20, "LoadUnload", active_horizon_s, rec_h, [bay_xy], 1, 0, "Lift Oricon")
-            t += acr_cal_s * 0.20
-            arr_t = t + acr_cal_s * 0.32
-            v.add_interval(t, arr_t, "LoadedTravel", active_horizon_s, rec_h, [bay_xy, (aisle_x, corridor_z), exit_xy], 1, 0, "→VirtualExit")
-            sp = max(arr_t, acr_port_free_at)
-            if sp > arr_t + 1e-9:
-                v.add_interval(arr_t, sp, "Blocked", active_horizon_s, rec_h, [exit_xy], 1, 0, "ACR_B2_EXIT wait", blk_cause="ACR_B2_EXIT")
-            ep = sp + acr_cal_s * 0.18
-            acr_port_free_at = ep + 10.0
-            v.add_interval(sp, ep, "LoadUnload", active_horizon_s, rec_h, [exit_xy], 1, 0, "Drop exit")
-            v.available_at = ep
-            push(ep, "ACR_DONE", (req_t, pidx, vis_blk))
+            seq, meta = net.build_acr_route_cells(vis_blk, rack_idx, face, bay_z, False, cal_home_slots[chosen])
+            bay_idx = meta["bay_idx"]
+            port_idx = meta["port_idx"]
+            aisle_exit_idx = meta["aisle_exit_idx"]
+            n_seq = len(seq)
+            cal_s_per_m = 1.0 / 1.50
+            travel_ts = [0.0] + [net.dist(seq[k - 1], seq[k]) * cal_s_per_m for k in range(1, n_seq)]
+            tr_to_port = sum(travel_ts[: port_idx + 1])
+            port_d = 15.0
+            # Match FlexSim 2025 185 s delivery-to-conveyor benchmark for 1x1 stop calibration
+            shelf_d = max(25.0, acr_cal_s - tr_to_port - port_d)
+            dwells_map: dict[int, list[tuple[Any, ...]]] = {
+                bay_idx: [(shelf_d, "LoadUnload", 1, 0, f"Lift {parts_state[pidx]['code']}", None, "")],
+                port_idx: [(port_d, "LoadUnload", 1, 0, "Drop @Exit", ("ACR_DONE", (req_t, pidx, vis_blk)), "")],
+            }
+            steps = []
+            for k in range(n_seq):
+                if k <= bay_idx:
+                    st_s, fc, ec, nt = "EmptyTravel", 0, 0, parts_state[pidx]["code"]
+                elif k <= port_idx:
+                    st_s, fc, ec, nt = "LoadedTravel", 1, 0, "→VirtualExit"
+                else:
+                    st_s, fc, ec, nt = "EmptyTravel", 0, 0, "→Home"
+                ev_arr = ("CAL_ACR_AISLE_EXIT", (vis_blk, lane)) if (aisle_exit_idx is not None and k == aisle_exit_idx) else None
+                steps.append({
+                    "cid": seq[k], "travel_s": travel_ts[k], "state": st_s,
+                    "full": fc, "empty": ec, "note": nt,
+                    "dwells": dwells_map.get(k, ()), "on_arrive": ev_arr,
+                })
+            v.available_at = float("inf")
+            m = ActiveMover(v, steps, ("CAL_ACR_RET", None))
+            net.active_movers.add(m)
+            attempt_enter(m, 0, now)
 
     def try_ctu(now: float) -> None:
         nonlocal ctu_rr
@@ -3375,9 +3879,22 @@ def run_fuser23_calibration(
             m_obj.step_idx = s_idx
             m_obj.dwell_idx = 0
             release_cell(p_cid, m_obj, now)
+            ev_arr = m_obj.steps[s_idx].get("on_arrive")
+            if ev_arr is not None:
+                push(now, ev_arr[0], ev_arr[1])
             run_dwell_or_advance(m_obj, now)
         elif kind == "MOVER_DWELL_NEXT":
             run_dwell_or_advance(payload, now)
+        elif kind == "CAL_ACR_AISLE_EXIT":
+            b_ex, l_ex = payload
+            lk = cal_acr_aisle_lock[(b_ex, l_ex)]
+            if lk[1] > 0:
+                lk[1] -= 1
+                if lk[1] == 0:
+                    lk[0] = ""
+            try_acr(now)
+        elif kind == "CAL_ACR_RET":
+            try_acr(now)
         elif kind == "TICK":
             tick_no = payload
             stopped = False
@@ -3564,12 +4081,19 @@ def run_fuser23_calibration(
 def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
     """Export exact 1:1 Total layout.2 & PTHTCT warehouse/workshop layout for 2D Canvas and 3D Three.js."""
     net = ControlPointNetwork(enable_blocking=True)
-    # 8 vertical North-South rack rows per AMS block (4 vertical ACR aisles at X = -85, -79.5, -74, -68.5)
+    # 8 continuous double-sided North-South 5-tier rack columns per AMS Block (4 + 4 around center pillar aisle)
+    # Exact 1:1 Total layout.2: Block 2 Rack 3 (X=-84.15) & Rack 7 (X=-71.60) split around concrete pillars at Z=+10.30
     ams_racks = []
-    for blk_name, z_c, z_len in (("Block 3", -12.0, 19.0), ("Block 2", 12.0, 19.0)):
-        for ax in AMS_AISLE_XS:
-            ams_racks.append({"block": blk_name, "x": round(ax - 1.55, 2), "z": z_c, "w": 1.15, "d": z_len})
-            ams_racks.append({"block": blk_name, "x": round(ax + 1.55, 2), "z": z_c, "w": 1.15, "d": z_len})
+    for r_idx, rx in enumerate(AMS_RACK_XS):
+        # Block 3 (North): continuous Z = -20.50 .. -1.80 (length 18.70 m)
+        ams_racks.append({"block": "Block 3", "col": r_idx, "x": rx, "z": -11.15, "w": AMS_RACK_W, "d": 18.70})
+        # Block 2 (South): continuous Z = +1.80 .. +20.50, notched at Z=+10.30 on Rack 3 & Rack 7 for concrete pillars
+        if r_idx in (3, 7):
+            ams_racks.append({"block": "Block 2", "col": r_idx, "x": rx, "z": 5.55, "w": AMS_RACK_W, "d": 7.50})
+            ams_racks.append({"block": "Block 2", "col": r_idx, "x": rx, "z": 15.90, "w": AMS_RACK_W, "d": 9.20})
+        else:
+            ams_racks.append({"block": "Block 2", "col": r_idx, "x": rx, "z": 11.15, "w": AMS_RACK_W, "d": 18.70})
+    ams_pillars = [{"x": px, "z": pz, "w": 0.95, "d": 0.95} for px, pz in AMS_PILLAR_COORDS]
 
     # Conventional non-Oricon East-West warehouse rack blocks (per Total layout.2 embedded drawing)
     conv_racks = []
@@ -3582,6 +4106,14 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
         for rz in (12.0, 15.0, 18.0, 21.0):
             conv_racks.append({"x": rx, "z": rz, "w": rw, "d": 1.45})
 
+    fuser_special_by_std = {
+        7: "k7_clean_glue",
+        9: "k9_glue",
+        17: "k17_press_chk",
+        19: "k19_unit_clean",
+        20: "k20_final_chk",
+    }
+
     return {
         "lines": [
             {
@@ -3591,6 +4123,7 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
                 "z": LINE_CENTER_Z[u],
                 "length": LINE_LENGTH_M,
                 "width": LINE_WIDTH_M,
+                "has_fuser_special": (u == "FUSER"),
             }
             for u in UNITS_ORDER
         ],
@@ -3602,6 +4135,8 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
                 "std_num": s.std_num,
                 "st_code": UNITS_ORDER.index(s.unit) * 20 + (s.std_num - 1),
                 "k_code": s.k_code,
+                "std_side": "E" if s.std_num == 10 else "W",
+                "special_equip": fuser_special_by_std.get(s.std_num, "") if s.unit == "FUSER" else "",
                 "ctu_b": s.ctu_boxes,
                 "amm_b": s.amm_boxes,
                 "agv_b": s.agv_boxes,
@@ -3620,8 +4155,15 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
         "shutter": {"x": 0.0, "z_min": -2.4, "z_max": 2.4, "z_out": SHUTTER_Z_OUT, "z_ret": SHUTTER_Z_RET},
         "ev_corridor": {"x": EV_CORRIDOR_X, "z": 0.0, "w": 3.0, "d": 44.0, "label": "EV"},
         "warehouse": {
-            "ams_aisle_xs": list(AMS_AISLE_XS),
+            "ams_aisle_xs": list(AMS_LANE_XS),
+            "ams_rack_xs": list(AMS_RACK_XS),
+            "ams_lane_xs": list(AMS_LANE_XS),
+            "ams_east_hwy_x": AMS_EAST_HWY_X,
+            "ams_home_x": AMS_HOME_X,
+            "ams_z_b3": list(AMS_Z_B3),
+            "ams_z_b2": list(AMS_Z_B2),
             "ams_racks": ams_racks,
+            "ams_pillars": ams_pillars,
             "main_conveyors": [
                 {"x": -64.0, "z": 0.0, "w": 0.9, "d": 42.6, "dir": "NS"},
                 {"x": -62.4, "z": 0.0, "w": 0.9, "d": 42.6, "dir": "NS"},
@@ -3629,48 +4171,73 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
                 {"x": -63.2, "z": 20.85, "w": 2.5, "d": 0.9, "dir": "EW"},
             ],
             "feeder_conveyors": [
-                {"x": -65.5, "z": -14.5, "w": 2.4, "d": 1.35, "label": "B3 Port 1 (In/Out)", "kind": "port_b3"},
-                {"x": -65.5, "z": -8.5, "w": 2.4, "d": 1.35, "label": "B3 Port 2 (In/Out)", "kind": "port_b3"},
-                {"x": -65.5, "z": 1.5, "w": 2.4, "d": 1.35, "label": "B2 Port 1 (In/Out)", "kind": "port_b2"},
-                {"x": -65.5, "z": 10.5, "w": 2.4, "d": 1.35, "label": "B2 Port 2 (In/Out)", "kind": "port_b2"},
+                {"x": -64.90, "z": -17.35, "w": 1.3, "d": 1.0, "label": "VirtualExitBlock3", "kind": "exit_b3"},
+                {"x": -64.88, "z": -7.0, "w": 0.86, "d": 9.0, "label": "VirtualEnterBlock3", "kind": "enter_b3"},
+                {"x": -64.90, "z": 3.0, "w": 1.3, "d": 1.0, "label": "VirtualExitBlock2", "kind": "exit_b2"},
+                {"x": -64.88, "z": 15.85, "w": 0.86, "d": 8.7, "label": "VirtualEnterBlock2", "kind": "enter_b2"},
                 {"x": -59.5, "z": -5.5, "w": 5.4, "d": 1.0, "label": "Oricon Gate / PLC tổng", "kind": "inbound_gate"},
-                {"x": -61.5, "z": 4.0, "w": 2.4, "d": 1.0, "label": "VirtualExit (Pt1)", "kind": "pt1_exit"},
+                {"x": -61.45, "z": 4.0, "w": 1.90, "d": 1.0, "label": "VirtualExit (Pt1)", "kind": "pt1_exit"},
+                {"x": -61.10, "z": -15.20, "w": 1.70, "d": 1.0, "label": "Cổng xuất NG (2 Oricon)", "kind": "ng_exit", "capacity_boxes": 2},
             ],
             "oricon_gate": {"x": -59.6, "z": -5.5},
-            # Single 1-way CLOCKWISE closed loop (zero crossing / zero overtaking):
+            "plc_cabinet": {"x": -63.20, "z": -22.15, "w": 0.96, "d": 0.56, "h": 1.68, "label": "Tủ PLC băng tải"},
+            "qr_opcenter_gate": {"x": -62.40, "z": -20.05, "w": 1.06, "d": 0.42, "h": 1.48, "label": "Đầu đọc QR (Opcenter)"},
+            "ng_pallets": [
+                {"x": -60.50, "z": -17.35, "w": 1.10, "d": 1.10, "boxes": 2},
+                {"x": -59.15, "z": -17.35, "w": 1.10, "d": 1.10, "boxes": 0},
+            ],
+            # Single 1-way CLOCKWISE closed loop (100% matching on-line AMS conveyor flow):
             #   West belt (x=-64.0): strictly NORTH (z: +20.85 -> -20.85)
             #   North U-turn (z=-20.85): WEST -> EAST (-64.0 -> -62.4)
             #   East belt (x=-62.4): strictly SOUTH (z: -20.85 -> +20.85)
+            #     -> Outbound (sky-blue lid): leaves West exits -> West NORTH -> North U-turn -> East SOUTH -> turns EAST into Pt1 (Z=+4.0) & STOPS!
+            #     -> Inbound (emerald-green lid): enters East belt at Cổng nhập kho (Z=-5.5) -> East SOUTH -> South U-turn -> West NORTH -> green VirtualEnter buffers!
             #   South U-turn (z=+20.85): EAST -> WEST (-62.4 -> -64.0)
             "conv_routes": {
-                # Outbound (ACR -> West belt NORTH -> North U-turn -> East belt SOUTH -> Pt1 Exit)
-                "0": [[-65.5, -14.82], [-64.0, -14.82], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
-                "6": [[-65.5, -8.82], [-64.0, -8.82], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
-                "1": [[-65.5, 1.18], [-64.0, 1.18], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
-                "7": [[-65.5, 10.18], [-64.0, 10.18], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
-                "5": [[-65.5, 10.18], [-64.0, 10.18], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.75, 4.0]],
-                # Inbound (Oricon Gate/PLC -> East belt SOUTH -> South U-turn -> West belt NORTH -> 4 ACR ports)
-                "3": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, 10.82], [-65.5, 10.82]],
-                "9": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, 1.82], [-65.5, 1.82]],
-                "2": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, -8.18], [-65.5, -8.18]],
-                "8": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, -14.18], [-65.5, -14.18]],
+                # Outbound (ACR -> West belt NORTH -> North U-turn -> East belt SOUTH -> stops at Pt1 Exit Z=+4.0, NEVER passes South of Pt1!)
+                "0": [[-65.35, -17.35], [-64.0, -17.35], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.78, 4.0]],
+                "1": [[-65.35, 3.0], [-64.0, 3.0], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 4.0], [-60.78, 4.0]],
+                # Full HAN-CON from Block 2 exits down AMS East conveyor straight to CELL-入庫 (Z=14) & purple cross-spur -> HAN_C棚 (Z=17.6)
+                "5": [[-65.35, 3.0], [-64.0, 3.0], [-64.0, -20.85], [-62.4, -20.85], [-62.4, 17.60], [-61.60, 17.60]],
+                # Inbound (Oricon Gate Z=-5.5 -> East belt SOUTH -> South U-turn -> West belt NORTH -> long parallel green Enter buffers!)
+                "2": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, -2.5], [-64.88, -2.5], [-64.88, -7.1]],
+                "3": [[-56.8, -5.5], [-59.6, -5.5], [-62.4, -5.5], [-62.4, 20.85], [-64.0, 20.85], [-64.0, 19.8], [-64.88, 19.8], [-64.88, 15.3]],
                 # Empty Oricon return stub at Point 32
                 "4": [[-13.2, 4.0], [-16.6, 4.0]],
             },
             "ev_shafts": [
                 {"x": -56.2, "z": -5.5, "w": 3.2, "d": 3.8, "label": "EV1"},
-                {"x": -34.5, "z": -15.5, "w": 3.2, "d": 3.8, "label": "EV2"},
-                {"x": -34.5, "z": 12.5, "w": 3.2, "d": 3.8, "label": "EV3"},
+                {"x": -37.60, "z": -15.50, "w": 3.2, "d": 3.6, "label": "EV2"},
+                {"x": -37.60, "z": 1.85, "w": 3.2, "d": 2.8, "label": "EV3"},
             ],
             "conv_racks": conv_racks,
-            "han_c_spec": {"x": HANC_RACK_XY[0], "z": HANC_RACK_XY[1], "w": 6.0, "d": 1.0, "tiers": 8, "boxes": 96},
+            "han_c_spec": {
+                "x": HANC_RACK_XY[0], "z": HANC_RACK_XY[1],
+                "w": 7.0, "d": 0.92, "tiers": 8, "lanes": 1, "boxes": 96, "pa": "PA 2",
+            },
+            "cellcon_racks": [
+                {
+                    "idx": i + 1, "x": CELLCON_RACK_X, "z": rz,
+                    "w": 2.90, "d": 0.52, "tiers": 12, "lanes": 2, "boxes": 288,
+                    "line": UNITS_ORDER[i],
+                }
+                for i, rz in enumerate(CELLCON_RACK_ZS)
+            ],
+            "cell_in_robot": {
+                "x": CELL_IN_ROBOT_XY[0], "z": CELL_IN_ROBOT_XY[1],
+                "w": 1.32, "d": 3.60, "label": "Robot xám CELL-入庫",
+            },
+            "cellcon_sorter": {
+                "x": CELLCON_SORTER_XY[0], "z": CELLCON_SORTER_XY[1],
+                "w": 1.87, "d": 1.38, "label": "空CELL-C分類位置 + Baffa",
+            },
             "pt32_return": {"x": EMPTY_BAY_XY[0], "z": EMPTY_BAY_XY[1], "track_x": -13.0, "track_z": 4.0, "w": 3.6, "d": 3.0},
         },
         "charging_points": [
             {
                 "id": "chg_ctu", "fleet": "CTU", "code": "C",
                 "x": CTU_CHARGE_XY[0], "z": CTU_CHARGE_XY[1],
-                "color": "#0284c7", "ring": "#dc2626", "charge_s": 20,
+                "color": "#0284c7", "ring": "#0f2c3f", "charge_s": 20,
                 "cell_ref": "AR120",
                 "label_vi": "Điểm sạc CTU (C · 20 s)",
                 "label_ja": "CTU充電 (C・20秒)",
@@ -3678,7 +4245,7 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
             {
                 "id": "chg_amm", "fleet": "AMM", "code": "A",
                 "x": AMM_CHARGE_XY[0], "z": AMM_CHARGE_XY[1],
-                "color": "#16a34a", "ring": "#dc2626", "charge_s": 20,
+                "color": "#65a30d", "ring": "#0f2c3f", "charge_s": 20,
                 "cell_ref": "AZ131",
                 "label_vi": "Điểm sạc AMM (A · 20 s)",
                 "label_ja": "AMM充電 (A・20秒)",
@@ -3691,15 +4258,35 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
                 "label_vi": "Điểm sạc AGV (A · 20 s)",
                 "label_ja": "AGV充電 (A・20秒)",
             },
+            {
+                "id": "chg_acr_b3", "fleet": "ACR", "code": "R",
+                "x": ACR_CHARGE_B3_XY[0], "z": ACR_CHARGE_B3_XY[1],
+                "dock_x": AMS_EAST_HWY_X, "dock_z": AMS_Z_B3[AMS_PORT_Z_IDX[1]["chg"]],
+                "color": "#7c3aed", "ring": "#dc2626", "charge_s": int(ACR_OPP_CHARGE_S),
+                "cell_ref": "AMS-B3",
+                "label_vi": "Điểm sạc ACR (B3)",
+                "label_ja": "ACR充電 (B3)",
+            },
+            {
+                "id": "chg_acr_b2", "fleet": "ACR", "code": "R",
+                "x": ACR_CHARGE_B2_XY[0], "z": ACR_CHARGE_B2_XY[1],
+                "dock_x": AMS_EAST_HWY_X, "dock_z": AMS_Z_B2[AMS_PORT_Z_IDX[0]["chg"]],
+                "color": "#7c3aed", "ring": "#dc2626", "charge_s": int(ACR_OPP_CHARGE_S),
+                "cell_ref": "AMS-B2",
+                "label_vi": "Điểm sạc ACR (B2)",
+                "label_ja": "ACR充電 (B2)",
+            },
         ],
         "zones": {
-            "ams_block3": {"x": -76.8, "z": -12.0, "w": 22.0, "d": 20.5, "label": "AMS Block 3 (8 dãy · 5 tầng)"},
-            "ams_block2": {"x": -76.8, "z": 12.0, "w": 22.0, "d": 20.5, "label": "AMS Block 2 (8 dãy · 5 tầng)"},
+            "ams_block3": {"x": -79.65, "z": -11.15, "w": 24.4, "d": 20.8, "label": "AMS Block 3 (8 dãy · 5 tầng)"},
+            "ams_block2": {"x": -79.65, "z": 11.15, "w": 24.4, "d": 20.8, "label": "AMS Block 2 (8 dãy · 5 tầng)"},
             "conveyor_out": {"x": -63.2, "z": 0.0, "w": 2.8, "d": 43.0, "label": "Băng tải dọc AMS"},
             "empty_bay": {"x": EMPTY_BAY_XY[0], "z": EMPTY_BAY_XY[1], "w": 3.6, "d": 3.0, "label": "Trả vỏ Oricon (32)"},
-            "ctu_home": {"x": -44.0, "z": 11.2, "w": 14.8, "d": 9.4, "label": "Bãi chờ CTU"},
-            "han_c_rack": {"x": HANC_RACK_XY[0], "z": HANC_RACK_XY[1], "w": 6.4, "d": 2.4, "label": "4 Cellcon / HAN_C棚"},
-            "amm_home": {"x": -46.8, "z": 19.8, "w": 8.2, "d": 4.2, "label": "Bãi chờ AMM"},
+            "ctu_home": {"x": -41.1, "z": 11.8, "w": 9.4, "d": 10.6, "label": "Bãi chờ CTU"},
+            "han_c_rack": {"x": HANC_RACK_XY[0], "z": HANC_RACK_XY[1], "w": 7.0, "d": 0.96, "label": "Giá HAN_C棚 (7 m · 96 vỏ)"},
+            "cellcon_racks": {"x": CELLCON_RACK_X, "z": 14.00, "w": 3.2, "d": 4.0, "label": "4 giá CELL-CON (12 tầng)"},
+            "cellcon_sorter": {"x": CELLCON_SORTER_XY[0], "z": CELLCON_SORTER_XY[1], "w": 2.1, "d": 1.6, "label": "Phân loại vỏ P/S + Baffa"},
+            "amm_home": {"x": -47.4, "z": 11.6, "w": 2.6, "d": 6.0, "label": "Bãi chờ AMM"},
             "agv_staging": {"x": -18.2, "z": -12.5, "w": 17.6, "d": 8.8, "label": "Bãi chờ & soạn AGV"},
         },
         "tracks": net.export_track_polylines(),
@@ -3826,9 +4413,19 @@ def run_all() -> dict[str, Any]:
         ("packages", "4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, record_trace_shift1=True)),
     ])
 
-    n_workers = max(1, min(8, (os.cpu_count() or 4) - 1))
-    with ProcessPoolExecutor(max_workers=n_workers) as pool:
-        batch_out = list(pool.map(_eval_cfg_worker, [(skus, cfg) for _, _, cfg in batch_items]))
+    # Run lightweight summary-only scenarios across worker processes, and run the 5 heavy trace-recording
+    # scenarios in-process (avoiding multi-hundred-MB Windows IPC pickle spikes that can trigger MemoryError).
+    n_workers = max(1, min(6, (os.cpu_count() or 4) - 1))
+    light_idx = [i for i, (_, _, cfg) in enumerate(batch_items) if not cfg.record_trace_shift1]
+    trace_idx = [i for i, (_, _, cfg) in enumerate(batch_items) if cfg.record_trace_shift1]
+    batch_out: list[tuple[dict[str, Any], dict[str, Any] | None] | None] = [None] * len(batch_items)
+    if light_idx:
+        with ProcessPoolExecutor(max_workers=n_workers) as pool:
+            light_res = list(pool.map(_eval_cfg_worker, [(skus, batch_items[i][2]) for i in light_idx]))
+        for idx, res in zip(light_idx, light_res):
+            batch_out[idx] = res
+    for idx in trace_idx:
+        batch_out[idx] = run_integrated_scenario(skus, batch_items[idx][2])
 
     buckets: dict[str, list[dict[str, Any]]] = {
         "acr_grid": [], "ctu_grid": [], "agv_grid": [], "amm_grid": [],
@@ -3839,7 +4436,9 @@ def run_all() -> dict[str, Any]:
         "fuser23_1x1": tr_cal_1x1,
         "fuser23_3x5": tr_cal_3x5,
     }
-    for (bucket, key, _), (s_res, tr_res) in zip(batch_items, batch_out):
+    for (bucket, key, _), pair_res in zip(batch_items, batch_out):
+        assert pair_res is not None
+        s_res, tr_res = pair_res
         if key is not None:
             s_res["key"] = key
         buckets[bucket].append(s_res)
@@ -3965,7 +4564,7 @@ def run_all() -> dict[str, Any]:
             f"maxStateErr={r['invariants']['max_state_error_s']}s | "
             f"sameProcViol={r['invariants']['agv_same_process_violations']} | "
             f"UT_stops={r['invariants']['agv_under_table_stops']} | "
-            f"HAN_C min={r['aux']['hancon_rack_min_boxes']}/36 baffa/sh={r['aux']['hancon_baffa_recycled_per_shift']} "
+            f"HAN_C min={r['aux']['hancon_rack_min_boxes']}/{r['params'].get('hancon_rack_capacity', 96)} baffa/sh={r['aux']['hancon_baffa_recycled_per_shift']} "
             f"keyBuf={r['aux']['key_buffers']}"
         )
 

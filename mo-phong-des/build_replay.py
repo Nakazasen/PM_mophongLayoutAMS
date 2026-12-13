@@ -23,9 +23,12 @@ import sys
 from pathlib import Path
 
 _ROOT_STR = str(Path(__file__).resolve().parent.parent)
-if _ROOT_STR not in sys.path:
-    sys.path.insert(0, _ROOT_STR)
+_DES_STR = str(Path(__file__).resolve().parent)
+for _p in (_ROOT_STR, _DES_STR):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
+import des_engine as de  # noqa: E402
 import project_paths as pp  # noqa: E402
 
 DES_DIR = pp.DES_DIR
@@ -52,6 +55,9 @@ GLB_FILES = (
     "ams_rack_5tier.glb",
     "conveyor_seg.glb",
     "han_c_rack.glb",
+    "cellcon_rack_12tier.glb",
+    "cell_in_robot.glb",
+    "cellcon_sorter.glb",
     "oricon_gate.glb",
     "gia_ori_rack.glb",
     "operator.glb",
@@ -209,6 +215,7 @@ body {
 .tablist {
   display: flex;
   flex-wrap: nowrap;
+  max-inline-size: 100%;
   overflow-x: auto;
   scroll-snap-type: inline proximity;
   gap: 2px;
@@ -307,10 +314,20 @@ body {
   overflow: hidden;
   z-index: 4;
 }
+.labels-3d-leaders {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 0;
+}
 .lbl-3d {
   position: absolute;
   left: 0;
   top: 0;
+  z-index: 1;
   transform: translate(-50%, -50%);
   padding: 2px 7px;
   border-radius: 4px;
@@ -326,6 +343,7 @@ body {
   user-select: none;
 }
 .lbl-3d.is-line {
+  z-index: 2;
   background: rgba(15, 23, 42, 0.90);
   color: #f8fafc;
   font-size: 11.5px;
@@ -427,6 +445,64 @@ body {
   outline-offset: 1px;
 }
 .hud-group-right { margin-inline-start: auto; }
+.measure-bar {
+  flex-basis: 100%;
+  align-items: center;
+  gap: 5px;
+  border-color: #f97316;
+  background: rgba(255, 251, 235, 0.96);
+}
+.measure-bar[hidden] { display: none !important; }
+.measure-select {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  max-width: 225px;
+}
+.measure-hint {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #9a3412;
+  margin-inline-start: 4px;
+  font-family: var(--font-mono);
+}
+.lbl-3d.is-meas-len {
+  background: rgba(234, 88, 12, 0.96);
+  color: #ffffff;
+  border-color: #ffedd5;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  z-index: 9;
+}
+.lbl-3d.is-meas-area {
+  background: rgba(2, 132, 199, 0.96);
+  color: #ffffff;
+  border-color: #e0f2fe;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 8px;
+  z-index: 9;
+}
+.lbl-3d.is-meas-edge {
+  background: rgba(15, 23, 42, 0.88);
+  color: #bae6fd;
+  border-color: #38bdf8;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  z-index: 8;
+}
+#stage-card.is-measuring #view-3d,
+#stage-card.is-measuring #view-3d canvas,
+#stage-card.is-measuring #canvas-2d {
+  cursor: crosshair !important;
+}
 .hud-bottom {
   position: absolute;
   inset: auto 8px 8px 8px;
@@ -540,11 +616,93 @@ body {
   background: var(--surface-alt);
   border: 1px solid var(--border-soft);
   border-radius: 6px;
-  padding: 4px 3px;
+  padding: 5px 4px;
+  transition: border-color 0.14s ease-out;
 }
-.donut-card svg { inline-size: 72px; block-size: 72px; }
+.donut-card.is-inspecting {
+  border-color: var(--accent);
+}
+.donut-card svg {
+  inline-size: 74px;
+  block-size: 74px;
+  overflow: visible;
+  touch-action: manipulation;
+}
+.donut-arc {
+  cursor: pointer;
+  transition: stroke-width 140ms ease-out, opacity 140ms ease-out, filter 140ms ease-out;
+  outline: none;
+}
+.donut-arc.is-dimmed { opacity: 0.28; }
+.donut-arc.is-selected { stroke-width: 12.5; }
+.donut-arc.is-hovered,
+.donut-arc:focus-visible {
+  opacity: 1;
+  stroke-width: 14;
+  filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.35));
+}
+.donut-arc:focus-visible {
+  outline: 2px solid #0f172a;
+  outline-offset: 2px;
+}
+.donut-center-hit {
+  cursor: pointer;
+  fill: transparent;
+}
+.donut-center-val {
+  pointer-events: none;
+  transition: fill 120ms ease-out;
+}
 .donut-title { font-size: 11px; font-weight: 700; }
-.donut-meta { font-size: 10px; color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.donut-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px 4px;
+  margin-top: 2px;
+  font-size: 9.8px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.donut-meta:empty { display: none; }
+.donut-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: border-color 120ms ease-out, background 120ms ease-out;
+}
+.donut-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.donut-chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.donut-chip .swatch {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 2px;
+}
+.donut-hint {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.3;
+  margin: 3px 0 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .donut-arc, .donut-card, .donut-chip, .donut-center-val { transition: none; }
+}
 
 .legend-grid {
   display: grid;
@@ -728,7 +886,9 @@ body {
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .speed-group { display: flex; gap: 3px; flex-wrap: wrap; }
 .shift-group {
@@ -883,6 +1043,92 @@ body {
   max-inline-size: 290px;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
   font-variant-numeric: tabular-nums;
+}
+.donut-tip {
+  position: fixed;
+  z-index: 65;
+  pointer-events: auto;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.35;
+  inline-size: max-content;
+  min-inline-size: 210px;
+  max-inline-size: min(268px, calc(100vw - 16px));
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.42);
+  font-variant-numeric: tabular-nums;
+}
+.donut-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 11.5px;
+  margin-bottom: 4px;
+}
+.donut-tip-hero {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  margin-bottom: 6px;
+}
+.donut-tip-hero .swatch {
+  inline-size: 10px;
+  block-size: 10px;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.donut-tip-hero-val {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.donut-tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  padding-top: 5px;
+}
+.donut-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1.5px 4px;
+  border-radius: 4px;
+  color: #cbd5e1;
+  font-size: 10.5px;
+}
+.donut-tip-row .swatch {
+  inline-size: 8px;
+  block-size: 8px;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.donut-tip-row .dt-val {
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+}
+.donut-tip-row.is-active {
+  background: rgba(59, 130, 246, 0.28);
+  color: #ffffff;
+  font-weight: 700;
+}
+.donut-tip-foot {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  font-size: 10px;
+  color: #94a3b8;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 /* Analytics & sensitivity report tab */
@@ -1149,6 +1395,349 @@ details.tech-details[open] summary { margin-block-end: 10px; }
   background: var(--ink);
   color: #ffffff;
 }
+/* Interactive What-If Fleet Simulator */
+.whatif-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-block-end: 12px;
+}
+.whatif-preset-btn {
+  text-align: left;
+  appearance: none;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink);
+  font: inherit;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.whatif-preset-btn:hover {
+  border-color: var(--accent);
+  background: var(--surface-alt);
+}
+.whatif-preset-btn.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.whatif-preset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.whatif-preset-fleet {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.whatif-preset-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.whatif-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.05fr) minmax(300px, 1.15fr);
+  gap: 14px;
+  align-items: start;
+}
+.whatif-fleet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.whatif-stepper-row {
+  background: var(--surface-alt);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.whatif-stepper-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.whatif-fleet-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-inline-size: 0;
+}
+.whatif-fleet-name {
+  font-weight: 700;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.whatif-fleet-role {
+  font-size: 11px;
+  color: var(--muted);
+}
+.whatif-stepper-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.whatif-step-btn {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.whatif-step-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.whatif-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.whatif-step-val {
+  min-inline-size: 32px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+}
+.whatif-delta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  color: var(--muted);
+}
+.whatif-delta.is-up { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); }
+.whatif-delta.is-down { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-bg); }
+.whatif-slider {
+  inline-size: 100%;
+  accent-color: var(--accent);
+  margin: 0;
+  cursor: pointer;
+}
+.whatif-cond-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin-block-start: 12px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--border-soft);
+}
+.whatif-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+.whatif-field.is-full {
+  grid-column: 1 / -1;
+}
+.whatif-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.whatif-field select {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  min-inline-size: 0;
+}
+.whatif-live-box {
+  margin-block-start: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.whatif-live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.whatif-live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.whatif-run-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.whatif-run-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.whatif-run-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.whatif-cmd {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: var(--ink);
+  overflow-x: auto;
+  word-break: break-all;
+}
+.whatif-verdict {
+  border-radius: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-block-end: 12px;
+}
+.whatif-verdict.is-ok { background: var(--ok-bg); color: var(--ok-ink); border-color: var(--ok-ink); }
+.whatif-verdict.is-warn { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-ink); }
+.whatif-verdict.is-crit { background: var(--crit-bg); color: var(--crit-ink); border-color: var(--crit-ink); }
+.whatif-verdict-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.whatif-verdict-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.whatif-source-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+.whatif-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block-end: 12px;
+}
+.whatif-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.whatif-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.whatif-bar-track {
+  position: relative;
+  block-size: 14px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-soft);
+  overflow: hidden;
+}
+.whatif-bar-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  transition: inline-size 0.15s ease;
+}
+.whatif-bar-fill.is-ok { background: var(--st-charge); }
+.whatif-bar-fill.is-warn { background: var(--st-empty); }
+.whatif-bar-fill.is-crit { background: var(--crit-ink); }
+.whatif-bar-mark {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 80%;
+  inline-size: 2px;
+  background: var(--ink);
+  opacity: 0.45;
+}
+.whatif-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block-end: 12px;
+}
+.whatif-kpi-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.whatif-kpi-lbl {
+  font-size: 11px;
+  color: var(--muted);
+}
+.whatif-kpi-val {
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  margin-block-start: 2px;
+}
+.whatif-notes {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ink);
+}
+@media (max-width: 980px) {
+  .whatif-presets { grid-template-columns: minmax(0, 1fr); }
+  .whatif-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .whatif-cond-grid { grid-template-columns: minmax(0, 1fr); }
+  .whatif-kpi-row { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1020px) {
   .sim-workspace { grid-template-columns: minmax(0, 1fr); }
   .stage-card { block-size: 380px; }
@@ -1176,6 +1765,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
   <div class="tablist" role="tablist" aria-label="Chế độ xem" id="main-tablist">
     <button type="button" role="tab" id="tab-3d" aria-selected="true" tabindex="0">Xem 3D</button>
     <button type="button" role="tab" id="tab-2d" aria-selected="false" tabindex="-1">Sơ đồ 2D</button>
+    <button type="button" role="tab" id="tab-whatif" aria-selected="false" tabindex="-1">Thử chỉnh số xe</button>
     <button type="button" role="tab" id="tab-analytics" aria-selected="false" tabindex="-1">Bảng số liệu</button>
     <button type="button" role="tab" id="tab-guide" aria-selected="false" tabindex="-1">Hướng dẫn dùng</button>
   </div>
@@ -1192,6 +1782,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
         <div class="stage-card" id="stage-card">
           <div id="view-3d" aria-label="Khung nhìn mô phỏng 3D">
             <div id="labels-3d" class="labels-3d-layer" aria-hidden="true"></div>
+            <div id="measure-labels-3d" class="labels-3d-layer" aria-hidden="true"></div>
           </div>
           <div id="view-2d" class="stage-hidden" aria-label="Sơ đồ 2D nhìn từ trên xuống">
             <canvas id="canvas-2d"></canvas>
@@ -1207,12 +1798,14 @@ details.tech-details[open] summary { margin-block-end: 10px; }
               <button type="button" class="chip-btn" data-cam="warehouse" aria-pressed="false">Kho &amp; băng tải</button>
               <button type="button" class="chip-btn" data-cam="upper" aria-pressed="false">FUSER và CONV</button>
               <button type="button" class="chip-btn" data-cam="lower" aria-pressed="false">DLP và IMAGE</button>
-              <button type="button" class="chip-btn" data-cam="hanc" aria-pressed="false">Kệ HAN-C</button>
+              <button type="button" class="chip-btn" data-cam="hanc" aria-pressed="false">Kệ Cellcon</button>
               <button type="button" class="chip-btn" data-cam="station" aria-pressed="false">Cận cảnh trạm K</button>
             </div>
             <div class="hud-group" id="std-mode-group" aria-label="Chế độ màu 80 giá STD">
               <button type="button" class="chip-btn" id="btn-std-inv" data-std-mode="inv" aria-pressed="true">Tồn kho trực tiếp</button>
               <button type="button" class="chip-btn" id="btn-std-heat" data-std-mode="heat" aria-pressed="false">Tải thùng/ca</button>
+              <button type="button" class="chip-btn" id="btn-toggle-alerts" aria-pressed="true" title="Bật hoặc tắt các hộp báo gọi xe trên mô hình 3D">Nhãn gọi xe</button>
+              <button type="button" class="chip-btn" id="btn-measure" aria-pressed="false" title="Kéo đo chiều dài (m) và diện tích (m²) tỷ lệ thật 1:1 trên 3D và 2D">Đo kích thước</button>
             </div>
             <div class="hud-group hud-group-right" id="fleet-filters" aria-label="Ẩn hoặc hiện từng loại xe">
               <button type="button" class="chip-btn" data-fleet="ACR" aria-pressed="true" title="Bấm để ẩn hoặc hiện xe ACR">ACR</button>
@@ -1220,6 +1813,13 @@ details.tech-details[open] summary { margin-block-end: 10px; }
               <button type="button" class="chip-btn" data-fleet="AGV" aria-pressed="true" title="Bấm để ẩn hoặc hiện xe AGV">AGV</button>
               <button type="button" class="chip-btn" data-fleet="AMM" aria-pressed="true" title="Bấm để ẩn hoặc hiện xe AMM">AMM</button>
               <button type="button" class="chip-btn" id="btn-fullscreen" aria-pressed="false" title="Mở rộng toàn màn hình">Toàn màn hình</button>
+            </div>
+            <div class="hud-group measure-bar" id="measure-bar" hidden aria-label="Công cụ đo kích thước tỷ lệ 1:1">
+              <button type="button" class="chip-btn" id="btn-meas-len" data-meas="len" aria-pressed="true">Đo dài (m)</button>
+              <button type="button" class="chip-btn" id="btn-meas-area" data-meas="area" aria-pressed="false">Đo diện tích (m²)</button>
+              <select id="measure-preset" class="measure-select" aria-label="Xem nhanh diện tích khu vực"></select>
+              <button type="button" class="chip-btn" id="btn-meas-clear">Xóa hết</button>
+              <span class="measure-hint" id="measure-hint">Giữ chuột trái kéo trên sàn để đo (1:1 m) · Esc thoát</span>
             </div>
           </div>
           <div class="hud-bottom">
@@ -1259,9 +1859,10 @@ details.tech-details[open] summary { margin-block-end: 10px; }
             <button type="button" class="chip-btn" id="btn-donut-mode" aria-pressed="false" title="Đổi giữa trung bình cả ca và tính từ đầu ca đến giờ hiện tại">Cả ca</button>
           </div>
           <div class="donut-grid" id="donut-grid"></div>
+          <div class="donut-hint" id="donut-hint">Chạm từng màu trên vòng tròn để xem % · Tích trạng thái bên dưới để hiện cố định</div>
 
           <div class="section-hdr">
-            <h2 id="hdr-legend">Ý nghĩa màu sắc (tích để lọc)</h2>
+            <h2 id="hdr-legend">Ý nghĩa màu sắc (tích để lọc &amp; hiện %)</h2>
             <button type="button" class="chip-btn" id="btn-state-all" hidden>Hiện tất cả</button>
           </div>
           <div class="legend-grid" id="legend-grid">
@@ -1336,6 +1937,10 @@ details.tech-details[open] summary { margin-block-end: 10px; }
     </div>
   </section>
 
+  <section class="main-panel" role="tabpanel" id="panel-whatif" aria-labelledby="tab-whatif" hidden="until-found">
+    <div class="analytics-inner" id="whatif-inner"></div>
+  </section>
+
   <section class="main-panel" role="tabpanel" id="panel-analytics" aria-labelledby="tab-analytics" hidden="until-found">
     <div class="analytics-inner">
       <div class="card" id="card-packages"></div>
@@ -1349,7 +1954,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
           <button type="button" role="tab" id="stab-q3" aria-selected="false" tabindex="-1">Cách gom AGV và bãi đỗ</button>
           <button type="button" role="tab" id="stab-q4" aria-selected="false" tabindex="-1">Tỷ lệ lỗi và sạc CTU</button>
           <button type="button" role="tab" id="stab-amm" aria-selected="false" tabindex="-1">Thao tác tay gắp AMM</button>
-          <button type="button" role="tab" id="stab-init" aria-selected="false" tabindex="-1">Tồn đầu Ngày 1 (PULL)</button>
+          <button type="button" role="tab" id="stab-init" aria-selected="false" tabindex="-1">Tồn đầu Ngày 1</button>
         </div>
         <div class="sub-panels" id="sens-panels"></div>
       </div>
@@ -1364,6 +1969,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
 </main>
 
 <div class="floating-tip" id="floating-tip" hidden></div>
+<div class="donut-tip" id="donut-tip" role="tooltip" hidden></div>
 
 <script>__THREE_JS__</script>
 <script>__ORBIT_JS__</script>
@@ -1429,7 +2035,7 @@ async function ensureScenarioLoaded(key) {
   scenarioCacheOrder.push(key);
   while (scenarioCacheOrder.length > SCENARIO_CACHE_MAX) {
     const evictKey = scenarioCacheOrder.shift();
-    if (evictKey && evictKey !== key && evictKey !== currentKey) {
+    if (evictKey && evictKey !== key && evictKey !== currentKey && evictKey !== 'custom_live') {
       delete DES_TRACES.scenarios[evictKey];
     }
   }
@@ -1459,19 +2065,46 @@ const UI_TEXT = {
     lblScenario: 'Phương án:',
     tab3d: 'Xem 3D',
     tab2d: 'Sơ đồ 2D',
+    tabWhatif: 'Thử chỉnh số xe',
     tabAnalytics: 'Bảng số liệu',
     tabGuide: 'Hướng dẫn dùng',
+    optGroupMain: 'Phương án đủ 4 line (488 mã linh kiện)',
+    optGroupBench: 'Kiểm chứng khớp mẫu FlexSim cũ (chỉ 23 mã FUSER)',
     fbTitle: 'Trình duyệt này chưa bật đồ họa 3D.',
     fbDesc: 'Bấm nút bên dưới để chuyển sang <b>Sơ đồ 2D</b>. Mọi xe, màu tải 80 giá STD và lịch trình vẫn hiển thị đầy đủ.',
     btnSwitch2d: 'Mở Sơ đồ 2D',
-    cams: { overview: 'Toàn xưởng', warehouse: 'Kho & băng tải', upper: 'FUSER và CONV', lower: 'DLP và IMAGE', hanc: 'Kệ HAN-C', station: 'Cận cảnh trạm K' },
+    cams: { overview: 'Toàn xưởng', warehouse: 'Kho & băng tải', upper: 'FUSER và CONV', lower: 'DLP và IMAGE', hanc: 'Kệ Cellcon', station: 'Cận cảnh trạm K' },
     btnStdInv: 'Tồn kho trực tiếp',
     btnStdHeat: 'Tải thùng/ca',
+    btnToggleAlerts: 'Nhãn gọi xe',
+    btnToggleAlertsTitle: 'Bật hoặc tắt các hộp báo gọi xe trên mô hình 3D',
+    btnMeasure: 'Đo kích thước',
+    btnMeasureTitle: 'Kéo đo chiều dài (m) và diện tích (m²) tỷ lệ thật 1:1 trên cả 3D và 2D',
+    btnMeasLen: 'Đo dài (m)',
+    btnMeasArea: 'Đo diện tích (m²)',
+    btnMeasClear: 'Xóa hết',
+    measPresetPlaceholder: 'Xem nhanh kích thước khu vực...',
+    measHintLen: 'Giữ chuột trái kéo trên sàn để đo dài (1:1 m) · Chuột phải dịch chuyển · Esc thoát',
+    measHintArea: 'Giữ chuột trái kéo khung chữ nhật để đo diện tích (m²) · Esc thoát',
+    measLiveLen: (d, dx, dz) => `Đang đo dài: ${d} m (ΔX ${dx} · ΔZ ${dz})`,
+    measLiveArea: (w, h, a) => `Đang đo diện tích: ${w} × ${h} m = ${a} m²`,
+    measPresets: [
+      { id: 'ams_b2', kind: 'area', name: 'Kho AMS Block 2', x1: -92.5, z1: 0.95, x2: -65.0, z2: 21.45 },
+      { id: 'ams_b3', kind: 'area', name: 'Kho AMS Block 3', x1: -92.5, z1: -21.45, x2: -65.0, z2: -0.95 },
+      { id: 'ams_conv', kind: 'area', name: 'Cụm băng tải kho AMS', x1: -65.4, z1: -21.3, x2: -60.3, z2: 21.3 },
+      { id: 'line_fuser', kind: 'area', name: '1 line lắp ráp (FUSER)', x1: 38.0, z1: -15.1, x2: 57.5, z2: -9.9 },
+      { id: 'all_4lines', kind: 'area', name: 'Cả 4 line lắp ráp (2×2)', x1: 38.0, z1: -15.1, x2: 78.5, z2: -2.9 },
+      { id: 'cellcon_amm', kind: 'area', name: 'Khu 4 giá Cellcon & AMM', x1: -61.8, z1: 12.2, x2: -50.8, z2: 21.2 },
+      { id: 'ctu_area', kind: 'area', name: 'Khu chờ & sạc CTU', x1: -59.6, z1: 5.2, x2: -42.0, z2: 15.6 },
+      { id: 'agv_area', kind: 'area', name: 'Bãi soạn & sạc AGV', x1: -31.5, z1: -10.5, x2: -15.5, z2: -2.5 },
+      { id: 'pt1_shutter', kind: 'len', name: 'Cửa xuất CTU → Cửa cuốn', x1: -59.9, z1: -0.8, x2: 0.0, z2: -0.8 },
+      { id: 'shutter_img', kind: 'len', name: 'Cửa cuốn → cuối IMAGE', x1: 0.0, z1: -5.5, x2: 78.5, z2: -5.5 },
+    ],
     btnFullscreen: 'Toàn màn hình',
     btnExitFullscreen: 'Thoát toàn màn hình',
     shiftLbl: i => ['Ngày 1 (T2)', 'Ngày 2 (T3)', 'Ngày 3 (T4)', 'Ngày 4 (T5)', 'Ngày 5 (T6)'][i] || `Ngày ${i + 1}`,
     shiftShort: i => `Ngày ${i + 1}`,
-    clockFmt: (sh, m, maxM, rem, hms, sec) => `${['N1(T2)', 'N2(T3)', 'N3(T4)', 'N4(T5)', 'N5(T6)'][sh] || ('N' + (sh + 1))} · Máy ${m}/${maxM} · Takt ${rem}s · ${hms} [${sec.toFixed(1)} s]`,
+    clockFmt: (sh, m, maxM, rem, hms, sec) => `${['N1(T2)', 'N2(T3)', 'N3(T4)', 'N4(T5)', 'N5(T6)'][sh] || ('N' + (sh + 1))} · Máy ${m}/${maxM} · Takt 115s (còn ${rem}s) · ${hms} [${sec.toFixed(1)} s]`,
     clockTitle: 'Đồng hồ thực tế 07:45–17:15 (nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10: line và xe cùng tạm dừng theo xác nhận khách hàng)',
     hdrWatchlist: 'Sắp chạm ngưỡng / Đang chờ xe',
     hdrStdInsp: 'Tồn kho giá STD đang chọn',
@@ -1479,10 +2112,10 @@ const UI_TEXT = {
     btnSawAll: 'Cả 5 ngày',
     stdEmpty: 'Bấm vào 1 giá STD trên 3D/2D hoặc 1 mã ở danh sách trên để xem tồn kho từng chiếc & biểu đồ răng cưa.',
     stdInitNoteByMode: mode => mode === 'zero'
-      ? 'Đầu Ngày 1 = 0: toàn bộ 488 mã bắt đầu trống tại 07:45, hệ thống phát đợt 1 đồng loạt để đo thời gian chờ khởi động (PULL WG-5 Slide 6).'
+      ? 'Đầu Ngày 1 = 0: toàn bộ 488 mã bắt đầu trống tại 07:45, hệ thống gọi cấp đợt 1 đồng loạt để đo thời gian chờ khởi động.'
       : mode === 'one_box'
-        ? 'Đầu Ngày 1 = sẵn 1 thùng/mã: line chạy ngay 07:45, theo dõi các mã tiêu thụ nhanh bị hụt thùng #1 trước khi thùng #2 kịp về.'
-        : 'Đầu Ngày 1 = đủ ngưỡng PULL ổn định: đã bố trí sẵn tồn ban đầu trên ngưỡng gọi hàng (ROP) trước 07:45 theo PULL WG-5 Slide 6. Giờ nghỉ: line và xe cùng tạm dừng.',
+        ? 'Đầu Ngày 1 = sẵn 1 thùng/mã: dây chuyền chạy ngay 07:45, theo dõi các mã tiêu thụ nhanh bị hụt thùng đầu trước khi thùng thứ 2 kịp về.'
+        : 'Đầu Ngày 1 = đủ tồn kho ban đầu: đã bố trí sẵn tồn kho trên ngưỡng gọi hàng trước 07:45. Giờ nghỉ: dây chuyền và xe cùng tạm dừng.',
     startupTitle: mode => mode === 'zero'
       ? 'Khởi động Ngày 1 (tồn đầu = 0 · 488 mã trống)'
       : 'Khởi động Ngày 1 (tồn đầu = sẵn 1 thùng/mã)',
@@ -1501,7 +2134,10 @@ const UI_TEXT = {
     stdSawTitle: (code, scope) => `Răng cưa tồn kho: ${code} (${scope})`,
     stdRateFmt: (u, q) => `${u}/máy · ${q}/th`,
     invLegend2d: 'Tồn kho STD:',
-    invBins: [['An toàn', '#16a34a'], ['Chờ cấp (≤ROP)', '#f59e0b'], ['Vừa cấp +1', '#10b981'], ['Cạn tồn', '#dc2626']],
+    invBins: [['An toàn', '#16a34a'], ['Chờ cấp (≤ ngưỡng)', '#f59e0b'], ['Vừa cấp +1', '#10b981'], ['Cạn tồn', '#dc2626']],
+    lblThreshold: 'Ngưỡng',
+    lblCodeUnit: 'mã',
+    lblBoxShort: 'th',
     fleetTitle: f => `Bấm để ẩn hoặc hiện xe ${f}`,
     door3d: 'CỬA CUỐN CHUNG (4.8m)',
     webglErrHud: 'Không mở được 3D, hãy chuyển sang Sơ đồ 2D',
@@ -1513,7 +2149,8 @@ const UI_TEXT = {
     donutAll: 'Cả ngày',
     donutCum: 'Từ đầu ngày',
     donutTitle: 'Đổi giữa trung bình ngày đang chọn và tính từ 07:45 đến giờ hiện tại',
-    hdrLegend: 'Ý nghĩa màu sắc (tích để lọc)',
+    donutHint: 'Chạm từng màu trên vòng tròn để xem % · Tích trạng thái bên dưới để hiện cố định',
+    hdrLegend: 'Ý nghĩa màu sắc (tích để lọc & hiện %)',
     btnStateAll: 'Hiện tất cả',
     hdrBlocking: 'Chi tiết chờ đường / kẹt (TB 5 ngày)',
     blkTrack: 'Kẹt đường',
@@ -1523,6 +2160,7 @@ const UI_TEXT = {
     blkTopHdr: 'Top điểm kẹt nặng nhất (phút/ca · % tổng chờ):',
     blkNone: 'Không có dữ liệu chờ đường.',
     legendItems: ['Đang chở hàng', 'Chạy không tải', 'Chờ đường / kẹt', 'Lấy / giao thùng', 'Đang sạc (20 s)', 'Nghỉ tại bãi'],
+    legendShort: ['Chở hàng', 'Không tải', 'Chờ đường', 'Giao thùng', 'Sạc', 'Nghỉ'],
     hdrInspector: 'Xe đang chọn',
     inspectorEmpty: 'Bấm vào 1 xe trên Sơ đồ 2D hoặc 1 dòng trên lịch trình bên dưới để xem xe đang làm gì.',
     btnPlay: 'Chạy',
@@ -1544,7 +2182,7 @@ const UI_TEXT = {
       'stab-q3': 'Cách gom AGV và bãi đỗ',
       'stab-q4': 'Tỷ lệ lỗi và sạc CTU',
       'stab-amm': 'Thao tác tay gắp AMM',
-      'stab-init': 'Tồn đầu Ngày 1 (PULL)',
+      'stab-init': 'Tồn đầu Ngày 1',
     },
     unitVeh: n => `${n} xe`,
     noStopPill: 'Không dừng line',
@@ -1557,6 +2195,13 @@ const UI_TEXT = {
     hudActivity: (a, t, b) => `${a}/${t} xe đang chạy | ${b} chờ đường`,
     noneText: 'Không có',
     donutMeta: (blk, ld) => `Chờ ${blk}% | Giao ${ld}%`,
+    donutTipActive: u => `Hoạt động: ${u}%`,
+    donutTipPin: 'Bấm màu để ghim % bên dưới',
+    donutTipUnpin: 'Đang ghim · bấm để bỏ',
+    donutTipMin: m => `${m >= 10 ? m.toFixed(0) : m.toFixed(1)} ph`,
+    donutTipScopeAll: 'cả ngày',
+    donutTipScopeCum: 'từ 07:45',
+    donutTipAllTitle: 'Tổng hoạt động',
     ganttMeta: (n, h) => `${n} xe | 1 ngày = ${h} s (7,6h chạy · nghỉ dừng đồng bộ)`,
     tipSeg: (id, st, t0, t1, dur, full, empty, note) =>
       `<strong>${id}</strong>: ${st}<br>Từ ${t0} s đến ${t1} s (${dur} s)<br>Thùng đầy: ${full} | Vỏ rỗng: ${empty}<br>${note}`,
@@ -1569,26 +2214,26 @@ const UI_TEXT = {
     tblDoor: (a, p) => `${a}/h (đông ${p})`,
     tblCols: f => ['Phương án', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f} (chờ)`, 'AGV (th/ch)', 'AMM (hộp/ch)', 'Chờ CTU (95%)', 'Cửa cuốn (2 chiều)', 'Dừng line (5 ca)'],
     p95Title: '95% số lần gọi CTU nhận được hàng trong thời gian này',
-    pkgTitle: '1. So sánh các gói xe cho cả 4 line (488 mã, 1.095,07 thùng/ca)',
-    pkgLead: 'Áp đúng điều kiện khách hàng trong Dữ liệu mô phỏng 4 line 1 (2).xlsx trên mạng ControlPoint 2 m không xuyên nhau (1 làn không vượt): tốc độ 25 m/phút, sạc 20 s, ACR và CTU chạy 1 đổi 1 (từ gốc C, trả vỏ điểm 32 mất 13 s), AGV xuất phát từ gốc A sát cửa cuốn (V/W 235–263 m, nhận 100 s + cấp và thu vỏ 100 s/thùng khóa làn giữa, qua 32 không dừng), AMM trọn gói 127 s/cellcon. Dòng tô xanh là phương án đề xuất.',
+    pkgTitle: '1. So sánh các phương án xe cho cả 4 line (488 mã, 1.095,07 thùng/ca)',
+    pkgLead: 'Áp đúng điều kiện khách hàng trong Dữ liệu mô phỏng 4 line 1 (2).xlsx trên đường 1 làn không vượt (giữ khoảng cách an toàn 2 m, không xuyên nhau): tốc độ 25 m/phút, sạc 20 s, ACR và CTU chạy 1 đổi 1 (từ gốc C, trả vỏ điểm 32 mất 13 s), AGV xuất phát từ gốc A sát cửa cuốn (V/W 235–263 m, nhận 100 s + cấp và thu vỏ 100 s/thùng khóa làn giữa, qua 32 không dừng), AMM trọn gói 127 s/cellcon. Dòng tô xanh là phương án đề xuất.',
     pkgCap: 'Kết quả trung bình qua 5 lượt chạy thử (mỗi lượt 5 ca liên tiếp, 0 va chạm)',
-    pkgNote: 'Ghi chú: 95% số lần gọi CTU nhận được hàng trong cột <b>Chờ CTU (95%)</b>. Riêng tiền AGV mới tham khảo (theo tài liệu PTHTCT 11/2026, 8.857 USD/xe = 5.218 thân + 3.639 khung): 15 xe là <b>132.855 USD</b>, 16 xe là <b>141.712 USD</b>, 17 xe là <b>150.569 USD</b> (chưa gồm ACR, CTU, AMM).',
+    pkgNote: 'Ghi chú: 95% số lần gọi CTU nhận được hàng trong cột <b>Chờ CTU (95%)</b>. Riêng chi phí AGV mới tham khảo (8.857 USD/xe = 5.218 thân + 3.639 khung tự động): 15 xe là <b>132.855 USD</b>, 16 xe là <b>141.712 USD</b>, 17 xe là <b>150.569 USD</b> (chưa gồm ACR, CTU, AMM).',
     caps: {
-      acr: 'Thử tăng số ACR (chỉ xuất hàng + cấp HAN-CON, chưa tính nhập kho)',
+      acr: 'Thử tăng số ACR (chỉ xuất hàng + cấp Hancon, chưa tính nhập kho)',
       ctu: 'Thử tăng số CTU (1 đổi 1, tốc độ 25 m/phút, sạc 20 s theo Excel 2, không lỗi 100%)',
       agv: 'Thử tăng số AGV (quãng đường V/W từ gốc A, 25 m/phút, gom ≤3 khác công đoạn, nhận 100 s + cấp và thu vỏ 100 s/thùng, sạc 20 s)',
       amm: 'Thử tăng số AMM (khay trên tối đa 6 hộp Cellcon, trọn gói 127 s/cellcon, sạc 20 s)',
       q1: 'Ảnh hưởng của lượng thùng nhập kho dùng chung ACR (và khi chia 2 khu Block 2, Block 3)',
-      q2: 'So sánh thời gian băng tải xuất kho (97 s vs 194 s), sức chứa tích lũy vật lý (20 vs 8 thùng, chặn ngược ACR) và tải phụ HAN-CON',
-      q2Note: 'Sức chứa vật lý băng tải xuất kho AMS: <b>20 thùng Oricon</b> (4 vùng chờ trên nhánh VirtualExitConveyor tại Điểm 1 + 16 vùng tích lũy trên băng tải chính phía Đông, bước con lăn 0,75 m). Ở trạng thái vận hành ổn định (Gói B), lượng thùng đỉnh là ~14/20 thùng nên không chặn ngược ACR; nhưng nếu thu hẹp vùng đệm còn 8 thùng (hoặc dồn tải khởi động đầu Ngày 1 = 0), băng tải sẽ đầy và chặn trực tiếp ACR tại cổng xả Block 2/3 (mục <b>Đầy băng tải ra</b>).',
+      q2: 'So sánh thời gian băng tải xuất kho (97 s hay 194 s), sức chứa băng tải (20 hay 8 thùng, chặn ngược ACR) và tải cấp Hancon',
+      q2Note: 'Sức chứa vật lý băng tải xuất kho AMS: <b>20 thùng Oricon</b> (4 vị trí chờ tại cửa xuất CTU + 16 vị trí tích lũy trên băng tải chính phía Đông, bước 0,75 m). Ở trạng thái vận hành ổn định (Phương án B), lượng thùng đỉnh khoảng 14/20 thùng nên không chặn ngược ACR; nếu thu hẹp vùng đệm còn 8 thùng (hoặc dồn tải khởi động đầu Ngày 1 = 0), băng tải sẽ đầy và chặn trực tiếp ACR tại cổng xả Block 2/3 (mục <b>Đầy băng tải ra</b>).',
       q3: 'Ảnh hưởng của từng quy tắc AGV (khác công đoạn, tách điểm thu vỏ gầm bàn, cấp+thu 74 / 100 / 120 s, gốc A so với bãi xa)',
       q4: 'Ảnh hưởng của tỷ lệ CTU chạy không lỗi (100% xuống 85% và chạy thử 27,3%), thời gian sạc (10 / 20 / 30 s) và tốc độ đo thực tế',
       q4Note: 'Lưu ý dòng chạy thử 27,3%: mô phỏng theo đúng tỷ lệ 8/11 chuyến gặp sự cố (mỗi lỗi xử lý trong 6 phút). Nếu ngoài xưởng sự cố nặng mất 15 đến 30 phút thì 25 CTU vẫn thiếu nặng.',
-      ammDet: 'So sánh điều kiện khách hàng 127 s/cellcon với ước tính KDC cũ (60 s mỗi bước), chở tối đa 6 hay 5 hộp',
-      q5Init: 'So sánh 3 kịch bản tồn đầu Ngày 1 (T2) trên Gói B 59 xe (14 ACR, 27 CTU, 16 AGV, 2 AMM)',
+      ammDet: 'So sánh điều kiện khách hàng 127 s/cellcon với mức thử nghiệm cũ (60 s mỗi bước), chở tối đa 6 hay 5 hộp',
+      q5Init: 'So sánh 3 kịch bản tồn đầu Ngày 1 (T2) trên Phương án B 59 xe (14 ACR, 27 CTU, 16 AGV, 2 AMM)',
       q5StartupCap: 'Chi tiết thời gian chờ khởi động Ngày 1, máy hụt Ngày 1 và phục hồi Ngày 2–5 (trung bình 5 lượt)',
       q5StartupCols: ['Kịch bản tồn đầu Ngày 1', 'Đủ cả 4 line', 'Chờ từng line (FUSER / CONV / DLP / IMAGE)', 'Máy hụt Ngày 1 (4 line)', 'Thiếu Ngày 1', 'Thiếu Ngày 2–5', 'Số mã bị thiếu'],
-      q5Note: 'Nguồn nghiệp vụ chuẩn: tài liệu PTHTCT <b>PULL供給・払い出し方式検討結果(VN)_20261109.pptx</b> (Slide 6 quy định bắt buộc "Bố trí tồn kho ban đầu trước giờ chạy line"; Slide 7 quy định cấp 1-1 / 1-N) và <b>tín hiệu cấp phát AGV,AMM tự động.pptx</b>. Giờ nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10: line và xe cùng tạm dừng theo xác nhận khách hàng. Khi tồn đầu = 0, ngay cả khi WMS ưu tiên phát đợt 1 (1 thùng/mã cho cả 488 mã), đội xe vẫn cần nhiều giờ mới cấp đủ thùng đầu tiên; khi sẵn 1 thùng/mã, line chạy ngay 07:45 nhưng các mã tiêu thụ nhanh vẫn cạn trước khi thùng #2 kịp về; chỉ khi bố trí đủ ngưỡng PULL trước 07:45 mới đạt 0 lần dừng cả tuần.',
+      q5Note: 'Quy tắc bố trí tồn kho ban đầu (PULL): cần đặt sẵn đủ tồn kho trên ngưỡng gọi hàng tại dây chuyền trước giờ chạy 07:45. Giờ nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10: dây chuyền và xe cùng tạm dừng. Khi tồn đầu = 0, dù phát lệnh gọi đợt 1 đồng loạt cho cả 488 mã, đội xe vẫn mất nhiều giờ mới cấp đủ thùng đầu tiên; khi sẵn 1 thùng/mã, dây chuyền chạy ngay 07:45 nhưng các mã tiêu thụ nhanh vẫn cạn trước khi thùng thứ 2 kịp về; chỉ khi bố trí đủ tồn kho ban đầu trước 07:45 mới đạt 0 lần dừng cả tuần.',
     },
     calTitle: '3. Đối chiếu với bản chạy thử FlexSim cũ (23 mã riêng line FUSER, 5 ca)',
     calLead: 'Tách riêng phần xe thực sự chạy việc và phần bị chờ xếp hàng nối đuôi ở bãi đỗ (do không có nhánh rẽ tránh nhau như trong ảnh chụp FlexSim).',
@@ -1605,7 +2250,7 @@ const UI_TEXT = {
     diffToggle: 'Bấm để mở chi tiết',
     diffFixed: 'Toàn bộ dự án dùng duy nhất file Dữ liệu mô phỏng 4 line 1 (2).xlsx: 0 lỗi #, 0 link ngoài, 0 mã trùng cờ, 0 lỗi STD19; đủ 488/488 quãng đường riêng (P/S CTU, T/U AMM, V/W AGV) và điều kiện A31–A33 (25 m/phút, sạc 20 s, AGV 100+100 s/thùng, AMM 127 s/cellcon).',
     diffFile: 'File nguồn',
-    diffHash: 'Mã SHA-256',
+    diffHash: 'Mã kiểm tra tệp',
     diffClean: 'Trạng thái kiểm tra',
   },
   ja: {
@@ -1615,19 +2260,46 @@ const UI_TEXT = {
     lblScenario: '案の選択：',
     tab3d: '3D表示',
     tab2d: '2D平面図',
+    tabWhatif: '台数調整',
     tabAnalytics: '集計表',
     tabGuide: '使い方',
+    optGroupMain: '4ライン全体案（488品番）',
+    optGroupBench: '旧FlexSim試算との照合（FUSER単独 23品番）',
     fbTitle: 'このブラウザでは3D表示（WebGL）を起動できません。',
     fbDesc: '下のボタンから <b>2D平面図</b> に切り替えてください。全車両・STD棚負荷・タイムチャートをそのまま確認できます。',
     btnSwitch2d: '2D平面図を開く',
     cams: { overview: '工場全体', warehouse: '倉庫・コンベア', upper: 'FUSER・CONV', lower: 'DLP・IMAGE', hanc: 'HAN_C棚', station: '工程クローズアップ' },
     btnStdInv: 'リアルタイム在庫',
     btnStdHeat: '供給負荷(箱/直)',
+    btnToggleAlerts: '配車ラベル',
+    btnToggleAlertsTitle: '3D画面の配車アラート表示を切替',
+    btnMeasure: '寸法計測',
+    btnMeasureTitle: '3D・2D上で実寸1:1の長さ(m)と面積(m²)をドラッグ計測',
+    btnMeasLen: '長さ (m)',
+    btnMeasArea: '面積 (m²)',
+    btnMeasClear: '全消去',
+    measPresetPlaceholder: '主要エリア寸法を即表示...',
+    measHintLen: '左ドラッグで長さ計測 (実寸1:1 m) · 右ドラッグで移動 · Escで終了',
+    measHintArea: '左ドラッグで矩形面積計測 (m²) · Escで終了',
+    measLiveLen: (d, dx, dz) => `計測中: ${d} m (ΔX ${dx} · ΔZ ${dz})`,
+    measLiveArea: (w, h, a) => `面積計測中: ${w} × ${h} m = ${a} m²`,
+    measPresets: [
+      { id: 'ams_b2', kind: 'area', name: 'AMS倉庫 Block 2', x1: -92.5, z1: 0.95, x2: -65.0, z2: 21.45 },
+      { id: 'ams_b3', kind: 'area', name: 'AMS倉庫 Block 3', x1: -92.5, z1: -21.45, x2: -65.0, z2: -0.95 },
+      { id: 'ams_conv', kind: 'area', name: 'AMSコンベア帯', x1: -65.4, z1: -21.3, x2: -60.3, z2: 21.3 },
+      { id: 'line_fuser', kind: 'area', name: '1ライン (FUSER)', x1: 38.0, z1: -15.1, x2: 57.5, z2: -9.9 },
+      { id: 'all_4lines', kind: 'area', name: '4ライン全体 (2×2)', x1: 38.0, z1: -15.1, x2: 78.5, z2: -2.9 },
+      { id: 'cellcon_amm', kind: 'area', name: 'Cellcon棚・AMMエリア', x1: -61.8, z1: 12.2, x2: -50.8, z2: 21.2 },
+      { id: 'ctu_area', kind: 'area', name: 'CTU待機・充電エリア', x1: -59.6, z1: 5.2, x2: -42.0, z2: 15.6 },
+      { id: 'agv_area', kind: 'area', name: 'AGV仕分け・充電エリア', x1: -31.5, z1: -10.5, x2: -15.5, z2: -2.5 },
+      { id: 'pt1_shutter', kind: 'len', name: 'CTU出庫口→シャッター', x1: -59.9, z1: -0.8, x2: 0.0, z2: -0.8 },
+      { id: 'shutter_img', kind: 'len', name: 'シャッター→IMAGE末端', x1: 0.0, z1: -5.5, x2: 78.5, z2: -5.5 },
+    ],
     btnFullscreen: '全画面',
     btnExitFullscreen: '全画面終了',
     shiftLbl: i => ['1日目(月)', '2日目(火)', '3日目(水)', '4日目(木)', '5日目(金)'][i] || `${i + 1}日目`,
     shiftShort: i => `${i + 1}日目`,
-    clockFmt: (sh, m, maxM, rem, hms, sec) => `${['1日目(月)', '2日目(火)', '3日目(水)', '4日目(木)', '5日目(金)'][sh] || ((sh + 1) + '日目')} · ${m}/${maxM}台 · Takt ${rem}s · ${hms} [${sec.toFixed(1)} s]`,
+    clockFmt: (sh, m, maxM, rem, hms, sec) => `${['1日目(月)', '2日目(火)', '3日目(水)', '4日目(木)', '5日目(金)'][sh] || ((sh + 1) + '日目')} · ${m}/${maxM}台 · タクト115s (残${rem}s) · ${hms} [${sec.toFixed(1)} s]`,
     clockTitle: '工場稼働時刻 07:45–17:15（休憩 10:00–10:10・昼 11:30–12:30・15:00–15:10 はライン・車両とも同時停止）',
     hdrWatchlist: '欠品注意・搬送待ち品番',
     hdrStdInsp: '選択中 STD棚の在庫詳細',
@@ -1635,10 +2307,10 @@ const UI_TEXT = {
     btnSawAll: '全5日',
     stdEmpty: '3D/2DのSTD棚、または上のリストをクリックすると品番別の現在在庫とノコギリ波グラフを表示します。',
     stdInitNoteByMode: mode => mode === 'zero'
-      ? '1日目初期在庫 = 0：07:45時点で全488品番が空の状態から第1波一斉配車を行い、立上り待ち時間を計測（PULL WG-5 Slide 6）。'
+      ? '1日目初期在庫 = 0：07:45時点で全488品番が空の状態から第1波一斉配車を行い、立上り待ち時間を計測。'
       : mode === 'one_box'
         ? '1日目初期在庫 = 各1箱：07:45に即起動し、2箱目到着前に欠品する高消費品番と2～5日目の回復を検証。'
-        : '1日目初期在庫 = PULL安定在庫：07:45前に発注点(ROP)以上の初期配置済み前提（PULL WG-5 Slide 6）。休憩中はライン・車両とも停止。',
+        : '1日目初期在庫 = 安定在庫：07:45前に発注点以上の初期配置済み前提。休憩中はライン・車両とも停止。',
     startupTitle: mode => mode === 'zero'
       ? '1日目立上り（初期在庫 = 0・488品番空）'
       : '1日目立上り（初期在庫 = 各1箱）',
@@ -1647,7 +2319,7 @@ const UI_TEXT = {
       : '4ラインとも07:45即稼働（待ち0分）',
     startupMissed: (missStr, d1, d25, nSku) => `1日目未達：${missStr}台 · 1日目欠品：${d1}回（${nSku}品番）· 2～5日目：${d25}回`,
     wlCount: (nWarn, nCrit) => nCrit > 0 ? `欠品 ${nCrit} · 待ち ${nWarn}` : `搬送待ち ${nWarn}`,
-    wlNoAlert: '全488品番が発注点(ROP)以上の安全在庫です。',
+    wlNoAlert: '全488品番が発注点以上の安全在庫です。',
     wlMinLeft: m => `残 ${m.toFixed(1)}分`,
     wlAssigned: (vid, eta) => `${vid} (あと${eta}s)`,
     wlQueued: '配車待ち',
@@ -1657,7 +2329,10 @@ const UI_TEXT = {
     stdSawTitle: (code, scope) => `在庫推移（ノコギリ波）：${code}（${scope}）`,
     stdRateFmt: (u, q) => `${u}個/台 · ${q}個/箱`,
     invLegend2d: 'STD在庫状態:',
-    invBins: [['安全', '#16a34a'], ['搬送待ち(≤ROP)', '#f59e0b'], ['供給直後+1', '#10b981'], ['欠品', '#dc2626']],
+    invBins: [['安全', '#16a34a'], ['搬送待ち(発注点以下)', '#f59e0b'], ['供給直後+1', '#10b981'], ['欠品', '#dc2626']],
+    lblThreshold: '発注点',
+    lblCodeUnit: '品番',
+    lblBoxShort: '箱',
     fleetTitle: f => `${f} の表示 / 非表示を切替`,
     door3d: '共用シャッター (4.8m)',
     webglErrHud: '3D起動不可：2D平面図に切り替えてください',
@@ -1669,7 +2344,8 @@ const UI_TEXT = {
     donutAll: '当日平均',
     donutCum: '当日累計',
     donutTitle: '選択日の平均と07:45からの累計表示を切替',
-    hdrLegend: '状態カラー（チェックで抽出）',
+    donutHint: '各色に触れて%を確認・下のチェックで下に固定表示',
+    hdrLegend: '状態カラー（チェックで抽出・%表示）',
     btnStateAll: '全て表示',
     hdrBlocking: '待機・渋滞の内訳（5日平均）',
     blkTrack: '通路渋滞',
@@ -1679,6 +2355,7 @@ const UI_TEXT = {
     blkTopHdr: '主な渋滞箇所（分/直・待機比率）：',
     blkNone: '待機・渋滞データなし',
     legendItems: ['実車走行', '空車走行', '待機・渋滞', '積込・供給', '充電中 (20秒)', '待機（空き）'],
+    legendShort: ['実車', '空車', '待機', '荷役', '充電', '空き'],
     hdrInspector: '選択中の車両',
     inspectorEmpty: '2D平面図の車両、または下のタイムチャートの行をクリックすると詳細を表示します。',
     btnPlay: '再生',
@@ -1700,7 +2377,7 @@ const UI_TEXT = {
       'stab-q3': 'AGV混載・待機所',
       'stab-q4': 'CTU稼働率・充電',
       'stab-amm': 'AMM作業時間',
-      'stab-init': '1日目初期在庫 (PULL)',
+      'stab-init': '1日目初期在庫',
     },
     unitVeh: n => `${n} 台`,
     noStopPill: 'ライン停止なし',
@@ -1713,6 +2390,13 @@ const UI_TEXT = {
     hudActivity: (a, t, b) => `${a}/${t} 台 稼働中 | 待機 ${b} 台`,
     noneText: 'なし',
     donutMeta: (blk, ld) => `待 ${blk}% | 荷役 ${ld}%`,
+    donutTipActive: u => `稼働率：${u}%`,
+    donutTipPin: 'クリックで下に%を固定表示',
+    donutTipUnpin: '固定中・クリックで解除',
+    donutTipMin: m => `${m >= 10 ? m.toFixed(0) : m.toFixed(1)}分`,
+    donutTipScopeAll: '当日平均',
+    donutTipScopeCum: '07:45〜',
+    donutTipAllTitle: '合計稼働率',
     ganttMeta: (n, h) => `${n} 台表示 | 1日 = ${h} s（実稼働7.6h・休憩停止）`,
     tipSeg: (id, st, t0, t1, dur, full, empty, note) =>
       `<strong>${id}</strong>：${st}<br>${t0} s ～ ${t1} s（${dur} s）<br>実箱：${full} | 空箱：${empty}<br>${note}`,
@@ -1726,28 +2410,28 @@ const UI_TEXT = {
     tblCols: f => ['案・条件', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f}（待機）`, 'AGV(箱/回)', 'AMM(個/回)', 'CTU待ち(95%)', 'シャッター(往復)', 'ライン停止(5直)'],
     p95Title: 'CTU供給要求の95%がこの時間以内に完了',
     pkgTitle: '1. 4ライン全体 構成案の比較（488品番・1,095.07箱/直）',
-    pkgLead: '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）および 2 m ControlPoint 1車線追越不可ネットワーク準拠：速度 25 m/分・充電 20秒、ACR・CTUは1対1（原点C、32番で空オリコン返却13秒）、AGVは原点A発着（V/W 235～263 m、受入100秒＋ライン中央通路を専有する供給・空箱回収100秒/箱、32番は無停車通過）、AMMは127秒/セルコン。青行が推奨案です。',
+    pkgLead: '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）および 1車線追越不可・2m間隔保持ネットワーク準拠：速度 25 m/分・充電 20秒、ACR・CTUは1対1（原点C、32番で空オリコン返却13秒）、AGVは原点A発着（V/W 235～263 m、受入100秒＋ライン中央通路を専有する供給・空箱回収100秒/箱、32番は無停車通過）、AMMは127秒/セルコン。青行が推奨案です。',
     pkgCap: '5回独立試行の平均結果（各5直連続稼働・接触ゼロ検証済）',
-    pkgNote: '注記：<b>CTU待ち(95%)</b>は供給要求の95%が完了するまでの時間です。AGV新規導入費の参考値（PTHTCT資料 2026/11、1台 8,857 USD = 本体 5,218 + 自動枠 3,639）：15台 <b>132,855 USD</b>、16台 <b>141,712 USD</b>、17台 <b>150,569 USD</b>（ACR・CTU・AMMは未計上）。',
+    pkgNote: '注記：<b>CTU待ち(95%)</b>は供給要求の95%が完了するまでの時間です。AGV新規導入費の参考値（1台 8,857 USD = 本体 5,218 + 自動枠 3,639）：15台 <b>132,855 USD</b>、16台 <b>141,712 USD</b>、17台 <b>150,569 USD</b>（ACR・CTU・AMMは未計上）。',
     caps: {
-      acr: 'ACR台数の比較（出庫 + HAN-CON補充、入庫なし）',
+      acr: 'ACR台数の比較（出庫 + Hancon補充、入庫なし）',
       ctu: 'CTU台数の比較（1対1、速度 25 m/分、充電20秒、稼働率100%）',
       agv: 'AGV台数の比較（原点AのV/W距離、25 m/分、別工程のみ最大3箱、受入100秒＋供給回収100秒、充電20秒）',
       amm: 'AMM台数の比較（上段のみセルコン最大6個、127秒/個、充電20秒）',
       q1: 'ACR共用入庫量（およびBlock 2/3分割）の影響',
-      q2: '出庫コンベア時間（97秒 vs 194秒）・物理積載上限（20箱 vs 8箱、ACR逆流ブロック）・HAN-CON補充の有無',
-      q2Note: 'AMS出庫コンベアの物理上限：<b>オリコン20箱</b>（VirtualExitConveyor 4ゾーン＋東側主コンベア 16ゾーン、ピッチ 0.75 m）。通常稼働（案B）では最大約14/20箱でACRブロックは0回ですが、バッファを8箱へ狭めた場合や1日目初期在庫=0の一斉出庫時は満杯となり、Block 2/3出口でACRが直接待機（<b>出庫コンベア満杯</b>）します。',
+      q2: '出庫コンベア時間（97秒 vs 194秒）・物理積載上限（20箱 vs 8箱、ACR逆流ブロック）・Hancon補充の有無',
+      q2Note: 'AMS出庫コンベアの物理上限：<b>オリコン20箱</b>（CTU出庫口4箇所＋東側主コンベア16箇所、ピッチ 0.75 m）。通常稼働（案B）では最大約14/20箱でACRブロックは0回ですが、バッファを8箱へ狭めた場合や1日目初期在庫=0の一斉出庫時は満杯となり、Block 2/3出口でACRが直接待機（<b>出庫コンベア満杯</b>）します。',
       q3: 'AGV条件別の影響（別工程制限、テーブル下回収、供給回収 74 / 100 / 120秒、原点A vs 遠方待機所）',
       q4: 'CTU稼働率（100%～85%・試運転27.3%）、充電時間（10 / 20 / 30秒）、実測速度の影響',
       q4Note: '試運転27.3%行の注記：実測の不具合率 8/11回発生（1回あたり復旧6分）として計算しています。重故障で15～30分停止する場合は25台でも不足します。',
-      ammDet: '顧客条件 127秒/個 と旧KDC想定（各60秒）の比較、最大6個 vs 5個',
+      ammDet: '顧客条件 127秒/個 と旧試算（各60秒）の比較、最大6個 vs 5個',
       q5Init: '1日目（月曜）初期在庫3パターンの比較（案B 59台：ACR 14・CTU 27・AGV 16・AMM 2）',
       q5StartupCap: '1日目立上り待ち時間・未達台数および2～5日目の回復状況（5回試行平均）',
       q5StartupCols: ['1日目初期在庫パターン', '全4ライン準備完了', 'ライン別待ち時間 (FUSER / CONV / DLP / IMAGE)', '1日目未達台数(4ライン)', '1日目欠品', '2～5日目欠品', '欠品品番数'],
-      q5Note: '根拠資料：PTHTCT <b>PULL供給・払い出し方式検討結果(VN)_20261109.pptx</b>（Slide 6「初期配置」必須規定・Slide 7 1対1/1対N供給）および <b>tín hiệu cấp phát AGV,AMM tự động.pptx</b>。休憩（10:00–10:10・昼 11:30–12:30・15:00–15:10）は顧客確定条件に従いライン・車両とも同時停止。初期在庫=0では第1波一斉配車しても全488品番の初回供給に数時間を要し、各1箱でも高消費品番が2箱目到着前に欠品します。07:45前のPULL安定在庫配置により5日間停止ゼロを達成します。',
+      q5Note: '初期在庫配置（PULL）の前提：07:45の稼働前に各工程へ発注点以上の在庫を配置します。休憩（10:00–10:10・昼 11:30–12:30・15:00–15:10）はライン・車両とも同時停止。初期在庫=0では第1波一斉配車しても全488品番の初回供給に数時間を要し、各1箱でも高消費品番が2箱目到着前に欠品します。07:45前の安定在庫配置により5日間停止ゼロを達成します。',
     },
     calTitle: '3. 旧FlexSim試算結果との対比（FUSER単独 23品番・5直）',
-    calLead: '実作業分の稼働率と、待機ポイントで追い越し不可の1列待ちが発生した際の待ち時間（Blocked Before Home Point）を分離して表示しています。',
+    calLead: '実作業分の稼働率と、待機ポイントで追い越し不可の1列待ちが発生した際の待ち時間を分離して表示しています。',
     calCap: '本シミュレーションとFlexSim 2025画面キャプチャの比較',
     calCols: ['検証ケース', '台数', '初回ライン停止', '搬送回数(5直)', '実稼働率', '待機列待ち加算後', 'FlexSim旧結果'],
     calStop: (s, part) => `${s} s で停止 (${part})`,
@@ -1761,7 +2445,7 @@ const UI_TEXT = {
     diffToggle: 'クリックして詳細を表示',
     diffFixed: 'プロジェクト全体で単一ファイル Dữ liệu mô phỏng 4 line 1 (2).xlsx を基準化：数式エラー0件・外部リンク0件・重複フラグ0件・STD19誤記0件。全488品番の車種別距離（CTU P/S・AMM T/U・AGV V/W）と条件A31～A33（25 m/分、充電20秒、AGV 100+100秒/箱、AMM 127秒/個）を反映済み。',
     diffFile: '基準ファイル',
-    diffHash: 'SHA-256',
+    diffHash: '確認コード',
     diffClean: '検証結果',
   },
 };
@@ -1788,26 +2472,26 @@ const STATE_LABELS = {
 };
 const SCENARIO_LABELS = {
   vi: {
-    '4line_recommended': 'Gói B (Đề xuất · Đầu N1 đủ PULL): 59 xe - nhập 300 th/ngày, CTU 95%',
-    '4line_rec_init0': 'Gói B · Đầu Ngày 1 = 0 (trống 488 mã): đo thời gian chờ khởi động',
-    '4line_rec_init1': 'Gói B · Đầu Ngày 1 = sẵn 1 thùng/mã: kiểm tra mã nhanh bị hụt',
-    '4line_lean': 'Gói A (Chỉ xuất hàng): 51 xe - nhập kho ca khác, CTU không lỗi 100%',
-    '4line_robust': 'Gói C (Dự phòng cao): 67 xe - nhập 516 th/ngày, CTU không lỗi 90%',
+    '4line_recommended': 'Phương án B (Đề xuất · Đủ tồn ban đầu): 59 xe — nhập 300 th/ngày, CTU 95%',
+    '4line_rec_init0': 'Phương án B · Đầu Ngày 1 = 0 (trống 488 mã): đo thời gian chờ khởi động',
+    '4line_rec_init1': 'Phương án B · Đầu Ngày 1 = sẵn 1 thùng/mã: kiểm tra mã nhanh bị hụt',
+    '4line_lean': 'Phương án A (Chỉ xuất hàng): 51 xe — nhập kho ca khác, CTU 100%',
+    '4line_robust': 'Phương án C (Dự phòng cao): 67 xe — nhập 516 th/ngày, CTU 90%',
     '4line_flexsim_old': 'Cấu hình thử cũ: 19 xe (3 ACR, 5 CTU, 10 AGV, 1 AMM)',
     '4line_rigid_fail': 'Thử giữ kệ cũ (3 th CTU / 2 th AGV): 52 xe',
-    'fuser23_1x1': 'Thử đối chiếu 23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)',
-    'fuser23_3x5': 'Thử đối chiếu 23 mã FUSER: 3 ACR + 5 CTU (không dừng line)',
+    'fuser23_1x1': 'Mẫu FlexSim cũ (23 mã FUSER): 1 ACR + 1 CTU — thiếu xe, dừng line',
+    'fuser23_3x5': 'Mẫu FlexSim cũ (23 mã FUSER): 3 ACR + 5 CTU — đủ xe, không dừng',
   },
   ja: {
-    '4line_recommended': '案B（推奨・1日目PULL安定在庫）：59台（入庫300箱/日、CTU稼働率95%）',
+    '4line_recommended': '案B（推奨・初期安定在庫）：59台（入庫300箱/日、CTU稼働率95%）',
     '4line_rec_init0': '案B・1日目初期在庫 = 0（488品番空）：立上り待ち時間測定',
     '4line_rec_init1': '案B・1日目初期在庫 = 各1箱：高消費品番の欠品検証',
     '4line_lean': '案A（出庫のみ）：51台（別直入庫、CTU稼働率100%）',
     '4line_robust': '案C（余裕構成）：67台（入庫516箱/日、CTU稼働率90%）',
     '4line_flexsim_old': '旧試算構成：19台（ACR 3、CTU 5、AGV 10、AMM 1）',
     '4line_rigid_fail': '固定棚検証（CTU 3箱 / AGV 2箱）：52台',
-    'fuser23_1x1': '比較用 FUSER 23品番：ACR 1 + CTU 1（ライン停止あり）',
-    'fuser23_3x5': '比較用 FUSER 23品番：ACR 3 + CTU 5（ライン停止なし）',
+    'fuser23_1x1': '旧FlexSim照合（FUSER 23品番）：ACR 1 + CTU 1（停止あり）',
+    'fuser23_3x5': '旧FlexSim照合（FUSER 23品番）：ACR 3 + CTU 5（停止なし）',
   },
 };
 const ZONE_LABELS = {
@@ -1818,7 +2502,9 @@ const ZONE_LABELS = {
     conveyor_in: 'Cổng nhập Oricon',
     empty_bay: 'Trả vỏ Oricon (32)',
     ctu_home: 'Bãi chờ CTU',
-    han_c_rack: '4 Cellcon / HAN-C',
+    han_c_rack: 'Giá HAN_C棚 (7 m · 96 vỏ)',
+    cellcon_racks: '4 giá CELL-CON (12 tầng)',
+    cellcon_sorter: 'Phân loại vỏ P/S + Baffa',
     amm_home: 'Bãi chờ AMM',
     agv_staging: 'Bãi soạn & chờ AGV',
   },
@@ -1829,7 +2515,9 @@ const ZONE_LABELS = {
     conveyor_in: 'オリコン入庫',
     empty_bay: '空オリコン返却(32)',
     ctu_home: 'CTU待機エリア',
-    han_c_rack: '4 Cellcon / HAN_C棚',
+    han_c_rack: 'HAN_C棚（7m・96箱）',
+    cellcon_racks: '4 CELL-CON棚（12段）',
+    cellcon_sorter: '空CELL-C分類＋Baffa',
     amm_home: 'AMM待機エリア',
     agv_staging: 'AGV仕分け・待機所',
   },
@@ -1838,8 +2526,8 @@ const SEG_LABELS = {
   vi: {
     WH_OUT: 'Đường ra trong kho (qua EV)',
     WH_RET: 'Đường về trong kho (33→EV)',
-    ACR_B2_EXIT: 'Lối ra kho Block 2',
-    ACR_B3_EXIT: 'Lối ra kho Block 3',
+    ACR_B2_EXIT: 'Đường ray & cửa xuất ACR Block 2',
+    ACR_B3_EXIT: 'Đường ray & cửa xuất ACR Block 3',
     CONV_OUT_FULL: 'Đầy băng tải ra (chặn ACR)',
     SHUTTER_OUT: 'Cửa cuốn (chiều ra)',
     SHUTTER_RET: 'Cửa cuốn (chiều về)',
@@ -1857,8 +2545,8 @@ const SEG_LABELS = {
   ja: {
     WH_OUT: '倉庫内出庫通路（EV横断）',
     WH_RET: '倉庫内帰還通路（33→EV）',
-    ACR_B2_EXIT: 'Block 2 出口',
-    ACR_B3_EXIT: 'Block 3 出口',
+    ACR_B2_EXIT: 'Block 2 ACR軌道・出口',
+    ACR_B3_EXIT: 'Block 3 ACR軌道・出口',
     CONV_OUT_FULL: '出庫コンベア満杯（ACR待機）',
     SHUTTER_OUT: '共用シャッター（出庫）',
     SHUTTER_RET: '共用シャッター（帰還）',
@@ -1878,7 +2566,7 @@ const FLEETS = ['ACR', 'CTU', 'AGV', 'AMM'];
 const FLEET_GLB = { ACR: 'acr.glb', CTU: 'ctu.glb', AGV: 'agv.glb', AMM: 'amm.glb' };
 const FLEET_SVG = { ACR: 'acr_top.svg', CTU: 'ctu_top.svg', AGV: 'agv_top.svg', AMM: 'amm_top.svg' };
 
-const SCENARIO_ORDER = ['4line_recommended', '4line_rec_init0', '4line_rec_init1', '4line_lean', '4line_robust', 'fuser23_1x1', 'fuser23_3x5'];
+const SCENARIO_ORDER = ['4line_recommended', '4line_rec_init0', '4line_rec_init1', '4line_lean', '4line_robust'];
 let currentKey = '4line_recommended';
 let currentShift = 0;
 let activeView = '3d';
@@ -1917,6 +2605,7 @@ function syncLegendFilterUI() {
   });
   const blkBox = document.getElementById('blocking-box');
   if (blkBox) blkBox.classList.toggle('is-focus', selectedStates.has(2));
+  if (typeof syncDonutsSelectionUI === 'function') syncDonutsSelectionUI();
 }
 
 // Pre-rasterize 2D SVG sprites to crisp 64x64 offscreen bitmaps (eliminates per-frame SVG rasterization stalls)
@@ -1953,6 +2642,7 @@ function friendlyNote(raw) {
   const s = String(raw).trim();
   const exact = isJa ? {
     'Idle at home': '待機エリアで空き待ち',
+    'WCS turnaround': 'WMS指令同期・次作業準備',
     'Shutter out': '共用シャッターを通過（出庫）',
     'Shutter in': '共用シャッターを通過（帰還）',
     'Trunk out': 'メイン通路を走行（出庫）',
@@ -1961,26 +2651,31 @@ function friendlyNote(raw) {
     'Collect empty (Under Table)': 'テーブル下の空箱を回収',
     'Collect empty Cellcon (P)': 'セルコン空箱を回収（P・樹脂）',
     'Collect empty Cellcon (S)': 'セルコン空箱を回収（S・金属）',
-    'Drop/sort empty HAN-CON': '空HAN-CONを返却・仕分け',
+    'Pull empty HAN-CON @ HAN_C棚': 'HAN_C棚東端リフトから空HAN-Cを受取（600–1000mm）',
+    '空HAN-C→4 giá CELL-CON': '空HAN-Cを載せて4連CELL-CON棚へ移動',
+    'Drop/sort empty HAN-CON': '空CELL-C分類位置でP/S仕分け・Baffa返却',
     '→AGV staging A': 'AGV充電A（シャッター横）へ帰還',
     '→AGV Charge A': '33番右折→AGV充電A（シャッター横）へ帰還',
     '→CTU Charge C': '32番返却済→EV横断→CTU充電Cへ帰還',
     '→AMM Charge A & HAN_C棚': 'EV通過→AMM充電A・HAN_C棚へ帰還',
   } : {
     'Idle at home': 'Đang nghỉ tại bãi',
+    'WCS turnaround': 'Đồng bộ lệnh WMS / chuẩn bị lượt mới',
     'Shutter out': 'Đi qua cửa cuốn ra xưởng',
     'Shutter in': 'Đi qua cửa cuốn về kho',
     'Trunk out': 'Chạy trên đường chính ra xưởng',
     'Drop empty Oricon': 'Trả vỏ Oricon rỗng tại kho',
     'Drop empty Oricon @ 32': 'Trả vỏ Oricon rỗng tại điểm 32 (13 s)',
-    'Collect empty (Under Table)': 'Lấy vỏ rỗng ở gầm bàn (Under Table)',
+    'Collect empty (Under Table)': 'Lấy vỏ rỗng ở gầm bàn',
     'Collect empty Cellcon (P)': 'Lấy vỏ hộp Cellcon nhựa',
     'Collect empty Cellcon (S)': 'Lấy vỏ hộp Cellcon sắt',
-    'Drop/sort empty HAN-CON': 'Trả và phân loại vỏ HAN-CON tại kệ',
+    'Pull empty HAN-CON @ HAN_C棚': 'Kéo ngang vỏ 空HAN-C rỗng tại đầu Đông HAN_C棚',
+    '空HAN-C→4 giá CELL-CON': 'Chở vỏ 空HAN-C sang mặt Đông 4 giá CELL-CON',
+    'Drop/sort empty HAN-CON': 'Phân loại vỏ Cellcon P/S & hồi Baffa cạnh EV',
     '→AGV staging A': 'Về điểm sạc AGV (A vàng sát cửa cuốn)',
     '→AGV Charge A': 'Qua 33 rẽ Bắc về điểm sạc AGV (A vàng)',
     '→CTU Charge C': 'Sau trả vỏ 32 qua EV về điểm sạc CTU (C xanh)',
-    '→AMM Charge A & HAN_C棚': 'Qua EV về điểm sạc AMM (A xanh lá) và kệ HAN-C',
+    '→AMM Charge A & HAN_C棚': 'Qua EV về điểm sạc AMM (A xanh lá) và giá HAN_C棚',
   };
   if (exact[s]) return exact[s];
   let m;
@@ -2049,6 +2744,7 @@ function friendlyNote(raw) {
   if ((m = s.match(/^Ret (.+)→Door$/))) return isJa ? `${m[1]} からシャッターへ帰還` : `Từ ${m[1]} quay về cửa cuốn`;
   if ((m = s.match(/^→(.+)$/))) return isJa ? `${m[1]} へ移動` : `Chạy tới ${m[1]}`;
   if ((m = s.match(/^Load (\d+) Cellcon/))) return isJa ? `HAN_C棚でセルコン${m[1]}個を積込` : `Lấy ${m[1]} hộp Cellcon tại kệ HAN-C`;
+  if ((m = s.match(/^Pick (\d+) Cellcon @ 4 CELL-CON/))) return isJa ? `4連CELL-CON棚でセルコン${m[1]}個をピッキング` : `Gắp ${m[1]} hộp Cellcon tại mặt Đông 4 giá CELL-CON`;
   if ((m = s.match(/^Open HAN-CON lid \((\d+)s\)$/))) return isJa ? `HAN-CONの蓋を開ける（${m[1]}秒）` : `Mở nắp thùng HAN-CON (${m[1]} s)`;
   if ((m = s.match(/^Supply (.+) \(On Table\)$/))) return isJa ? `${m[1]} を作業台上へ供給` : `Đặt mã ${m[1]} lên bàn thao tác`;
   if ((m = s.match(/^Swap (.+)$/))) return isJa ? `${m[1]} の実箱・空箱を同時交換` : `Đổi thùng đầy/rỗng mã ${m[1]}`;
@@ -2094,7 +2790,7 @@ function friendlyRowLabel(label, key) {
       .replace('25 m/ph, sạc 20s', '25 m/分・充電20秒')
       .replace('127s/hộp, sạc 20s', '127秒/個・充電20秒')
       .replace('Chuẩn Excel (2) 127 s/cellcon', 'Excel(2)標準 127秒/個')
-      .replace('KDC cũ 60/60/60 s', '旧KDC想定 60秒/動作')
+      .replace('KDC cũ 60/60/60 s', '旧試算 60秒/動作')
       .replace('tốc độ đo 0,50/0,164 m/s (sạc 30 s)', '実測速度 0.50/0.164 m/s（充電30秒）')
       .replace('sạc 10 s (C1J cũ)', '充電10秒（旧C1J）')
       .replace('sạc 20 s (Excel 2)', '充電20秒（Excel 2）')
@@ -2153,12 +2849,15 @@ function friendlyRowLabel(label, key) {
     .replaceAll('cắt cứng 300s', 'gom tối đa 300 s')
     .replaceAll('nới 300s', 'gia hạn 300 s')
     .replaceAll('Under Table', 'gầm bàn')
-    .replace('sạc 10 s (C1J cũ)', 'sạc 10 s (map cũ)')
+    .replace('sạc 10 s (C1J cũ)', 'sạc 10 s')
+    .replace('sạc 30 s (RFID thực tế)', 'sạc 30 s')
     .replace('max 6', 'tối đa 6 hộp')
     .replace('max 5', 'tối đa 5 hộp')
     .replace('(N+1)', '(1 chính + 1 dự phòng)')
     .replace('1×/chuyến', '1 lần/chuyến')
-    .replace('KDC cũ 60/60/60 s', 'ước tính KDC cũ 60 s/bước');
+    .replace('KDC cũ 60/60/60 s', 'mức thử nghiệm cũ 60 s/bước')
+    .replace('Đủ ngưỡng PULL ổn định', 'Đủ tồn kho ban đầu')
+    .replaceAll('Gói ', 'Phương án ');
 }
 
 function escapeHtml(str) {
@@ -2475,11 +3174,63 @@ function samplePolyline(flatPts, frac) {
 function evalVehicleAt(v, t) {
   const seg = findSegmentAt(v.segs, t, v);
   if (!seg) {
-    return { x: v.home[0], z: v.home[1], yaw: 0, stateIdx: 5, full: 0, empty: 0, note: 'Idle at home' };
+    // At home bay: Block 3 (Z < 0) faces South (0), Block 2 (Z > 0) faces North (PI)
+    const homeYaw = v.fleet === 'ACR' ? (v.home[1] < 0 ? 0 : Math.PI) : 0;
+    return { x: v.home[0], z: v.home[1], yaw: homeYaw, stateIdx: 5, full: 0, empty: 0, note: 'Idle at home', segFrac: 0 };
   }
   const dur = Math.max(0.05, seg[1] - seg[0]);
-  const [x, z, yaw] = samplePolyline(seg[3], (t - seg[0]) / dur);
-  return { x, z, yaw, stateIdx: seg[2], full: seg[4], empty: seg[5], note: noteText(seg[6]), seg };
+  const segFrac = Math.max(0, Math.min(1, (t - seg[0]) / dur));
+  let [x, z, yaw] = samplePolyline(seg[3], segFrac);
+  // Preserve exact orthogonal heading during stationary LoadUnload / Blocked / Charging segments:
+  //   - CTU at Point 1 (Cửa xuất CTU): strictly NORTH (yaw = PI) parallel to East conveyor so LEFT slider (+X local) faces Pt1 (-X West)!
+  //   - Otherwise only inherit the previous moving segment if it ended at THIS same spot (< 0.85 m);
+  //     if this stationary step starts a fresh trip at a new spot, look forward to the next moving segment!
+  if (seg[3].length <= 2 && v._ci !== undefined) {
+    if (v.fleet === 'CTU' && Math.abs(x - (-59.90)) < 0.85 && Math.abs(z - 4.0) < 0.85) {
+      yaw = Math.PI;
+    } else if (v.fleet === 'AMM' && Math.abs(x - (-53.70)) < 0.85 && Math.abs(z - 17.60) < 0.85) {
+      // AMM docked at East lift portal of 7 m HAN_C棚: strictly NORTH so horizontal roller deck aligns West
+      yaw = Math.PI;
+    } else if (v.fleet === 'AMM' && Math.abs(x - (-56.00)) < 0.85 && Math.abs(z - 14.50) < 0.85) {
+      // AMM picking along East face of the 4 parallel CELL-CON RACKs: strictly NORTH so 6-axis arm reaches West
+      yaw = Math.PI;
+    } else if (v.fleet === 'AMM' && Math.abs(x - (-49.50)) < 0.85 && Math.abs(z - 17.60) < 0.85) {
+      // AMM charging at Green Circle A: strictly SOUTH along BA122..BA134 lane
+      yaw = 0;
+    } else {
+      let foundYaw = false;
+      for (let pj = v._ci - 1; pj >= Math.max(0, v._ci - 4); pj--) {
+        const pp = v.segs[pj][3];
+        if (pp.length >= 4) {
+          const ex = pp[pp.length - 2], ez = pp[pp.length - 1];
+          if (Math.hypot(ex - x, ez - z) > 0.85) break;
+          const dx = ex - pp[pp.length - 4];
+          const dz = ez - pp[pp.length - 3];
+          if (Math.abs(dx) + Math.abs(dz) > 0.05) {
+            yaw = Math.atan2(dx, dz);
+            foundYaw = true;
+            break;
+          }
+        }
+      }
+      if (!foundYaw) {
+        for (let nj = v._ci + 1; nj < Math.min(v.segs.length, v._ci + 5); nj++) {
+          const np = v.segs[nj][3];
+          if (np.length >= 4) {
+            const sx = np[0], sz = np[1];
+            if (Math.hypot(sx - x, sz - z) > 0.85) break;
+            const dx = np[2] - sx;
+            const dz = np[3] - sz;
+            if (Math.abs(dx) + Math.abs(dz) > 0.05) {
+              yaw = Math.atan2(dx, dz);
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  return { x, z, yaw, stateIdx: seg[2], full: seg[4], empty: seg[5], note: noteText(seg[6]), seg, segFrac };
 }
 
 // Accessible tablist controller with arrow keys & beforematch support
@@ -2516,6 +3267,7 @@ function wireTablist(tablistEl, onSelect) {
 }
 
 const panelSim = document.getElementById('panel-sim');
+const panelWhatif = document.getElementById('panel-whatif');
 const panelAnalytics = document.getElementById('panel-analytics');
 const panelGuide = document.getElementById('panel-guide');
 const view3d = document.getElementById('view-3d');
@@ -2524,18 +3276,20 @@ const camPresetsEl = document.getElementById('cam-presets');
 const stageTipEl = document.getElementById('stage-tip');
 
 const activateMainTab = wireTablist(document.getElementById('main-tablist'), id => {
-  if (id === 'tab-analytics' || id === 'tab-guide') {
-    activeView = id === 'tab-analytics' ? 'analytics' : 'guide';
+  if (id === 'tab-whatif' || id === 'tab-analytics' || id === 'tab-guide') {
+    if (typeof hideDonutInspect === 'function') hideDonutInspect();
+    activeView = id === 'tab-whatif' ? 'whatif' : (id === 'tab-analytics' ? 'analytics' : 'guide');
     panelSim.setAttribute('hidden', 'until-found');
-    if (activeView === 'analytics') {
-      panelAnalytics.removeAttribute('hidden');
-      panelGuide.setAttribute('hidden', 'until-found');
-    } else {
-      panelGuide.removeAttribute('hidden');
-      panelAnalytics.setAttribute('hidden', 'until-found');
-    }
+    panelWhatif.toggleAttribute('hidden', activeView !== 'whatif');
+    if (activeView !== 'whatif') panelWhatif.setAttribute('hidden', 'until-found');
+    panelAnalytics.toggleAttribute('hidden', activeView !== 'analytics');
+    if (activeView !== 'analytics') panelAnalytics.setAttribute('hidden', 'until-found');
+    panelGuide.toggleAttribute('hidden', activeView !== 'guide');
+    if (activeView !== 'guide') panelGuide.setAttribute('hidden', 'until-found');
+    if (activeView === 'whatif') renderWhatIf();
   } else {
     activeView = id === 'tab-3d' ? '3d' : '2d';
+    panelWhatif.setAttribute('hidden', 'until-found');
     panelAnalytics.setAttribute('hidden', 'until-found');
     panelGuide.setAttribute('hidden', 'until-found');
     panelSim.removeAttribute('hidden');
@@ -2544,12 +3298,22 @@ const activateMainTab = wireTablist(document.getElementById('main-tablist'), id 
     view2d.classList.toggle('stage-hidden', activeView !== '2d');
     document.getElementById('webgl-fallback').hidden = (activeView !== '3d' || threeOk);
     camPresetsEl.style.display = activeView === '3d' ? 'flex' : 'none';
+    const alertToggleBtn = document.getElementById('btn-toggle-alerts');
+    if (alertToggleBtn) alertToggleBtn.style.display = activeView === '3d' ? '' : 'none';
     stageTipEl.textContent = activeView === '3d' ? tUI().tip3d : tUI().tip2d;
-    resizeAll();
-    renderFrame(true);
+    if (whatIfDirty) {
+      applyWhatIfToCurrentSim().then(() => {
+        resizeAll();
+        renderFrame(true);
+      });
+    } else {
+      resizeAll();
+      renderFrame(true);
+    }
   }
 });
 
+panelWhatif.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-whatif'), false));
 panelAnalytics.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-analytics'), false));
 panelGuide.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-guide'), false));
 panelSim.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-2d'), false));
@@ -2688,102 +3452,236 @@ const CONV_IN_KINDS = new Set([2, 3, 8, 9]);
 const CONV_LOOP_LEN = 86.6; // North(1.6) + East(41.7) + South(1.6) + West(41.7)
 
 function convLoopArcU(x, z) {
+  // Strict 1-way CLOCKWISE arc coordinate u in [0..86.6]:
+  //   West belt (x<=-63.2):    South->North [0..41.7]
+  //   North U-turn (z<=-20.5): West->East   [41.7..43.3]
+  //   East belt (x>=-63.2):    North->South [43.3..85.0]
+  //   South U-turn (z>=+20.5): East->West   [85.0..86.6]
   if (x < -64.45 || x > -61.95) return -1;
-  if (z <= -20.5) return Math.max(0, Math.min(1.6, x - (-64.0)));
-  if (z >= 20.5) return 43.3 + Math.max(0, Math.min(1.6, (-62.4) - x));
-  if (x >= -63.2) return 1.6 + Math.max(0, Math.min(41.7, z - (-20.85)));
-  return 44.9 + Math.max(0, Math.min(41.7, 20.85 - z));
+  if (z <= -20.5) return 41.7 + Math.max(0, Math.min(1.6, x - (-64.0)));
+  if (z >= 20.5) return 85.0 + Math.max(0, Math.min(1.6, (-62.4) - x));
+  if (x <= -63.2) return Math.max(0, Math.min(41.7, 20.85 - z));
+  return 43.3 + Math.max(0, Math.min(41.7, z - (-20.85)));
+}
+
+function precomputeConveyorTrajs(convRaw, routes) {
+  // Deterministic forward-time 1-way CLOCKWISE roller conveyor simulator (dt = 1.0 s + event-driven idle jumps):
+  //   - Single constant physical roller speed vBelt = 0.68 m/s (~41 m/min; step 0.68 m < 0.74 m pitch -> zero tunneling)
+  //   - Strict 1-way FIFO non-overtaking & >= 0.74 m separation (Euclidean + clockwise arc u, including 90 deg corners)
+  //   - Event-driven fast-forward whenever all active boxes are stationary -> < 40 ms even on 5-day init0 surge!
+  //   - Strictly monotonic ds/dt >= 0 by construction -> ZERO backward jumps for both Outbound & Inbound!
+  const n = convRaw.length;
+  const trajs = new Array(n).fill(null);
+  if (!n) return trajs;
+
+  const dt = 1.0;
+  const vBelt = 0.68;
+  const pitchM = 0.74;
+  const pt32PitchM = 0.68;
+
+  const order = Array.from({ length: n }, (_, i) => i);
+  order.sort((a, b) => (convRaw[a][1] - convRaw[b][1]) || (a - b));
+
+  let nextPtr = 0;
+  const pending = [];
+  const active = [];
+  let t = convRaw[order[0]][1] * 0.1;
+
+  function canPlace(px, pz, pu, isEmpty, minSep, ignoreObj) {
+    const minSep2 = minSep * minSep;
+    for (let j = 0; j < active.length; j++) {
+      const o = active[j];
+      if (o === ignoreObj || o.isEmpty !== isEmpty) continue;
+      const dx = o.x - px;
+      const dz = o.z - pz;
+      if (dx * dx + dz * dz < minSep2) return false;
+      if (pu >= 0 && o.u >= 0) {
+        let gap = o.u - pu;
+        if (gap < -CONV_LOOP_LEN * 0.5) gap += CONV_LOOP_LEN;
+        else if (gap > CONV_LOOP_LEN * 0.5) gap -= CONV_LOOP_LEN;
+        if (gap >= -0.05 && gap < minSep) return false;
+      }
+    }
+    return true;
+  }
+
+  function nextEventTime(curT) {
+    let nxt = Infinity;
+    if (nextPtr < n) {
+      const nt = convRaw[order[nextPtr]][1] * 0.1;
+      if (nt > curT + 1e-5 && nt < nxt) nxt = nt;
+    }
+    for (let i = 0; i < active.length; i++) {
+      if (active[i].tEnd > curT + 1e-5 && active[i].tEnd < nxt) nxt = active[i].tEnd;
+    }
+    for (let i = 0; i < pending.length; i++) {
+      if (pending[i].tEnd > curT + 1e-5 && pending[i].tEnd < nxt) nxt = pending[i].tEnd;
+    }
+    return nxt < Infinity ? nxt : (curT + dt);
+  }
+
+  while (nextPtr < n || pending.length > 0 || active.length > 0) {
+    if (active.length === 0 && pending.length === 0) {
+      t = convRaw[order[nextPtr]][1] * 0.1;
+    }
+    while (nextPtr < n && convRaw[order[nextPtr]][1] * 0.1 <= t + 1e-6) {
+      const idx = order[nextPtr++];
+      const it = convRaw[idx];
+      const rt = routes[String(it[0])];
+      if (!rt) continue;
+      const t0 = it[1] * 0.1;
+      const tEnd = it[3] * 0.1;
+      if (tEnd <= t0 + 0.05) continue;
+      const p0 = sampleConvPolyline(rt, 0);
+      const isEmpty = it[0] === 4;
+      pending.push({
+        idx, kind: it[0], rt, t0, tEnd,
+        sM: 0, x: p0.x, z: p0.z,
+        u: isEmpty ? -1 : convLoopArcU(p0.x, p0.z),
+        isEmpty,
+        minSep: isEmpty ? pt32PitchM : pitchM,
+        speed: isEmpty ? (rt.total / Math.max(0.5, (it[2] - it[1]) * 0.1)) : vBelt,
+        lastV: -1,
+        kf: null,
+      });
+    }
+
+    // Remove completed boxes before spawning/advancing so freed slots open immediately
+    for (let i = active.length - 1; i >= 0; i--) {
+      const b = active[i];
+      if (t >= b.tEnd - 1e-6) {
+        if (b.kf[b.kf.length - 2] < b.tEnd - 1e-4) b.kf.push(b.tEnd, b.sM);
+        trajs[b.idx] = b.kf;
+        active.splice(i, 1);
+      }
+    }
+
+    // Release pending spur spawns once spawn point is clear by >= minSep
+    let anySpawned = false;
+    for (let i = 0; i < pending.length; ) {
+      const b = pending[i];
+      if (t >= b.tEnd - 1e-6) {
+        pending.splice(i, 1);
+        continue;
+      }
+      if (canPlace(b.x, b.z, b.u, b.isEmpty, b.minSep, null)) {
+        b.kf = [t, 0];
+        active.push(b);
+        pending.splice(i, 1);
+        anySpawned = true;
+      } else {
+        i++;
+      }
+    }
+
+    if (active.length === 0) {
+      if (pending.length > 0) { t = nextEventTime(t); continue; }
+      continue;
+    }
+
+    // Advance lead boxes first (smallest remaining distance to destination) so queues drain smoothly forward
+    active.sort((a, b) => (a.rt.total - a.sM) - (b.rt.total - b.sM));
+    let anyMoved = false;
+    for (let i = 0; i < active.length; i++) {
+      const b = active[i];
+      const rem = b.rt.total - b.sM;
+      if (rem <= 1e-5) {
+        if (b.lastV !== 0) {
+          if (b.kf[b.kf.length - 2] < t - 1e-4) b.kf.push(t, b.sM);
+          b.lastV = 0;
+        }
+        continue;
+      }
+      const maxStep = Math.min(rem, b.speed * dt);
+      let step = 0;
+      let np = null;
+      for (const mult of [1.0, 0.5, 0.25]) {
+        const tryStep = maxStep * mult;
+        const cp = sampleConvPolyline(b.rt, b.sM + tryStep);
+        const cu = b.isEmpty ? -1 : convLoopArcU(cp.x, cp.z);
+        if (canPlace(cp.x, cp.z, cu, b.isEmpty, b.minSep, b)) {
+          step = tryStep;
+          np = { x: cp.x, z: cp.z, u: cu };
+          break;
+        }
+      }
+      const actualV = step / dt;
+      if (Math.abs(actualV - b.lastV) > 0.02) {
+        if (b.kf[b.kf.length - 2] < t - 1e-4) b.kf.push(t, b.sM);
+        b.lastV = actualV;
+      }
+      if (step > 1e-5 && np) {
+        b.sM += step;
+        b.x = np.x;
+        b.z = np.z;
+        b.u = np.u;
+        anyMoved = true;
+      }
+    }
+    t = (anyMoved || anySpawned) ? (t + dt) : nextEventTime(t);
+  }
+  return trajs;
+}
+
+function sampleTrajS(kf, t) {
+  const m = kf.length >> 1;
+  if (m === 0) return -1;
+  if (t < kf[0] - 1e-6 || t >= kf[(m - 1) * 2]) return -1;
+  let lo = 0, hi = m - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (kf[mid * 2] <= t) lo = mid;
+    else hi = mid;
+  }
+  const t0 = kf[lo * 2], s0 = kf[lo * 2 + 1];
+  const t1 = kf[hi * 2], s1 = kf[hi * 2 + 1];
+  const f = t1 > t0 + 1e-6 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 0;
+  return s0 + (s1 - s0) * f;
 }
 
 function evalConveyorState(visIdx, t) {
   const res = { boxes: [], gateScanning: false, outCount: 0, inCount: 0, pt32Count: 0 };
   if (!visIdx || !visIdx.convRaw.length) return res;
   const routes = ensureConvRoutes();
+  if (!visIdx.convTrajs) {
+    visIdx.convTrajs = precomputeConveyorTrajs(visIdx.convRaw, routes);
+  }
   const tDs = t * 10;
   const items = visIdx.convRaw;
+  const trajs = visIdx.convTrajs;
   const startI = lowerBoundIdx(items, 1, tDs - 18000);
-  const outAct = [];
-  const inByKind = { 2: [], 3: [], 8: [], 9: [] };
-  const pt32Act = [];
   for (let i = startI; i < items.length; i++) {
     const it = items[i];
     if (it[1] > tDs) break;
     if (it[3] <= tDs) continue;
     const k = it[0];
-    if (CONV_OUT_KINDS.has(k)) outAct.push(it);
-    else if (CONV_IN_KINDS.has(k)) inByKind[k].push(it);
-    else if (k === 4) pt32Act.push(it);
-  }
-  res.outCount = outAct.length;
-  res.inCount = inByKind[2].length + inByKind[3].length + inByKind[8].length + inByKind[9].length;
-  res.pt32Count = pt32Act.length;
+    const isEmpty = k === 4;
+    const isIn = CONV_IN_KINDS.has(k);
+    if (CONV_OUT_KINDS.has(k)) res.outCount++;
+    else if (isIn) res.inCount++;
+    else if (isEmpty) res.pt32Count++;
 
-  const pitchM = 0.72;
-  const ringEntries = [];
-
-  function queueGroup(list, yDeck, sepM, isEmpty, onMainLoop) {
-    list.sort((a, b) => a[2] - b[2]);
-    let prevRem = -sepM;
-    for (let i = 0; i < list.length; i++) {
-      const it = list[i];
-      const rt = routes[String(it[0])];
-      if (!rt) continue;
-      const durDs = Math.max(1, it[2] - it[1]);
-      const frac = Math.max(0, Math.min(1, (tDs - it[1]) / durDs));
-      let rem = (1 - frac) * rt.total;
-      if (rem < prevRem + sepM) rem = prevRem + sepM;
-      prevRem = rem;
-      const sM = Math.max(0, rt.total - rem);
-      const p = sampleConvPolyline(rt, sM);
-      const rec = { x: p.x, y: yDeck, z: p.z, yaw: p.yaw, kind: it[0], isEmpty, rt, sM };
-      if (onMainLoop) ringEntries.push(rec);
-      else res.boxes.push(rec);
-    }
-  }
-
-  queueGroup(outAct, 0.86, pitchM, false, true);
-  for (const k of [2, 3, 8, 9]) queueGroup(inByKind[k], 0.86, pitchM, false, true);
-  queueGroup(pt32Act, 0.80, 0.68, true, false);
-
-  // Unified 1-way clockwise ring anti-overlap pass (arc + Euclidean corner clearance >= 0.72 m!)
-  for (let pass = 0; pass < 8; pass++) {
-    const onRing = [];
-    for (let i = 0; i < ringEntries.length; i++) {
-      const b = ringEntries[i];
-      const u = convLoopArcU(b.x, b.z);
-      if (u >= 0) onRing.push({ b, u });
-    }
-    if (onRing.length < 2) break;
-    onRing.sort((a, b) => a.u - b.u);
-    let moved = false;
-    for (let i = 0; i < onRing.length; i++) {
-      const trail = onRing[i];
-      const lead = onRing[(i + 1) % onRing.length];
-      let gap = lead.u - trail.u;
-      if (i === onRing.length - 1) gap += CONV_LOOP_LEN;
-      const euclid = Math.hypot(lead.b.x - trail.b.x, lead.b.z - trail.b.z);
-      if (gap < pitchM - 0.005 || euclid < pitchM - 0.005) {
-        const deficit = Math.max(pitchM - gap, pitchM - euclid) + 0.03;
-        const newS = Math.max(0, trail.b.sM - deficit);
-        if (Math.abs(newS - trail.b.sM) > 1e-3) {
-          trail.b.sM = newS;
-          const p = sampleConvPolyline(trail.b.rt, newS);
-          trail.b.x = p.x;
-          trail.b.z = p.z;
-          trail.b.yaw = p.yaw;
-          moved = true;
-        }
-      }
-    }
-    if (!moved) break;
-  }
-
-  for (let i = 0; i < ringEntries.length; i++) {
-    const b = ringEntries[i];
-    if (CONV_IN_KINDS.has(b.kind) && Math.abs(b.x - (-59.6)) < 1.15 && Math.abs(b.z - (-5.5)) < 0.8) {
+    const kf = trajs[i];
+    if (!kf) continue;
+    const sM = sampleTrajS(kf, t);
+    if (sM < 0) continue;
+    const rt = routes[String(k)];
+    if (!rt) continue;
+    const p = sampleConvPolyline(rt, sM);
+    if (isIn && Math.abs(p.x - (-59.6)) < 1.15 && Math.abs(p.z - (-5.5)) < 0.8) {
       res.gateScanning = true;
     }
-    res.boxes.push(b);
+    res.boxes.push({
+      x: p.x,
+      y: isEmpty ? 0.80 : 0.86,
+      z: p.z,
+      yaw: p.yaw,
+      kind: k,
+      isEmpty,
+      rt,
+      sM,
+      id: `${k}_${it[1]}_${it[4]}`,
+    });
   }
   return res;
 }
@@ -2831,7 +3729,9 @@ const stationByCode = {};
 const stationPickList3d = [];
 const stationByKey = {};
 let instStdRack = null, instWorkbench = null, instGiaOri = null, instOperator = null;
-let poolOriFull = null, poolOriEmpty = null, poolAgvBlue = null, poolCarton = null, poolCellcon = null;
+let poolOriFull = null, poolOriIn = null, poolOriEmpty = null, poolAgvBlue = null, poolCarton = null, poolCellcon = null;
+let animCellInCarriage = null, animCellInRobot = null, animSorterRobot = null, animHanCEastLift = null, animHanCWestLift = null;
+const animCellconLifts = [];
 const gateBeaconMats = [];
 const _tmpMat = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
 const _tmpMat2 = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
@@ -2896,17 +3796,40 @@ function createInstancedAsset(templateGroup, maxCount, skipCargo = false) {
     },
   };
 }
-const projLabels3d = []; // { el, pos: Vector3, getText, alwaysShow }
+const projLabels3d = []; // { el, pos: Vector3, getText, clsName, tier, w, h, dimsDirty }
 const alertLabels3d = []; // pooled dynamic alert pills
 const beamPool3d = []; // pre-allocated reusable THREE.Line pool (zero per-frame GPU alloc/dispose)
 const BEAM_POOL_SIZE = 10;
 const BEAM_SEG_PTS = 19;
 const labels3dLayer = document.getElementById('labels-3d');
+let labels3dLeadersSvg = null;
+let showAlertLabels3d = true;
 const _projVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 const _raycaster = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
 const _ptrNdc = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
 const haloGeo = typeof THREE !== 'undefined' ? new THREE.RingGeometry(0.72, 0.96, 20) : null;
 if (haloGeo) haloGeo.rotateX(-Math.PI / 2);
+
+function ensureLabels3dLeadersSvg() {
+  if (!labels3dLayer) return null;
+  if (!labels3dLeadersSvg || !labels3dLayer.contains(labels3dLeadersSvg)) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'labels-3d-leaders');
+    svg.setAttribute('id', 'labels-3d-leaders');
+    svg.setAttribute('aria-hidden', 'true');
+    labels3dLayer.insertBefore(svg, labels3dLayer.firstChild);
+    labels3dLeadersSvg = svg;
+  }
+  return labels3dLeadersSvg;
+}
+
+function labelPriorityTier(clsName) {
+  if (clsName.includes('is-line') || clsName.includes('is-door')) return 0;
+  if (clsName.includes('is-chg')) return 2;
+  if (clsName.includes('is-zone')) return 3;
+  if (clsName.includes('is-ev')) return 4;
+  return 3;
+}
 
 function addProjectedLabel(posVec, getText, clsName, extraStyle = null, onClick = null) {
   const el = document.createElement('div');
@@ -2915,12 +3838,48 @@ function addProjectedLabel(posVec, getText, clsName, extraStyle = null, onClick 
   el.textContent = typeof getText === 'function' ? getText() : String(getText);
   if (onClick) el.addEventListener('click', ev => { ev.stopPropagation(); onClick(); });
   labels3dLayer.appendChild(el);
-  projLabels3d.push({ el, pos: posVec, getText: typeof getText === 'function' ? getText : () => String(getText) });
+  projLabels3d.push({
+    el,
+    pos: posVec,
+    clsName,
+    tier: labelPriorityTier(clsName),
+    getText: typeof getText === 'function' ? getText : () => String(getText),
+    w: 0,
+    h: 0,
+    dimsDirty: true,
+    lastSlotIdx: 0,
+  });
   return el;
 }
 
 function update3DLabelsText() {
-  for (const item of projLabels3d) item.el.textContent = item.getText();
+  for (const item of projLabels3d) {
+    item.el.textContent = item.getText();
+    item.dimsDirty = true;
+  }
+  for (const al of alertLabels3d) al.dimsDirty = true;
+}
+
+function measureLabel3d(item) {
+  if (!item.dimsDirty && item.w > 0 && item.h > 0) return;
+  const prevDisp = item.el.style.display;
+  const prevVis = item.el.style.visibility;
+  item.el.style.visibility = 'hidden';
+  item.el.style.display = '';
+  item.w = item.el.offsetWidth || Math.max(36, (item.el.textContent || '').length * 6.4 + 16);
+  item.h = item.el.offsetHeight || 22;
+  item.el.style.display = prevDisp;
+  item.el.style.visibility = prevVis;
+  item.dimsDirty = false;
+}
+
+const LBL_OFFSETS_LINE = [[0, 0], [0, -28], [0, 28], [0, -54], [0, 54], [-64, 0], [64, 0]];
+const LBL_OFFSETS_ZONE = [[0, 0], [0, -28], [0, 28], [-72, -26], [72, -26], [0, -56], [0, 56]];
+const LBL_OFFSETS_EV = [[0, 0], [0, -22], [0, 22]];
+const LBL_OFFSETS_ALERT = [[0, -18], [0, -48], [0, 26], [0, -76], [0, 54], [-96, -42], [96, -42], [-96, 28], [96, 28]];
+
+function rectsOverlapWithPad(a, b, padX, padY) {
+  return !(a.x2 + padX <= b.x1 || b.x2 + padX <= a.x1 || a.y2 + padY <= b.y1 || b.y2 + padY <= a.y1);
 }
 
 function update3DLabelsOverlay() {
@@ -2928,7 +3887,18 @@ function update3DLabelsOverlay() {
   const w = view3d.clientWidth;
   const h = view3d.clientHeight;
   if (w <= 0 || h <= 0) return;
-  for (const item of projLabels3d) {
+  const leaderSvg = ensureLabels3dLeadersSvg();
+  const topHud = stageCardEl ? stageCardEl.querySelector('.hud-top') : null;
+  const botHud = stageCardEl ? stageCardEl.querySelector('.hud-bottom') : null;
+  const topPad = topHud ? Math.min(h * 0.36, topHud.offsetHeight + 12) : 64;
+  const botPad = botHud ? (botHud.offsetHeight + 12) : 38;
+  const sidePad = 8;
+  const PAD_X = 10;
+  const PAD_Y = 7;
+
+  const candidates = [];
+  for (let i = 0; i < projLabels3d.length; i++) {
+    const item = projLabels3d[i];
     _projVec.copy(item.pos).project(camera);
     if (_projVec.z > 1 || _projVec.z < -1) {
       item.el.style.display = 'none';
@@ -2936,22 +3906,419 @@ function update3DLabelsOverlay() {
     }
     const sx = (_projVec.x * 0.5 + 0.5) * w;
     const sy = (-_projVec.y * 0.5 + 0.5) * h;
-    if (sx < -80 || sx > w + 80 || sy < -30 || sy > h + 30) {
+    if (sx < -60 || sx > w + 60 || sy < -24 || sy > h + 24) {
       item.el.style.display = 'none';
       continue;
     }
-    item.el.style.display = '';
-    item.el.style.transform = `translate(-50%, -50%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+    measureLabel3d(item);
+    const offsets = item.tier === 0 ? LBL_OFFSETS_LINE : (item.tier === 4 ? LBL_OFFSETS_EV : LBL_OFFSETS_ZONE);
+    candidates.push({
+      item,
+      el: item.el,
+      ax: sx,
+      ay: sy,
+      bw: item.w,
+      bh: item.h,
+      tier: item.tier,
+      ord: i,
+      isAlert: false,
+      isCrit: false,
+      allowClampX: item.tier === 0,
+      offsets,
+      leaderColor: '#64748b',
+    });
   }
-  for (const al of alertLabels3d) {
-    if (!al.active) { al.el.style.display = 'none'; continue; }
+
+  for (let i = 0; i < alertLabels3d.length; i++) {
+    const al = alertLabels3d[i];
+    if (!al.active || !showAlertLabels3d) {
+      al.el.style.display = 'none';
+      continue;
+    }
     _projVec.copy(al.pos).project(camera);
-    if (_projVec.z > 1 || _projVec.z < -1) { al.el.style.display = 'none'; continue; }
+    if (_projVec.z > 1 || _projVec.z < -1) {
+      al.el.style.display = 'none';
+      continue;
+    }
     const sx = (_projVec.x * 0.5 + 0.5) * w;
     const sy = (-_projVec.y * 0.5 + 0.5) * h;
-    if (sx < -60 || sx > w + 60 || sy < -24 || sy > h + 24) { al.el.style.display = 'none'; continue; }
-    al.el.style.display = '';
-    al.el.style.transform = `translate(-50%, -100%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+    if (sx < sidePad || sx > w - sidePad || sy < sidePad || sy > h - sidePad) {
+      al.el.style.display = 'none';
+      continue;
+    }
+    measureLabel3d(al);
+    const tier = al.isCrit ? 1 : (al.isSelected ? 1.5 : 5);
+    candidates.push({
+      item: al,
+      el: al.el,
+      ax: sx,
+      ay: sy,
+      bw: al.w,
+      bh: al.h,
+      tier,
+      ord: 1000 + i,
+      isAlert: true,
+      isCrit: Boolean(al.isCrit),
+      allowClampX: true,
+      offsets: LBL_OFFSETS_ALERT,
+      leaderColor: al.isCrit ? '#dc2626' : '#d97706',
+    });
+  }
+
+  candidates.sort((a, b) => (a.tier - b.tier) || (a.ord - b.ord));
+
+  const placed = [];
+  const leaderParts = [];
+  for (const c of candidates) {
+    const { item, el, ax, ay, bw, bh, offsets } = c;
+    const halfW = bw * 0.5;
+    const halfH = bh * 0.5;
+    // Build slot trial order with gentle hysteresis (prefer previous valid slot for same station/label)
+    const slotOrder = [];
+    if (item.lastSlotIdx >= 0 && item.lastSlotIdx < offsets.length) slotOrder.push(item.lastSlotIdx);
+    for (let si = 0; si < offsets.length; si++) {
+      if (si !== item.lastSlotIdx) slotOrder.push(si);
+    }
+
+    let chosen = null;
+    for (const si of slotOrder) {
+      let cx = ax + offsets[si][0];
+      let cy = ay + offsets[si][1];
+      if (c.allowClampX) {
+        cx = Math.max(sidePad + halfW, Math.min(w - sidePad - halfW, cx));
+      }
+      if (c.tier === 0) {
+        cy = Math.max(topPad + halfH, Math.min(h - botPad - halfH, cy));
+      }
+      const rect = { x1: cx - halfW, y1: cy - halfH, x2: cx + halfW, y2: cy + halfH };
+      if (rect.x1 < sidePad || rect.x2 > w - sidePad || rect.y1 < topPad || rect.y2 > h - botPad) continue;
+      let hit = false;
+      for (let pi = 0; pi < placed.length; pi++) {
+        if (rectsOverlapWithPad(rect, placed[pi], PAD_X, PAD_Y)) {
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) {
+        chosen = { cx, cy, rect, si };
+        break;
+      }
+    }
+
+    if (!chosen) {
+      el.style.display = 'none';
+      continue;
+    }
+
+    placed.push(chosen.rect);
+    item.lastSlotIdx = chosen.si;
+    el.style.display = '';
+    el.style.transform = `translate(-50%, -50%) translate3d(${chosen.cx.toFixed(1)}px, ${chosen.cy.toFixed(1)}px, 0)`;
+
+    const distMoved = Math.hypot(chosen.cx - ax, chosen.cy - ay);
+    if (c.isAlert || distMoved > 11) {
+      const edgeY = chosen.cy > ay ? chosen.rect.y1 : (chosen.cy < ay ? chosen.rect.y2 : chosen.cy);
+      const edgeX = Math.max(chosen.rect.x1 + 8, Math.min(chosen.rect.x2 - 8, ax));
+      leaderParts.push(
+        `<line x1="${edgeX.toFixed(1)}" y1="${edgeY.toFixed(1)}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}" stroke="rgba(15,23,42,0.42)" stroke-width="2.6" stroke-linecap="round"/>` +
+        `<line x1="${edgeX.toFixed(1)}" y1="${edgeY.toFixed(1)}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}" stroke="${c.leaderColor}" stroke-width="1.35" stroke-linecap="round"/>` +
+        `<circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="3.1" fill="${c.leaderColor}" stroke="#ffffff" stroke-width="1.2"/>`
+      );
+    }
+  }
+  if (leaderSvg) leaderSvg.innerHTML = leaderParts.join('');
+  updateMeasureLabels3D();
+}
+
+// ---------------------------------------------------------------------------
+// 1:1 Executive Measurement Tool (3D + 2D drag Length, Area, & Zone Presets)
+// ---------------------------------------------------------------------------
+let measureMode = 'off'; // 'off' | 'len' | 'area'
+const measureItems = []; // { id, kind: 'len'|'area', x1, z1, x2, z2, presetId?, label? }
+let measureDraft = null;
+let measureGroup3d = null;
+let measureFloorPlane = null;
+let _measHitVec = null;
+let measureDragging3d = false;
+let measureDragging2d = false;
+let measureLabelAnchors3d = []; // { pos: THREE.Vector3, cls: string, text: string }
+const measureLabels3dLayer = document.getElementById('measure-labels-3d');
+
+function snapMeter(v) {
+  return Math.round(v * 10) / 10;
+}
+
+function fmtMeasNum(v) {
+  return Number(v).toFixed(2).replace('.', currentLang === 'vi' ? ',' : '.');
+}
+
+function measureLabelText(m) {
+  const ui = tUI();
+  const preset = m.presetId ? (ui.measPresets || []).find(p => p.id === m.presetId) : null;
+  const prefix = preset ? `${preset.name}: ` : (m.label ? `${m.label}: ` : '');
+  const dx = Math.abs(m.x2 - m.x1);
+  const dz = Math.abs(m.z2 - m.z1);
+  if (m.kind === 'len') {
+    const dist = Math.hypot(dx, dz);
+    if (dx > 0.25 && dz > 0.25) {
+      return `${prefix}${fmtMeasNum(dist)} m (ΔX ${fmtMeasNum(dx)} · ΔZ ${fmtMeasNum(dz)})`;
+    }
+    return `${prefix}${fmtMeasNum(dist)} m`;
+  }
+  const area = dx * dz;
+  return `${prefix}${fmtMeasNum(dx)} × ${fmtMeasNum(dz)} m = ${fmtMeasNum(area)} m²`;
+}
+
+function updateMeasureHint() {
+  const hint = document.getElementById('measure-hint');
+  if (!hint) return;
+  const ui = tUI();
+  if (measureDraft) {
+    const dx = Math.abs(measureDraft.x2 - measureDraft.x1);
+    const dz = Math.abs(measureDraft.z2 - measureDraft.z1);
+    if (measureDraft.kind === 'len') {
+      hint.textContent = ui.measLiveLen(fmtMeasNum(Math.hypot(dx, dz)), fmtMeasNum(dx), fmtMeasNum(dz));
+    } else {
+      hint.textContent = ui.measLiveArea(fmtMeasNum(dx), fmtMeasNum(dz), fmtMeasNum(dx * dz));
+    }
+    return;
+  }
+  hint.textContent = measureMode === 'area' ? ui.measHintArea : ui.measHintLen;
+}
+
+function rebuildMeasure3D() {
+  measureLabelAnchors3d = [];
+  if (!threeOk || !measureGroup3d) return;
+  while (measureGroup3d.children.length > 0) {
+    const ch = measureGroup3d.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+    if (ch.material) {
+      if (Array.isArray(ch.material)) ch.material.forEach(m => m.dispose());
+      else ch.material.dispose();
+    }
+  }
+  const all = measureDraft ? measureItems.concat([measureDraft]) : measureItems;
+  if (!all.length) {
+    updateMeasureLabels3D();
+    return;
+  }
+  const pinGeo = new THREE.SphereGeometry(0.18, 12, 10);
+  const stalkGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.36, 8);
+  const lenMat = new THREE.MeshBasicMaterial({ color: 0xea580c });
+  const lenLineMat = new THREE.LineBasicMaterial({ color: 0xea580c });
+  const auxLineMat = new THREE.LineDashedMaterial({ color: 0xf97316, dashSize: 0.45, gapSize: 0.25 });
+  const areaFillMat = new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+  const areaBorderMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
+  const areaPinMat = new THREE.MeshBasicMaterial({ color: 0x0369a1 });
+
+  for (const m of all) {
+    const dx = Math.abs(m.x2 - m.x1);
+    const dz = Math.abs(m.z2 - m.z1);
+    if (m.kind === 'len') {
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.05) continue;
+      // Thick elevated ruler bar (y = 0.24) so it reads crisply at any zoom level
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(dist, 0.07, 0.09), lenMat);
+      bar.position.set((m.x1 + m.x2) * 0.5, 0.24, (m.z1 + m.z2) * 0.5);
+      bar.rotation.y = -Math.atan2(m.z2 - m.z1, m.x2 - m.x1);
+      measureGroup3d.add(bar);
+      for (const [px, pz] of [[m.x1, m.z1], [m.x2, m.z2]]) {
+        const pin = new THREE.Mesh(pinGeo, lenMat);
+        pin.position.set(px, 0.36, pz);
+        measureGroup3d.add(pin);
+        const st = new THREE.Mesh(stalkGeo, lenMat);
+        st.position.set(px, 0.18, pz);
+        measureGroup3d.add(st);
+      }
+      if (dx > 0.35 && dz > 0.35) {
+        const gAux = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(m.x1, 0.16, m.z1),
+          new THREE.Vector3(m.x2, 0.16, m.z1),
+          new THREE.Vector3(m.x2, 0.16, m.z2),
+        ]);
+        const auxLine = new THREE.Line(gAux, auxLineMat);
+        auxLine.computeLineDistances();
+        measureGroup3d.add(auxLine);
+      }
+      measureLabelAnchors3d.push({
+        pos: new THREE.Vector3((m.x1 + m.x2) * 0.5, 0.95, (m.z1 + m.z2) * 0.5),
+        cls: 'lbl-3d is-meas-len',
+        text: measureLabelText(m),
+      });
+    } else {
+      if (dx < 0.1 || dz < 0.1) continue;
+      const cx = (m.x1 + m.x2) * 0.5;
+      const cz = (m.z1 + m.z2) * 0.5;
+      const minX = Math.min(m.x1, m.x2), maxX = Math.max(m.x1, m.x2);
+      const minZ = Math.min(m.z1, m.z2), maxZ = Math.max(m.z1, m.z2);
+      const fill = new THREE.Mesh(new THREE.PlaneGeometry(dx, dz), areaFillMat);
+      fill.rotation.x = -Math.PI * 0.5;
+      fill.position.set(cx, 0.13, cz);
+      measureGroup3d.add(fill);
+      // 4 crisp elevated border bars + 4 corner pins
+      for (const [bx, bz, bw, bd] of [
+        [cx, minZ, dx + 0.10, 0.10], [cx, maxZ, dx + 0.10, 0.10],
+        [minX, cz, 0.10, dz + 0.10], [maxX, cz, 0.10, dz + 0.10],
+      ]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.08, bd), areaBorderMat);
+        b.position.set(bx, 0.17, bz);
+        measureGroup3d.add(b);
+      }
+      for (const [px, pz] of [[minX, minZ], [maxX, minZ], [minX, maxZ], [maxX, maxZ]]) {
+        const pin = new THREE.Mesh(pinGeo, areaPinMat);
+        pin.position.set(px, 0.28, pz);
+        measureGroup3d.add(pin);
+      }
+      measureLabelAnchors3d.push({
+        pos: new THREE.Vector3(cx, 1.35, cz),
+        cls: 'lbl-3d is-meas-area',
+        text: measureLabelText(m),
+      });
+      if (dx >= 2.0) {
+        measureLabelAnchors3d.push({
+          pos: new THREE.Vector3(cx, 0.55, maxZ + 0.35),
+          cls: 'lbl-3d is-meas-edge',
+          text: `${fmtMeasNum(dx)} m`,
+        });
+      }
+      if (dz >= 2.0) {
+        measureLabelAnchors3d.push({
+          pos: new THREE.Vector3(maxX + 0.35, 0.55, cz),
+          cls: 'lbl-3d is-meas-edge',
+          text: `${fmtMeasNum(dz)} m`,
+        });
+      }
+    }
+  }
+  pinGeo.dispose();
+  stalkGeo.dispose();
+  lenLineMat.dispose();
+  updateMeasureLabels3D();
+}
+
+function updateMeasureLabels3D() {
+  if (!measureLabels3dLayer) return;
+  if (!threeOk || activeView !== '3d' || !_projVec || !measureLabelAnchors3d.length) {
+    if (measureLabels3dLayer.childElementCount > 0) measureLabels3dLayer.innerHTML = '';
+    return;
+  }
+  const w = view3d.clientWidth;
+  const h = view3d.clientHeight;
+  if (w <= 0 || h <= 0) return;
+  while (measureLabels3dLayer.childElementCount < measureLabelAnchors3d.length) {
+    const el = document.createElement('div');
+    measureLabels3dLayer.appendChild(el);
+  }
+  while (measureLabels3dLayer.childElementCount > measureLabelAnchors3d.length) {
+    measureLabels3dLayer.lastElementChild.remove();
+  }
+  for (let i = 0; i < measureLabelAnchors3d.length; i++) {
+    const a = measureLabelAnchors3d[i];
+    const el = measureLabels3dLayer.children[i];
+    _projVec.copy(a.pos).project(camera);
+    if (_projVec.z > 1 || _projVec.z < -1) {
+      el.style.display = 'none';
+      continue;
+    }
+    const sx = (_projVec.x * 0.5 + 0.5) * w;
+    const sy = (-_projVec.y * 0.5 + 0.5) * h;
+    if (sx < -80 || sx > w + 80 || sy < -30 || sy > h + 30) {
+      el.style.display = 'none';
+      continue;
+    }
+    if (el.className !== a.cls) el.className = a.cls;
+    if (el.textContent !== a.text) el.textContent = a.text;
+    el.style.display = '';
+    el.style.transform = `translate(-50%, -50%) translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+  }
+}
+
+function raycastFloor3D(clientX, clientY) {
+  if (!threeOk || !_raycaster || !_ptrNdc || !measureFloorPlane || !_measHitVec) return null;
+  const rect = renderer.domElement.getBoundingClientRect();
+  _ptrNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  _ptrNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  _raycaster.setFromCamera(_ptrNdc, camera);
+  const hit = _raycaster.ray.intersectPlane(measureFloorPlane, _measHitVec);
+  if (!hit) return null;
+  return [snapMeter(Math.max(-105, Math.min(95, hit.x))), snapMeter(Math.max(-32, Math.min(32, hit.z)))];
+}
+
+function setMeasureMode(mode) {
+  measureMode = mode;
+  measureDraft = null;
+  measureDragging3d = false;
+  measureDragging2d = false;
+  const active = mode !== 'off';
+  const btn = document.getElementById('btn-measure');
+  const bar = document.getElementById('measure-bar');
+  const bLen = document.getElementById('btn-meas-len');
+  const bArea = document.getElementById('btn-meas-area');
+  if (btn) btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  if (bar) bar.hidden = !active;
+  if (bLen) bLen.setAttribute('aria-pressed', mode === 'len' ? 'true' : 'false');
+  if (bArea) bArea.setAttribute('aria-pressed', mode === 'area' ? 'true' : 'false');
+  if (stageCardEl) stageCardEl.classList.toggle('is-measuring', active);
+  if (controls) controls.enableRotate = !active;
+  updateMeasureHint();
+  rebuildMeasure3D();
+  if (threeOk && activeView === '3d') {
+    update3DLabelsOverlay();
+    renderer.render(scene, camera);
+  } else if (activeView === '2d') {
+    renderFrame(true);
+  }
+}
+
+function clearMeasurements() {
+  measureItems.length = 0;
+  measureDraft = null;
+  const sel = document.getElementById('measure-preset');
+  if (sel) sel.value = '';
+  updateMeasureHint();
+  rebuildMeasure3D();
+  if (threeOk && activeView === '3d') renderer.render(scene, camera);
+  else if (activeView === '2d') renderFrame(true);
+}
+
+function populateMeasurePresets() {
+  const sel = document.getElementById('measure-preset');
+  if (!sel) return;
+  const ui = tUI();
+  const prev = sel.value;
+  sel.innerHTML = '';
+  const ph = document.createElement('option');
+  ph.value = '';
+  ph.textContent = ui.measPresetPlaceholder;
+  sel.appendChild(ph);
+  for (const p of (ui.measPresets || [])) {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    const dx = Math.abs(p.x2 - p.x1), dz = Math.abs(p.z2 - p.z1);
+    const dim = p.kind === 'len'
+      ? `${fmtMeasNum(Math.hypot(dx, dz))} m`
+      : `${fmtMeasNum(dx)}×${fmtMeasNum(dz)}m = ${fmtMeasNum(dx * dz)} m²`;
+    opt.textContent = `${p.name} (${dim})`;
+    sel.appendChild(opt);
+  }
+  sel.value = prev || '';
+}
+
+function applyMeasurePreset(presetId) {
+  if (!presetId) return;
+  const ui = tUI();
+  const p = (ui.measPresets || []).find(item => item.id === presetId);
+  if (!p) return;
+  const existsIdx = measureItems.findIndex(m => m.presetId === presetId);
+  if (existsIdx >= 0) measureItems.splice(existsIdx, 1);
+  measureItems.push({ id: Date.now(), kind: p.kind, x1: p.x1, z1: p.z1, x2: p.x2, z2: p.z2, presetId: p.id });
+  rebuildMeasure3D();
+  if (threeOk && activeView === '3d') {
+    const cx = (p.x1 + p.x2) * 0.5, cz = (p.z1 + p.z2) * 0.5;
+    const span = Math.max(12, Math.hypot(p.x2 - p.x1, p.z2 - p.z1));
+    focusCameraOn(cx, cz, Math.min(48, Math.max(16, span * 0.72)), Math.min(34, Math.max(12, span * 0.55)));
+  } else if (activeView === '2d') {
+    renderFrame(true);
   }
 }
 
@@ -2979,6 +4346,8 @@ function heatColorHex(totBoxes) {
 function init3D() {
   try {
     labels3dLayer.innerHTML = '';
+    labels3dLeadersSvg = null;
+    ensureLabels3dLeadersSvg();
     projLabels3d.length = 0;
     alertLabels3d.length = 0;
     stationPickList3d.length = 0;
@@ -3015,25 +4384,25 @@ function init3D() {
       templates3d[name] = parseGLB(GLB_B64[name]);
     }
 
-    // Floor: Warehouse (left, X = -92..0) + Workshop (right, X = 0..+92) — crisper contrast
+    // Floor: Warehouse (left, X = -102..0, Z = -28..+28) + Workshop (right, X = 0..+92) — covers full 8-rack AMS + Express Ring
     const whFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(92, 52),
+      new THREE.PlaneGeometry(102, 56),
       new THREE.MeshStandardMaterial({ color: 0xd0dce8, roughness: 0.96 })
     );
     whFloor.rotation.x = -Math.PI / 2;
-    whFloor.position.set(-46, 0, 0);
+    whFloor.position.set(-51, 0, 0);
     scene.add(whFloor);
 
     const wsFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(92, 52),
+      new THREE.PlaneGeometry(92, 56),
       new THREE.MeshStandardMaterial({ color: 0xc2dbd0, roughness: 0.96 })
     );
     wsFloor.rotation.x = -Math.PI / 2;
     wsFloor.position.set(46, 0, 0);
     scene.add(wsFloor);
 
-    const grid = new THREE.GridHelper(188, 38, 0x64748b, 0x9fb0c2);
-    grid.position.set(0, 0.01, 0);
+    const grid = new THREE.GridHelper(204, 42, 0x64748b, 0x9fb0c2);
+    grid.position.set(-4, 0.01, 0);
     scene.add(grid);
 
     // Dividing wall at X=0 with SINGLE shared shutter doorway opening (Z = -2.4 .. +2.4)
@@ -3064,11 +4433,13 @@ function init3D() {
       evMesh.rotation.x = -Math.PI / 2;
       evMesh.position.set(ev.x, 0.018, ev.z);
       scene.add(evMesh);
-      addProjectedLabel(new THREE.Vector3(ev.x, 2.6, 0.5), 'EV', 'is-ev');
+      addProjectedLabel(new THREE.Vector3(ev.x, 2.6, -7.0), 'EV', 'is-ev');
     }
     for (const [zk, z] of Object.entries(geo.zones)) {
       const col = zk.includes('ams') ? 0xcbd9f6
         : zk.includes('agv') ? 0xfef08a
+        : zk === 'cellcon_racks' ? 0xd1fae5
+        : zk === 'cellcon_sorter' ? 0xffedd5
         : zk.includes('amm') || zk.includes('han_c') ? 0xcbf7db
         : zk === 'ctu_home' ? 0xd0ecfe
         : zk === 'empty_bay' ? 0x4ade80
@@ -3080,44 +4451,99 @@ function init3D() {
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(z.x, 0.02, z.z);
       scene.add(pad);
-      if (zk !== 'amm_home' && zk !== 'conveyor_out') {
-        const lz = zk === 'ctu_home' ? z.z + 3.8 : zk === 'agv_staging' ? z.z - 4.4 : zk === 'ams_block3' ? z.z - 10.6 : zk === 'ams_block2' ? z.z + 10.6 : zk === 'han_c_rack' ? z.z - 2.4 : z.z;
-        addProjectedLabel(new THREE.Vector3(z.x, zk.includes('ams') ? 4.4 : 3.2, lz), () => zoneLabel(zk, z.label), 'is-zone');
+      if (zk !== 'conveyor_out') {
+        const lz = zk === 'ctu_home' ? z.z + 4.4
+          : zk === 'agv_staging' ? z.z - 4.4
+          : zk === 'ams_block3' ? z.z - 10.6
+          : zk === 'ams_block2' ? z.z + 10.6
+          : zk === 'han_c_rack' ? z.z + 0.55
+          : zk === 'cellcon_racks' ? z.z - 0.35
+          : zk === 'cellcon_sorter' ? z.z - 0.10
+          : zk === 'amm_home' ? z.z - 1.2
+          : z.z;
+        const ly = zk.includes('ams') ? 4.4 : zk === 'cellcon_racks' ? 3.7 : zk === 'han_c_rack' ? 3.1 : zk === 'cellcon_sorter' ? 2.45 : 2.9;
+        addProjectedLabel(new THREE.Vector3(z.x, ly, lz), () => zoneLabel(zk, z.label), 'is-zone');
       }
     }
 
-    // 3 Official Charging Points from Total layout.2 (Blue C = CTU, Green A = AMM, Yellow A = AGV)
+    // 3 Official Charging Points from Total layout.2 (Blue C = CTU, Green A = AMM, Yellow A = AGV) + 2 On-line ACR Chargers (Block 3 & Block 2)
     if (Array.isArray(geo.charging_points)) {
       for (const cp of geo.charging_points) {
+        if (cp.fleet === 'ACR') {
+          const dx = cp.dock_x !== undefined ? cp.dock_x : (cp.x - 0.75);
+          const dz = cp.dock_z !== undefined ? cp.dock_z : cp.z;
+          const pad = new THREE.Mesh(
+            new THREE.CircleGeometry(0.60, 24),
+            new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), roughness: 0.45 })
+          );
+          pad.rotation.x = -Math.PI / 2;
+          pad.position.set(dx, 0.045, dz);
+          scene.add(pad);
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.61, 0.78, 24),
+            new THREE.MeshBasicMaterial({ color: new THREE.Color(cp.ring || '#dc2626'), side: THREE.DoubleSide })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(dx, 0.05, dz);
+          scene.add(ring);
+          // Slim wall-mount ACR charger cabinet tucked right beside the West conveyor (zero collision!)
+          const cab = new THREE.Mesh(
+            new THREE.BoxGeometry(0.38, 1.42, 0.56),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.25 })
+          );
+          cab.position.set(cp.x + 0.16, 0.71, cp.z);
+          scene.add(cab);
+          const strip = new THREE.Mesh(
+            new THREE.BoxGeometry(0.06, 0.24, 0.42),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.6 })
+          );
+          strip.position.set(cp.x - 0.04, 0.32, cp.z);
+          scene.add(strip);
+          const beacon = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 14, 10),
+            new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), emissive: new THREE.Color(cp.color), emissiveIntensity: 0.7 })
+          );
+          beacon.position.set(cp.x + 0.16, 1.56, cp.z);
+          scene.add(beacon);
+          addProjectedLabel(
+            new THREE.Vector3(cp.x, 2.35, cp.z),
+            () => (currentLang === 'ja' ? cp.label_ja : cp.label_vi),
+            'is-chg',
+            { background: cp.color, color: '#ffffff' }
+          );
+          continue;
+        }
         const disc = new THREE.Mesh(
-          new THREE.CircleGeometry(1.45, 28),
+          new THREE.CircleGeometry(0.92, 28),
           new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), roughness: 0.45 })
         );
         disc.rotation.x = -Math.PI / 2;
         disc.position.set(cp.x, 0.045, cp.z);
         scene.add(disc);
         const ring = new THREE.Mesh(
-          new THREE.RingGeometry(1.46, 1.92, 28),
-          new THREE.MeshBasicMaterial({ color: new THREE.Color(cp.ring || '#dc2626'), side: THREE.DoubleSide })
+          new THREE.RingGeometry(0.93, 1.18, 28),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(cp.ring || '#0f2c3f'), side: THREE.DoubleSide })
         );
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(cp.x, 0.05, cp.z);
         scene.add(ring);
+        const postDx = cp.fleet === 'CTU' ? 0.0 : 1.22;
+        const postDz = cp.fleet === 'CTU' ? 1.22 : 0.0;
         const post = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.20, 0.25, 1.9, 16),
+          new THREE.CylinderGeometry(0.15, 0.20, 1.7, 16),
           new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
         );
-        post.position.set(cp.x + 1.65, 0.95, cp.z);
+        post.position.set(cp.x + postDx, 0.85, cp.z + postDz);
         scene.add(post);
         const beacon = new THREE.Mesh(
-          new THREE.SphereGeometry(0.35, 16, 12),
+          new THREE.SphereGeometry(0.26, 16, 12),
           new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), emissive: new THREE.Color(cp.color), emissiveIntensity: 0.5 })
         );
-        beacon.position.set(cp.x + 1.65, 2.05, cp.z);
+        beacon.position.set(cp.x + postDx, 1.80, cp.z + postDz);
         scene.add(beacon);
         const fg = cp.fleet === 'AGV' ? '#0f172a' : '#ffffff';
         addProjectedLabel(
-          new THREE.Vector3(cp.x, 2.9, cp.z + (cp.fleet === 'AMM' ? 1.8 : 0)),
+          new THREE.Vector3(cp.x, 2.55, cp.z + (cp.fleet === 'AMM' ? 1.0 : 0)),
           () => (currentLang === 'ja' ? cp.label_ja : cp.label_vi),
           'is-chg',
           { background: cp.color, color: fg }
@@ -3125,20 +4551,47 @@ function init3D() {
       }
     }
 
-    // 1. Vertical North-South AMS Block 3 & Block 2 racks (8 vertical rows / 4 ACR aisles per block)
+    // 1. Exact 1:1 Vertical North-South AMS Block 3 & Block 2 Continuous Double-Sided 5-Tier Racks (InstancedMesh)
+    //    8 continuous columns per block (4 + 4 around center column aisle), flush-tiled with zero fake gaps,
+    //    plus Block 2 concrete pillar cutouts on Rack 4 & Rack 8 at Z = +10.30 m matching Total layout.2!
     const amsRacks = wh.ams_racks || [];
+    const instAmsRack = createInstancedAsset(templates3d['ams_rack_5tier.glb'], 480, false);
+    const RACK_SEG_LEN = 1.98;
     for (const rk of amsRacks) {
-      for (const dz of [-6.0, 0.0, 6.0]) {
-        const rack = templates3d['ams_rack_5tier.glb'].clone();
-        rack.rotation.y = Math.PI / 2;
-        rack.position.set(rk.x, 0, rk.z + dz);
-        scene.add(rack);
+      const nSeg = Math.max(1, Math.round(rk.d / RACK_SEG_LEN));
+      const stepZ = rk.d / nSeg;
+      const sxLocal = stepZ / RACK_SEG_LEN;
+      const zStart = rk.z - rk.d * 0.5 + stepZ * 0.5;
+      for (let si = 0; si < nSeg; si++) {
+        const cz = zStart + si * stepZ;
+        // Double-sided back-to-back 5-tier rack strips (West face + East face)
+        instAmsRack.push(rk.x - 0.34, 0, cz, Math.PI * 0.5, sxLocal, 1, 1);
+        instAmsRack.push(rk.x + 0.34, 0, cz, -Math.PI * 0.5, sxLocal, 1, 1);
       }
     }
+    instAmsRack.commit();
 
-    // 2. Two parallel vertical main AMS roller conveyors + North/South loop connectors + 6 real feeders + OriconGate1
+    // Structural concrete pillars (Block 2 Rack 4 & Rack 8 cutouts + East conveyor column at Z = +10.30 m)
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 });
+    const pillarWarnMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+    const pillarBandMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.50 });
+    for (const pl of (wh.ams_pillars || [])) {
+      const pw = pl.w || 0.95, pd = pl.d || 0.95;
+      const colMesh = new THREE.Mesh(new THREE.BoxGeometry(pw, 4.2, pd), pillarMat);
+      colMesh.position.set(pl.x, 2.1, pl.z);
+      scene.add(colMesh);
+      const baseWarn = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.04, 0.85, pd + 0.04), pillarWarnMat);
+      baseWarn.position.set(pl.x, 0.43, pl.z);
+      scene.add(baseWarn);
+      const redBand = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.05, 0.14, pd + 0.05), pillarBandMat);
+      redBand.position.set(pl.x, 0.92, pl.z);
+      scene.add(redBand);
+    }
+
+    // 2. Two parallel vertical main AMS roller conveyors + North/South loop connectors + exact blueprint West/East spurs + OriconGate1
     const convFrameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45 });
     const convTopMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
+    const enterTopMat = new THREE.MeshStandardMaterial({ color: 0x86efac, metalness: 0.35, roughness: 0.45 });
     for (const mc of (wh.main_conveyors || [])) {
       const base = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.78, mc.d), convFrameMat);
       base.position.set(mc.x, 0.39, mc.z);
@@ -3155,20 +4608,228 @@ function init3D() {
       return seg;
     }
     for (const fc of (wh.feeder_conveyors || [])) {
-      const sx = Math.max(0.7, (fc.w || 2.0) / 2.0);
-      if (fc.kind === 'port_b3' || fc.kind === 'port_b2') {
-        // Paired dual-lane ACR handover port (same location, distinct Outbound -0.32 & Inbound +0.32 lanes)
-        for (const dz of [-0.32, 0.32]) {
-          const lane = cloneEmptyConveyorSeg();
-          lane.position.set(fc.x, 0, fc.z + dz);
-          lane.scale.set(sx, 1, 0.78);
-          scene.add(lane);
+      if (fc.kind === 'enter_b3' || fc.kind === 'enter_b2') {
+        // Exact blueprint long parallel North-South accumulating Enter roller buffer flush West of West Conveyor
+        const base = new THREE.Mesh(new THREE.BoxGeometry(fc.w, 0.78, fc.d), convFrameMat);
+        base.position.set(fc.x, 0.39, fc.z);
+        scene.add(base);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(fc.w * 0.84, 0.08, fc.d * 0.98), enterTopMat);
+        top.position.set(fc.x, 0.82, fc.z);
+        scene.add(top);
+      } else if (fc.kind === 'exit_b3' || fc.kind === 'exit_b2') {
+        // Exact blueprint short horizontal East-West Exit handover spur
+        const seg = cloneEmptyConveyorSeg();
+        seg.position.set(fc.x, 0, fc.z);
+        seg.scale.set(Math.max(0.65, (fc.w || 1.4) / 2.0), 1, 0.85);
+        scene.add(seg);
+      } else if (fc.kind === 'ng_exit') {
+        // Cổng xuất NG (băng tải nhánh Đông sức chứa 2 thùng Oricon NG + thanh chặn cuối + thùng NG mẫu)
+        const sx = Math.max(0.75, (fc.w || 1.70) / 2.0);
+        const seg = cloneEmptyConveyorSeg();
+        seg.position.set(fc.x, 0, fc.z);
+        seg.scale.set(sx, 1, 0.92);
+        scene.add(seg);
+        const ngRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 });
+        const ngYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+        const ngStop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.86), ngRedMat);
+        ngStop.position.set(fc.x + (fc.w || 1.70) * 0.5 - 0.04, 0.88, fc.z);
+        scene.add(ngStop);
+        const ngStripe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.06, 0.88), ngYellowMat);
+        ngStripe.position.set(fc.x + (fc.w || 1.70) * 0.5 - 0.04, 0.99, fc.z);
+        scene.add(ngStripe);
+        // Sample NG Oricon waiting on NG spur (with crimson NG status tag on lid)
+        if (templates3d['oricon_box.glb']) {
+          const ngBox = templates3d['oricon_box.glb'].clone();
+          ngBox.position.set(fc.x + 0.22, 0.82, fc.z);
+          ngBox.rotation.y = Math.PI * 0.5;
+          scene.add(ngBox);
+          const ngTag = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.16), ngRedMat);
+          ngTag.position.set(fc.x + 0.22, 1.16, fc.z);
+          scene.add(ngTag);
         }
+        addProjectedLabel(
+          new THREE.Vector3(fc.x + 0.45, 2.05, fc.z + 0.35),
+          () => (currentLang === 'ja' ? 'NG排出口 (2箱) & NGパレット' : 'Cổng xuất NG (2 th) & Pallet NG'),
+          'is-zone'
+        );
       } else {
+        const sx = Math.max(0.7, (fc.w || 2.0) / 2.0);
         const seg = cloneEmptyConveyorSeg();
         seg.position.set(fc.x, 0, fc.z);
         seg.scale.set(sx, 1, 1);
         scene.add(seg);
+      }
+    }
+
+    // 1. Tủ điều khiển PLC băng tải (Automat, nút bật/tắt conveying, cổng mạng LAN PLC) ngay phía Bắc cua Bắc
+    if (wh.plc_cabinet) {
+      const pc = wh.plc_cabinet;
+      const plcGrp = new THREE.Group();
+      const cabBodyMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.46, metalness: 0.22 });
+      const cabBaseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.60, metalness: 0.25 });
+      const hmiMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.25 });
+      const btnGreenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x15803d, emissiveIntensity: 0.5 });
+      const btnRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xb91c1c, emissiveIntensity: 0.5 });
+      const btnAmberMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.45 });
+      const netBlueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(pc.w, 0.14, pc.d), cabBaseMat);
+      base.position.set(0, 0.07, 0);
+      plcGrp.add(base);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(pc.w, pc.h - 0.14, pc.d), cabBodyMat);
+      body.position.set(0, 0.14 + (pc.h - 0.14) * 0.5, 0);
+      plcGrp.add(body);
+      // Front face (+Z facing conveyor / operator): HMI screen, Automat rotary breaker, Start/Stop buttons, LAN switch port
+      const fz = pc.d * 0.5 + 0.015;
+      const hmiBezel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, 0.03), cabBaseMat);
+      hmiBezel.position.set(-0.16, 1.32, fz);
+      plcGrp.add(hmiBezel);
+      const hmiScr = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.034), hmiMat);
+      hmiScr.position.set(-0.16, 1.32, fz + 0.004);
+      plcGrp.add(hmiScr);
+      // Main Automat breaker block + yellow/red rotary handle
+      const brkBox = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.24, 0.04), cabBaseMat);
+      brkBox.position.set(0.26, 1.34, fz);
+      plcGrp.add(brkBox);
+      const brkPlate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.045), btnAmberMat);
+      brkPlate.position.set(0.26, 1.34, fz + 0.005);
+      plcGrp.add(brkPlate);
+      const brkKnob = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.06), btnRedMat);
+      brkKnob.position.set(0.26, 1.34, fz + 0.015);
+      plcGrp.add(brkKnob);
+      // Conveyor Start / Stop / E-Stop pushbuttons
+      const btnStart = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), btnGreenMat);
+      btnStart.rotation.x = Math.PI * 0.5; btnStart.position.set(-0.26, 1.04, fz + 0.01);
+      plcGrp.add(btnStart);
+      const btnStop = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), btnRedMat);
+      btnStop.rotation.x = Math.PI * 0.5; btnStop.position.set(-0.14, 1.04, fz + 0.01);
+      plcGrp.add(btnStop);
+      const eStop = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.032, 0.045, 12), btnRedMat);
+      eStop.rotation.x = Math.PI * 0.5; eStop.position.set(0.02, 1.04, fz + 0.018);
+      plcGrp.add(eStop);
+      // Ethernet / PLC Network switch port + blue LAN conduit dropping toward conveyor
+      const lanPort = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, 0.03), cabBaseMat);
+      lanPort.position.set(0.26, 1.04, fz);
+      plcGrp.add(lanPort);
+      const lanCable = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.92, 8), netBlueMat);
+      lanCable.rotation.x = Math.PI * 0.5;
+      lanCable.position.set(0.26, 0.55, pc.d * 0.5 + 0.44);
+      plcGrp.add(lanCable);
+      // Signal tower light on roof
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 10), cabBaseMat);
+      pole.position.set(-0.34, pc.h + 0.12, 0);
+      plcGrp.add(pole);
+      const tGreen = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.09, 12), btnGreenMat);
+      tGreen.position.set(-0.34, pc.h + 0.28, 0);
+      plcGrp.add(tGreen);
+      const tAmber = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.09, 12), btnAmberMat);
+      tAmber.position.set(-0.34, pc.h + 0.37, 0);
+      plcGrp.add(tAmber);
+      const tRed = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.09, 12), btnRedMat);
+      tRed.position.set(-0.34, pc.h + 0.46, 0);
+      plcGrp.add(tRed);
+      plcGrp.position.set(pc.x, 0.02, pc.z);
+      scene.add(plcGrp);
+      addProjectedLabel(
+        new THREE.Vector3(pc.x, pc.h + 0.85, pc.z - 0.35),
+        () => (currentLang === 'ja' ? 'コンベアPLC制御盤' : 'Tủ PLC băng tải'),
+        'is-zone'
+      );
+    }
+
+    // 2. Đầu đọc QR code Oricon đẩy dữ liệu Container lên Opcenter (góc Đông Bắc băng tải Đông)
+    if (wh.qr_opcenter_gate) {
+      const qr = wh.qr_opcenter_gate;
+      const qrGrp = new THREE.Group();
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.35 });
+      const headMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.32, metalness: 0.45 });
+      const laserMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.32, side: THREE.DoubleSide });
+      const ledCyanMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 0.85 });
+      for (const sx of [-qr.w * 0.5, qr.w * 0.5]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.075, qr.h, 0.075), postMat);
+        post.position.set(sx, qr.h * 0.5, 0);
+        qrGrp.add(post);
+      }
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(qr.w + 0.12, 0.09, 0.12), postMat);
+      cross.position.set(0, qr.h, 0);
+      qrGrp.add(cross);
+      // Fixed industrial overhead QR scanner head looking down onto Oricon lid
+      const scanner = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.18), headMat);
+      scanner.position.set(0, qr.h - 0.10, 0);
+      qrGrp.add(scanner);
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.10), ledCyanMat);
+      lens.position.set(0, qr.h - 0.19, 0);
+      qrGrp.add(lens);
+      // Translucent cyan scan curtain sweeping down onto belt height (clear above boxes!)
+      const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.52), laserMat);
+      beam.position.set(0, qr.h - 0.46, 0);
+      qrGrp.add(beam);
+      // Side Opcenter I/F box on East post
+      const ifBox = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.16), postMat);
+      ifBox.position.set(qr.w * 0.5 + 0.12, 1.15, 0);
+      qrGrp.add(ifBox);
+      const ifLed = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), ledCyanMat);
+      ifLed.position.set(qr.w * 0.5 + 0.12, 1.32, 0);
+      qrGrp.add(ifLed);
+      qrGrp.position.set(qr.x, 0.02, qr.z);
+      scene.add(qrGrp);
+      addProjectedLabel(
+        new THREE.Vector3(qr.x + 0.95, qr.h + 0.65, qr.z + 0.15),
+        () => (currentLang === 'ja' ? 'QR読取 (Opcenter)' : 'Đầu đọc QR (Opcenter)'),
+        'is-zone'
+      );
+    }
+
+    // 3. 1-2 Pallet đặt thùng Oricon NG bên trái băng tải đi (Đông băng tải chính & Bắc nhánh xuất NG)
+    if (Array.isArray(wh.ng_pallets) && wh.ng_pallets.length) {
+      const ngZoneMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.90 });
+      const ngBorderMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
+      const palBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.52 });
+      const palDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.58 });
+      const ngRedTagMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 });
+      const minPx = Math.min(...wh.ng_pallets.map(p => p.x - p.w * 0.5)) - 0.18;
+      const maxPx = Math.max(...wh.ng_pallets.map(p => p.x + p.w * 0.5)) + 0.18;
+      const minPz = Math.min(...wh.ng_pallets.map(p => p.z - p.d * 0.5)) - 0.18;
+      const maxPz = Math.max(...wh.ng_pallets.map(p => p.z + p.d * 0.5)) + 0.18;
+      const zw = maxPx - minPx, zd = maxPz - minPz;
+      const zcx = (minPx + maxPx) * 0.5, zcz = (minPz + maxPz) * 0.5;
+      const ngPad = new THREE.Mesh(new THREE.PlaneGeometry(zw, zd), ngZoneMat);
+      ngPad.rotation.x = -Math.PI * 0.5;
+      ngPad.position.set(zcx, 0.032, zcz);
+      scene.add(ngPad);
+      for (const [bx, bz, bw, bd] of [
+        [zcx, minPz, zw + 0.08, 0.06], [zcx, maxPz, zw + 0.08, 0.06],
+        [minPx, zcz, 0.06, zd + 0.08], [maxPx, zcz, 0.06, zd + 0.08],
+      ]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.025, bd), ngBorderMat);
+        b.position.set(bx, 0.036, bz);
+        scene.add(b);
+      }
+      for (const pal of wh.ng_pallets) {
+        const pg = new THREE.Group();
+        // Industrial plastic EUR pallet deck + 3 forklift runners
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(pal.w, 0.055, pal.d), palBlueMat);
+        deck.position.set(0, 0.115, 0);
+        pg.add(deck);
+        for (const rz of [-pal.d * 0.38, 0, pal.d * 0.38]) {
+          const runner = new THREE.Mesh(new THREE.BoxGeometry(pal.w, 0.088, 0.12), palDarkMat);
+          runner.position.set(0, 0.044, rz);
+          pg.add(runner);
+        }
+        // Sample NG Oricon boxes neatly stacked on Pallet 1
+        if (pal.boxes && templates3d['oricon_box.glb']) {
+          const offsets = [[-0.24, -0.22], [0.24, -0.22], [-0.24, 0.22], [0.24, 0.22]];
+          for (let bi = 0; bi < Math.min(pal.boxes, offsets.length); bi++) {
+            const [ox, oz] = offsets[bi];
+            const b = templates3d['oricon_box.glb'].clone();
+            b.position.set(ox, 0.145, oz);
+            pg.add(b);
+            const tag = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.024, 0.15), ngRedTagMat);
+            tag.position.set(ox, 0.485, oz);
+            pg.add(tag);
+          }
+        }
+        pg.position.set(pal.x, 0.02, pal.z);
+        scene.add(pg);
       }
     }
     gateBeaconMats.length = 0;
@@ -3188,13 +4849,13 @@ function init3D() {
       scene.add(gate);
       addProjectedLabel(
         new THREE.Vector3(wh.oricon_gate.x, 2.75, wh.oricon_gate.z - 0.8),
-        () => (currentLang === 'ja' ? 'Oricon Gate / 統括PLC' : 'Oricon Gate / PLC tổng'),
+        () => (currentLang === 'ja' ? '入庫口' : 'Cổng nhập kho'),
         'is-zone'
       );
     }
     addProjectedLabel(
-      new THREE.Vector3(-60.8, 1.85, 4.0),
-      () => (currentLang === 'ja' ? 'Pt1 出庫コンベア' : 'Pt1 Cửa xuất CTU'),
+      new THREE.Vector3(-61.15, 1.85, 4.0),
+      () => (currentLang === 'ja' ? 'CTU出庫口' : 'Cửa xuất CTU'),
       'is-zone'
     );
     const arrowGeo = new THREE.ConeGeometry(0.21, 0.48, 3);
@@ -3202,26 +4863,31 @@ function init3D() {
     const arrowLoopMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
     const arrowInMat = new THREE.MeshBasicMaterial({ color: 0x16a34a });
     const arrowEmpMat = new THREE.MeshBasicMaterial({ color: 0xd97706 });
-    // Strict 1-way CLOCKWISE loop arrows: West belt NORTH (Math.PI), North U EAST (+PI/2), East belt SOUTH (0), South U WEST (-PI/2)
+    const arrowAcrMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+    // Strict 1-way CLOCKWISE loop arrows (100% matching on-line factory conveyor):
+    //   West belt NORTH (PI), North U-turn EAST (+PI/2), East belt SOUTH (0), South U-turn WEST (-PI/2)
+    //   -> Outbound (sky-blue lid) stops strictly at Cửa xuất CTU (Z=+4.0); South half of East belt & South U-turn are 100% green Inbound!
     const convArrows = [
-      // West belt -> NORTH
-      [-64.0, 16.0, Math.PI, arrowLoopMat], [-64.0, 6.0, Math.PI, arrowLoopMat],
-      [-64.0, -3.5, Math.PI, arrowLoopMat], [-64.0, -11.5, Math.PI, arrowLoopMat], [-64.0, -17.8, Math.PI, arrowLoopMat],
-      // North U-turn -> EAST
+      // West belt -> NORTH (Outbound from exits + Inbound up to green Enter buffers)
+      [-64.0, -14.0, Math.PI, arrowLoopMat], [-64.0, -6.5, Math.PI, arrowLoopMat],
+      [-64.0, 1.0, Math.PI, arrowLoopMat], [-64.0, 9.5, Math.PI, arrowInMat], [-64.0, 16.5, Math.PI, arrowInMat],
+      // North U-turn -> EAST (Outbound)
       [-63.2, -20.85, Math.PI * 0.5, arrowLoopMat],
-      // East belt -> SOUTH
-      [-62.4, -16.0, 0, arrowLoopMat], [-62.4, -10.0, 0, arrowLoopMat],
-      [-62.4, -1.0, 0, arrowLoopMat], [-62.4, 9.5, 0, arrowLoopMat], [-62.4, 16.0, 0, arrowLoopMat],
-      // South U-turn -> WEST
+      // East belt North half -> SOUTH (Outbound -> Cửa xuất CTU Z=+4.0; Inbound merges at Z=-5.5)
+      [-62.4, -15.5, 0, arrowLoopMat], [-62.4, -9.5, 0, arrowLoopMat], [-62.4, -1.0, 0, arrowLoopMat],
+      // East belt South half -> SOUTH (100% Inbound heading to South U-turn -> green VirtualEnter buffers)
+      [-62.4, 10.0, 0, arrowInMat], [-62.4, 16.5, 0, arrowInMat],
+      // South U-turn -> WEST (100% Inbound)
       [-63.2, 20.85, -Math.PI * 0.5, arrowInMat],
-      // Oricon Gate / PLC entry -> WEST; Pt1 CTU exit -> EAST
+      // Oricon Gate / PLC entry -> WEST; NG exit spur -> EAST; Pt1 CTU exit -> EAST
       [-58.0, -5.5, -Math.PI * 0.5, arrowInMat],
+      [-61.35, -15.20, Math.PI * 0.5, arrowEmpMat],
       [-61.3, 4.0, Math.PI * 0.5, arrowLoopMat],
-      // 4 paired ACR ports: Outbound lane (-0.32) -> EAST; Inbound lane (+0.32) -> WEST
-      [-65.0, -14.82, Math.PI * 0.5, arrowLoopMat], [-65.0, -14.18, -Math.PI * 0.5, arrowInMat],
-      [-65.0, -8.82, Math.PI * 0.5, arrowLoopMat], [-65.0, -8.18, -Math.PI * 0.5, arrowInMat],
-      [-65.0, 1.18, Math.PI * 0.5, arrowLoopMat], [-65.0, 1.82, -Math.PI * 0.5, arrowInMat],
-      [-65.0, 10.18, Math.PI * 0.5, arrowLoopMat], [-65.0, 10.82, -Math.PI * 0.5, arrowInMat],
+      // Exact blueprint West-side ACR ports: short Exit spurs -> EAST; long parallel Enter buffers -> NORTH
+      [-65.00, -17.35, Math.PI * 0.5, arrowLoopMat],
+      [-64.88, -5.0, Math.PI, arrowInMat], [-64.88, -9.2, Math.PI, arrowInMat],
+      [-65.00, 3.0, Math.PI * 0.5, arrowLoopMat],
+      [-64.88, 17.8, Math.PI, arrowInMat], [-64.88, 13.6, Math.PI, arrowInMat],
       // Point 32 empty return -> WEST
       [-14.8, 4.0, -Math.PI * 0.5, arrowEmpMat],
     ];
@@ -3231,10 +4897,45 @@ function init3D() {
       cm.rotation.y = ayaw;
       scene.add(cm);
     }
+    // 3D floor directional chevrons on the exact 1:1 Total layout.2 11-line ACR Circular Flow (Block 3 & Block 2):
+    //   Conveyor-side E (-65.80): SOUTH (0) | South Perim: WEST (-PI/2) | ALL 10 Rack Lanes L0..L9: NORTH (PI) | North Perim: EAST (+PI/2)
+    const amsLaneXs3d = (wh.ams_lane_xs && wh.ams_lane_xs.length === 10)
+      ? wh.ams_lane_xs
+      : [-91.60, -88.93, -86.08, -83.23, -80.55, -78.75, -76.08, -73.23, -70.38, -67.70];
+    const acrFloorArrows = [
+      // Block 3: Conveyor-side E ↓ SOUTH, South Perim ← WEST, North Perim → EAST
+      [-65.80, -13.0, 0], [-65.80, -4.5, 0],
+      [-74.5, -0.95, -Math.PI * 0.5], [-84.5, -0.95, -Math.PI * 0.5],
+      [-84.5, -21.45, Math.PI * 0.5], [-74.5, -21.45, Math.PI * 0.5],
+      // Block 2: Conveyor-side E ↓ SOUTH, South Perim ← WEST, North Perim → EAST
+      [-65.80, 6.5, 0], [-65.80, 15.0, 0],
+      [-74.5, 21.45, -Math.PI * 0.5], [-84.5, 21.45, -Math.PI * 0.5],
+      [-84.5, 0.95, Math.PI * 0.5], [-74.5, 0.95, Math.PI * 0.5],
+    ];
+    for (let li = 0; li < amsLaneXs3d.length; li++) {
+      const lx = amsLaneXs3d[li];
+      const isMainCol = (li === 0 || li === 4 || li === 5 || li === 9);
+      // Block 3 rack lanes strictly NORTH (PI)
+      if (isMainCol) {
+        acrFloorArrows.push([lx, -15.5, Math.PI], [lx, -7.0, Math.PI]);
+        acrFloorArrows.push([lx, 7.0, Math.PI], [lx, 15.5, Math.PI]);
+      } else {
+        acrFloorArrows.push([lx, -11.2, Math.PI], [lx, 11.2, Math.PI]);
+      }
+    }
+    for (const [ax, az, ayaw] of acrFloorArrows) {
+      const cm = new THREE.Mesh(arrowGeo, arrowAcrMat);
+      cm.position.set(ax, 0.08, az);
+      cm.rotation.y = ayaw;
+      cm.scale.set(1.25, 1.25, 1.25);
+      scene.add(cm);
+    }
 
-    // 3. Three EV Elevator Shafts (EV1 next to AMS conveyor, EV2 North & EV3 South on yellow EV strip)
+    // 3. Three EV Elevator Shafts (EV1 beside Oricon Gate; EV2 North & EV3 Middle West of yellow EV strip per Total layout.2)
     const evShaftMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, transparent: true, opacity: 0.58 });
     const evRimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 });
+    const evOutArrowMat = new THREE.MeshBasicMaterial({ color: 0x1d4ed8 });
+    const evInArrowMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
     for (const sh of (wh.ev_shafts || [])) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(sh.w, 4.2, sh.d), evShaftMat);
       box.position.set(sh.x, 2.1, sh.z);
@@ -3242,6 +4943,19 @@ function init3D() {
       const cap = new THREE.Mesh(new THREE.BoxGeometry(sh.w + 0.2, 0.25, sh.d + 0.2), evRimMat);
       cap.position.set(sh.x, 4.25, sh.z);
       scene.add(cap);
+      if (sh.label === 'EV2' || sh.label === 'EV3') {
+        const doorX = sh.x + sh.w * 0.5 + 1.15;
+        const outA = new THREE.Mesh(arrowGeo, evOutArrowMat);
+        outA.position.set(doorX, 0.06, sh.z - 0.55);
+        outA.rotation.y = Math.PI / 2;
+        outA.scale.set(1.5, 1.5, 1.5);
+        scene.add(outA);
+        const inA = new THREE.Mesh(arrowGeo, evInArrowMat);
+        inA.position.set(doorX, 0.06, sh.z + 0.55);
+        inA.rotation.y = -Math.PI / 2;
+        inA.scale.set(1.5, 1.5, 1.5);
+        scene.add(inA);
+      }
     }
 
     // 4. Conventional non-Oricon East-West pallet/carton warehouse racks (middle warehouse)
@@ -3276,40 +4990,302 @@ function init3D() {
     pt32Conv.scale.set(1.65, 1, 1);
     scene.add(pt32Conv);
 
-    // 6. HAN_C棚 8-tier x 12 gravity rack (96 boxes) + CELL-入庫 robot beside AMM green A
+    // 6a. System B (South) — 1 x HAN_C棚 7.0 m empty-HAN-CON gravity rack (PA 2: 8 tiers x 1 lane = 96 boxes, 2 PLC lift portals)
     const hanc = templates3d['han_c_rack.glb'].clone();
-    hanc.position.set(-61.5, 0, 18.0);
+    const hSpec = wh.han_c_spec || { x: -58.35, z: 17.60 };
+    hanc.position.set(hSpec.x, 0, hSpec.z);
     scene.add(hanc);
+    animHanCEastLift = hanc.getObjectByName('east_lift_deck') || null;
+    animHanCWestLift = hanc.getObjectByName('west_lift_deck') || null;
 
-    // 4 Independent U-lines (19.5 m x 5.2 m) with crisp borders & projected HTML labels
-    const lineMat = new THREE.MeshStandardMaterial({ color: 0xeaf0f6, roughness: 0.86 });
-    const lineBorderMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
-    const aisleMat = new THREE.MeshStandardMaterial({ color: 0xb9c7d8, roughness: 0.92 });
+    // 6b. System A (North) — 4 parallel CELL-CON RACKs (12 tiers x 2 lanes = 24 SKUs/rack) + grey 6-axis CELL-入庫 robot on 3.6 m linear rail
+    animCellconLifts.length = 0;
+    const cellconRacksList = Array.isArray(wh.cellcon_racks) && wh.cellcon_racks.length
+      ? wh.cellcon_racks
+      : [12.35, 13.45, 14.55, 15.65].map((rz, idx) => ({ idx: idx + 1, x: -58.95, z: rz }));
+    for (let ri = 0; ri < cellconRacksList.length; ri++) {
+      const crSpec = cellconRacksList[ri];
+      const crMesh = templates3d['cellcon_rack_12tier.glb'].clone();
+      crMesh.position.set(crSpec.x, 0, crSpec.z);
+      scene.add(crMesh);
+      for (const ln of ['west_lift_a', 'west_lift_b', 'east_lift_a', 'east_lift_b']) {
+        const nd = crMesh.getObjectByName(ln);
+        if (nd) animCellconLifts.push({ node: nd, baseY: nd.position.y, phase: ri * 1.3 + (ln.endsWith('a') ? 0.0 : 1.7) + (ln.startsWith('east') ? 0.8 : 0.0) });
+      }
+    }
+    const cellInSpec = wh.cell_in_robot || { x: -61.10, z: 14.00 };
+    const cellInMesh = templates3d['cell_in_robot.glb'].clone();
+    cellInMesh.position.set(cellInSpec.x, 0, cellInSpec.z);
+    scene.add(cellInMesh);
+    animCellInCarriage = cellInMesh.getObjectByName('rail_carriage') || null;
+    animCellInRobot = cellInMesh.getObjectByName('cell_in_robot') || null;
+
+    // 6c. System C (East of middle EV3 across yellow EV aisle, facing AMM return Z=+4.5) — 空CELL-C分類位置 + Baffa
+    const sorterSpec = wh.cellcon_sorter || { x: -31.30, z: 2.35 };
+    const sorterMesh = templates3d['cellcon_sorter.glb'].clone();
+    sorterMesh.position.set(sorterSpec.x, 0, sorterSpec.z);
+    scene.add(sorterMesh);
+    animSorterRobot = sorterMesh.getObjectByName('sorter_robot') || null;
+    // Handoff arrows linking AMM Return lane (Z=+4.5) <-> South Baffa roller of 空CELL-C分類位置
+    const baffaHandoffIn = new THREE.Mesh(arrowGeo, evInArrowMat);
+    baffaHandoffIn.position.set(sorterSpec.x + 0.22, 0.06, sorterSpec.z + 1.38);
+    baffaHandoffIn.rotation.y = Math.PI;
+    baffaHandoffIn.scale.set(1.25, 1.25, 1.25);
+    scene.add(baffaHandoffIn);
+    const baffaHandoffOut = new THREE.Mesh(arrowGeo, new THREE.MeshBasicMaterial({ color: 0x16a34a }));
+    baffaHandoffOut.position.set(sorterSpec.x - 0.30, 0.06, sorterSpec.z + 1.38);
+    baffaHandoffOut.rotation.y = 0;
+    baffaHandoffOut.scale.set(1.25, 1.25, 1.25);
+    scene.add(baffaHandoffOut);
+
+    // 4 Independent U-lines (19.5 m x 5.2 m) — true 1:1 Detail layout + Total layout.2
+    const lineMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.88 });
+    const lineBorderRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
+    const aisleMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ef, roughness: 0.90 });
+    const uBridgeGreenMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.52 });
+    const uBridgeFrameMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.50 });
+    const fgCartDeckMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.55 });
+    const fgCartRimMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.50 });
+    const fgUnitMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.18 });
+    const specYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+    const specBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48 });
+    const specTealMat = new THREE.MeshStandardMaterial({ color: 0x0f4c5c, roughness: 0.55 });
+    const specScreenMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, roughness: 0.3 });
+
+    function buildLineFloorOverlayTexture(ln, lineStations) {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 288;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      const px = xm => ((xm - ln.x) / ln.length) * c.width;
+      const py = zm => ((zm - (ln.z - ln.width / 2)) / ln.width) * c.height;
+
+      // Central 1-way West->East corridor stencil ("CTU+AGV+AMM ->") & 5 chevrons
+      const cy = c.height * 0.5;
+      g.fillStyle = 'rgba(250, 204, 21, 0.92)';
+      g.fillRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
+      g.strokeStyle = '#0f172a';
+      g.lineWidth = 2;
+      g.strokeRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
+      g.fillStyle = '#0f172a';
+      g.font = '800 17px "Segoe UI", Arial, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('CTU + AGV + AMM', px(ln.x + 2.45), cy + 0.5);
+
+      g.fillStyle = '#1d4ed8';
+      for (const ax of [5.4, 8.6, 11.8, 15.0, 18.0]) {
+        const x0 = px(ln.x + ax);
+        g.beginPath();
+        g.moveTo(x0 + 18, cy);
+        g.lineTo(x0 - 8, cy - 12);
+        g.lineTo(x0 - 2, cy - 5);
+        g.lineTo(x0 - 22, cy - 5);
+        g.lineTo(x0 - 22, cy + 5);
+        g.lineTo(x0 - 2, cy + 5);
+        g.lineTo(x0 - 8, cy + 12);
+        g.closePath();
+        g.fill();
+      }
+
+      // Per-station K1..K20 yellow badges & STD1..20 floor tags matching Detail layout
+      for (const st of lineStations) {
+        const isSouth = st.std_num <= 10;
+        const dir = isSouth ? 1 : -1;
+        const stdSide = st.std_side || (st.std_num === 10 ? 'E' : 'W');
+        const isEastStd = stdSide === 'E';
+        const sx = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
+        const wx = isEastStd ? (st.x - 0.35) : (st.x + 0.35);
+
+        // K badge along outer edge behind operator walkway (cleanly readable top-down)
+        const kx = px(wx);
+        const ky = py(st.z + dir * 2.42);
+        g.fillStyle = '#fef08a';
+        g.fillRect(kx - 17, ky - 9, 34, 18);
+        g.strokeStyle = '#ca8a04';
+        g.lineWidth = 1.4;
+        g.strokeRect(kx - 17, ky - 9, 34, 18);
+        g.fillStyle = '#0f172a';
+        g.font = '800 12px "Segoe UI", Arial, sans-serif';
+        g.fillText(`K${st.std_num}`, kx, ky + 0.5);
+
+        // STD pill right along inner corridor edge
+        const stx = px(sx);
+        const sty = py(st.z + dir * 0.72);
+        g.fillStyle = 'rgba(71, 85, 105, 0.90)';
+        g.fillRect(stx - 19, sty - 7.5, 38, 15);
+        g.fillStyle = '#ffffff';
+        g.font = '700 10px "Segoe UI", Arial, sans-serif';
+        g.fillText(`STD${st.std_num}`, stx, sty + 0.5);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function addFinishedGoodsCart(cx, cz) {
+      const grp = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.94), fgCartDeckMat);
+      deck.position.set(0, 0.22, 0);
+      grp.add(deck);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.96), fgCartRimMat);
+      rim.position.set(0, 0.27, 0);
+      grp.add(rim);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.72, 0.04), fgCartRimMat);
+      handle.position.set(0, 0.58, -0.45);
+      grp.add(handle);
+      // 4 casters
+      const wheelGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.04, 8);
+      wheelGeo.rotateZ(Math.PI / 2);
+      for (const wx of [-0.17, 0.17]) {
+        for (const wz of [-0.34, 0.34]) {
+          const w = new THREE.Mesh(wheelGeo, fgUnitMat);
+          w.position.set(wx, 0.06, wz);
+          grp.add(w);
+        }
+      }
+      // Finished assembly unit resting on deck
+      const unitBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.54), fgUnitMat);
+      unitBox.position.set(0, 0.44, 0.06);
+      grp.add(unitBox);
+      grp.position.set(cx, 0.05, cz);
+      scene.add(grp);
+    }
+
+    function addFuserSpecialProp(kind, stRec) {
+      const grp = new THREE.Group();
+      if (kind === 'k7_clean_glue') {
+        // Làm sạch (70x40x90) + Hộp làm sạch (60x50x120) at stdX zone (FUSER K7 has no CTU/Giá Ori!)
+        const clean1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.88, 0.38), specBodyMat);
+        clean1.position.set(stRec.stdX, 0.52, stRec.z + 1.62);
+        grp.add(clean1);
+        const trim1 = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.06, 0.42), specYellowMat);
+        trim1.position.set(stRec.stdX, 0.96, stRec.z + 1.62);
+        grp.add(trim1);
+        const boxCab = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.16, 0.34), specBodyMat);
+        boxCab.position.set(stRec.stdX - 0.14, 0.66, stRec.z + 1.98);
+        grp.add(boxCab);
+        const boxRim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.38), specYellowMat);
+        boxRim.position.set(stRec.stdX - 0.14, 1.25, stRec.z + 1.98);
+        grp.add(boxRim);
+        // Bàn chờ khô keo (dark-teal bench on East edge of K7, clear of K7 operator & K8)
+        const dryTbl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.84, 0.86), specTealMat);
+        dryTbl.position.set(stRec.x + 0.91, 0.50, stRec.z + 1.95);
+        grp.add(dryTbl);
+      } else if (kind === 'k9_glue') {
+        // Bôi keo (70x40x45) yellow-trimmed glue bench cleanly East of K9 operator (clear of inverted K10)
+        const glue = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.70, 0.52), specBodyMat);
+        glue.position.set(stRec.x + 0.88, 0.43, stRec.z + 1.88);
+        grp.add(glue);
+        const gRim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.56), specYellowMat);
+        gRim.position.set(stRec.x + 0.88, 0.79, stRec.z + 1.88);
+        grp.add(gRim);
+      } else if (kind === 'k17_press_chk') {
+        // Kiểm tra ép (80x60x60) yellow-framed press tester flanking compact Giá Ori at K17
+        const press = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.96, 0.54), specBodyMat);
+        press.position.set(stRec.x - 0.75, 0.56, stRec.z - 1.78);
+        grp.add(press);
+        const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 0.58), specYellowMat);
+        pTop.position.set(stRec.x - 0.75, 1.06, stRec.z - 1.78);
+        grp.add(pTop);
+      } else if (kind === 'k19_unit_clean') {
+        // Làm sạch UNIT (90x60x130) tall cleaning booth flanking compact Giá Ori at K19
+        const booth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.26, 0.56), specBodyMat);
+        booth.position.set(stRec.x - 0.75, 0.71, stRec.z - 1.78);
+        grp.add(booth);
+        const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.60), specYellowMat);
+        bTop.position.set(stRec.x - 0.75, 1.35, stRec.z - 1.78);
+        grp.add(bTop);
+      } else if (kind === 'k20_final_chk') {
+        // Kiểm tra cuối (80x60x120) final inspection cabinet at K20 (FUSER K20 has no CTU/Giá Ori!)
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.18, 0.52), specBodyMat);
+        cab.position.set(stRec.stdX, 0.67, stRec.z - 1.80);
+        grp.add(cab);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.56), specYellowMat);
+        top.position.set(stRec.stdX, 1.27, stRec.z - 1.80);
+        grp.add(top);
+        const scr = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.04), specScreenMat);
+        scr.position.set(stRec.stdX, 1.02, stRec.z - 2.07);
+        grp.add(scr);
+      }
+      scene.add(grp);
+    }
+
     for (const ln of geo.lines) {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(ln.length + 0.3, 0.05, ln.width + 0.3), lineBorderMat);
-      frame.position.set(ln.x + ln.length / 2, 0.015, ln.z);
-      scene.add(frame);
+      const cx = ln.x + ln.length / 2;
+      // Outer crisp red perimeter frame (19.5 m x 5.2 m exact Detail layout red boundary)
+      const redN = new THREE.Mesh(new THREE.BoxGeometry(ln.length + 0.16, 0.06, 0.08), lineBorderRedMat);
+      redN.position.set(cx, 0.04, ln.z - ln.width / 2 - 0.04);
+      scene.add(redN);
+      const redS = new THREE.Mesh(new THREE.BoxGeometry(ln.length + 0.16, 0.06, 0.08), lineBorderRedMat);
+      redS.position.set(cx, 0.04, ln.z + ln.width / 2 + 0.04);
+      scene.add(redS);
+      for (const ex of [ln.x - 0.04, ln.x + ln.length + 0.04]) {
+        const redSide = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, ln.width + 0.16), lineBorderRedMat);
+        redSide.position.set(ex, 0.04, ln.z);
+        scene.add(redSide);
+      }
+
       for (const side of [-1, 1]) {
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.08, 1.85), lineMat);
-        strip.position.set(ln.x + ln.length / 2, 0.045, ln.z + side * 1.68);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.06, 1.82), lineMat);
+        strip.position.set(cx, 0.03, ln.z + side * 1.69);
         scene.add(strip);
       }
-      const aisle = new THREE.Mesh(new THREE.PlaneGeometry(ln.length, 1.50), aisleMat);
+      const aisle = new THREE.Mesh(new THREE.PlaneGeometry(ln.length, 1.56), aisleMat);
       aisle.rotation.x = -Math.PI / 2;
-      aisle.position.set(ln.x + ln.length / 2, 0.055, ln.z);
+      aisle.position.set(cx, 0.055, ln.z);
       scene.add(aisle);
+
+      // Floor overlay with K1..K20 badges, STD1..20 tags & West->East central aisle arrows
+      const lineStations = geo.stations.filter(s => s.unit === ln.unit);
+      const overlayMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(ln.length, ln.width),
+        new THREE.MeshBasicMaterial({ map: buildLineFloorOverlayTexture(ln, lineStations), transparent: true, depthWrite: false })
+      );
+      overlayMesh.rotation.x = -Math.PI / 2;
+      overlayMesh.position.set(cx, 0.068, ln.z);
+      scene.add(overlayMesh);
+
+      // 2 Green U-line End Bridges (West K20<->K1 & East K10<->K11) with clear 2.15 m overhead gantry for vehicles
+      for (const bx of [ln.x + 0.16, ln.x + ln.length - 0.16]) {
+        // Floor threshold band across central lane
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.014, 1.54), uBridgeGreenMat);
+        band.position.set(bx, 0.062, ln.z);
+        scene.add(band);
+        // North & South transfer decks + slim vertical posts flanking vehicle lane (zero vehicle clipping!)
+        for (const side of [-1, 1]) {
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.78, 0.76), uBridgeGreenMat);
+          deck.position.set(bx, 0.44, ln.z + side * 1.18);
+          scene.add(deck);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.15, 0.07), uBridgeFrameMat);
+          post.position.set(bx, 1.10, ln.z + side * 0.84);
+          scene.add(post);
+        }
+        // Overhead U-bridge transfer beam at y = 2.18 m (clear above 1.85 m CTU/AGV/AMM)
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 1.76), uBridgeGreenMat);
+        beam.position.set(bx, 2.18, ln.z);
+        scene.add(beam);
+      }
+
+      // 2 Finished-goods carts (xe để thành phẩm 1200x700) at Northwest exit (K20) on all 4 lines
+      addFinishedGoodsCart(ln.x - 0.90, ln.z - 2.02);
+      addFinishedGoodsCart(ln.x - 0.36, ln.z - 2.02);
+
       const isUpper = ln.corridor === 'UPPER';
-      const lblZ = isUpper ? (ln.z - 3.3) : (ln.z + 3.3);
+      const lblZ = isUpper ? (ln.z - 3.35) : (ln.z + 3.35);
       addProjectedLabel(
-        new THREE.Vector3(ln.x + ln.length / 2, 2.4, lblZ),
+        new THREE.Vector3(cx, 2.4, lblZ),
         `${ln.unit} (20 K · 20 STD)`,
         'is-line',
         null,
-        () => focusCameraOn(ln.x + ln.length / 2, ln.z, 17, 17)
+        () => focusCameraOn(cx, ln.z, 17, 17)
       );
     }
 
-    // ALL 80/80 K-stations (exact 1:1 Detail layout 3-layer geometry via fast InstancedMesh)
+    // ALL 80/80 K-stations (exact 1:1 Detail layout: STD -> 2 Giá Ori -> AGV bay column | Workbench -> clean Operator column)
     stationList3d.length = 0;
     for (const k of Object.keys(stationByCode)) delete stationByCode[k];
     instStdRack = createInstancedAsset(templates3d['std_rack.glb'], 80, true);
@@ -3317,32 +5293,38 @@ function init3D() {
     instGiaOri = createInstancedAsset(templates3d['gia_ori_rack.glb'], 80, false);
     instOperator = createInstancedAsset(templates3d['operator.glb'], 80, false);
 
-    const stdPadGeo = new THREE.BoxGeometry(1.62, 0.05, 1.05);
-    const agvBayGeo = new THREE.PlaneGeometry(0.92, 0.42);
+    const stdPadGeo = new THREE.BoxGeometry(1.62, 0.04, 0.98);
+    const agvBayGeo = new THREE.PlaneGeometry(0.86, 0.42);
     agvBayGeo.rotateX(-Math.PI / 2);
-    const agvBayMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.85, transparent: true, opacity: 0.72 });
+    const agvBayMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.80, transparent: true, opacity: 0.82 });
 
     let giaIdx = 0;
     geo.stations.forEach((st, idx) => {
       const isSouth = st.std_num <= 10;
       const dir = isSouth ? 1 : -1;
+      const stdSide = st.std_side || (st.std_num === 10 ? 'E' : 'W');
+      const isEastStd = stdSide === 'E';
+      const specEquip = st.special_equip || '';
       const zRack = st.rack_z !== undefined ? st.rack_z : (st.z + dir * 1.15);
-      const stdX = st.x - 0.50;
+      const stdX = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
       const stdZ = st.z + dir * 1.08;
       const stdYaw = isSouth ? Math.PI : 0;
-      const wbX = st.x + 0.35;
+      const wbX = isEastStd ? (st.x - 0.35) : (st.x + 0.35);
       const wbZ = st.z + dir * 1.25;
       const wbYaw = isSouth ? 0 : Math.PI;
-      const giaX = st.x - 0.50;
-      const giaZ = st.z + dir * 1.88;
-      const opX = st.x + 0.35;
-      const opZ = st.z + dir * 2.02;
+      const compactGia = (specEquip === 'k17_press_chk' || specEquip === 'k19_unit_clean');
+      const giaX = compactGia ? (st.x - 0.26) : (isEastStd ? (st.x + 0.44) : (st.x - 0.44));
+      const giaZ = st.z + dir * 1.78;
+      const agvX = isEastStd ? (st.x + 0.44) : (st.x - 0.44);
+      const agvZ = st.z + dir * 2.34;
+      const opX = wbX;
+      const opZ = st.z + dir * 1.96;
       const opYaw = isSouth ? Math.PI : 0;
 
       const stKey = `${st.unit}|${st.std}`;
       const stRec = {
-        ...st, rackZ: zRack, stKey, idx, isSouth, dir,
-        stdX, stdZ, stdYaw, wbX, wbZ, wbYaw, giaX, giaZ, opX, opZ, opYaw,
+        ...st, rackZ: zRack, stKey, idx, isSouth, dir, stdSide, specEquip, compactGia,
+        stdX, stdZ, stdYaw, wbX, wbZ, wbYaw, giaX, giaZ, agvX, agvZ, opX, opZ, opYaw,
         hasCtu: (st.ctu_cnt || 0) > 0 || (st.ctu_b || 0) > 0,
         hasAgv: (st.agv_cnt || 0) > 0 || (st.agv_b || 0) > 0,
         hasAmm: (st.amm_cnt || 0) > 0 || (st.amm_b || 0) > 0,
@@ -3353,7 +5335,7 @@ function init3D() {
 
       const padMat = new THREE.MeshStandardMaterial({ color: heatColorHex(st.tot_b), roughness: 0.55 });
       const pad = new THREE.Mesh(stdPadGeo, padMat);
-      pad.position.set(st.x - 0.04, 0.085, st.z + dir * 1.24);
+      pad.position.set(isEastStd ? (st.x + 0.04) : (st.x - 0.04), 0.075, st.z + dir * 1.24);
       pad.userData.stKey = stKey;
       scene.add(pad);
       stationMeshes3d[stKey] = { mesh: pad, mat: padMat, st: stRec, rackZ: zRack };
@@ -3363,12 +5345,15 @@ function init3D() {
       instWorkbench.setAt(idx, wbX, 0.08, wbZ, wbYaw);
       instOperator.setAt(idx, opX, 0.08, opZ, opYaw);
       if (stRec.hasCtu) {
-        instGiaOri.setAt(giaIdx++, giaX, 0.08, giaZ, wbYaw);
+        instGiaOri.setAt(giaIdx++, giaX, 0.08, giaZ, wbYaw, compactGia ? 0.54 : 1.04, 1.0, 1.32);
       }
       if (stRec.hasAgv) {
         const bay = new THREE.Mesh(agvBayGeo, agvBayMat);
-        bay.position.set(wbX, 0.092, st.z + dir * 2.40);
+        bay.position.set(agvX, 0.076, agvZ);
         scene.add(bay);
+      }
+      if (specEquip) {
+        addFuserSpecialProp(specEquip, stRec);
       }
     });
     instStdRack.commit(geo.stations.length);
@@ -3377,17 +5362,29 @@ function init3D() {
     instOperator.commit(geo.stations.length);
 
     poolOriFull = createInstancedAsset(templates3d['oricon_box.glb'], 320, false);
+    // Distinct two-tone emerald-green lid Oricon template for INBOUND boxes (Cổng nhập kho -> VirtualEnter) vs sky-blue OUTBOUND boxes!
+    const oriInTpl = templates3d['oricon_box.glb'].clone();
+    const inLidMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.40, metalness: 0.08 });
+    const inLidDarkMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.45, metalness: 0.08 });
+    oriInTpl.traverse(obj => {
+      if (obj.isMesh && obj.material) {
+        const mn = obj.material.name || '';
+        if (mn === 'oricon_sky_dark') obj.material = inLidDarkMat;
+        else if (/oricon_sky|lid|blue/i.test(mn)) obj.material = inLidMat;
+      }
+    });
+    poolOriIn = createInstancedAsset(oriInTpl, 120, false);
     poolOriEmpty = createInstancedAsset(templates3d['oricon_empty_box.glb'], 160, false);
     poolAgvBlue = createInstancedAsset(templates3d['agv_blue_box.glb'], 160, false);
     poolCarton = createInstancedAsset(templates3d['non_oricon_carton.glb'], 160, false);
     poolCellcon = createInstancedAsset(templates3d['cellcon_box.glb'], 240, false);
 
-    // Pool of 3 crisp projected STD alert pills for 3D view (uncluttered)
+    // Pool of 3 crisp projected STD alert pills for 3D view (collision-free with leader lines)
     for (let i = 0; i < 3; i++) {
       const el = document.createElement('div');
       el.className = 'lbl-3d is-alert';
       el.style.display = 'none';
-      const rec = { el, pos: new THREE.Vector3(), active: false, stKey: '', lastText: '', lastCls: 'lbl-3d is-alert' };
+      const rec = { el, pos: new THREE.Vector3(), active: false, stKey: '', lastText: '', lastCls: 'lbl-3d is-alert', isCrit: false, isSelected: false, w: 0, h: 0, dimsDirty: true, lastSlotIdx: 0 };
       el.addEventListener('click', ev => {
         ev.stopPropagation();
         if (rec.stKey) selectStation(rec.stKey, false);
@@ -3396,12 +5393,15 @@ function init3D() {
       alertLabels3d.push(rec);
     }
 
-    // Track polylines
+    // Track polylines (shared CTU/AGV/AMM + exact 1-way ACR Express Ring & vertical rack lanes)
     for (const [tk, pts] of Object.entries(geo.tracks)) {
       const isRet = tk.endsWith('_ret');
-      const verts = pts.map(p => new THREE.Vector3(p[0], 0.06, p[1]));
+      const isAcr = tk.startsWith('acr_');
+      const isAcrLane = isAcr && tk.includes('_lane_');
+      const verts = pts.map(p => new THREE.Vector3(p[0], isAcr ? 0.05 : 0.06, p[1]));
       const lg = new THREE.BufferGeometry().setFromPoints(verts);
-      const lm = new THREE.LineBasicMaterial({ color: isRet ? 0xc2410c : 0x1e293b });
+      const col = isAcr ? (isAcrLane ? 0x475569 : 0x0f172a) : (isRet ? 0xc2410c : 0x1e293b);
+      const lm = new THREE.LineBasicMaterial({ color: col });
       scene.add(new THREE.Line(lg, lm));
     }
 
@@ -3424,10 +5424,54 @@ function init3D() {
       beamPool3d.push({ line: lineB, posAttr, arr, mat: matB });
     }
 
-    // Click on 3D STD rack pad (ignore orbit drags)
+    // 1:1 Floor Measurement group & plane (y = 0.09 m) + click/drag handler
+    measureGroup3d = new THREE.Group();
+    scene.add(measureGroup3d);
+    measureFloorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.09);
+    _measHitVec = new THREE.Vector3();
+
     let downX = 0, downY = 0;
-    renderer.domElement.addEventListener('pointerdown', ev => { downX = ev.clientX; downY = ev.clientY; });
+    renderer.domElement.addEventListener('pointerdown', ev => {
+      downX = ev.clientX; downY = ev.clientY;
+      if (measureMode !== 'off' && ev.button === 0) {
+        const pt = raycastFloor3D(ev.clientX, ev.clientY);
+        if (pt) {
+          measureDragging3d = true;
+          measureDraft = { id: Date.now(), kind: measureMode, x1: pt[0], z1: pt[1], x2: pt[0], z2: pt[1] };
+          updateMeasureHint();
+          rebuildMeasure3D();
+          renderer.render(scene, camera);
+        }
+      }
+    });
+    renderer.domElement.addEventListener('pointermove', ev => {
+      if (!measureDragging3d || !measureDraft) return;
+      const pt = raycastFloor3D(ev.clientX, ev.clientY);
+      if (pt) {
+        measureDraft.x2 = pt[0];
+        measureDraft.z2 = pt[1];
+        updateMeasureHint();
+        rebuildMeasure3D();
+        renderer.render(scene, camera);
+      }
+    });
     renderer.domElement.addEventListener('pointerup', ev => {
+      if (measureDragging3d && measureDraft) {
+        measureDragging3d = false;
+        const pt = raycastFloor3D(ev.clientX, ev.clientY);
+        if (pt) { measureDraft.x2 = pt[0]; measureDraft.z2 = pt[1]; }
+        const dx = Math.abs(measureDraft.x2 - measureDraft.x1);
+        const dz = Math.abs(measureDraft.z2 - measureDraft.z1);
+        if ((measureDraft.kind === 'len' && Math.hypot(dx, dz) >= 0.25) || (measureDraft.kind === 'area' && dx >= 0.25 && dz >= 0.25)) {
+          measureItems.push(measureDraft);
+        }
+        measureDraft = null;
+        updateMeasureHint();
+        rebuildMeasure3D();
+        renderer.render(scene, camera);
+        return;
+      }
+      if (measureMode !== 'off') return;
       if (Math.hypot(ev.clientX - downX, ev.clientY - downY) > 5) return;
       if (!_raycaster || !_ptrNdc) return;
       const rect = renderer.domElement.getBoundingClientRect();
@@ -3458,8 +5502,9 @@ function focusCameraOn(tx, tz, dy = 16, dz = 18) {
   camera.position.set(tx, dy, tz + dz);
   controls.target.set(tx, 0.5, tz);
   controls.update();
-  update3DLabelsOverlay();
+  camera.updateMatrixWorld(true);
   renderer.render(scene, camera);
+  update3DLabelsOverlay();
 }
 
 function setCameraPreset(name) {
@@ -3477,11 +5522,11 @@ function setCameraPreset(name) {
     }
   }
   const presets = {
-    overview:  { pos: [-5, 90, 108], target: [-5, 0.5, -1] },
-    warehouse: { pos: [-50, 22, 24], target: [-61, 1.0, -1] },
+    overview:  { pos: [-8, 96, 114], target: [-8, 0.5, -1] },
+    warehouse: { pos: [-66, 45, 34], target: [-78, 0.8, -0.5] },
     upper:     { pos: [58, 20, 4], target: [58, 0.5, -12.5] },
     lower:     { pos: [58, 20, 11], target: [58, 0.5, -5.5] },
-    hanc:      { pos: [-56, 14, 30], target: [-56, 0.9, 18.0] },
+    hanc:      { pos: [-47.5, 16.5, 29.5], target: [-56.8, 1.1, 15.2] },
   };
   const p = presets[name] || presets.overview;
   camera.position.set(...p.pos);
@@ -3506,8 +5551,9 @@ function rebuild3DVehicles() {
     const halo = new THREE.Mesh(haloGeo, haloMat);
     halo.position.y = 0.08;
     holder.add(halo);
-    // Pre-cache cargo sub-meshes once so update3D never calls model.traverse() at 60 FPS
+    // Pre-cache cargo & telescopic fork sub-meshes once (ACR mast/fork + CTU dual upper/lower forks) so update3D never calls model.traverse() at 60 FPS
     const cargoNodes = { empty: [], active: [], full: [], slot1: [], slot2: [], slot3: [] };
+    let acrLift = null, acrFork = null, ctuUpperFork = null, ctuLowerFork = null;
     model.traverse(obj => {
       if (obj.name === 'cargo_slot_empty') cargoNodes.empty.push(obj);
       else if (obj.name === 'cargo_active' || obj.name === 'cargo_held') cargoNodes.active.push(obj);
@@ -3515,9 +5561,16 @@ function rebuild3DVehicles() {
       else if (obj.name === 'cargo_slot_1') cargoNodes.slot1.push(obj);
       else if (obj.name === 'cargo_slot_2') cargoNodes.slot2.push(obj);
       else if (obj.name === 'cargo_slot_3') cargoNodes.slot3.push(obj);
+      if (v.fleet === 'ACR') {
+        if (obj.name === 'telescopic_lift') acrLift = obj;
+        else if (obj.name === 'fork_extend') acrFork = obj;
+      } else if (v.fleet === 'CTU') {
+        if (obj.name === 'transfer_unit') ctuUpperFork = obj;
+        else if (obj.name === 'lower_fork') ctuLowerFork = obj;
+      }
     });
     vehicleLayer.add(holder);
-    vehicleMeshes[v.id] = { holder, model, halo, haloMat, cargoNodes, lastFull: -1, lastEmpty: -1 };
+    vehicleMeshes[v.id] = { holder, model, halo, haloMat, cargoNodes, acrLift, acrFork, ctuUpperFork, ctuLowerFork, lastFull: -1, lastEmpty: -1, wasCtuSwap: false };
   }
 }
 
@@ -3546,26 +5599,127 @@ function update3D(evalMap, invSnap) {
     }
   }
 
-  // Live Warehouse Conveyors + 80 Station Dynamic Boxes + 80 Animated Operators + Live CTU/AGV/AMM Swaps
-  if (poolOriFull && poolOriEmpty && poolAgvBlue && poolCarton && poolCellcon) {
+  // Live Warehouse Conveyors + 80 Station Dynamic Boxes + 80 Animated Operators + Live ACR/CTU/AGV/AMM Swaps
+  const activeCtuSwapByVehId = {};
+  const activeCtuPt1ByVehId = {};
+  const activeAcrXferByVehId = {};
+  if (poolOriFull && poolOriIn && poolOriEmpty && poolAgvBlue && poolCarton && poolCellcon) {
     poolOriFull.reset();
+    poolOriIn.reset();
     poolOriEmpty.reset();
     poolAgvBlue.reset();
     poolCarton.reset();
     poolCellcon.reset();
     const tDs = simTime * 10;
 
-    // 1) Warehouse conveyor live Oricon boxes
+    // 0) Detect active CTU perpendicular Point-1 (Cửa xuất CTU) pickup before drawing conveyor boxes
+    const smooth01 = u => { const c = Math.max(0, Math.min(1, u)); return c * c * (3 - 2 * c); };
+    let suppressPt1ConvBox = false;
+    for (const v of sc.vehicles) {
+      if (v.fleet !== 'CTU' || !visibleFleets.has('CTU')) continue;
+      const ev = evalMap[v.id];
+      if (!ev || ev.stateIdx !== 3) continue;
+      if (Math.abs(ev.x - (-59.90)) < 0.9 && Math.abs(ev.z - 4.0) < 0.9) {
+        const f = ev.segFrac || 0;
+        const reach = f < 0.08 ? 0
+          : (f < 0.26 ? Math.sin(((f - 0.08) / 0.18) * Math.PI * 0.5)
+            : (f <= 0.78 ? 1.0 : (f < 0.94 ? Math.cos(((f - 0.78) / 0.16) * Math.PI * 0.5) : 0)));
+        const hideOnboard = f < 0.80;
+        if (f >= 0.22) suppressPt1ConvBox = true;
+        if (f >= 0.22 && f < 0.80) {
+          const uS = smooth01((f - 0.22) / 0.58);
+          const bxX = -60.78 + (ev.x - (-60.78)) * uS;
+          poolOriFull.push(bxX, 0.82 + (0.80 - 0.82) * uS, 4.0, Math.PI);
+        }
+        activeCtuPt1ByVehId[v.id] = { reach, hideOnboard };
+      }
+    }
+
+    // 1) Warehouse conveyor live Oricon boxes (blue-lid Outbound vs emerald-green-lid Inbound vs yellow Empty)
     const convState = evalConveyorState(currentVisIdx, simTime);
+    let pt1Suppressed = false;
     for (const bx of convState.boxes) {
+      if (suppressPt1ConvBox && !pt1Suppressed && !bx.isEmpty && !CONV_IN_KINDS.has(bx.kind) && bx.x > -61.08 && Math.abs(bx.z - 4.0) < 0.35) {
+        pt1Suppressed = true;
+        continue;
+      }
       if (bx.isEmpty) poolOriEmpty.push(bx.x, bx.y, bx.z, bx.yaw);
+      else if (CONV_IN_KINDS.has(bx.kind)) poolOriIn.push(bx.x, bx.y, bx.z, bx.yaw);
       else poolOriFull.push(bx.x, bx.y, bx.z, bx.yaw);
     }
     for (let i = 0; i < gateBeaconMats.length; i++) {
       gateBeaconMats[i].emissiveIntensity = convState.gateScanning ? (1.8 + 1.2 * pulse) : 0.35;
     }
 
-    // 2) Active vehicle<->station transfers (CTU 13s swap, AGV 43s supply/collect, AMM 35s collect/supply)
+    // 1b) Active ACR Right-Hand-Only shelf pick/put, 180-deg end-of-aisle turnarounds, & conveyor-port handovers
+    const eastHwyX = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_east_hwy_x) || -65.80;
+    const amsRackXs3d = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_rack_xs)
+      || [-90.35, -87.50, -84.65, -81.80, -77.50, -74.65, -71.80, -68.95];
+    const acrTiersY = [0.22, 0.67, 1.12, 1.57, 2.02];
+    for (const v of sc.vehicles) {
+      if (v.fleet !== 'ACR' || !visibleFleets.has('ACR')) continue;
+      const ev = evalMap[v.id];
+      if (!ev) continue;
+      const f = ev.segFrac || 0;
+      const noteS = ev.note || '';
+      if (noteS === 'Turn 180° N→S') {
+        activeAcrXferByVehId[v.id] = { effYaw: Math.PI * (1 - smooth01(f)), liftY: 1.18, forkX: 0, hideOnboard: false };
+        continue;
+      }
+      if (noteS === 'Turn 180° S→N') {
+        activeAcrXferByVehId[v.id] = { effYaw: Math.PI * smooth01(f), liftY: 1.18, forkX: 0, hideOnboard: false };
+        continue;
+      }
+      if (ev.stateIdx !== 3) continue;
+      const isConvPort = Math.abs(ev.x - eastHwyX) < 0.45;
+      const mRack = !isConvPort && Math.abs(ev.z) < 22.0 && ev.x > -95.5 ? noteS.match(/\bR(\d+)\b/) : null;
+      if (!isConvPort && !mRack) continue;
+      const isInbOp = /^IN#/.test(noteS);
+      const isDropOrPut = isConvPort ? !isInbOp : isInbOp;
+      const boxPool = isInbOp ? poolOriIn : poolOriFull;
+      if (isConvPort) {
+        // Smooth 180 deg pivot so RIGHT-hand fork (-X local) faces +X East directly onto VirtualExit / VirtualEnter
+        const piv = f < 0.16 ? smooth01(f / 0.16) : (f <= 0.84 ? 1.0 : smooth01((1 - f) / 0.16));
+        const effYaw = ev.yaw + Math.PI * piv;
+        const reach = (f > 0.18 && f < 0.82) ? Math.sin(((f - 0.18) / 0.64) * Math.PI) : 0;
+        let hideOnboard = false;
+        if (f > 0.22 && f < 0.78) {
+          const uS = smooth01((f - 0.22) / 0.56);
+          const dist = isDropOrPut ? (0.82 * uS) : (0.82 * (1 - uS));
+          boxPool.push(ev.x + dist, 0.88, ev.z, Math.PI * 0.5);
+          hideOnboard = true;
+        } else if ((isDropOrPut && f >= 0.78) || (!isDropOrPut && f <= 0.22)) {
+          hideOnboard = true;
+        }
+        activeAcrXferByVehId[v.id] = { effYaw, liftY: 0.88, forkX: -0.46 * reach, hideOnboard };
+      } else {
+        // Rack face pick/put (strictly RIGHT side = local -X -> world (-cos yaw, sin yaw)):
+        //   Target rack EAST of lane (West face): yaw = PI (NORTH) -> RIGHT points +X EAST straight into rack!
+        //   Target rack WEST of lane (East face, after 180° turnaround): yaw = 0 (SOUTH) -> RIGHT points -X WEST straight into rack!
+        const rIdx = parseInt(mRack[1], 10) - 1;
+        const targetRackX = amsRackXs3d[rIdx];
+        const bayYaw = (targetRackX !== undefined) ? (targetRackX > ev.x ? Math.PI : 0) : ev.yaw;
+        const tierIdx = Math.abs(Math.round(ev.z * 7) + (v.id.charCodeAt(4) || 0)) % 5;
+        const yTier = acrTiersY[tierIdx];
+        const liftY = f < 0.22
+          ? (1.18 + (yTier - 1.18) * smooth01(f / 0.22))
+          : (f <= 0.78 ? yTier : (yTier + (1.18 - yTier) * smooth01((f - 0.78) / 0.22)));
+        const reach = (f > 0.22 && f < 0.78) ? Math.sin(((f - 0.22) / 0.56) * Math.PI) : 0;
+        const rx = -Math.cos(bayYaw), rz = Math.sin(bayYaw);
+        let hideOnboard = false;
+        if (f > 0.26 && f < 0.74) {
+          const uS = smooth01((f - 0.26) / 0.48);
+          const dist = isDropOrPut ? (0.66 * uS) : (0.66 * (1 - uS));
+          boxPool.push(ev.x + rx * dist, liftY + 0.03, ev.z + rz * dist, bayYaw + Math.PI * 0.5);
+          hideOnboard = true;
+        } else if ((isDropOrPut && f >= 0.74) || (!isDropOrPut && f <= 0.26)) {
+          hideOnboard = true;
+        }
+        activeAcrXferByVehId[v.id] = { effYaw: bayYaw, liftY, forkX: -0.50 * reach, hideOnboard };
+      }
+    }
+
+    // 2) Active vehicle<->station transfers (CTU 13s simultaneous dual-arm swap, AGV 43s supply/collect, AMM 35s collect/supply)
     const activeVehSwapSt = {};
     if (currentVisIdx && currentVisIdx.vRaw.length) {
       const vRaw = currentVisIdx.vRaw;
@@ -3582,23 +5736,42 @@ function update3D(evalMap, invSnap) {
         activeVehSwapSt[sw[3]].add(kind);
         const frac = Math.max(0, Math.min(1, (tDs - sw[1]) / Math.max(1, sw[2] - sw[1])));
         if (kind === 0) {
-          if (frac < 0.5) {
-            const p = frac * 2;
-            poolOriEmpty.push(
-              stRec.stdX + (vEv.x - stRec.stdX) * p,
-              0.40 + 0.14 * p,
-              stRec.stdZ + (vEv.z - stRec.stdZ) * p,
-              stRec.stdYaw
-            );
-          } else {
-            const p = (frac - 0.5) * 2;
-            poolOriFull.push(
-              vEv.x + (stRec.stdX - vEv.x) * p,
-              0.88 + (0.85 - 0.88) * p,
-              vEv.z + (stRec.stdZ - vEv.z) * p,
-              stRec.stdYaw
-            );
-          }
+          // Real KDTVN CTU #128: align fork bay dead-center with STD rack, then extend upper & lower twin
+          // paddle arms simultaneously — pushing FULL Oricon onto upper tier while pulling EMPTY Oricon off lower tier
+          const alignBlend = frac < 0.08
+            ? (frac / 0.08)
+            : (frac <= 0.92 ? 1.0 : Math.max(0, (1.0 - frac) / 0.08));
+          const reach = frac < 0.08
+            ? 0
+            : (frac < 0.24
+              ? Math.sin(((frac - 0.08) / 0.16) * Math.PI * 0.5)
+              : (frac <= 0.76
+                ? 1.0
+                : (frac < 0.92 ? Math.cos(((frac - 0.76) / 0.16) * Math.PI * 0.5) : 0)));
+          const bayOffsetX = Math.sin(vEv.yaw) * (-0.045);
+          const bayOffsetZ = Math.cos(vEv.yaw) * (-0.045);
+          const alignedVehX = vEv.x + ((stRec.stdX - bayOffsetX) - vEv.x) * alignBlend;
+          const bayX = alignedVehX + bayOffsetX;
+          const bayZ = vEv.z + bayOffsetZ;
+          activeCtuSwapByVehId[vObj.id] = { stRec, frac, reach, alignedVehX };
+          const uFull = Math.max(0, Math.min(1, (frac - 0.14) / 0.62));
+          const pFull = 0.5 - 0.5 * Math.cos(uFull * Math.PI);
+          const uEmpty = Math.max(0, Math.min(1, (frac - 0.24) / 0.62));
+          const pEmpty = 0.5 - 0.5 * Math.cos(uEmpty * Math.PI);
+          // Upper tier: FULL Oricon slides straight along fork axis CTU -> STD simultaneously
+          poolOriFull.push(
+            bayX + (stRec.stdX - bayX) * pFull,
+            0.80 + (0.85 - 0.80) * pFull,
+            bayZ + (stRec.stdZ - bayZ) * pFull,
+            vEv.yaw
+          );
+          // Lower tier: EMPTY Oricon slides straight STD -> CTU simultaneously in opposite direction
+          poolOriEmpty.push(
+            stRec.stdX + (bayX - stRec.stdX) * pEmpty,
+            0.40 + (0.31 - 0.40) * pEmpty,
+            stRec.stdZ + (bayZ - stRec.stdZ) * pEmpty,
+            vEv.yaw
+          );
         } else if (kind === 1) {
           const tx = stRec.hasCtu ? (stRec.wbX - 0.18) : stRec.stdX;
           const ty = stRec.hasCtu ? 0.28 : 0.85;
@@ -3649,10 +5822,11 @@ function update3D(evalMap, invSnap) {
       let opYaw = st.opYaw;
       let opX = st.opX, opZ = st.opZ;
       if (opAct && opAct.mode === 0) {
-        const turnSign = st.isSouth ? 1 : -1;
+        const sideSign = st.stdSide === 'E' ? -1 : 1;
+        const turnSign = (st.isSouth ? 1 : -1) * sideSign;
         const turnAmt = Math.sin(opAct.frac * Math.PI);
         opYaw += turnSign * 0.72 * turnAmt;
-        opX -= 0.18 * turnAmt;
+        opX -= sideSign * 0.18 * turnAmt;
         opZ -= st.dir * 0.14 * turnAmt;
         if (opAct.frac < 0.5) {
           const p = opAct.frac * 2;
@@ -3677,9 +5851,13 @@ function update3D(evalMap, invSnap) {
       instOperator.setAt(i, opX, 0.08, opZ, opYaw);
 
       if (st.hasCtu) {
-        const activeOnGia = Math.min(2, ctuB);
-        if (activeOnGia >= 1) poolOriFull.push(st.giaX - 0.21, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.84, 0.86, 0.86);
-        if (activeOnGia >= 2) poolOriFull.push(st.giaX + 0.21, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.84, 0.86, 0.86);
+        const activeOnGia = Math.min(st.compactGia ? 1 : 2, ctuB);
+        if (st.compactGia) {
+          if (activeOnGia >= 1) poolOriFull.push(st.giaX, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.82, 0.86, 0.84);
+        } else {
+          if (activeOnGia >= 1) poolOriFull.push(st.giaX - 0.21, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.84, 0.86, 0.86);
+          if (activeOnGia >= 2) poolOriFull.push(st.giaX + 0.21, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.84, 0.86, 0.86);
+        }
         const hideTop = (vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac >= 0.5);
         if (ctuB >= 2 && !hideTop) {
           poolOriFull.push(st.stdX, 0.85, st.stdZ, st.stdYaw);
@@ -3700,7 +5878,7 @@ function update3D(evalMap, invSnap) {
         if ((emp.agvEmp || (info && info.agvOrd > 0 && agvB > 0)) && !(vAct && vAct.has(2))) {
           poolCarton.push(st.wbX + 0.18, 0.28, st.wbZ, st.wbYaw, 0.85, 0.78, 0.85);
         } else if (agvB >= 2) {
-          poolCarton.push(st.wbX, 0.10, st.z + st.dir * 2.40, st.wbYaw, 0.90, 0.90, 0.90);
+          poolCarton.push(st.agvX, 0.10, st.agvZ, st.wbYaw, 0.88, 0.88, 0.88);
         }
       }
 
@@ -3717,6 +5895,7 @@ function update3D(evalMap, invSnap) {
     }
     instOperator.commit(stationList3d.length);
     poolOriFull.commit();
+    poolOriIn.commit();
     poolOriEmpty.commit();
     poolAgvBlue.commit();
     poolCarton.commit();
@@ -3763,14 +5942,17 @@ function update3D(evalMap, invSnap) {
       if (alIdx < alertLabels3d.length && !shownAlertSt.has(bm.stKey)) {
         shownAlertSt.add(bm.stKey);
         const al = alertLabels3d[alIdx++];
+        if (al.stKey !== bm.stKey) al.lastSlotIdx = 0;
         al.active = true;
         al.stKey = bm.stKey;
-        al.pos.set(x0, 2.3, z0);
+        al.isCrit = bm.status === 2;
+        al.isSelected = Boolean(bm.isSelected);
+        al.pos.set(x0, 2.0, z0);
         const nextCls = 'lbl-3d is-alert' + (bm.status === 2 ? ' is-crit' : '');
-        if (al.lastCls !== nextCls) { al.el.className = nextCls; al.lastCls = nextCls; }
+        if (al.lastCls !== nextCls) { al.el.className = nextCls; al.lastCls = nextCls; al.dimsDirty = true; }
         const etaTxt = bm.etaS !== null ? ` · ${bm.etaS}s` : '';
         const nextTxt = `${stMeta.std} → ${bm.vehId}${etaTxt}`;
-        if (al.lastText !== nextTxt) { al.el.textContent = nextTxt; al.lastText = nextTxt; }
+        if (al.lastText !== nextTxt) { al.el.textContent = nextTxt; al.lastText = nextTxt; al.dimsDirty = true; }
       }
     }
   }
@@ -3786,20 +5968,66 @@ function update3D(evalMap, invSnap) {
     if (!vis) continue;
     const ev = evalMap[v.id];
     const match = isStateHighlighted(ev.stateIdx);
-    entry.holder.position.set(ev.x, 0.02, ev.z);
-    entry.holder.rotation.y = ev.yaw;
+    const ctuSwap = v.fleet === 'CTU' ? activeCtuSwapByVehId[v.id] : null;
+    const acrXfer = v.fleet === 'ACR' ? activeAcrXferByVehId[v.id] : null;
+    entry.holder.position.set(ctuSwap ? ctuSwap.alignedVehX : ev.x, 0.02, ev.z);
+    entry.holder.rotation.y = acrXfer ? acrXfer.effYaw : ev.yaw;
     const sVeh = filtering ? (match ? 1.15 : 0.72) : 1.0;
     entry.model.scale.set(sVeh, sVeh, sVeh);
     const sHalo = filtering ? (match ? 2.1 : 0.45) : 1.15;
     entry.halo.scale.set(sHalo, 1, sHalo);
     entry.haloMat.color.set(STATE_COLORS[ev.stateIdx]);
     entry.haloMat.opacity = filtering ? (match ? 1.0 : 0.16) : 0.92;
-    if (ev.full !== entry.lastFull || ev.empty !== entry.lastEmpty) {
+    // Animate ACR right-hand-only telescopic paddle fork (-X local = RIGHT side of travel!) & 5-tier mast lift
+    if (v.fleet === 'ACR' && entry.acrFork && entry.acrLift) {
+      if (acrXfer) {
+        entry.acrFork.position.x = acrXfer.forkX;
+        entry.acrLift.position.y = acrXfer.liftY;
+      } else {
+        entry.acrFork.position.x = 0;
+        entry.acrLift.position.y = 1.18;
+      }
+    }
+    // Animate CTU simultaneous dual upper/lower telescopic arms (transfer_unit + lower_fork)
+    const ctuPt1 = v.fleet === 'CTU' ? activeCtuPt1ByVehId[v.id] : null;
+    if (v.fleet === 'CTU' && entry.ctuUpperFork && entry.ctuLowerFork) {
+      if (ctuSwap) {
+        const dxW = ctuSwap.stRec.stdX - ctuSwap.alignedVehX;
+        const dzW = ctuSwap.stRec.stdZ - ev.z;
+        const localSide = dxW * Math.cos(ev.yaw) - dzW * Math.sin(ev.yaw);
+        const sideSign = localSide >= 0 ? 1 : -1;
+        const ext = sideSign * 0.56 * ctuSwap.reach;
+        entry.ctuUpperFork.position.x = ext;
+        entry.ctuLowerFork.position.x = ext;
+      } else if (ctuPt1) {
+        // Point 1 AMS exit conveyor pickup: CTU faces strictly NORTH (yaw=PI) so +X local = -X West (LEFT side) straight onto Pt1!
+        entry.ctuUpperFork.position.x = 0.48 * ctuPt1.reach;
+        entry.ctuLowerFork.position.x = 0;
+      } else if (ev.stateIdx === 3) {
+        const f = ev.segFrac || 0;
+        const pulseFork = Math.sin(f * Math.PI) * 0.46;
+        if (Math.abs(ev.x - (-13.0)) < 2.0) {
+          // Point 32 empty Oricon return bay (lower arm only, LEFT side facing West)
+          const localSide = (-16.5 - ev.x) * Math.cos(ev.yaw) - (4.0 - ev.z) * Math.sin(ev.yaw);
+          entry.ctuUpperFork.position.x = 0;
+          entry.ctuLowerFork.position.x = (localSide >= 0 ? 1 : -1) * pulseFork;
+        } else {
+          entry.ctuUpperFork.position.x = 0;
+          entry.ctuLowerFork.position.x = 0;
+        }
+      } else {
+        entry.ctuUpperFork.position.x = 0;
+        entry.ctuLowerFork.position.x = 0;
+      }
+    }
+    const isCtuSwapNow = Boolean(ctuSwap) || Boolean(ctuPt1 && ctuPt1.hideOnboard) || Boolean(acrXfer && acrXfer.hideOnboard);
+    if (isCtuSwapNow !== entry.wasCtuSwap || ev.full !== entry.lastFull || ev.empty !== entry.lastEmpty) {
+      entry.wasCtuSwap = isCtuSwapNow;
       entry.lastFull = ev.full;
       entry.lastEmpty = ev.empty;
       const cn = entry.cargoNodes;
-      const hasFull = ev.full > 0;
-      const hasEmpty = ev.empty > 0;
+      const hasFull = !isCtuSwapNow && ev.full > 0;
+      const hasEmpty = !isCtuSwapNow && ev.empty > 0;
       for (let i = 0; i < cn.empty.length; i++) cn.empty[i].visible = hasEmpty;
       for (let i = 0; i < cn.active.length; i++) cn.active[i].visible = hasFull;
       for (let i = 0; i < cn.full.length; i++) cn.full[i].visible = hasFull;
@@ -3810,6 +6038,16 @@ function update3D(evalMap, invSnap) {
       for (let i = 0; i < cn.slot2.length; i++) cn.slot2[i].visible = s2;
       for (let i = 0; i < cn.slot3.length; i++) cn.slot3[i].visible = s3;
     }
+  }
+  // Animate auxiliary Cellcon/HAN-C automation (grey CELL-入庫 robot on linear rail, PA 2 HAN_C lifts, 4 Cellcon lifts, orange EV3 sorter)
+  if (animCellInCarriage) animCellInCarriage.position.z = Math.sin(simTime * 0.22) * 1.25;
+  if (animCellInRobot) animCellInRobot.rotation.y = Math.sin(simTime * 0.65) * 0.42;
+  if (animSorterRobot) animSorterRobot.rotation.y = Math.sin(simTime * 0.55 + 1.2) * 0.52;
+  if (animHanCEastLift) animHanCEastLift.position.y = 0.78 + Math.sin(simTime * 0.35) * 0.14;
+  if (animHanCWestLift) animHanCWestLift.position.y = 1.45 + Math.sin(simTime * 0.28 + 1.0) * 0.52;
+  for (let li = 0; li < animCellconLifts.length; li++) {
+    const lf = animCellconLifts[li];
+    lf.node.position.y = Math.max(0.45, Math.min(2.30, lf.baseY + Math.sin(simTime * 0.30 + lf.phase) * 0.48));
   }
   controls.update();
   renderer.render(scene, camera);
@@ -3826,7 +6064,7 @@ const map2dBgCanvas = document.createElement('canvas');
 const ctx2dBg = map2dBgCanvas.getContext('2d');
 let map2dBgDirty = true;
 let map2dState = { cw: 300, ch: 240, dpr: 1, s: 1 };
-let view2dBox = { minX: -91, maxX: 86, minZ: -25, maxZ: 25 };
+let view2dBox = { minX: -99.5, maxX: 86, minZ: -27.5, maxZ: 27.5 };
 let hitVehicles2d = [];
 let hitStations2d = [];
 
@@ -3838,6 +6076,75 @@ function worldTo2d(wx, wz, cw, ch) {
   const ox = (cw - (view2dBox.maxX - view2dBox.minX) * s) / 2 - view2dBox.minX * s;
   const oy = (ch - (view2dBox.maxZ - view2dBox.minZ) * s) / 2 - view2dBox.minZ * s;
   return [wx * s + ox, wz * s + oy, s];
+}
+
+function canvas2dToWorld(px, py, cw, ch) {
+  const pad = 16;
+  const sx = (cw - 2 * pad) / (view2dBox.maxX - view2dBox.minX);
+  const sz = (ch - 2 * pad) / (view2dBox.maxZ - view2dBox.minZ);
+  const s = Math.min(sx, sz);
+  const ox = (cw - (view2dBox.maxX - view2dBox.minX) * s) / 2 - view2dBox.minX * s;
+  const oy = (ch - (view2dBox.maxZ - view2dBox.minZ) * s) / 2 - view2dBox.minZ * s;
+  return [snapMeter((px - ox) / s), snapMeter((py - oy) / s)];
+}
+
+function drawMeasurements2D(cw, ch) {
+  const all = measureDraft ? measureItems.concat([measureDraft]) : measureItems;
+  if (!all.length) return;
+  const drawPill = (cx, cy, txt, bg, fg, border) => {
+    ctx2d.font = '700 10.5px ui-monospace, Consolas, monospace';
+    const tw = ctx2d.measureText(txt).width + 12;
+    const th = 18;
+    const rx = Math.max(4, Math.min(cw - tw - 4, cx - tw * 0.5));
+    const ry = Math.max(4, Math.min(ch - th - 4, cy - th * 0.5));
+    ctx2d.fillStyle = bg;
+    ctx2d.strokeStyle = border;
+    ctx2d.lineWidth = 1.2;
+    ctx2d.fillRect(rx, ry, tw, th);
+    ctx2d.strokeRect(rx, ry, tw, th);
+    ctx2d.fillStyle = fg;
+    ctx2d.textAlign = 'center';
+    ctx2d.textBaseline = 'middle';
+    ctx2d.fillText(txt, rx + tw * 0.5, ry + th * 0.5 + 0.5);
+  };
+  ctx2d.save();
+  for (const m of all) {
+    const [p1x, p1y] = worldTo2d(m.x1, m.z1, cw, ch);
+    const [p2x, p2y] = worldTo2d(m.x2, m.z2, cw, ch);
+    const dx = Math.abs(m.x2 - m.x1), dz = Math.abs(m.z2 - m.z1);
+    if (m.kind === 'len') {
+      if (Math.hypot(dx, dz) < 0.05) continue;
+      if (dx > 0.35 && dz > 0.35) {
+        const [cx, cy] = worldTo2d(m.x2, m.z1, cw, ch);
+        ctx2d.strokeStyle = 'rgba(249,115,22,0.72)';
+        ctx2d.lineWidth = 1.2;
+        ctx2d.setLineDash([4, 3]);
+        ctx2d.beginPath(); ctx2d.moveTo(p1x, p1y); ctx2d.lineTo(cx, cy); ctx2d.lineTo(p2x, p2y); ctx2d.stroke();
+        ctx2d.setLineDash([]);
+      }
+      ctx2d.strokeStyle = '#ea580c';
+      ctx2d.lineWidth = 2.4;
+      ctx2d.beginPath(); ctx2d.moveTo(p1x, p1y); ctx2d.lineTo(p2x, p2y); ctx2d.stroke();
+      for (const [ex, ey] of [[p1x, p1y], [p2x, p2y]]) {
+        ctx2d.fillStyle = '#ea580c';
+        ctx2d.strokeStyle = '#ffffff';
+        ctx2d.lineWidth = 1.4;
+        ctx2d.beginPath(); ctx2d.arc(ex, ey, 4.2, 0, Math.PI * 2); ctx2d.fill(); ctx2d.stroke();
+      }
+      drawPill((p1x + p2x) * 0.5, (p1y + p2y) * 0.5 - 14, measureLabelText(m), 'rgba(234,88,12,0.95)', '#ffffff', '#ffedd5');
+    } else {
+      if (dx < 0.1 || dz < 0.1) continue;
+      const rx = Math.min(p1x, p2x), ry = Math.min(p1y, p2y);
+      const rw = Math.abs(p2x - p1x), rh = Math.abs(p2y - p1y);
+      ctx2d.fillStyle = 'rgba(2,132,199,0.22)';
+      ctx2d.strokeStyle = '#0284c7';
+      ctx2d.lineWidth = 2.0;
+      ctx2d.fillRect(rx, ry, rw, rh);
+      ctx2d.strokeRect(rx, ry, rw, rh);
+      drawPill(rx + rw * 0.5, ry + rh * 0.5, measureLabelText(m), 'rgba(2,132,199,0.95)', '#ffffff', '#e0f2fe');
+    }
+  }
+  ctx2d.restore();
 }
 
 function rebuild2DBgCache(cw, ch, dpr) {
@@ -3855,10 +6162,10 @@ function rebuild2DBgCache(cw, ch, dpr) {
   c.fillStyle = '#dde6f0';
   c.fillRect(0, 0, cw, ch);
 
-  const [x0, y0, s] = worldTo2d(-90, -23.5, cw, ch);
+  const [x0, y0, s] = worldTo2d(-98.5, -25.0, cw, ch);
   map2dState = { cw, ch, dpr, s };
   const [xw] = worldTo2d(0, 0, cw, ch);
-  const [x1, y1] = worldTo2d(85, 23.5, cw, ch);
+  const [x1, y1] = worldTo2d(85, 25.0, cw, ch);
   c.fillStyle = '#e5ebf2';
   c.fillRect(x0, y0, xw - x0, y1 - y0);
   c.fillStyle = '#dbeae3';
@@ -3866,11 +6173,11 @@ function rebuild2DBgCache(cw, ch, dpr) {
 
   c.strokeStyle = 'rgba(100,116,139,0.18)';
   c.lineWidth = 1;
-  for (let gx = -90; gx <= 80; gx += 10) {
+  for (let gx = -95; gx <= 80; gx += 10) {
     const [px] = worldTo2d(gx, 0, cw, ch);
     c.beginPath(); c.moveTo(px, y0); c.lineTo(px, y1); c.stroke();
   }
-  for (let gz = -20; gz <= 20; gz += 5) {
+  for (let gz = -25; gz <= 25; gz += 5) {
     const [, py] = worldTo2d(0, gz, cw, ch);
     c.beginPath(); c.moveTo(x0, py); c.lineTo(x1, py); c.stroke();
   }
@@ -3883,7 +6190,7 @@ function rebuild2DBgCache(cw, ch, dpr) {
     const [ex, ey] = worldTo2d(ev.x - ev.w / 2, ev.z - ev.d / 2, cw, ch);
     c.fillStyle = 'rgba(250, 204, 21, 0.72)';
     c.fillRect(ex, ey, ev.w * s, ev.d * s);
-    const [evCx, evCy] = worldTo2d(ev.x, 0.5, cw, ch);
+    const [evCx, evCy] = worldTo2d(ev.x, -7.0, cw, ch);
     c.fillStyle = '#ffffff';
     c.strokeStyle = '#0f172a';
     c.lineWidth = 1.2;
@@ -3902,6 +6209,7 @@ function rebuild2DBgCache(cw, ch, dpr) {
       : zk.includes('agv') ? 'rgba(254,249,195,0.75)'
       : zk.includes('amm') || zk.includes('han_c') ? 'rgba(220,252,231,0.78)'
       : zk === 'ctu_home' ? 'rgba(224,242,254,0.72)'
+      : zk === 'cellcon_sorter' ? 'rgba(255,237,213,0.88)'
       : zk === 'empty_bay' ? '#86efac'
       : '#cbd5e1';
     c.strokeStyle = zk === 'empty_bay' ? '#15803d' : '#94a3b8';
@@ -3910,27 +6218,38 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.strokeRect(zx, zy, z.w * s, z.d * s);
   }
 
+  // Exact 1:1 Total layout.2 continuous 8-column grey AMS racks with bay dividers & red-X structural pillars
   for (const rk of (wh.ams_racks || [])) {
     const [rx, ry] = worldTo2d(rk.x - rk.w / 2, rk.z - rk.d / 2, cw, ch);
-    c.fillStyle = '#64748b';
-    c.strokeStyle = '#334155';
-    c.lineWidth = 0.8;
-    c.fillRect(rx, ry, rk.w * s, rk.d * s);
-    c.strokeRect(rx, ry, rk.w * s, rk.d * s);
+    const rw = rk.w * s, rd = rk.d * s;
+    c.fillStyle = '#737b86';
+    c.strokeStyle = '#1e293b';
+    c.lineWidth = 0.85;
+    c.fillRect(rx, ry, rw, rd);
+    c.strokeRect(rx, ry, rw, rd);
+    // Horizontal bay dividers every ~2.05 m matching blueprint CAD grid
+    const nBays = Math.max(1, Math.round(rk.d / 2.05));
+    c.strokeStyle = 'rgba(15,23,42,0.42)';
+    c.lineWidth = 0.55;
+    for (let bi = 1; bi < nBays; bi++) {
+      const by = ry + (rd * bi) / nBays;
+      c.beginPath(); c.moveTo(rx, by); c.lineTo(rx + rw, by); c.stroke();
+    }
   }
-  c.save();
-  c.strokeStyle = 'rgba(30, 58, 138, 0.42)';
-  c.lineWidth = 1.0;
-  c.setLineDash([3, 3]);
-  for (const ax of (wh.ams_aisle_xs || [])) {
-    const [px, y3a] = worldTo2d(ax, -21.2, cw, ch);
-    const [, y3b] = worldTo2d(ax, -2.5, cw, ch);
-    const [, y2a] = worldTo2d(ax, 2.5, cw, ch);
-    const [, y2b] = worldTo2d(ax, 21.2, cw, ch);
-    c.beginPath(); c.moveTo(px, y3a); c.lineTo(px, y3b); c.stroke();
-    c.beginPath(); c.moveTo(px, y2a); c.lineTo(px, y2b); c.stroke();
+  // Structural concrete pillars with crisp red-X cross markers matching Total layout.2
+  for (const pl of (wh.ams_pillars || [])) {
+    const pw = (pl.w || 0.95) * s, pd = (pl.d || 0.95) * s;
+    const [px, py] = worldTo2d(pl.x - (pl.w || 0.95) / 2, pl.z - (pl.d || 0.95) / 2, cw, ch);
+    c.fillStyle = '#e2e8f0';
+    c.strokeStyle = '#dc2626';
+    c.lineWidth = 1.25;
+    c.fillRect(px, py, pw, pd);
+    c.strokeRect(px, py, pw, pd);
+    c.beginPath();
+    c.moveTo(px + 1, py + 1); c.lineTo(px + pw - 1, py + pd - 1);
+    c.moveTo(px + pw - 1, py + 1); c.lineTo(px + 1, py + pd - 1);
+    c.stroke();
   }
-  c.restore();
 
   for (const mc of (wh.main_conveyors || [])) {
     const [mx, my] = worldTo2d(mc.x - mc.w / 2, mc.z - mc.d / 2, cw, ch);
@@ -3960,18 +6279,57 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.closePath(); c.fill();
     c.restore();
   };
-  for (const wz of [-16, -4, 8, 16]) draw2dTri(-64.0, wz, 0, '#0284c7');          // West belt UP (North)
-  for (const wz of [-16, -2, 10, 16]) draw2dTri(-62.4, wz, Math.PI, '#0284c7');   // East belt DOWN (South)
-  draw2dTri(-63.2, -20.85, Math.PI * 0.5, '#0284c7');                             // North U-turn RIGHT
-  draw2dTri(-63.2, 20.85, -Math.PI * 0.5, '#16a34a');                             // South U-turn LEFT
+  for (const wz of [-14, -4]) draw2dTri(-64.0, wz, 0, '#0284c7');                 // West belt North half UP
+  for (const wz of [8, 16]) draw2dTri(-64.0, wz, 0, '#16a34a');                   // West belt South half UP (Inbound)
+  for (const wz of [-15, -1]) draw2dTri(-62.4, wz, Math.PI, '#0284c7');           // East belt North half DOWN (-> Pt1)
+  for (const wz of [10, 16]) draw2dTri(-62.4, wz, Math.PI, '#16a34a');            // East belt South half DOWN (Inbound)
+  draw2dTri(-63.2, -20.85, Math.PI * 0.5, '#0284c7');                             // North U-turn RIGHT (Outbound)
+  draw2dTri(-63.2, 20.85, -Math.PI * 0.5, '#16a34a');                             // South U-turn LEFT (Inbound)
   c.restore();
   for (const fc of (wh.feeder_conveyors || [])) {
     const [fx, fy] = worldTo2d(fc.x - fc.w / 2, fc.z - fc.d / 2, cw, ch);
-    c.fillStyle = fc.kind === 'pt1_exit' ? '#86efac' : fc.kind === 'inbound_gate' ? '#bae6fd' : '#cbd5e1';
-    c.strokeStyle = '#334155';
-    c.lineWidth = 0.85;
-    c.fillRect(fx, fy, fc.w * s, fc.d * s);
-    c.strokeRect(fx, fy, fc.w * s, fc.d * s);
+    const fw = Math.max(2.2, fc.w * s), fh = Math.max(2.2, fc.d * s);
+    const isEnterBuf = fc.kind === 'enter_b3' || fc.kind === 'enter_b2';
+    c.fillStyle = fc.kind === 'pt1_exit' ? '#86efac' : fc.kind === 'ng_exit' ? '#fca5a5' : (fc.kind === 'inbound_gate' || isEnterBuf) ? '#bae6fd' : '#cbd5e1';
+    c.strokeStyle = fc.kind === 'ng_exit' ? '#dc2626' : '#334155';
+    c.lineWidth = fc.kind === 'ng_exit' ? 1.1 : 0.85;
+    c.fillRect(fx, fy, fw, fh);
+    c.strokeRect(fx, fy, fw, fh);
+    if (isEnterBuf) {
+      c.strokeStyle = '#64748b';
+      c.lineWidth = 0.55;
+      for (let ty = fy + 3; ty < fy + fh - 2; ty += 4.2) {
+        c.beginPath(); c.moveTo(fx, ty); c.lineTo(fx + fw, ty); c.stroke();
+      }
+    }
+  }
+  if (wh.plc_cabinet) {
+    const pc = wh.plc_cabinet;
+    const [px, py] = worldTo2d(pc.x - pc.w / 2, pc.z - pc.d / 2, cw, ch);
+    c.fillStyle = '#0284c7';
+    c.strokeStyle = '#0f172a';
+    c.lineWidth = 0.9;
+    c.fillRect(px, py, Math.max(4, pc.w * s), Math.max(3, pc.d * s));
+    c.strokeRect(px, py, Math.max(4, pc.w * s), Math.max(3, pc.d * s));
+  }
+  if (wh.qr_opcenter_gate) {
+    const qr = wh.qr_opcenter_gate;
+    const [qx, qy] = worldTo2d(qr.x - qr.w / 2, qr.z - qr.d / 2, cw, ch);
+    c.fillStyle = '#06b6d4';
+    c.strokeStyle = '#0f172a';
+    c.lineWidth = 0.9;
+    c.fillRect(qx, qy, Math.max(4, qr.w * s), Math.max(2.6, qr.d * s));
+    c.strokeRect(qx, qy, Math.max(4, qr.w * s), Math.max(2.6, qr.d * s));
+  }
+  if (Array.isArray(wh.ng_pallets)) {
+    for (const pal of wh.ng_pallets) {
+      const [px, py] = worldTo2d(pal.x - pal.w / 2, pal.z - pal.d / 2, cw, ch);
+      c.fillStyle = '#fef08a';
+      c.strokeStyle = '#dc2626';
+      c.lineWidth = 0.95;
+      c.fillRect(px, py, Math.max(4, pal.w * s), Math.max(4, pal.d * s));
+      c.strokeRect(px, py, Math.max(4, pal.w * s), Math.max(4, pal.d * s));
+    }
   }
   if (wh.oricon_gate) {
     const [gx, gy] = worldTo2d(wh.oricon_gate.x, wh.oricon_gate.z, cw, ch);
@@ -3984,7 +6342,7 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.fillStyle = '#0f172a';
     c.font = '700 7.2px ui-monospace, Consolas, monospace';
     c.textAlign = 'center';
-    c.fillText('Gate/PLC', gx, gy - gh / 2 - 2.5);
+    c.fillText(currentLang === 'ja' ? '入庫口' : 'Nhập kho', gx, gy - gh / 2 - 2.5);
   }
   for (const cr of (wh.conv_racks || [])) {
     const [cx, cy] = worldTo2d(cr.x - cr.w / 2, cr.z - cr.d / 2, cw, ch);
@@ -4004,14 +6362,92 @@ function rebuild2DBgCache(cw, ch, dpr) {
     const [sx, sy] = worldTo2d(sh.x - sh.w / 2, sh.z - sh.d / 2, cw, ch);
     const sw = sh.w * s, sd = sh.d * s;
     c.fillStyle = '#f8fafc';
-    c.strokeStyle = '#64748b';
-    c.lineWidth = 1.0;
+    c.strokeStyle = '#334155';
+    c.lineWidth = 1.1;
     c.fillRect(sx, sy, sw, sd);
     c.strokeRect(sx, sy, sw, sd);
     c.beginPath();
     c.moveTo(sx, sy); c.lineTo(sx + sw, sy + sd);
     c.moveTo(sx + sw, sy); c.lineTo(sx, sy + sd);
     c.stroke();
+    if (sh.label === 'EV2' || sh.label === 'EV3') {
+      c.fillStyle = '#0f172a';
+      c.font = `700 ${Math.max(7.2, Math.min(8.6, s * 1.45))}px "Segoe UI", sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('EV', sx + sw / 2, sy + sd / 2);
+      // Blue out (→) & red in (←) door arrows on yellow EV strip per Total layout.2
+      const [ax0, ayOut] = worldTo2d(sh.x + sh.w / 2 + 0.3, sh.z - 0.55, cw, ch);
+      const [ax1, ayIn] = worldTo2d(sh.x + sh.w / 2 + 2.4, sh.z + 0.55, cw, ch);
+      c.strokeStyle = '#1d4ed8'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(ax0, ayOut); c.lineTo(ax1, ayOut); c.stroke();
+      c.strokeStyle = '#dc2626';
+      c.beginPath(); c.moveTo(ax1, ayIn); c.lineTo(ax0, ayIn); c.stroke();
+    }
+  }
+  // 2D rendering of the 3 separate Cellcon/HAN-C physical systems (4 parallel CELL-CON RACKs + grey rail + 7m PA 2 HAN_C棚 + orange EV3 sorter)
+  if (Array.isArray(wh.cellcon_racks)) {
+    for (const cr of wh.cellcon_racks) {
+      const [rx, ry] = worldTo2d(cr.x - cr.w / 2, cr.z - cr.d / 2, cw, ch);
+      const rw = Math.max(4, cr.w * s), rd = Math.max(2.4, cr.d * s);
+      c.fillStyle = '#ccfbf1';
+      c.strokeStyle = '#1e3a8a';
+      c.lineWidth = 1.0;
+      c.fillRect(rx, ry, rw, rd);
+      c.strokeRect(rx, ry, rw, rd);
+      c.fillStyle = '#1e3a8a';
+      c.fillRect(rx, ry, Math.max(1.5, rw * 0.10), rd);
+      c.fillRect(rx + rw - Math.max(1.5, rw * 0.10), ry, Math.max(1.5, rw * 0.10), rd);
+    }
+  }
+  if (wh.cell_in_robot) {
+    const cir = wh.cell_in_robot;
+    const [rx, ry] = worldTo2d(cir.x - 0.24, cir.z - cir.d / 2, cw, ch);
+    c.fillStyle = '#64748b';
+    c.strokeStyle = '#0f172a';
+    c.lineWidth = 0.9;
+    c.fillRect(rx, ry, Math.max(2.5, 0.48 * s), Math.max(5, cir.d * s));
+    c.strokeRect(rx, ry, Math.max(2.5, 0.48 * s), Math.max(5, cir.d * s));
+  }
+  if (wh.han_c_spec) {
+    const hs = wh.han_c_spec;
+    const [hx, hy] = worldTo2d(hs.x - hs.w / 2, hs.z - hs.d / 2, cw, ch);
+    const hw = Math.max(8, hs.w * s), hd = Math.max(3.4, hs.d * s);
+    c.fillStyle = '#e2e8f0';
+    c.strokeStyle = '#1e3a8a';
+    c.lineWidth = 1.1;
+    c.fillRect(hx, hy, hw, hd);
+    c.strokeRect(hx, hy, hw, hd);
+    // West purple cross-transfer spur + cobalt-navy PLC end lifts
+    c.fillStyle = '#7c3aed';
+    c.fillRect(hx, hy, Math.max(2.2, hw * 0.06), hd);
+    c.fillStyle = '#1e3a8a';
+    c.fillRect(hx + hw * 0.06, hy, Math.max(2.0, hw * 0.07), hd);
+    c.fillRect(hx + hw - Math.max(2.2, hw * 0.09), hy, Math.max(2.2, hw * 0.09), hd);
+  }
+  if (wh.cellcon_sorter) {
+    const cs = wh.cellcon_sorter;
+    const [sx, sy] = worldTo2d(cs.x - cs.w / 2, cs.z - cs.d / 2, cw, ch);
+    const sw = Math.max(5, cs.w * s), sd = Math.max(4, cs.d * s);
+    c.fillStyle = '#ffedd5';
+    c.strokeStyle = '#ea580c';
+    c.lineWidth = 1.1;
+    c.fillRect(sx, sy, sw, sd);
+    c.strokeRect(sx, sy, sw, sd);
+    c.fillStyle = '#ea580c';
+    c.beginPath();
+    c.arc(sx + sw * 0.22, sy + sd * 0.5, Math.max(2.2, Math.min(sw, sd) * 0.24), 0, Math.PI * 2);
+    c.fill();
+    // Handoff cue from AMM return lane (Z=+4.5) to South Baffa roller
+    const [hx, hy0] = worldTo2d(cs.x, cs.z + cs.d / 2, cw, ch);
+    const [, hy1] = worldTo2d(cs.x, 4.5, cw, ch);
+    c.save();
+    c.strokeStyle = '#ea580c';
+    c.lineWidth = 1.2;
+    c.setLineDash([2.5, 2]);
+    c.beginPath(); c.moveTo(hx, hy1); c.lineTo(hx, hy0 + 1); c.stroke();
+    c.setLineDash([]);
+    c.restore();
   }
   if (wh.pt32_return) {
     const p32 = wh.pt32_return;
@@ -4026,7 +6462,7 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.moveTo(bx + 1, ty); c.lineTo(bx + 6, ty - 3.5); c.lineTo(bx + 6, ty + 3.5);
     c.closePath(); c.fill();
     const wpPts = [
-      ['1', -60.5, 4.0, '#16a34a'], ['30', -6.0, 7.6, '#334155'], ['31', -13.0, 7.6, '#334155'],
+      ['1', -59.90, 4.0, '#16a34a'], ['30', -6.0, 7.6, '#334155'], ['31', -13.0, 7.6, '#334155'],
       ['32', -11.0, 4.0, '#dc2626'], ['33', -11.0, 1.8, '#dc2626'], ['34', -20.5, 3.6, '#334155'], ['35', -25.0, 6.2, '#334155'],
     ];
     c.font = '700 7.5px ui-monospace, Consolas, monospace';
@@ -4045,14 +6481,15 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.restore();
   }
   for (const [zk, z] of Object.entries(geo.zones)) {
-    if (zk === 'amm_home' || zk === 'conveyor_out') continue;
+    if (zk === 'conveyor_out') continue;
     const [zx, zy] = worldTo2d(z.x - z.w / 2, z.z - z.d / 2, cw, ch);
     c.fillStyle = '#0f172a';
     c.font = `700 ${Math.max(7.6, Math.min(9.0, s * 1.55))}px "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif`;
-    c.textAlign = 'center';
-    const ly = zk === 'ams_block3' ? zy - 3 : zk === 'ams_block2' ? zy + z.d * s + 9 : zk === 'agv_staging' ? zy - 4
-      : zk === 'ctu_home' ? zy + z.d * s + 9 : zk === 'han_c_rack' ? zy - 4 : zk === 'empty_bay' ? zy + z.d * s + 9 : zy + 10;
-    c.fillText(zoneLabel(zk, z.label), zx + (z.w * s) / 2, ly);
+    c.textAlign = zk === 'cellcon_sorter' ? 'left' : 'center';
+    const ly = zk === 'ams_block3' ? zy - 15 : zk === 'ams_block2' ? zy + z.d * s + 21 : zk === 'agv_staging' ? zy - 4
+      : zk === 'ctu_home' ? zy + z.d * s + 9 : zk === 'cellcon_racks' ? zy - 3 : zk === 'han_c_rack' ? zy + z.d * s + 9 : zk === 'cellcon_sorter' ? zy - 4 : zk === 'amm_home' ? zy - 4 : zk === 'empty_bay' ? zy + z.d * s + 9 : zy + 10;
+    const lx = zk === 'cellcon_sorter' ? zx : (zx + (z.w * s) / 2);
+    c.fillText(zoneLabel(zk, z.label), lx, ly);
   }
   const [, dMin] = worldTo2d(0, geo.shutter.z_min, cw, ch);
   const [, dMax] = worldTo2d(0, geo.shutter.z_max, cw, ch);
@@ -4069,23 +6506,33 @@ function rebuild2DBgCache(cw, ch, dpr) {
     const [lx, ly] = worldTo2d(ln.x, ln.z - ln.width / 2, cw, ch);
     const lw = ln.length * s, lh = ln.width * s;
     c.fillStyle = '#f8fafc';
-    c.strokeStyle = '#334155';
-    c.lineWidth = 1.2;
+    c.strokeStyle = '#dc2626';
+    c.lineWidth = 1.3;
     c.fillRect(lx, ly, lw, lh);
     c.strokeRect(lx, ly, lw, lh);
     const [, ay] = worldTo2d(ln.x, ln.z - 0.85, cw, ch);
     c.fillStyle = 'rgba(148,163,184,0.28)';
     c.fillRect(lx + 0.5, ay, lw - 1.0, 1.70 * s);
+    // 2 Green U-line end bridges (West & East) + 2 finished-goods carts at Northwest K20
+    const brW = Math.max(2.0, s * 0.35);
+    c.fillStyle = '#4ade80';
+    c.fillRect(lx + 0.5, ly + lh * 0.18, brW, lh * 0.64);
+    c.fillRect(lx + lw - brW - 0.5, ly + lh * 0.18, brW, lh * 0.64);
+    const [fgx, fgy] = worldTo2d(ln.x - 1.15, ln.z - 2.48, cw, ch);
+    c.fillStyle = '#84cc16';
+    c.fillRect(fgx, fgy, Math.max(2.4, s * 0.96), Math.max(2.4, s * 0.94));
     const isUpper = ln.corridor === 'UPPER';
     c.fillStyle = '#0f172a';
     c.font = `700 ${Math.max(8.5, Math.min(10.5, s * 1.75))}px "Segoe UI", sans-serif`;
     c.textAlign = 'center';
-    c.fillText(ln.unit, lx + lw / 2, isUpper ? (ly - 4) : (ly + lh + 10));
+    c.fillText(`${ln.unit} (20K)`, lx + lw / 2, isUpper ? (ly - 4) : (ly + lh + 10));
   }
   for (const [tk, pts] of Object.entries(geo.tracks)) {
     const isRet = tk.endsWith('_ret');
-    c.strokeStyle = isRet ? 'rgba(194,65,12,0.68)' : 'rgba(15,23,42,0.72)';
-    c.lineWidth = isRet ? 1.4 : 1.5;
+    const isAcr = tk.startsWith('acr_');
+    const isAcrLane = isAcr && tk.includes('_lane_');
+    c.strokeStyle = isAcr ? (isAcrLane ? 'rgba(30,41,59,0.52)' : 'rgba(15,23,42,0.82)') : (isRet ? 'rgba(194,65,12,0.68)' : 'rgba(15,23,42,0.72)');
+    c.lineWidth = isAcr ? (isAcrLane ? 0.95 : 1.25) : (isRet ? 1.4 : 1.5);
     c.beginPath();
     pts.forEach((p, idx) => {
       const [px, py] = worldTo2d(p[0], p[1], cw, ch);
@@ -4093,24 +6540,38 @@ function rebuild2DBgCache(cw, ch, dpr) {
     });
     c.stroke();
   }
+  // 2D directional arrows on 10-lane Total layout.2 ACR grid, 4-line central corridors (->), & AMM loop
+  for (const [ax, az, ang, col] of [
+    [-65.80, -11.5, Math.PI, '#1e293b'], [-67.70, -11.5, 0, '#1e293b'], [-81.0, -0.95, -Math.PI * 0.5, '#1e293b'], [-91.60, -11.5, 0, '#1e293b'], [-81.0, -21.45, Math.PI * 0.5, '#1e293b'],
+    [-65.80, 11.5, Math.PI, '#1e293b'], [-67.70, 11.5, 0, '#1e293b'], [-81.0, 21.45, -Math.PI * 0.5, '#1e293b'], [-91.60, 11.5, 0, '#1e293b'], [-81.0, 0.95, Math.PI * 0.5, '#1e293b'],
+    [-49.50, 11.2, Math.PI, '#c2410c'], [-51.60, 20.4, -Math.PI * 0.5, '#16a34a'], [-55.50, 8.8, 0, '#16a34a'],
+    [47.75, -12.5, Math.PI * 0.5, '#1d4ed8'], [68.75, -12.5, Math.PI * 0.5, '#1d4ed8'],
+    [47.75, -5.5, Math.PI * 0.5, '#1d4ed8'], [68.75, -5.5, Math.PI * 0.5, '#1d4ed8'],
+    [54.0, 1.5, -Math.PI * 0.5, '#c2410c'],
+  ]) {
+    draw2dTri(ax, az, ang, col);
+  }
   if (Array.isArray(geo.charging_points)) {
     for (const cp of geo.charging_points) {
-      const [cpx, cpy] = worldTo2d(cp.x, cp.z, cw, ch);
-      const r = Math.max(7.5, Math.min(10.5, s * 1.65));
+      const isAcrChg = cp.fleet === 'ACR';
+      const [cpx, cpy] = worldTo2d(isAcrChg && cp.dock_x !== undefined ? cp.dock_x : cp.x, isAcrChg && cp.dock_z !== undefined ? cp.dock_z : cp.z, cw, ch);
+      const r = isAcrChg ? Math.max(4.5, Math.min(6.2, s * 0.85)) : Math.max(7.5, Math.min(10.5, s * 1.65));
       c.save();
-      c.beginPath(); c.arc(cpx, cpy, r + 2.5, 0, Math.PI * 2); c.strokeStyle = cp.ring || '#dc2626'; c.lineWidth = 2.0; c.stroke();
-      c.beginPath(); c.arc(cpx, cpy, r, 0, Math.PI * 2); c.fillStyle = cp.color; c.fill(); c.strokeStyle = '#0f172a'; c.lineWidth = 1.3; c.stroke();
+      c.beginPath(); c.arc(cpx, cpy, r + 2.0, 0, Math.PI * 2); c.strokeStyle = cp.ring || '#dc2626'; c.lineWidth = isAcrChg ? 1.6 : 2.0; c.stroke();
+      c.beginPath(); c.arc(cpx, cpy, r, 0, Math.PI * 2); c.fillStyle = cp.color; c.fill(); c.strokeStyle = '#0f172a'; c.lineWidth = 1.1; c.stroke();
       c.fillStyle = cp.fleet === 'AGV' ? '#0f172a' : '#ffffff';
-      c.font = `800 ${Math.max(8.8, r * 1.02)}px "Segoe UI", sans-serif`;
+      c.font = `800 ${Math.max(6.8, r * 1.02)}px "Segoe UI", sans-serif`;
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(cp.code, cpx, cpy + 0.5);
-      const tag = currentLang === 'ja' ? `${cp.fleet}充電(${cp.code})` : `Sạc ${cp.fleet}(${cp.code})`;
-      c.font = '700 8.2px "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif';
-      const tw = c.measureText(tag).width + 7;
-      const ty = cp.fleet === 'CTU' ? cpy - r - 15 : cpy + r + 4;
-      c.fillStyle = 'rgba(255,255,255,0.95)'; c.fillRect(cpx - tw / 2, ty, tw, 12);
-      c.strokeStyle = cp.color; c.lineWidth = 1.0; c.strokeRect(cpx - tw / 2, ty, tw, 12);
-      c.fillStyle = '#0f172a'; c.textBaseline = 'top'; c.fillText(tag, cpx, ty + 1.5);
+      if (!isAcrChg) {
+        const tag = currentLang === 'ja' ? `${cp.fleet}充電(${cp.code})` : `Sạc ${cp.fleet}(${cp.code})`;
+        c.font = '700 8.2px "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif';
+        const tw = c.measureText(tag).width + 7;
+        const ty = cp.fleet === 'CTU' ? cpy - r - 15 : cpy + r + 4;
+        c.fillStyle = 'rgba(255,255,255,0.95)'; c.fillRect(cpx - tw / 2, ty, tw, 12);
+        c.strokeStyle = cp.color; c.lineWidth = 1.0; c.strokeRect(cpx - tw / 2, ty, tw, 12);
+        c.fillStyle = '#0f172a'; c.textBaseline = 'top'; c.fillText(tag, cpx, ty + 1.5);
+      }
       c.restore();
     }
   }
@@ -4300,9 +6761,47 @@ function render2D(evalMap, invSnap) {
     bx += ctx2d.measureText(lbl).width + 20;
   }
   ctx2d.restore();
+  drawMeasurements2D(cw, ch);
 }
 
+canvas2d.addEventListener('pointerdown', e => {
+  if (measureMode === 'off' || e.button !== 0) return;
+  const r = canvas2d.getBoundingClientRect();
+  const [wx, wz] = canvas2dToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+  measureDragging2d = true;
+  measureDraft = { id: Date.now(), kind: measureMode, x1: wx, z1: wz, x2: wx, z2: wz };
+  updateMeasureHint();
+  renderFrame(true);
+});
+canvas2d.addEventListener('pointermove', e => {
+  if (!measureDragging2d || !measureDraft) return;
+  const r = canvas2d.getBoundingClientRect();
+  const [wx, wz] = canvas2dToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+  measureDraft.x2 = wx;
+  measureDraft.z2 = wz;
+  updateMeasureHint();
+  renderFrame(true);
+});
+canvas2d.addEventListener('pointerup', e => {
+  if (!measureDragging2d || !measureDraft) return;
+  measureDragging2d = false;
+  const r = canvas2d.getBoundingClientRect();
+  const [wx, wz] = canvas2dToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+  measureDraft.x2 = wx;
+  measureDraft.z2 = wz;
+  const dx = Math.abs(measureDraft.x2 - measureDraft.x1);
+  const dz = Math.abs(measureDraft.z2 - measureDraft.z1);
+  if ((measureDraft.kind === 'len' && Math.hypot(dx, dz) >= 0.25) || (measureDraft.kind === 'area' && dx >= 0.25 && dz >= 0.25)) {
+    measureItems.push(measureDraft);
+  }
+  measureDraft = null;
+  updateMeasureHint();
+  rebuildMeasure3D();
+  renderFrame(true);
+});
+
 canvas2d.addEventListener('click', e => {
+  if (measureMode !== 'off') return;
   const r = canvas2d.getBoundingClientRect();
   const mx = e.clientX - r.left, my = e.clientY - r.top;
   let best = null, bestD = 16;
@@ -4555,31 +7054,216 @@ canvasGantt.addEventListener('pointerleave', () => { ganttDragging = false; tipE
 // ---------------------------------------------------------------------------
 // Telemetry, FlexSim Utilization Donuts, Live Watchlist & STD Sawtooth Chart
 // ---------------------------------------------------------------------------
-function makeDonutSvg(pctMap, centerText) {
-  const r = 33, cx = 43, cy = 43, circ = 2 * Math.PI * r;
-  let offset = 0;
-  let arcs = '';
-  for (let i = 0; i < STATES.length; i++) {
-    const val = Math.max(0, pctMap[STATES[i]] || 0);
-    if (val <= 0.05) continue;
-    const len = (val / 100) * circ;
-    arcs += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${STATE_COLORS[i]}" stroke-width="11" stroke-dasharray="${len.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"/>`;
-    offset += len;
+let lastDonutStats = {};
+let donutHover = null; // { fleet, stateIdx, source: 'pointer'|'focus'|'touch', x, y }
+let donutTipHideTimer = null;
+let lastDonutPointerType = 'mouse';
+const donutTipEl = document.getElementById('donut-tip');
+
+function describeDonutArcPath(cx, cy, r, a0, sweep) {
+  if (sweep >= Math.PI * 1.998) {
+    return `M ${cx} ${(cy - r).toFixed(2)} A ${r} ${r} 0 1 1 ${cx} ${(cy + r).toFixed(2)} A ${r} ${r} 0 1 1 ${cx} ${(cy - r).toFixed(2)}`;
   }
-  return `<svg viewBox="0 0 86 86" role="img" aria-label="${centerText}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="11"/>${arcs}<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">${centerText}</text></svg>`;
+  const a1 = a0 + sweep;
+  const x0 = cx + r * Math.cos(a0);
+  const y0 = cy + r * Math.sin(a0);
+  const x1 = cx + r * Math.cos(a1);
+  const y1 = cy + r * Math.sin(a1);
+  const largeArc = sweep > Math.PI ? 1 : 0;
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+
+function makeDonutSvg(fleet, count, pctMap, centerText) {
+  const ui = tUI();
+  const r = 32, cx = 43, cy = 43;
+  const filtering = selectedStates.size > 0;
+  let curAngle = -Math.PI / 2;
+  let arcs = '';
+  if (count > 0) {
+    for (let i = 0; i < STATES.length; i++) {
+      const val = Math.max(0, pctMap[STATES[i]] || 0);
+      if (val <= 0.05) continue;
+      const sweep = Math.min(Math.PI * 2, (val / 100) * Math.PI * 2);
+      const d = describeDonutArcPath(cx, cy, r, curAngle, sweep);
+      curAngle += sweep;
+      const isSel = selectedStates.has(i);
+      const cls = 'donut-arc' + (filtering ? (isSel ? ' is-selected' : ' is-dimmed') : '');
+      const label = `${fleet}: ${ui.legendItems[i]} ${val.toFixed(1)}%`;
+      arcs += `<path class="${cls}" d="${d}" fill="none" stroke="${STATE_COLORS[i]}" stroke-width="11" stroke-linecap="butt" data-fleet="${fleet}" data-state-idx="${i}" data-pct="${val.toFixed(1)}" tabindex="0" role="button" aria-pressed="${isSel ? 'true' : 'false'}" aria-label="${escapeHtml(label)}"/>`;
+    }
+  }
+  const centerHit = count > 0
+    ? `<circle class="donut-center-hit" cx="${cx}" cy="${cy}" r="22" data-fleet="${fleet}" data-state-idx="-1"/>`
+    : '';
+  return `<svg viewBox="0 0 86 86" role="img" aria-label="${escapeHtml(fleet + ' ' + centerText)}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="11"/>${arcs}${centerHit}<text class="donut-center-val" data-default-center="${escapeHtml(centerText)}" x="${cx}" y="${cy + 4}" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">${centerText}</text></svg>`;
+}
+
+function buildDonutMetaHtml(stats) {
+  const ui = tUI();
+  if (!stats || stats.count === 0) return escapeHtml(ui.noneText);
+  if (selectedStates.size === 0) return '';
+  const items = [];
+  for (let i = 0; i < STATES.length; i++) {
+    if (!selectedStates.has(i)) continue;
+    const val = (stats.avgPct[STATES[i]] || 0).toFixed(1);
+    items.push(
+      `<button type="button" class="donut-chip" data-fleet="${stats.fleet}" data-state-idx="${i}" title="${escapeHtml(ui.legendItems[i] + ' — ' + ui.donutTipUnpin)}"><span class="swatch" style="background:${STATE_COLORS[i]}"></span><span>${escapeHtml(ui.legendShort[i])}</span><b>${val}%</b></button>`
+    );
+  }
+  return items.join('');
+}
+
+function positionDonutTip(x, y, anchorEl) {
+  if (!donutTipEl || donutTipEl.hidden) return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const tw = donutTipEl.offsetWidth || 226;
+  const th = donutTipEl.offsetHeight || 190;
+  const grid = document.getElementById('donut-grid');
+  const card = anchorEl && anchorEl.closest ? anchorEl.closest('.donut-card') : null;
+  const cardRect = card ? card.getBoundingClientRect() : (anchorEl ? anchorEl.getBoundingClientRect() : null);
+  const gridRect = grid ? grid.getBoundingClientRect() : cardRect;
+  let left;
+  let top;
+  if (gridRect && gridRect.left - tw - 12 >= 8) {
+    // Desktop right-sidebar layout: sit cleanly to the left of all 4 donuts so none are obscured
+    left = gridRect.left - tw - 12;
+    top = cardRect ? (cardRect.top + cardRect.height / 2 - th / 2) : gridRect.top;
+  } else if (cardRect) {
+    // Narrow/mobile layout: place cleanly above or below the inspected card
+    left = cardRect.left + cardRect.width / 2 - tw / 2;
+    if (cardRect.top - th - 10 >= 8) top = cardRect.top - th - 10;
+    else top = cardRect.bottom + 10;
+  } else {
+    left = (x || 0) - tw - 12;
+    top = (y || 0) - th / 2;
+  }
+  left = Math.max(8, Math.min(vw - tw - 8, left));
+  top = Math.max(8, Math.min(vh - th - 8, top));
+  donutTipEl.style.left = `${Math.round(left)}px`;
+  donutTipEl.style.top = `${Math.round(top)}px`;
+}
+
+function renderDonutTipContent(fleet, stateIdx) {
+  const stats = lastDonutStats[fleet];
+  if (!stats || stats.count === 0 || !donutTipEl) return;
+  const ui = tUI();
+  const scope = donutCumMode ? ui.donutTipScopeCum : ui.donutTipScopeAll;
+  const isSlice = stateIdx >= 0 && stateIdx < STATES.length;
+  const heroPct = isSlice ? (stats.avgPct[STATES[stateIdx]] || 0) : stats.util;
+  const heroMin = (heroPct / 100) * stats.winLen / 60;
+  const heroColor = isSlice ? STATE_COLORS[stateIdx] : '#0f172a';
+  const heroLabel = isSlice ? ui.legendItems[stateIdx] : ui.donutTipAllTitle;
+  const rowsHtml = STATES.map((s, i) => {
+    const v = stats.avgPct[s] || 0;
+    const activeCls = (isSlice && i === stateIdx) ? ' is-active' : '';
+    return `<div class="donut-tip-row${activeCls}"><span class="swatch" style="background:${STATE_COLORS[i]}"></span><span>${escapeHtml(ui.legendItems[i])}</span><span class="dt-val">${v.toFixed(1)}%</span></div>`;
+  }).join('');
+  const footRight = isSlice
+    ? (selectedStates.has(stateIdx) ? ui.donutTipUnpin : ui.donutTipPin)
+    : scope;
+  donutTipEl.innerHTML =
+    `<div class="donut-tip-head"><span>${escapeHtml(fleet)} (${escapeHtml(ui.unitVeh(stats.count))})</span><span style="color:#94a3b8;font-weight:500">${escapeHtml(scope)}</span></div>` +
+    `<div class="donut-tip-hero"><span class="swatch" style="background:${heroColor}"></span><span>${escapeHtml(heroLabel)}</span><span class="donut-tip-hero-val">${heroPct.toFixed(1)}% <span style="font-weight:400;font-size:10px;color:#cbd5e1">(${escapeHtml(ui.donutTipMin(heroMin))})</span></span></div>` +
+    `<div class="donut-tip-list">${rowsHtml}</div>` +
+    `<div class="donut-tip-foot"><span>${escapeHtml(ui.donutTipActive(stats.util.toFixed(1)))}</span><span>${escapeHtml(footRight)}</span></div>`;
+}
+
+function applyDonutHoverVisuals() {
+  const grid = document.getElementById('donut-grid');
+  if (!grid) return;
+  const filtering = selectedStates.size > 0;
+  grid.querySelectorAll('.donut-card').forEach(card => {
+    const f = card.dataset.fleet;
+    const isCardHover = Boolean(donutHover && donutHover.fleet === f);
+    card.classList.toggle('is-inspecting', isCardHover);
+    const centerTextEl = card.querySelector('.donut-center-val');
+    if (centerTextEl) {
+      const defTxt = centerTextEl.dataset.defaultCenter || '-';
+      if (isCardHover && donutHover.stateIdx >= 0 && lastDonutStats[f]) {
+        const val = (lastDonutStats[f].avgPct[STATES[donutHover.stateIdx]] || 0).toFixed(1) + '%';
+        centerTextEl.textContent = val;
+      } else {
+        centerTextEl.textContent = defTxt;
+      }
+    }
+    card.querySelectorAll('.donut-arc').forEach(arc => {
+      const idx = Number(arc.dataset.stateIdx);
+      const isHovered = isCardHover && donutHover.stateIdx === idx;
+      const isSel = selectedStates.has(idx);
+      arc.classList.toggle('is-hovered', isHovered);
+      arc.classList.toggle('is-selected', filtering && isSel);
+      arc.classList.toggle('is-dimmed', (isCardHover && donutHover.stateIdx >= 0 && !isHovered) || (!isCardHover && filtering && !isSel));
+      arc.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    });
+  });
+}
+
+function syncDonutsSelectionUI() {
+  const grid = document.getElementById('donut-grid');
+  if (!grid) return;
+  grid.querySelectorAll('.donut-card').forEach(card => {
+    const f = card.dataset.fleet;
+    const metaEl = card.querySelector('.donut-meta');
+    if (metaEl && lastDonutStats[f]) {
+      metaEl.innerHTML = buildDonutMetaHtml(lastDonutStats[f]);
+    }
+  });
+  applyDonutHoverVisuals();
+  if (donutHover && donutTipEl && !donutTipEl.hidden) {
+    renderDonutTipContent(donutHover.fleet, donutHover.stateIdx);
+  }
+}
+
+function showDonutInspect(fleet, stateIdx, source, x, y, anchorEl) {
+  if (!lastDonutStats[fleet] || lastDonutStats[fleet].count === 0) return;
+  if (donutTipHideTimer) { clearTimeout(donutTipHideTimer); donutTipHideTimer = null; }
+  donutHover = { fleet, stateIdx, source, x, y, anchorEl };
+  applyDonutHoverVisuals();
+  renderDonutTipContent(fleet, stateIdx);
+  donutTipEl.hidden = false;
+  positionDonutTip(x, y, anchorEl);
+}
+
+function hideDonutInspect() {
+  if (donutTipHideTimer) { clearTimeout(donutTipHideTimer); donutTipHideTimer = null; }
+  donutHover = null;
+  if (donutTipEl) donutTipEl.hidden = true;
+  applyDonutHoverVisuals();
+}
+
+function scheduleHideDonutInspect(delayMs = 130) {
+  if (donutTipHideTimer) clearTimeout(donutTipHideTimer);
+  donutTipHideTimer = setTimeout(() => {
+    donutTipHideTimer = null;
+    if (donutHover && donutHover.source === 'pointer') hideDonutInspect();
+  }, delayMs);
+}
+
+function toggleDonutStateFilter(stateIdx) {
+  if (stateIdx < 0 || stateIdx >= STATES.length) return;
+  if (selectedStates.has(stateIdx)) selectedStates.delete(stateIdx);
+  else selectedStates.add(stateIdx);
+  syncLegendFilterUI();
+  ganttDirty = true;
+  renderFrame(true);
 }
 
 function renderDonuts(sc, cumulative) {
   const ui = tUI();
   const grid = document.getElementById('donut-grid');
-  const { shStart, shEnd, shSpan } = activeShiftBounds(sc);
+  const { shStart, shEnd } = activeShiftBounds(sc);
   const tWinEnd = cumulative ? Math.max(shStart + 1, Math.min(shEnd, simTime)) : shEnd;
   const winLen = Math.max(1, tWinEnd - shStart);
+  const prevFocus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#donut-grid')
+    ? { fleet: document.activeElement.dataset.fleet, stateIdx: document.activeElement.dataset.stateIdx }
+    : null;
   let html = '';
   for (const f of FLEETS) {
     const list = sc.vehicles.filter(v => v.fleet === f);
     if (!list.length) {
-      html += `<div class="donut-card"><div class="donut-title">${f} (0)</div>${makeDonutSvg({ Idle: 100 }, '-')}<div class="donut-meta">${ui.noneText}</div></div>`;
+      lastDonutStats[f] = { fleet: f, count: 0, util: 0, avgPct: { Idle: 100 }, winLen };
+      html += `<div class="donut-card" data-fleet="${f}"><div class="donut-title">${f} (0)</div>${makeDonutSvg(f, 0, { Idle: 100 }, '-')}<div class="donut-meta">${escapeHtml(ui.noneText)}</div></div>`;
       continue;
     }
     const avgPct = {};
@@ -4604,10 +7288,115 @@ function renderDonuts(sc, cumulative) {
       }
     }
     const util = 100 - avgPct.Idle;
-    html += `<div class="donut-card"><div class="donut-title">${f} (${list.length})</div>${makeDonutSvg(avgPct, util.toFixed(1) + '%')}<div class="donut-meta">${ui.donutMeta(avgPct.Blocked.toFixed(1), avgPct.LoadUnload.toFixed(1))}</div></div>`;
+    lastDonutStats[f] = { fleet: f, count: list.length, util, avgPct, winLen };
+    html += `<div class="donut-card" data-fleet="${f}"><div class="donut-title">${f} (${list.length})</div>${makeDonutSvg(f, list.length, avgPct, util.toFixed(1) + '%')}<div class="donut-meta">${buildDonutMetaHtml(lastDonutStats[f])}</div></div>`;
   }
   grid.innerHTML = html;
+  if (prevFocus && prevFocus.fleet && prevFocus.stateIdx !== undefined) {
+    const el = grid.querySelector(`.donut-arc[data-fleet="${prevFocus.fleet}"][data-state-idx="${prevFocus.stateIdx}"]`);
+    if (el) el.focus({ preventScroll: true });
+  }
+  if (donutHover) {
+    applyDonutHoverVisuals();
+    if (donutTipEl && !donutTipEl.hidden) {
+      renderDonutTipContent(donutHover.fleet, donutHover.stateIdx);
+    }
+  }
 }
+
+(function wireDonutInteractions() {
+  const grid = document.getElementById('donut-grid');
+  if (!grid || !donutTipEl) return;
+  grid.addEventListener('pointerdown', e => {
+    lastDonutPointerType = e.pointerType || 'mouse';
+  });
+  grid.addEventListener('pointerover', e => {
+    if (e.pointerType === 'touch') return;
+    const hit = e.target.closest('.donut-arc, .donut-center-hit');
+    if (hit) {
+      showDonutInspect(hit.dataset.fleet, Number(hit.dataset.stateIdx), 'pointer', e.clientX, e.clientY, hit);
+    }
+  });
+  grid.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    const hit = e.target.closest('.donut-arc, .donut-center-hit');
+    if (hit) {
+      const f = hit.dataset.fleet;
+      const idx = Number(hit.dataset.stateIdx);
+      if (!donutHover || donutHover.fleet !== f || donutHover.stateIdx !== idx || donutHover.source !== 'pointer') {
+        showDonutInspect(f, idx, 'pointer', e.clientX, e.clientY, hit);
+      } else {
+        donutHover.x = e.clientX;
+        donutHover.y = e.clientY;
+        positionDonutTip(e.clientX, e.clientY, hit);
+      }
+    } else if (donutHover && donutHover.source === 'pointer') {
+      scheduleHideDonutInspect(120);
+    }
+  });
+  grid.addEventListener('pointerleave', () => {
+    if (donutHover && donutHover.source === 'pointer') scheduleHideDonutInspect(150);
+  });
+  donutTipEl.addEventListener('pointerenter', () => {
+    if (donutTipHideTimer) { clearTimeout(donutTipHideTimer); donutTipHideTimer = null; }
+  });
+  donutTipEl.addEventListener('pointerleave', () => {
+    if (donutHover && donutHover.source === 'pointer') scheduleHideDonutInspect(120);
+  });
+  grid.addEventListener('focusin', e => {
+    if (!e.target.matches || !e.target.matches('.donut-arc')) return;
+    const card = e.target.closest('.donut-card') || e.target;
+    showDonutInspect(e.target.dataset.fleet, Number(e.target.dataset.stateIdx), 'focus', null, null, card);
+  });
+  grid.addEventListener('focusout', e => {
+    if (donutHover && donutHover.source === 'focus' && (!e.relatedTarget || !grid.contains(e.relatedTarget))) {
+      hideDonutInspect();
+    }
+  });
+  grid.addEventListener('click', e => {
+    const chip = e.target.closest('.donut-chip[data-state-idx]');
+    if (chip) {
+      toggleDonutStateFilter(Number(chip.dataset.stateIdx));
+      return;
+    }
+    const hit = e.target.closest('.donut-arc, .donut-center-hit');
+    if (!hit) return;
+    const f = hit.dataset.fleet;
+    const idx = Number(hit.dataset.stateIdx);
+    const card = hit.closest('.donut-card') || hit;
+    if (lastDonutPointerType === 'touch') {
+      if (idx < 0) {
+        showDonutInspect(f, -1, 'touch', null, null, card);
+        return;
+      }
+      if (!donutHover || donutHover.source !== 'touch' || donutHover.fleet !== f || donutHover.stateIdx !== idx) {
+        showDonutInspect(f, idx, 'touch', null, null, card);
+        return;
+      }
+      toggleDonutStateFilter(idx);
+      showDonutInspect(f, idx, 'touch', null, null, card);
+    } else if (idx >= 0) {
+      toggleDonutStateFilter(idx);
+      showDonutInspect(f, idx, 'pointer', e.clientX, e.clientY, hit);
+    }
+  });
+  grid.addEventListener('keydown', e => {
+    if (!e.target.matches || !e.target.matches('.donut-arc')) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const idx = Number(e.target.dataset.stateIdx);
+      const f = e.target.dataset.fleet;
+      const card = e.target.closest('.donut-card') || e.target;
+      toggleDonutStateFilter(idx);
+      showDonutInspect(f, idx, 'focus', null, null, card);
+    }
+  });
+  document.addEventListener('pointerdown', e => {
+    if (donutHover && donutHover.source === 'touch' && !grid.contains(e.target) && !donutTipEl.contains(e.target)) {
+      hideDonutInspect();
+    }
+  });
+})();
 
 function renderTelemetryStatic() {
   if (!DES_TRACES) return;
@@ -4671,7 +7460,7 @@ function renderWatchlist(invSnap) {
     return `<div class="wl-row ${cls}" data-wl-st="${escapeHtml(ev.sk.stKey)}" data-wl-sku="${ev.sidx}" data-wl-veh="${escapeHtml(ev.assignedVehId || '')}">
       <div class="wl-main">${escapeHtml(ev.sk.part_no)} · ${escapeHtml(ev.sk.unit)} ${escapeHtml(ev.sk.std)}</div>
       <div class="wl-eta">${escapeHtml(rightTxt)}</div>
-      <div class="wl-sub">${ev.sk.mode} · ${ev.hand.toFixed(0)}/${ev.sk.rop.toFixed(0)} (${ev.boxes.toFixed(1)}b) · ${ui.wlMinLeft(ev.minLeft)}</div>
+      <div class="wl-sub">${ev.sk.mode} · ${ev.hand.toFixed(0)}/${ev.sk.rop.toFixed(0)} (${ev.boxes.toFixed(1)} ${ui.lblBoxShort}) · ${ui.wlMinLeft(ev.minLeft)}</div>
       <div class="wl-sub"></div>
     </div>`;
   }).join('');
@@ -4736,7 +7525,7 @@ function buildSawtoothSvg(sidx, sc) {
   return `<svg class="sawtooth-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(sk.part_no)}">
     <rect x="${padL}" y="${padT}" width="${pw}" height="${ph}" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/>
     <line x1="${padL}" y1="${yRop.toFixed(1)}" x2="${W - padR}" y2="${yRop.toFixed(1)}" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3 2"/>
-    <text x="${padL + 2}" y="${Math.max(padT + 8, yRop - 2).toFixed(1)}" font-size="8" font-weight="700" fill="#b45309">ROP ${sk.rop.toFixed(0)}</text>
+    <text x="${padL + 2}" y="${Math.max(padT + 8, yRop - 2).toFixed(1)}" font-size="8" font-weight="700" fill="#b45309">${escapeHtml(tUI().lblThreshold)} ${sk.rop.toFixed(0)}</text>
     <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="#dc2626" stroke-width="0.9"/>
     <polyline fill="none" stroke="#1d4ed8" stroke-width="1.4" points="${poly}"/>
     ${delCircles}${soCircles}
@@ -4772,7 +7561,7 @@ function renderStdInspector(sc) {
       : ev.onOrder > 0 ? ui.wlQueued : ui.wlSafe;
     return `<div class="std-sku-row${activeCls}" data-pick-sku="${ev.sidx}" data-pick-veh="${escapeHtml(ev.assignedVehId || '')}">
       <div><span class="swatch" style="display:inline-block;background:${pillCol}"></span> <b>${escapeHtml(ev.sk.part_no)}</b> <span style="color:var(--muted)">(${ev.sk.mode})</span></div>
-      <div class="wl-eta">${ev.hand.toFixed(0)} / ROP ${ev.sk.rop.toFixed(0)}</div>
+      <div class="wl-eta">${ev.hand.toFixed(0)} / ${escapeHtml(ui.lblThreshold)} ${ev.sk.rop.toFixed(0)}</div>
       <div class="wl-sub">${escapeHtml(ev.sk.part_name || '')}</div>
       <div class="wl-sub" style="text-align:end">${escapeHtml(vehTxt)} · ${ui.wlMinLeft(ev.minLeft)}</div>
     </div>`;
@@ -4781,7 +7570,7 @@ function renderStdInspector(sc) {
   const curSk = currentInvIdx.skus[selectedSkuIdx];
   const scopeLbl = sawtoothAllShifts ? ui.btnSawAll : ui.btnSawShift;
   box.innerHTML = `
-    <div style="font-weight:700;color:var(--ink)">${escapeHtml(hdrTitle)} (${skuIds.length} SKU)</div>
+    <div style="font-weight:700;color:var(--ink)">${escapeHtml(hdrTitle)} (${skuIds.length} ${escapeHtml(ui.lblCodeUnit)})</div>
     <div class="std-sku-list">${listHtml}</div>
     <div class="sawtooth-wrap">
       <div class="sawtooth-hdr"><span>${escapeHtml(ui.stdSawTitle(curSk.part_no, scopeLbl))}</span><span>${escapeHtml(ui.stdRateFmt(curSk.usage, curSk.qty_box))}</span></div>
@@ -5003,9 +7792,14 @@ function populateScenarioSelect() {
   const fallbackLabels = DES_TRACES.scenario_labels || {};
   selEl.innerHTML = '';
   for (const k of SCENARIO_KEYS) {
+    if (k.startsWith('fuser23_')) continue;
     const opt = document.createElement('option');
     opt.value = k;
-    opt.textContent = scMap[k] || fallbackLabels[k] || k;
+    if (k === 'custom_live' && DES_TRACES.scenarios.custom_live) {
+      opt.textContent = scMap.custom_live || DES_TRACES.scenarios.custom_live.label || k;
+    } else {
+      opt.textContent = scMap[k] || fallbackLabels[k] || k;
+    }
     selEl.appendChild(opt);
   }
   selEl.value = currentKey;
@@ -5044,7 +7838,10 @@ async function loadScenario(key) {
   renderFrame(true);
 }
 
-selEl.addEventListener('change', e => loadScenario(e.target.value));
+selEl.addEventListener('change', e => {
+  whatIfDirty = false;
+  loadScenario(e.target.value);
+});
 document.getElementById('btn-play').addEventListener('click', () => {
   if (!DES_TRACES) return;
   playing = !playing;
@@ -5097,6 +7894,38 @@ document.querySelectorAll('#std-mode-group [data-std-mode]').forEach(btn => {
     document.querySelectorAll('#std-mode-group [data-std-mode]').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
     renderFrame(true);
   });
+});
+const btnToggleAlerts = document.getElementById('btn-toggle-alerts');
+if (btnToggleAlerts) {
+  btnToggleAlerts.addEventListener('click', () => {
+    showAlertLabels3d = !showAlertLabels3d;
+    btnToggleAlerts.setAttribute('aria-pressed', showAlertLabels3d ? 'true' : 'false');
+    update3DLabelsOverlay();
+  });
+}
+const btnMeasure = document.getElementById('btn-measure');
+if (btnMeasure) {
+  btnMeasure.addEventListener('click', () => {
+    setMeasureMode(measureMode === 'off' ? 'len' : 'off');
+  });
+}
+const btnMeasLen = document.getElementById('btn-meas-len');
+if (btnMeasLen) btnMeasLen.addEventListener('click', () => setMeasureMode('len'));
+const btnMeasArea = document.getElementById('btn-meas-area');
+if (btnMeasArea) btnMeasArea.addEventListener('click', () => setMeasureMode('area'));
+const btnMeasClear = document.getElementById('btn-meas-clear');
+if (btnMeasClear) btnMeasClear.addEventListener('click', () => clearMeasurements());
+const measPresetSel = document.getElementById('measure-preset');
+if (measPresetSel) {
+  measPresetSel.addEventListener('change', e => {
+    applyMeasurePreset(e.target.value);
+    e.target.value = '';
+  });
+}
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && measureMode !== 'off') {
+    setMeasureMode('off');
+  }
 });
 document.querySelectorAll('[data-fleet]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -5160,11 +7989,14 @@ document.getElementById('btn-fullscreen').addEventListener('click', () => {
 });
 document.addEventListener('fullscreenchange', syncFullscreenBtn);
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && stageCardEl.classList.contains('is-fullscreen')) {
-    stageCardEl.classList.remove('is-fullscreen');
-    syncFullscreenBtn();
+  if (e.key === 'Escape') {
+    if (donutHover) hideDonutInspect();
+    if (stageCardEl.classList.contains('is-fullscreen')) {
+      stageCardEl.classList.remove('is-fullscreen');
+      syncFullscreenBtn();
+    }
   }
-  if (e.code === 'Space' && !['INPUT', 'SELECT', 'BUTTON'].includes(document.activeElement.tagName) && (activeView === '3d' || activeView === '2d')) {
+  if (e.code === 'Space' && !e.defaultPrevented && !['INPUT', 'SELECT', 'BUTTON'].includes(document.activeElement.tagName) && document.activeElement.getAttribute('role') !== 'button' && (activeView === '3d' || activeView === '2d')) {
     e.preventDefault();
     document.getElementById('btn-play').click();
   }
@@ -5360,6 +8192,2198 @@ function populateAnalytics() {
     </details>`;
 }
 
+// ---------------------------------------------------------------------------
+// Pure-JS In-Browser DES Engine (1:1 ControlPointNetwork + 488-SKU 4-Fleet)
+// Runs directly inside the user's browser with zero server/CLI required!
+// ---------------------------------------------------------------------------
+const UNITS_ORDER_JS = ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'];
+const UNIT_IDX_JS = { 'FUSER': 0, 'CONVEYING ASSY': 1, 'DLP': 2, 'IMAGE': 3 };
+const MODE_NAMES_JS = ['CTU', 'AGV', 'AMM'];
+const LINE_CAUSE_SET_JS = new Set(['UPPER_FUSER', 'UPPER_CONVEYING', 'LOWER_DLP', 'LOWER_IMAGE']);
+const AMS_LANE_XS_JS = [-91.60, -88.93, -86.08, -83.23, -80.55, -78.75, -76.08, -73.23, -70.38, -67.70];
+const AMS_HOME_BAY_XS_JS = [-67.70, -70.38, -73.23, -76.08, -78.75, -80.55, -83.23, -86.08, -88.93, -91.60];
+const AMS_HOME_WEST_X_JS = -93.60;
+const ACR_TURN_180_S_JS = 3.0;
+const acrLaneForFaceJS = (rackIdx, face) => (face === 1 ? (rackIdx <= 3 ? rackIdx : rackIdx + 1) : (rackIdx <= 3 ? rackIdx + 1 : rackIdx + 2));
+const AMS_Z_B3_JS = [-21.45, -19.40, -17.35, -15.30, -13.25, -11.20, -9.15, -7.10, -5.05, -3.00, -0.95];
+const AMS_Z_B2_JS = [0.95, 3.00, 5.05, 7.10, 9.15, 11.20, 13.25, 15.30, 17.35, 19.40, 21.45];
+const AMS_HOME_Z_B3_JS = -23.35;
+const AMS_HOME_Z_B2_JS = 23.35;
+const AMS_PORT_Z_IDX_JS = [{ chg: 0, exit: 1, enter: 7 }, { chg: 1, exit: 2, enter: 7 }];
+const ACR_ABC_FACE_SLOTS_JS = [
+  [7, 1], [7, 0], [6, 1], [5, 1], [4, 1], [3, 1], [2, 1], [1, 1],
+  [0, 1], [6, 0], [5, 0], [4, 0], [3, 0], [2, 0], [1, 0], [0, 0],
+];
+const ACR_SPEED_M_S_JS = 1.50;
+const ACR_PORT_DWELL_S_JS = 20.0;
+const ACR_OPP_CHARGE_S_JS = 20.0;
+const STATE_IDX_JS = { LoadedTravel: 0, EmptyTravel: 1, Blocked: 2, LoadUnload: 3, Charging: 4, Idle: 5 };
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+class DesMinHeap {
+  constructor() { this.a = []; }
+  get length() { return this.a.length; }
+  push(item) {
+    const a = this.a;
+    a.push(item);
+    let i = a.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      const ai = a[i], ap = a[p];
+      if (ai[0] < ap[0] || (ai[0] === ap[0] && ai[1] < ap[1])) {
+        a[i] = ap; a[p] = ai; i = p;
+      } else break;
+    }
+  }
+  pop() {
+    const a = this.a;
+    if (!a.length) return null;
+    const top = a[0];
+    const last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      let i = 0;
+      const n = a.length;
+      while (true) {
+        const l = (i << 1) + 1, r = l + 1;
+        let sm = i;
+        if (l < n && (a[l][0] < a[sm][0] || (a[l][0] === a[sm][0] && a[l][1] < a[sm][1]))) sm = l;
+        if (r < n && (a[r][0] < a[sm][0] || (a[r][0] === a[sm][0] && a[r][1] < a[sm][1]))) sm = r;
+        if (sm !== i) { const tmp = a[i]; a[i] = a[sm]; a[sm] = tmp; i = sm; }
+        else break;
+      }
+    }
+    return top;
+  }
+}
+
+function stationRouteOrderJS(unit, stdNum) {
+  const rank = (unit === 'FUSER' || unit === 'DLP') ? 0 : 100;
+  const pos = stdNum <= 10 ? stdNum : (21 - stdNum);
+  return rank + pos;
+}
+
+function acrValidBayZsJS(blk, rackIdx) {
+  return (blk === 0 && (rackIdx === 3 || rackIdx === 7)) ? [1, 2, 3, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+}
+
+function acrAuxSlotJS(blk, jobIdx) {
+  const pair = ACR_ABC_FACE_SLOTS_JS[jobIdx % 16];
+  const vzs = acrValidBayZsJS(blk, pair[0]);
+  return [pair[0], pair[1], vzs[Math.floor(jobIdx / 16) % vzs.length]];
+}
+
+function makeHomePositionsJS(nAcr, nCtu, nAgv, nAmm, acrBlkOfIdx) {
+  const acr = [], acrSlots = [], ctu = [], agv = [], amm = [];
+  const blkCnt = [0, 0];
+  const nApron = AMS_HOME_BAY_XS_JS.length;
+  for (let i = 0; i < nAcr; i++) {
+    const blk = acrBlkOfIdx[i];
+    const slot = blkCnt[blk]++;
+    acrSlots.push(slot);
+    if (slot < nApron) {
+      acr.push([AMS_HOME_BAY_XS_JS[slot], blk === 1 ? AMS_HOME_Z_B3_JS : AMS_HOME_Z_B2_JS]);
+    } else {
+      const zArr = blk === 1 ? AMS_Z_B3_JS : AMS_Z_B2_JS;
+      acr.push([AMS_HOME_WEST_X_JS, zArr[((slot - nApron) % 4) + 1]]);
+    }
+  }
+  for (let i = 0; i < nCtu; i++) {
+    ctu.push([Math.round((-45.0 + (i % 5) * 1.95) * 100) * 0.01, Math.round((7.2 + Math.floor(i / 5) * 2.0) * 100) * 0.01]);
+  }
+  for (let i = 0; i < nAgv; i++) {
+    agv.push([Math.round((-26.0 + (i % 8) * 2.2) * 100) * 0.01, Math.round((-9.2 - Math.floor(i / 8) * 2.2) * 100) * 0.01]);
+  }
+  for (let i = 0; i < nAmm; i++) {
+    amm.push(i < 3
+      ? [-47.4, Math.round((9.6 + i * 2.4) * 100) * 0.01]
+      : [Math.round((-45.0 + (i - 3) * 2.1) * 100) * 0.01, 19.6]);
+  }
+  return { ACR: acr, acrSlots, CTU: ctu, AGV: agv, AMM: amm };
+}
+
+class VehicleTrackerJS {
+  constructor(vid, fleet, homeXY) {
+    this.vid = vid;
+    this.fleet = fleet;
+    this.home = homeXY;
+    this.availableAt = 0.0;
+    this.busyS = [0, 0, 0, 0, 0, 0];
+    this.blockedByCause = {};
+    this.trips = 0;
+    this.boxes = 0;
+    this.breakdowns = 0;
+    this.trace = [];
+    this._meta = [];
+  }
+  addInterval(t0, t1, stIdx, horizonS, pts, full, empty, note, blkCause) {
+    if (t1 <= t0 + 1e-9 || t0 >= horizonS) return;
+    const c0 = t0 < 0 ? 0 : t0;
+    const c1 = t1 > horizonS ? horizonS : t1;
+    const dur = c1 - c0;
+    if (dur <= 1e-9) return;
+    this.busyS[stIdx] += dur;
+    if (stIdx === 2) {
+      const ck = blkCause || 'OTHER';
+      this.blockedByCause[ck] = (this.blockedByCause[ck] || 0) + dur;
+    }
+    if (dur < 1e-4) return;
+    let wpts = pts && pts.length ? pts : [this.home];
+    const nPts = wpts.length;
+    if (c1 < t1 - 1e-6 && nPts === 2) {
+      const frac = dur / Math.max(1e-9, t1 - t0);
+      const p0 = wpts[0], p1 = wpts[1];
+      wpts = [p0, [Math.round((p0[0] + (p1[0] - p0[0]) * frac) * 100) * 0.01, Math.round((p0[1] + (p1[1] - p0[1]) * frac) * 100) * 0.01]];
+    }
+    let segLen = 0.0;
+    if (nPts === 2) {
+      segLen = Math.hypot(wpts[1][0] - wpts[0][0], wpts[1][1] - wpts[0][1]);
+    } else if (nPts > 2) {
+      for (let k = 0; k < nPts - 1; k++) segLen += Math.hypot(wpts[k + 1][0] - wpts[k][0], wpts[k + 1][1] - wpts[k][1]);
+    }
+    const tr = this.trace;
+    if (tr.length && stIdx <= 1 && nPts === 2 && segLen > 1e-3) {
+      const last = tr[tr.length - 1];
+      const lastLen = this._meta[this._meta.length - 1];
+      if (last[2] === stIdx && last[4] === full && last[5] === empty && last[6] === note && Math.abs(last[1] - c0) <= 1e-5 && lastLen > 1e-3) {
+        const lp = last[3];
+        const p0x = wpts[0][0], p0z = wpts[0][1];
+        if (Math.abs(lp[lp.length - 2] - p0x) < 0.015 && Math.abs(lp[lp.length - 1] - p0z) < 0.015) {
+          const dtPrev = last[1] - last[0];
+          const vPrev = lastLen / (dtPrev > 1e-6 ? dtPrev : 1e-6);
+          const vCur = segLen / (dur > 1e-6 ? dur : 1e-6);
+          const vMax = vPrev >= vCur ? vPrev : vCur;
+          if (Math.abs(vPrev - vCur) <= 0.015 * vMax) {
+            const x2 = Math.round(wpts[1][0] * 100) * 0.01;
+            const z2 = Math.round(wpts[1][1] * 100) * 0.01;
+            if (lp.length >= 4) {
+              const dx1 = lp[lp.length - 2] - lp[lp.length - 4];
+              const dz1 = lp[lp.length - 1] - lp[lp.length - 3];
+              const dx2 = x2 - lp[lp.length - 2];
+              const dz2 = z2 - lp[lp.length - 1];
+              const l1 = dx1 * dx1 + dz1 * dz1;
+              const l2 = dx2 * dx2 + dz2 * dz2;
+              const dot = dx1 * dx2 + dz1 * dz2;
+              if (l1 > 1e-8 && l2 > 1e-8 && dot > 0) {
+                const cross = dx1 * dz2 - dz1 * dx2;
+                const prod = l1 * l2;
+                if (cross * cross < 1e-6 * prod && dot * dot > 0.9801 * prod) {
+                  lp[lp.length - 2] = x2; lp[lp.length - 1] = z2;
+                } else { lp.push(x2, z2); }
+              } else { lp.push(x2, z2); }
+            } else { lp.push(x2, z2); }
+            last[1] = c1;
+            this._meta[this._meta.length - 1] = lastLen + segLen;
+            return;
+          }
+        }
+      }
+    }
+    if (tr.length && stIdx === 2 && nPts === 1) {
+      const last = tr[tr.length - 1];
+      if (last[2] === 2 && last[4] === full && last[5] === empty && last[6] === note && Math.abs(last[1] - c0) <= 1e-5 && last[3].length === 2 && Math.abs(last[3][0] - wpts[0][0]) < 0.015 && Math.abs(last[3][1] - wpts[0][1]) < 0.015) {
+        last[1] = c1;
+        return;
+      }
+    }
+    const flat = [];
+    for (let k = 0; k < nPts; k++) {
+      flat.push(Math.round(wpts[k][0] * 100) * 0.01, Math.round(wpts[k][1] * 100) * 0.01);
+    }
+    tr.push([c0, c1, stIdx, flat, full, empty, note]);
+    this._meta.push(segLen);
+  }
+  exportedSegs() {
+    const out = [];
+    for (let i = 0; i < this.trace.length; i++) {
+      const s = this.trace[i];
+      if (s[1] - s[0] >= 0.02) {
+        out.push([Math.round(s[0] * 100) * 0.01, Math.round(s[1] * 100) * 0.01, s[2], s[3], s[4], s[5], s[6]]);
+      }
+    }
+    return out;
+  }
+  finalizeIdle(horizonS) {
+    const act = this.busyS[0] + this.busyS[1] + this.busyS[2] + this.busyS[3] + this.busyS[4];
+    this.busyS[5] = Math.max(0.0, horizonS - act);
+    return act;
+  }
+}
+
+function summarizeBlockingJS(fleetGroups, allCauses, horizonS, nShifts) {
+  const byFleet = {};
+  const segTotals = {};
+  const segByFleet = {};
+  for (const ck of allCauses) {
+    segTotals[ck] = 0.0;
+    segByFleet[ck] = { ACR: 0, CTU: 0, AGV: 0, AMM: 0 };
+  }
+  let grandBlk = 0.0;
+  for (const fn of FLEETS) {
+    const list = fleetGroups[fn] || [];
+    if (!list.length || horizonS <= 0) {
+      byFleet[fn] = { n_veh: 0, total_pct: 0, total_min_per_shift: 0, track_pct: 0, track_min_per_shift: 0, batch_wait_pct: 0, batch_wait_min_per_shift: 0, minor_stop_pct: 0, minor_stop_min_per_shift: 0 };
+      continue;
+    }
+    const denom = list.length * horizonS;
+    let fTot = 0, fTrack = 0, fBatch = 0, fMinor = 0;
+    for (const v of list) {
+      for (const [ck, dur] of Object.entries(v.blockedByCause)) {
+        fTot += dur;
+        if (ck === 'AGV_BATCH_WAIT') fBatch += dur;
+        else if (ck === 'CTU_MINOR_STOP') fMinor += dur;
+        else fTrack += dur;
+        if (ck in segTotals) {
+          segTotals[ck] += dur;
+          segByFleet[ck][fn] += dur;
+        }
+      }
+    }
+    grandBlk += fTot;
+    byFleet[fn] = {
+      n_veh: list.length,
+      total_pct: Number(((fTot / denom) * 100).toFixed(2)),
+      total_min_per_shift: Number(((fTot / nShifts) / 60).toFixed(1)),
+      track_pct: Number(((fTrack / denom) * 100).toFixed(2)),
+      track_min_per_shift: Number(((fTrack / nShifts) / 60).toFixed(1)),
+      batch_wait_pct: Number(((fBatch / denom) * 100).toFixed(2)),
+      batch_wait_min_per_shift: Number(((fBatch / nShifts) / 60).toFixed(1)),
+      minor_stop_pct: Number(((fMinor / denom) * 100).toFixed(2)),
+      minor_stop_min_per_shift: Number(((fMinor / nShifts) / 60).toFixed(1)),
+    };
+  }
+  const bySegment = {};
+  for (const ck of allCauses) {
+    const totS = segTotals[ck];
+    bySegment[ck] = {
+      total_s_per_shift: Number((totS / nShifts).toFixed(1)),
+      total_min_per_shift: Number(((totS / nShifts) / 60).toFixed(1)),
+      share_of_blocked_pct: Number((grandBlk > 1e-6 ? (totS / grandBlk) * 100 : 0).toFixed(1)),
+      by_fleet_min_per_shift: {
+        ACR: Number(((segByFleet[ck].ACR / nShifts) / 60).toFixed(1)),
+        CTU: Number(((segByFleet[ck].CTU / nShifts) / 60).toFixed(1)),
+        AGV: Number(((segByFleet[ck].AGV / nShifts) / 60).toFixed(1)),
+        AMM: Number(((segByFleet[ck].AMM / nShifts) / 60).toFixed(1)),
+      },
+    };
+  }
+  return { by_fleet: byFleet, by_segment: bySegment };
+}
+
+function runBrowserDES(cfg) {
+  const tStartMs = performance.now();
+  const simNet = DES_TRACES.sim_net;
+  const rawSkus = DES_TRACES.skus;
+  const skuSim = DES_TRACES.sku_sim;
+
+  const nAcr = Math.max(1, Math.min(30, Math.round(cfg.n_acr)));
+  const nCtu = Math.max(1, Math.min(45, Math.round(cfg.n_ctu)));
+  const nAgv = Math.max(1, Math.min(35, Math.round(cfg.n_agv)));
+  const nAmm = Math.max(1, Math.min(8, Math.round(cfg.n_amm)));
+  const nShifts = cfg.n_shifts >= 5 ? 5 : 1;
+  const taktS = 115.0;
+  const machinesPerShift = 238;
+  const shiftS = machinesPerShift * taktS;
+  const horizonS = nShifts * shiftS;
+  const totalTicks = nShifts * machinesPerShift;
+
+  const inboundPerShift = Math.max(0, Number(cfg.inbound || 0));
+  const inboundPattern = inboundPerShift >= 450 ? 'two_wave_peak' : 'uniform';
+  const ctuAvail = Math.max(0.25, Math.min(1.0, Number(cfg.ctu_avail ?? 0.95)));
+  const ammMaxBatch = Math.max(1, Math.min(6, Math.round(cfg.amm_max_batch ?? 6)));
+  const convTotalS = Math.max(50, Math.min(400, Number(cfg.conv_s ?? 194)));
+  const convOutCap = 20;
+  const initStockMode = cfg.init_stock_mode || 'steady';
+
+  const baseSPerM = 60.0 / 25.0;
+  const acrCycleS = 340.0;
+  const ctuPickS = 13.0, ctuSwapS = 13.0, ctuEmptyDropS = 13.0, ctuChargeS = 20.0, ctuMttrS = 180.0;
+  const agvMaxBatch = 3, agvBatchWinS = 300.0, agvLoadBoxS = 100.0, agvXyzDwellS = 43.0, agvUtTravelS = 14.0, agvChargeS = 20.0;
+  const ammOpenLidS = 12.0, ammCollectS = 35.0, ammSupplyS = 35.0, ammWhLoadS = 35.0, ammWhDropS = 10.0, ammChargeS = 20.0, ammSafetyS = 900.0;
+  const rng = mulberry32(11);
+  const rngUniform = (lo, hi) => lo + rng() * (hi - lo);
+
+  // Build mutable ControlPoint cells from exported topology
+  const nCells = simNet.cells.length;
+  const cells = new Array(nCells);
+  const cellIsLine = new Uint8Array(nCells);
+  for (let i = 0; i < nCells; i++) {
+    const raw = simNet.cells[i];
+    cells[i] = {
+      cid: i, name: raw[0], x: raw[1], z: raw[2], cause: raw[3],
+      isCrossing: raw[4] === 1, isDoorOut: raw[5] === 1, isDoorRet: raw[6] === 1,
+      occupant: null, waiters: [], passages: 0, passageTimes: [], totalBlockS: 0, maxBlockS: 0,
+    };
+    cellIsLine[i] = LINE_CAUSE_SET_JS.has(raw[3]) ? 1 : 0;
+  }
+  const byName = simNet.by_name;
+  const chains = simNet.chains;
+  const stationCid = simNet.station_cid;
+  const watchers = simNet.crossing_watchers;
+  const distCache = new Map();
+  const cellDist = (c1, c2) => {
+    const key = (c1 << 10) | c2;
+    let d = distCache.get(key);
+    if (d === undefined) {
+      d = Math.hypot(cells[c2].x - cells[c1].x, cells[c2].z - cells[c1].z);
+      distCache.set(key, d);
+    }
+    return d;
+  };
+  const canEnter = (mover, targetCid, nextIdx) => {
+    const c = cells[targetCid];
+    if (c.occupant !== null) return false;
+    if (c.isCrossing && nextIdx + 1 < mover.steps.length) {
+      const afterCid = mover.steps[nextIdx + 1].cid;
+      if (cells[afterCid].occupant !== null) return false;
+    }
+    return true;
+  };
+  const buildRouteCells = (fleet, corrStops) => {
+    const seq = fleet === 'CTU'
+      ? chains.ctu_out_prefix.concat(chains.shutter_ws_out)
+      : (fleet === 'AGV' ? chains.agv_out_prefix.concat(chains.shutter_ws_out) : chains.amm_out_prefix.concat(chains.shutter_ws_out));
+    const stopPos = new Map();
+    for (let g = 0; g < corrStops.length; g++) {
+      const [corr, stops] = corrStops[g];
+      if (g > 0) {
+        for (const c of chains.east_to_cross) seq.push(c);
+        seq.push(byName.WS_SPLIT);
+      }
+      const baseIdx = seq.length;
+      const seg = corr === 'UPPER'
+        ? chains.upper_entry.concat(chains.upper_fuser, chains.upper_conveying, chains.upper_east)
+        : chains.lower_entry.concat(chains.lower_dlp, chains.lower_image, chains.lower_east);
+      for (const c of seg) seq.push(c);
+      for (const [u, sn] of stops) {
+        const tcid = stationCid[`${u}|${sn}`];
+        const pos = baseIdx + seg.indexOf(tcid);
+        stopPos.set(`${g}|${u}|${sn}`, pos);
+      }
+    }
+    for (const c of chains.east_to_cross) seq.push(c);
+    for (const c of chains.cross_to_pt33) seq.push(c);
+    const suf = fleet === 'CTU' ? chains.ctu_ret_suffix : (fleet === 'AGV' ? chains.agv_ret_suffix : chains.amm_ret_suffix);
+    for (const c of suf) seq.push(c);
+    return { seq, stopPos };
+  };
+
+  const buildAcrRouteCellsJS = (blk, rackIdx, face, bayZIdx, isInbound, homeSlot, chargeTrip = false) => {
+    const btag = blk === 1 ? 'B3' : 'B2';
+    const chgK = AMS_PORT_Z_IDX_JS[blk].chg;
+    const exitK = AMS_PORT_Z_IDX_JS[blk].exit;
+    const enterK = AMS_PORT_Z_IDX_JS[blk].enter;
+    const cidE = k => byName[`ACR_${btag}_E_${k}`];
+    const cidN = l => byName[`ACR_${btag}_N_${l}`];
+    const cidS = l => byName[`ACR_${btag}_S_${l}`];
+    const cidA = (l, k) => byName[`ACR_${btag}_A${l}_${k}`];
+    const useOverflowWest = homeSlot >= AMS_HOME_BAY_XS_JS.length;
+    const hwK = useOverflowWest ? (((homeSlot - AMS_HOME_BAY_XS_JS.length) % 4) + 1) : 0;
+    const homeCid = useOverflowWest ? byName[`ACR_${btag}_HW_${hwK}`] : byName[`ACR_${btag}_H_${homeSlot}`];
+    const lHome = useOverflowWest ? 0 : (9 - homeSlot);
+    const lane = acrLaneForFaceJS(rackIdx, face);
+    const needsTurn = (face === 0);
+    const neededDir = needsTurn ? 'S' : 'N';
+    const seq = [homeCid];
+    const pushC = c => { if (seq[seq.length - 1] !== c) seq.push(c); };
+    const goEDown = (fk, tk) => { for (let k = fk; k <= tk; k++) pushC(cidE(k)); };
+    const goE10ToS = tl => { for (let l = 9; l >= tl; l--) pushC(cidS(l)); };
+    const goNToE0 = sl => { for (let l = sl; l <= 9; l++) pushC(cidN(l)); pushC(cidE(0)); };
+    const goSUpToN = sl => {
+      const upL = sl >= 5 ? 5 : 0;
+      for (let l = sl; l >= upL; l--) pushC(cidS(l));
+      for (let k = 9; k >= 1; k--) pushC(cidA(upL, k));
+      pushC(cidN(upL));
+      return upL;
+    };
+    const goHomeToE0 = () => {
+      if (useOverflowWest) {
+        for (let k = hwK; k >= 1; k--) pushC(cidA(0, k));
+        pushC(cidN(0));
+        goNToE0(0);
+        return;
+      }
+      if (blk === 1) {
+        goNToE0(lHome);
+      } else {
+        const upL = goSUpToN(lHome);
+        goNToE0(upL);
+      }
+    };
+    const goE10ToHome = () => {
+      if (useOverflowWest) {
+        goE10ToS(0);
+        for (let k = 9; k >= hwK; k--) pushC(cidA(0, k));
+        pushC(homeCid);
+        return;
+      }
+      if (blk === 0) {
+        goE10ToS(lHome);
+        pushC(homeCid);
+      } else {
+        const upL = lHome >= 5 ? 5 : 0;
+        goE10ToS(upL);
+        for (let k = 9; k >= 1; k--) pushC(cidA(upL, k));
+        for (let l = upL; l <= lHome; l++) pushC(cidN(l));
+        pushC(homeCid);
+      }
+    };
+    const traverseLane = () => {
+      if (!needsTurn) {
+        for (let k = 9; k >= bayZIdx; k--) pushC(cidA(lane, k));
+        const bIdx = seq.length - 1;
+        for (let k = bayZIdx - 1; k >= 1; k--) pushC(cidA(lane, k));
+        pushC(cidN(lane));
+        return [bIdx, seq.length - 1, -1];
+      }
+      for (let k = 9; k >= 1; k--) pushC(cidA(lane, k));
+      const t1Idx = seq.length - 1;
+      for (let k = 2; k <= bayZIdx; k++) pushC(cidA(lane, k));
+      const bIdx = seq.length - 1;
+      for (let k = bayZIdx - 1; k >= 1; k--) pushC(cidA(lane, k));
+      pushC(cidN(lane));
+      return [bIdx, seq.length - 1, t1Idx];
+    };
+    let bayIdx = 0, portIdx = 0, aisleExitIdx = 0, chargeIdx = -1, turn1Idx = -1;
+    if (isInbound) {
+      goHomeToE0();
+      if (chargeTrip) {
+        goEDown(0, chgK);
+        chargeIdx = seq.length - 1;
+        goEDown(chgK + 1, enterK);
+      } else {
+        goEDown(0, enterK);
+      }
+      portIdx = seq.length - 1;
+      goEDown(enterK + 1, 10);
+      goE10ToS(lane);
+      [bayIdx, aisleExitIdx, turn1Idx] = traverseLane();
+      if (!useOverflowWest && blk === 1 && lHome >= lane) {
+        for (let l = lane + 1; l <= lHome; l++) pushC(cidN(l));
+        pushC(homeCid);
+      } else {
+        goNToE0(lane);
+        goEDown(0, 10);
+        goE10ToHome();
+      }
+    } else {
+      if (!useOverflowWest && blk === 0 && lHome >= lane) {
+        for (let l = lHome; l >= lane; l--) pushC(cidS(l));
+      } else {
+        goHomeToE0();
+        goEDown(0, 10);
+        goE10ToS(lane);
+      }
+      [bayIdx, aisleExitIdx, turn1Idx] = traverseLane();
+      goNToE0(lane);
+      goEDown(0, exitK);
+      portIdx = seq.length - 1;
+      goEDown(exitK + 1, 10);
+      if (chargeTrip) {
+        goE10ToS(5);
+        for (let k = 9; k >= 1; k--) pushC(cidA(5, k));
+        goNToE0(5);
+        goEDown(0, chgK);
+        chargeIdx = seq.length - 1;
+        goEDown(chgK + 1, 10);
+      }
+      goE10ToHome();
+    }
+    return { seq, bayIdx, portIdx, chargeIdx, lane, neededDir, aisleExitIdx, turn1Idx, needsTurn };
+  };
+
+  // Fixed Block 2 (South) vs Block 3 (North) ACR separation + balanced ABC slotting
+  const nB2 = Math.floor((nAcr + 1) / 2);
+  const nB3 = nAcr - nB2;
+  const b2Share = nAcr > 0 ? (nB2 / nAcr) : 1.0;
+  const acrBlkOfIdx = new Array(nAcr);
+  for (let i = 0; i < nAcr; i++) acrBlkOfIdx[i] = i < nB2 ? 0 : 1;
+
+  const homes = makeHomePositionsJS(nAcr, nCtu, nAgv, nAmm, acrBlkOfIdx);
+  const acrHomeSlots = homes.acrSlots;
+  const acrs = Array.from({ length: nAcr }, (_, i) => new VehicleTrackerJS(`ACR_${i + 1}`, 'ACR', homes.ACR[i]));
+  const ctus = Array.from({ length: nCtu }, (_, i) => new VehicleTrackerJS(`CTU_${i + 1}`, 'CTU', homes.CTU[i]));
+  const agvs = Array.from({ length: nAgv }, (_, i) => new VehicleTrackerJS(`AGV_${i + 1}`, 'AGV', homes.AGV[i]));
+  const amms = Array.from({ length: nAmm }, (_, i) => new VehicleTrackerJS(`AMM_${i + 1}`, 'AMM', homes.AMM[i]));
+  const vehOff = { ACR: 0, CTU: nAcr, AGV: nAcr + nCtu, AMM: nAcr + nCtu + nAgv };
+
+  // Assign CTU SKUs across Block 2 & Block 3 proportionally to (nB2, nB3) + ABC lane-spread slotting
+  const nSkus = rawSkus.length;
+  const ctuIdxBoxes = [];
+  let totCtuBoxes = 0;
+  for (let i = 0; i < nSkus; i++) {
+    if (rawSkus[i][5] === 0) {
+      const bd = skuSim[i][4] !== undefined ? skuSim[i][4] : (machinesPerShift * rawSkus[i][6] / Math.max(1e-6, rawSkus[i][7]));
+      ctuIdxBoxes.push([i, bd]);
+      totCtuBoxes += bd;
+    }
+  }
+  ctuIdxBoxes.sort((a, b) => (b[1] - a[1]) || (a[0] - b[0]));
+  const hanconEst = nB3 > 0 ? 6.0 : 0.0;
+  const targetB2 = nB3 > 0 ? Math.max(0, (totCtuBoxes + hanconEst) * b2Share - hanconEst) : totCtuBoxes;
+  const targetB3 = Math.max(0, totCtuBoxes - targetB2);
+  let curB2 = 0, curB3 = 0;
+  const skuAcrSlot = new Array(nSkus).fill(null);
+  const blkPos = [0, 0];
+  for (const [sidx, bd] of ctuIdxBoxes) {
+    const blk = (nB3 === 0 || (targetB2 - curB2) >= (targetB3 - curB3) - 1e-6) ? 0 : 1;
+    if (blk === 0) curB2 += bd; else curB3 += bd;
+    const pos = blkPos[blk]++;
+    const pair = ACR_ABC_FACE_SLOTS_JS[pos % 16];
+    const vzs = acrValidBayZsJS(blk, pair[0]);
+    skuAcrSlot[sidx] = [blk, pair[0], pair[1], vzs[Math.floor(pos / 16) % vzs.length]];
+  }
+
+  // Initialize 488 Live SKUs
+  const liveSkus = new Array(nSkus);
+  const skusByUnit = { 'FUSER': [], 'CONVEYING ASSY': [], 'DLP': [], 'IMAGE': [] };
+  const stCodeOfSku = new Int32Array(nSkus);
+  const invSkuCfg = new Array(nSkus);
+  for (let i = 0; i < nSkus; i++) {
+    const r = rawSkus[i];
+    const sm = skuSim[i];
+    const partNo = r[0], unit = r[2], std = r[3], stdNum = r[4], modeIdx = r[5], usage = r[6], qtyBox = r[7];
+    const mode = MODE_NAMES_JS[modeIdx];
+    const corr = (unit === 'FUSER' || unit === 'CONVEYING ASSY') ? 'UPPER' : 'LOWER';
+    const goS = sm[0] * baseSPerM;
+    const backS = sm[1] * baseSPerM;
+    const secPerBox = (qtyBox / usage) * taktS;
+    let rop = qtyBox, maxB = 3, initH = qtyBox;
+    if (modeIdx === 0) {
+      const baseLt = acrCycleS + convTotalS + ctuPickS + goS + ctuSwapS;
+      const availPad = ctuAvail < 0.999 ? 450.0 : 0.0;
+      const designLt = baseLt + 3.0 * acrCycleS + 450.0 + availPad;
+      const ropLt = baseLt + 2.0 * acrCycleS + 450.0 + availPad;
+      rop = Math.ceil(ropLt / taktS) * usage;
+      maxB = Math.max(3, Math.ceil(designLt / secPerBox) + 1);
+      if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
+      initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+    } else if (modeIdx === 1) {
+      const baseLt = agvBatchWinS + goS + agvXyzDwellS + 120.0;
+      const designLt = baseLt + agvBatchWinS + 550.0 + 350.0;
+      const ropLt = baseLt + 420.0 + 350.0;
+      rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
+      maxB = Math.max(2, Math.ceil(designLt / secPerBox) + 1);
+      if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
+      initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+    } else {
+      const tripHandle = ammMaxBatch * (ammWhLoadS + ammWhDropS + ammOpenLidS + ammCollectS + ammSupplyS);
+      const ropLt = goS + tripHandle + ammSafetyS + 1200.0;
+      rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
+      maxB = Math.max(2, Math.ceil((rop + qtyBox) / qtyBox));
+      initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+    }
+    if (initStockMode === 'zero') initH = 0.0;
+    else if (initStockMode === 'one_box') initH = qtyBox;
+    const sk = {
+      idx: i, partNo, unit, std, stdNum, modeIdx, mode, corr, usage, qtyBox,
+      processK: sm[2], cellconMat: sm[3], goS, backS, rop, maxB, onHand: initH,
+      onOrder: 0, stockoutEvents: 0,
+    };
+    liveSkus[i] = sk;
+    skusByUnit[unit].push(sk);
+    stCodeOfSku[i] = UNIT_IDX_JS[unit] * 20 + (stdNum - 1);
+    invSkuCfg[i] = [Math.round(rop * 100) * 0.01, maxB, Math.round(initH * 100) * 0.01];
+  }
+
+  // Event loop state
+  const pq = new DesMinHeap();
+  let evSeq = 0;
+  const push = (t, kind, payload) => { pq.push([t, ++evSeq, kind, payload]); };
+
+  const EV_MOVER_ARRIVE = 1, EV_MOVER_DWELL = 2, EV_START_DELAYED = 3, EV_ACR_AISLE_EXIT = 4,
+        EV_TICK = 5, EV_INBOUND_ARR = 6, EV_INBOUND_DONE = 7, EV_ACR_CONV_DROP = 8,
+        EV_CONV_READY = 9, EV_CONV_PICKED = 10, EV_PT32_DROP = 11, EV_CTU_FREE = 12,
+        EV_HANCON_DELIV = 13, EV_AGV_DEPART = 14, EV_AGV_FREE = 15, EV_AMM_DEADLINE = 16,
+        EV_AMM_FREE = 17, EV_SKU_DELIVER = 18, EV_ACR_RETURNED = 19, EV_INBOUND_PICKED = 20;
+
+  const activeMovers = new Set();
+  const acrQueues = [[], []];
+  const acrAisleLock = [new Int32Array(10), new Int32Array(10)];
+  const ctuReady = [];
+  const agvPending = { UPPER: [], LOWER: [] };
+  const agvStaging = [];
+  const agvIdleIds = Array.from({ length: nAgv }, (_, i) => i);
+  let ammPending = [];
+
+  let convOutCount = 0;
+  const convOutWaiters = [];
+  const convItems = [], vSwaps = [], opSwaps = [];
+  const invOrders = [], invDispatches = [], invDeliveries = [], invStockouts = [];
+  const stockoutLog = [];
+  const firstDelivT = new Array(nSkus).fill(null);
+  const day1Missed = { 'FUSER': 0, 'CONVEYING ASSY': 0, 'DLP': 0, 'IMAGE': 0 };
+  let day1Stops = 0, day2to5Stops = 0;
+  let firstStopS = null, firstStopInfo = '';
+  let cellconSinceHancon = 0, hanconSupplied = 0;
+  const hanconRackCap = 96;
+  let hanconRackLevel = hanconRackCap, hanconRackMin = hanconRackCap;
+  const cellconEmptyBuf = { P: 0, S: 0 };
+  const hanconSortedFull = { P: 0, S: 0 };
+  let hanconBaffaRecycled = 0;
+
+  const estCtuCycle = 813.0;
+  let ctuFailProb = 0.0, ctuEffMttr = 0.0;
+  if (ctuAvail <= 0.30) {
+    ctuFailProb = 8.0 / 11.0; ctuEffMttr = 360.0;
+  } else if (ctuAvail < 0.9999) {
+    const rawR = (1.0 - ctuAvail) / ctuAvail;
+    ctuFailProb = Math.min(0.55, rawR * estCtuCycle / ctuMttrS);
+    ctuEffMttr = (rawR * estCtuCycle) / ctuFailProb;
+  }
+
+  // Schedule ACR inbound putaway arrivals (balanced across Block 2 & Block 3)
+  if (inboundPerShift > 0 && nAcr > 0) {
+    const totalIn = Math.round(inboundPerShift * nShifts);
+    const perSh = Math.round(inboundPerShift);
+    let idxIn = 0;
+    for (let sh = 0; sh < nShifts; sh++) {
+      const baseT = sh * shiftS;
+      const cnt = sh < nShifts - 1 ? perSh : Math.max(0, totalIn - idxIn);
+      for (let k = 0; k < cnt; k++) {
+        let off;
+        if (inboundPattern === 'two_wave_peak') {
+          const u = rng();
+          off = u < 0.35 ? rngUniform(1800, 7200) : (u < 0.70 ? rngUniform(14400, 19800) : rngUniform(0, shiftS - 60));
+        } else {
+          off = (k + 0.5) * (shiftS / Math.max(1, cnt));
+        }
+        const blkIn = nB3 === 0 ? 0 : ((Math.floor((idxIn + 1) * b2Share + 1e-9) > Math.floor(idxIn * b2Share + 1e-9)) ? 0 : 1);
+        push(baseT + off, EV_INBOUND_ARR, [blkIn, idxIn++]);
+      }
+    }
+  }
+
+  // ControlPoint Mover helpers
+  const tryWakeCell = (cid, now) => {
+    const c = cells[cid];
+    while (c.waiters.length) {
+      if (c.occupant !== null) return;
+      let chosenI = -1;
+      if (c.isCrossing) {
+        for (let wi = 0; wi < c.waiters.length; wi++) {
+          const w = c.waiters[wi];
+          if (w.isReturnPriority && canEnter(w, cid, w.stepIdx + 1)) { chosenI = wi; break; }
+        }
+      }
+      if (chosenI < 0) {
+        for (let wi = 0; wi < c.waiters.length; wi++) {
+          const w = c.waiters[wi];
+          if (canEnter(w, cid, w.stepIdx + 1)) { chosenI = wi; break; }
+        }
+      }
+      if (chosenI < 0) return;
+      const w = chosenI === 0 ? c.waiters.shift() : c.waiters.splice(chosenI, 1)[0];
+      w.waitingOnCid = -1;
+      attemptEnter(w, w.stepIdx + 1, now);
+      return;
+    }
+  };
+
+  const releaseCell = (cid, mover, now) => {
+    const c = cells[cid];
+    if (c.occupant === mover) c.occupant = null;
+    tryWakeCell(cid, now);
+    const wList = watchers[String(cid)];
+    if (wList) {
+      for (let i = 0; i < wList.length; i++) tryWakeCell(wList[i], now);
+    }
+  };
+
+  const runDwellOrAdvance = (mover, now) => {
+    const step = mover.steps[mover.stepIdx];
+    const dwells = step.dwells;
+    if (dwells && mover.dwellIdx < dwells.length) {
+      const d = dwells[mover.dwellIdx];
+      let dur = d[0], dState = d[1], dfull = d[2], dempty = d[3], dnote = d[4], demit = d[5], dcause = d[6], doffX = d[7];
+      if (dcause === 'CONV_OUT_GATE') {
+        if (convOutCap > 0 && convOutCount >= convOutCap) {
+          convOutWaiters.push([mover, now]);
+          return;
+        }
+        convOutCount += 1;
+        dcause = '';
+      }
+      mover.dwellIdx += 1;
+      const c = cells[mover.currCell];
+      const pt = [Math.round((c.x + doffX) * 100) * 0.01, c.z];
+      const ptsD = (doffX !== 0 && dState <= 1) ? [[c.x, c.z], pt] : [pt];
+      mover.tracker.addInterval(now, now + dur, dState, horizonS, ptsD, dfull, dempty, dnote, dcause);
+      if (demit) push(now + dur, demit[0], demit[1]);
+      push(now + dur, EV_MOVER_DWELL, mover);
+      return;
+    }
+    const nextIdx = mover.stepIdx + 1;
+    if (nextIdx >= mover.steps.length) {
+      const lastCid = mover.currCell;
+      mover.currCell = -1;
+      activeMovers.delete(mover);
+      mover.tracker.availableAt = now;
+      if (lastCid >= 0) releaseCell(lastCid, mover, now);
+      push(now, mover.doneEvent[0], mover.doneEvent[1]);
+      return;
+    }
+    attemptEnter(mover, nextIdx, now);
+  };
+
+  const attemptEnter = (mover, nextIdx, now) => {
+    const step = mover.steps[nextIdx];
+    const targetCid = step.cid;
+    const targetCell = cells[targetCid];
+    if (canEnter(mover, targetCid, nextIdx)) {
+      if (mover.blockedSince !== null) {
+        const blkDur = now - mover.blockedSince;
+        mover.tracker.addInterval(mover.blockedSince, now, 2, horizonS, [mover.blockedPos], mover.blockedFull, mover.blockedEmpty, `${mover.blockedCause} wait`, mover.blockedCause);
+        targetCell.totalBlockS += blkDur;
+        if (blkDur > targetCell.maxBlockS) targetCell.maxBlockS = blkDur;
+        mover.blockedSince = null;
+        mover.waitingOnCid = -1;
+      }
+      targetCell.occupant = mover;
+      if (targetCell.isDoorOut || targetCell.isDoorRet) {
+        targetCell.passages += 1;
+        targetCell.passageTimes.push(now);
+      }
+      if (mover.currCell < 0) {
+        mover.currCell = targetCid;
+        mover.stepIdx = nextIdx;
+        mover.dwellIdx = 0;
+        runDwellOrAdvance(mover, now);
+      } else {
+        const prevCid = mover.currCell;
+        const prevCell = cells[prevCid];
+        const ts = step.travelS;
+        mover.tracker.addInterval(now, now + ts, step.state, horizonS, [[prevCell.x, prevCell.z], [targetCell.x, targetCell.z]], step.full, step.empty, step.note, '');
+        push(now + ts, EV_MOVER_ARRIVE, [mover, prevCid, targetCid, nextIdx]);
+      }
+    } else {
+      if (mover.blockedSince === null) {
+        mover.blockedSince = now;
+        mover.blockedPos = mover.currCell >= 0 ? [cells[mover.currCell].x, cells[mover.currCell].z] : mover.tracker.home;
+        mover.blockedCause = targetCell.cause;
+        mover.blockedFull = step.full;
+        mover.blockedEmpty = step.empty;
+        mover.isReturnPriority = step.retPrio;
+      }
+      if (mover.waitingOnCid !== targetCid) {
+        mover.waitingOnCid = targetCid;
+        targetCell.waiters.push(mover);
+      }
+    }
+  };
+
+  const startMover = (v, steps, now, doneEvent) => {
+    v.availableAt = Infinity;
+    const m = { tracker: v, steps, doneEvent, currCell: -1, stepIdx: -1, dwellIdx: 0, blockedSince: null, blockedPos: v.home, blockedCause: '', blockedFull: 0, blockedEmpty: 0, waitingOnCid: -1, isReturnPriority: false };
+    activeMovers.add(m);
+    attemptEnter(m, 0, now);
+  };
+
+  const buildScaledSteps = (seq, firstStIdx, lastStIdx, targetGoS, targetBackS, dwellsMap, cargoList, retPrioSet) => {
+    const nSeq = seq.length;
+    const baseTs = new Float64Array(nSeq);
+    let lineGo = 0, extGo = 0, lineBk = 0, extBk = 0;
+    for (let k = 1; k < nSeq; k++) {
+      const bt = cellDist(seq[k - 1], seq[k]) * baseSPerM;
+      baseTs[k] = bt;
+      if (k <= firstStIdx) {
+        if (cellIsLine[seq[k]]) lineGo += bt; else extGo += bt;
+      } else if (k > lastStIdx) {
+        if (cellIsLine[seq[k]]) lineBk += bt; else extBk += bt;
+      }
+    }
+    const goScale = extGo > 1e-6 ? Math.min(1.85, Math.max(0.55, (targetGoS - lineGo) / extGo)) : 1.0;
+    const bkScale = extBk > 1e-6 ? Math.min(1.85, Math.max(0.55, (targetBackS - lineBk) / extBk)) : 1.0;
+    const steps = new Array(nSeq);
+    for (let k = 0; k < nSeq; k++) {
+      const cid = seq[k];
+      const cg = cargoList[k];
+      let ts = 0;
+      if (k > 0) {
+        if (k <= firstStIdx) ts = cellIsLine[cid] ? baseTs[k] : baseTs[k] * goScale;
+        else if (k <= lastStIdx) ts = baseTs[k];
+        else ts = cellIsLine[cid] ? baseTs[k] : baseTs[k] * bkScale;
+      }
+      steps[k] = {
+        cid, travelS: ts > 0 ? ts : 0, state: cg[0], full: cg[1], empty: cg[2], note: cg[3],
+        dwells: dwellsMap.get(k) || null, retPrio: Boolean(retPrioSet && retPrioSet.has(k)),
+      };
+    }
+    return steps;
+  };
+
+  const findFreeVeh = (list, now, allowedBlk = -1) => {
+    let bestI = -1, bestA = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      if (allowedBlk >= 0 && acrBlkOfIdx[i] !== allowedBlk) continue;
+      const av = list[i].availableAt;
+      if (av <= now + 1e-9 && av < bestA) { bestA = av; bestI = i; }
+    }
+    return bestI;
+  };
+
+  // ACR Dispatch (Strict 1-Way Right-Hand-Only Zero-Stop Express Ring + WCS Narrow-Aisle Lock)
+  const acrSPerM = 1.0 / ACR_SPEED_M_S_JS;
+  const wakeConvOutWaiter = now => {
+    while (convOutWaiters.length && (convOutCap <= 0 || convOutCount < convOutCap)) {
+      const [wm, waitSince] = convOutWaiters.shift();
+      const blkDur = Math.max(0, now - waitSince);
+      if (blkDur > 1e-9 && wm.currCell >= 0) {
+        const wc = cells[wm.currCell];
+        const wd = wm.steps[wm.stepIdx].dwells[wm.dwellIdx];
+        wm.tracker.addInterval(waitSince, now, 2, horizonS, [[wc.x, wc.z]], wd[2], wd[3], 'Outbound conveyor full', 'CONV_OUT_FULL');
+      }
+      runDwellOrAdvance(wm, now);
+    }
+  };
+
+  const acrTargetForJob = (blk, jobType, sidx) => {
+    let rackIdx, face, bayZ;
+    if (jobType === 0) {
+      const sl = skuAcrSlot[sidx];
+      rackIdx = sl[1]; face = sl[2]; bayZ = sl[3];
+    } else {
+      [rackIdx, face, bayZ] = acrAuxSlotJS(blk, sidx);
+    }
+    return [rackIdx, face, bayZ, acrLaneForFaceJS(rackIdx, face)];
+  };
+
+  const pickAcrJobIdx = (blk, q) => {
+    const qCnt = new Map();
+    for (let i = 0; i < q.length; i++) {
+      if (q[i][1] === 0) qCnt.set(q[i][2], (qCnt.get(q[i][2]) || 0) + 1);
+    }
+    const seenSku = new Set();
+    let bestPrio = 99, bestUrg = Infinity, bestI = -1;
+    for (let i = 0; i < q.length; i++) {
+      const [rq, jt, sidx] = q[i];
+      const [, , , lane] = acrTargetForJob(blk, jt, sidx);
+      if (acrAisleLock[blk][lane] > 0) continue;
+      let prio, urg;
+      if (jt === 0) {
+        if (seenSku.has(sidx)) continue;
+        seenSku.add(sidx);
+        const sk = liveSkus[sidx];
+        const pastAcr = Math.max(0, sk.onOrder - (qCnt.get(sidx) || 1));
+        urg = ((sk.onHand + pastAcr * sk.qtyBox) / sk.usage) * taktS - sk.goS;
+        prio = 0;
+      } else if (jt === 1) {
+        prio = 1; urg = rq;
+      } else {
+        prio = 2; urg = rq;
+      }
+      if (prio < bestPrio || (prio === bestPrio && urg < bestUrg)) {
+        bestPrio = prio; bestUrg = urg; bestI = i;
+      }
+    }
+    return bestI;
+  };
+
+  const tryDispatchAcr = now => {
+    for (let blk = 0; blk < 2; blk++) {
+      const q = acrQueues[blk];
+      while (q.length) {
+        const vid = findFreeVeh(acrs, now, blk);
+        if (vid < 0) break;
+        const pickI = pickAcrJobIdx(blk, q);
+        if (pickI < 0) break;
+        const item = q.splice(pickI, 1)[0];
+        const reqT = item[0], jobType = item[1], sidx = item[2], inCidx = item[3]; // 0=OUT, 1=HANC, 2=INB
+        const v = acrs[vid];
+        v.trips += 1; v.boxes += 1;
+        const [rackIdx, face, bayZ, lane] = acrTargetForJob(blk, jobType, sidx);
+        acrAisleLock[blk][lane] += 1;
+        const isInb = jobType === 2;
+        const doCharge = (v.trips % 3) === 0;
+        const rt = buildAcrRouteCellsJS(blk, rackIdx, face, bayZ, isInb, acrHomeSlots[vid], doCharge);
+        const seq = rt.seq, nSeq = seq.length;
+        const travelTs = new Float64Array(nSeq);
+        let totTr = 0;
+        for (let k = 1; k < nSeq; k++) {
+          const dt = cellDist(seq[k - 1], seq[k]) * acrSPerM;
+          travelTs[k] = dt;
+          totTr += dt;
+        }
+        const portDwell = Math.min(ACR_PORT_DWELL_S_JS, acrCycleS * 0.25);
+        const chargeDwell = rt.chargeIdx >= 0 ? ACR_OPP_CHARGE_S_JS : 0.0;
+        const turnTotalS = rt.needsTurn ? (2.0 * ACR_TURN_180_S_JS) : 0.0;
+        const remCycle = Math.max(45.0, acrCycleS - totTr - portDwell - chargeDwell - turnTotalS);
+        const shelfDwell = Math.min(125.0, remCycle);
+        const homeSyncDwell = Math.max(0.0, remCycle - shelfDwell);
+        const bLbl = blk === 1 ? 'B3' : 'B2';
+        const steps = new Array(nSeq);
+        if (isInb) {
+          const tag = `IN#${sidx}`;
+          const bayDwells = [];
+          if (rt.needsTurn && rt.turn1Idx === rt.bayIdx) bayDwells.push([ACR_TURN_180_S_JS, 0, 1, 0, 'Turn 180° N→S', null, '', 0]);
+          bayDwells.push([shelfDwell, 3, 1, 0, `${tag} put R${rackIdx + 1}`, null, '', 0]);
+          if (rt.needsTurn) bayDwells.push([ACR_TURN_180_S_JS, 1, 0, 0, 'Turn 180° S→N', null, '', 0]);
+          for (let k = 0; k < nSeq; k++) {
+            let stS, fc, ec, nt;
+            if (k <= rt.portIdx) { stS = 1; fc = 0; ec = 0; nt = `${tag}→Enter`; }
+            else if (k <= rt.bayIdx) { stS = 0; fc = 1; ec = 0; nt = `${tag}→R${rackIdx + 1}`; }
+            else { stS = 1; fc = 0; ec = 0; nt = `${tag}→Home`; }
+            const dwells = k === rt.portIdx
+              ? [[portDwell, 3, 1, 0, `${tag} pick @Enter`, null, '', 0]]
+              : (k === rt.bayIdx
+                ? bayDwells
+                : (rt.needsTurn && k === rt.turn1Idx
+                  ? [[ACR_TURN_180_S_JS, 0, 1, 0, 'Turn 180° N→S', null, '', 0]]
+                  : (k === rt.chargeIdx
+                    ? [[chargeDwell, 4, 0, 0, `Charge ${Math.round(chargeDwell)}s @ACR ${bLbl}`, null, '', 0]]
+                    : (k === nSeq - 1 && homeSyncDwell > 0.5 ? [[homeSyncDwell, 3, 0, 0, 'WCS turnaround', null, '', 0]] : null))));
+            let onArr = null;
+            if (k === rt.portIdx && inCidx !== null) onArr = [EV_INBOUND_PICKED, inCidx];
+            else if (k === rt.aisleExitIdx) onArr = [EV_ACR_AISLE_EXIT, [blk, lane]];
+            steps[k] = { cid: seq[k], travelS: travelTs[k], state: stS, full: fc, empty: ec, note: nt, dwells, retPrio: false, onArrive: onArr };
+          }
+          startMover(v, steps, now, [EV_INBOUND_DONE, vid]);
+        } else {
+          if (jobType === 0) invDispatches.push([Math.round(now * 10) * 0.1, sidx, vehOff.ACR + vid, 0]);
+          const tag = jobType === 1 ? `HANC#${sidx}` : liveSkus[sidx].partNo;
+          const bayDwells = [];
+          if (rt.needsTurn && rt.turn1Idx === rt.bayIdx) bayDwells.push([ACR_TURN_180_S_JS, 1, 0, 0, 'Turn 180° N→S', null, '', 0]);
+          bayDwells.push([shelfDwell, 3, 1, 0, `${tag} lift R${rackIdx + 1}`, null, '', 0]);
+          if (rt.needsTurn) bayDwells.push([ACR_TURN_180_S_JS, 0, 1, 0, 'Turn 180° S→N', null, '', 0]);
+          for (let k = 0; k < nSeq; k++) {
+            let stS, fc, ec, nt;
+            if (k <= rt.bayIdx) { stS = 1; fc = 0; ec = 0; nt = `${tag}→R${rackIdx + 1}`; }
+            else if (k <= rt.portIdx) { stS = 0; fc = 1; ec = 0; nt = `${tag}→Exit`; }
+            else { stS = 1; fc = 0; ec = 0; nt = `${tag}→Home`; }
+            const dwells = k === rt.bayIdx
+              ? bayDwells
+              : (rt.needsTurn && k === rt.turn1Idx
+                ? [[ACR_TURN_180_S_JS, 1, 0, 0, 'Turn 180° N→S', null, '', 0]]
+                : (k === rt.portIdx
+                  ? [[portDwell, 3, 1, 0, `${tag} drop @Exit`, [EV_ACR_CONV_DROP, [blk, reqT, jobType, sidx]], 'CONV_OUT_GATE', 0]]
+                  : (k === rt.chargeIdx
+                    ? [[chargeDwell, 4, 0, 0, `Charge ${Math.round(chargeDwell)}s @ACR ${bLbl}`, null, '', 0]]
+                    : (k === nSeq - 1 && homeSyncDwell > 0.5 ? [[homeSyncDwell, 3, 0, 0, 'WCS turnaround', null, '', 0]] : null))));
+            const onArr = k === rt.aisleExitIdx ? [EV_ACR_AISLE_EXIT, [blk, lane]] : null;
+            steps[k] = { cid: seq[k], travelS: travelTs[k], state: stS, full: fc, empty: ec, note: nt, dwells, retPrio: false, onArrive: onArr };
+          }
+          startMover(v, steps, now, [EV_ACR_RETURNED, vid]);
+        }
+      }
+    }
+  };
+
+  // CTU Dispatch (1-to-1)
+  const tryDispatchCtu = now => {
+    while (ctuReady.length) {
+      const vid = findFreeVeh(ctus, now);
+      if (vid < 0) break;
+      let bestPos = 0, bestUrg = Infinity;
+      for (let i = 0; i < ctuReady.length; i++) {
+        const it = ctuReady[i];
+        const urg = (liveSkus[it[3]].onHand / liveSkus[it[3]].usage) * taktS - liveSkus[it[3]].goS;
+        if (urg < bestUrg) { bestUrg = urg; bestPos = i; }
+      }
+      const it = ctuReady.splice(bestPos, 1)[0];
+      const reqT = it[1], sidx = it[3], outCidx = it[4];
+      const v = ctus[vid];
+      v.trips += 1; v.boxes += 1;
+      const sk = liveSkus[sidx];
+      const ctuGv = vehOff.CTU + vid;
+      invDispatches.push([Math.round(now * 10) * 0.1, sidx, ctuGv, 1]);
+      const { seq, stopPos } = buildRouteCells('CTU', [[sk.corr, [[sk.unit, sk.stdNum]]]]);
+      const pt1Idx = seq.indexOf(byName.PT1_PICKUP);
+      const stIdx = stopPos.get(`0|${sk.unit}|${sk.stdNum}`);
+      const pt32Idx = seq.indexOf(byName.PT32_EMPTY);
+      const xingAmmIdx = seq.indexOf(byName.XING_AMM);
+      let downS = 0, downOnLine = false;
+      if (ctuFailProb > 0 && rng() < ctuFailProb) {
+        v.breakdowns += 1;
+        downS = rngUniform(0.65, 1.35) * ctuEffMttr;
+        downOnLine = rng() < 0.45;
+      }
+      const dm = new Map();
+      dm.set(pt1Idx, [[ctuPickS, 3, 1, 0, `${sk.partNo} pick`, [EV_CONV_PICKED, outCidx], '', 0]]);
+      const stDwells = [];
+      if (downS > 0 && downOnLine) stDwells.push([downS, 2, 1, 0, `CTU minor stop ${Math.round(downS)}s`, null, 'CTU_MINOR_STOP', 0]);
+      stDwells.push([ctuSwapS, 3, 1, 1, `Swap 1-1 @ ${sk.unit} ${sk.std}`, [EV_SKU_DELIVER, [reqT, sidx, 0, ctuGv]], '', 0]);
+      dm.set(stIdx, stDwells);
+      dm.set(pt32Idx, [[ctuEmptyDropS, 3, 0, 1, 'Drop empty Oricon @ 32', [EV_PT32_DROP, sidx], '', 0]]);
+      dm.set(seq.length - 1, [[ctuChargeS, 4, 0, 0, 'Charge 20s @C', null, '', 0]]);
+      const cg = new Array(seq.length);
+      for (let k = 0; k < seq.length; k++) {
+        if (k < pt1Idx) cg[k] = [1, 0, 0, 'C→36→1'];
+        else if (k <= stIdx) cg[k] = [0, 1, 0, `→${sk.unit} ${sk.std}`];
+        else if (k <= pt32Idx) cg[k] = [1, 0, 1, `Ret ${sk.unit}→32`];
+        else cg[k] = [1, 0, 0, '→CTU Charge C'];
+      }
+      const steps = buildScaledSteps(seq, stIdx, stIdx, sk.goS, sk.backS, dm, cg, new Set([xingAmmIdx]));
+      if (downS > 0 && !downOnLine) {
+        v.availableAt = Infinity;
+        v.addInterval(now, now + downS, 2, horizonS, [v.home], 0, 0, `CTU staging reset ${Math.round(downS)}s`, 'CTU_MINOR_STOP');
+        push(now + downS, EV_START_DELAYED, [v, steps, [EV_CTU_FREE, vid]]);
+      } else {
+        startMover(v, steps, now, [EV_CTU_FREE, vid]);
+      }
+    }
+  };
+
+  // AGV Staging & Dispatch (Max 3 distinct processes, 300s cutoff, 100s/box line dwell)
+  const assignAgvPending = now => {
+    for (let si = 0; si < agvStaging.length; si++) {
+      const st = agvStaging[si];
+      const q = agvPending[st.corr];
+      let i = 0;
+      while (i < q.length && st.items.length < agvMaxBatch) {
+        const [reqT, sidx] = q[i];
+        const sk = liveSkus[sidx];
+        const pKey = `${sk.unit}|${sk.processK}`;
+        if (st.usedProcs.has(pKey)) { i++; continue; }
+        const candStart = Math.max(now, st.loaderFree);
+        const candDone = candStart + agvLoadBoxS;
+        if (candDone > st.startT + agvBatchWinS + 1e-9) break;
+        q.splice(i, 1);
+        const v = agvs[st.vid];
+        if (candStart > st.loaderFree + 1e-9) v.addInterval(st.loaderFree, candStart, 2, horizonS, [v.home], st.items.length, 0, 'Wait batch window', 'AGV_BATCH_WAIT');
+        v.addInterval(candStart, candDone, 3, horizonS, [v.home], st.items.length + 1, 0, `Pick+Scan ${sk.partNo}`, '');
+        invDispatches.push([Math.round(candStart * 10) * 0.1, sidx, vehOff.AGV + st.vid, 1]);
+        st.items.push([reqT, sidx]);
+        st.usedProcs.add(pKey);
+        st.loaderFree = candDone;
+        if (st.items.length === agvMaxBatch || candDone > st.departT) {
+          st.departT = candDone;
+          push(candDone, EV_AGV_DEPART, st.id);
+        }
+      }
+    }
+    while (agvIdleIds.length) {
+      const uLen = agvPending.UPPER.length, lLen = agvPending.LOWER.length;
+      if (!uLen && !lLen) break;
+      const corr = (uLen && (!lLen || agvPending.UPPER[0][0] <= agvPending.LOWER[0][0])) ? 'UPPER' : 'LOWER';
+      const vid = agvIdleIds.shift();
+      const v = agvs[vid];
+      const [reqT, sidx] = agvPending[corr].shift();
+      const sk = liveSkus[sidx];
+      const loadEnd = now + agvLoadBoxS;
+      v.addInterval(now, loadEnd, 3, horizonS, [v.home], 1, 0, `Pick+Scan ${sk.partNo}`, '');
+      invDispatches.push([Math.round(now * 10) * 0.1, sidx, vehOff.AGV + vid, 1]);
+      const stId = evSeq + 1;
+      const stRec = { id: stId, vid, corr, startT: now, loaderFree: loadEnd, departT: Math.max(now + agvBatchWinS, loadEnd), items: [[reqT, sidx]], usedProcs: new Set([`${sk.unit}|${sk.processK}`]) };
+      agvStaging.push(stRec);
+      const q = agvPending[corr];
+      let i = 0;
+      while (i < q.length && stRec.items.length < agvMaxBatch) {
+        const [rq2, s2] = q[i];
+        const sk2 = liveSkus[s2];
+        const pk2 = `${sk2.unit}|${sk2.processK}`;
+        if (stRec.usedProcs.has(pk2)) { i++; continue; }
+        const cStart = stRec.loaderFree, cDone = cStart + agvLoadBoxS;
+        if (cDone > stRec.startT + agvBatchWinS + 1e-9) break;
+        q.splice(i, 1);
+        v.addInterval(cStart, cDone, 3, horizonS, [v.home], stRec.items.length + 1, 0, `Pick+Scan ${sk2.partNo}`, '');
+        invDispatches.push([Math.round(cStart * 10) * 0.1, s2, vehOff.AGV + vid, 1]);
+        stRec.items.push([rq2, s2]);
+        stRec.usedProcs.add(pk2);
+        stRec.loaderFree = cDone;
+      }
+      if (stRec.items.length === agvMaxBatch || stRec.loaderFree > stRec.departT) stRec.departT = stRec.loaderFree;
+      push(stRec.departT, EV_AGV_DEPART, stId);
+    }
+  };
+
+  const executeAgvTrip = (now, stId) => {
+    const mIdx = agvStaging.findIndex(s => s.id === stId);
+    if (mIdx < 0) return;
+    const st = agvStaging[mIdx];
+    if (now + 1e-9 < st.departT) return;
+    agvStaging.splice(mIdx, 1);
+    const vid = st.vid, v = agvs[vid];
+    if (now > st.loaderFree + 1e-9) v.addInterval(st.loaderFree, now, 2, horizonS, [v.home], st.items.length, 0, 'Wait batch cutoff', 'AGV_BATCH_WAIT');
+    const items = st.items.slice().sort((a, b) => stationRouteOrderJS(liveSkus[a[1]].unit, liveSkus[a[1]].stdNum) - stationRouteOrderJS(liveSkus[b[1]].unit, liveSkus[b[1]].stdNum));
+    const nb = items.length;
+    v.trips += 1; v.boxes += nb;
+    const firstSk = liveSkus[items[0][1]], lastSk = liveSkus[items[nb - 1][1]];
+    const stopPairs = items.map(x => [liveSkus[x[1]].unit, liveSkus[x[1]].stdNum]);
+    const { seq, stopPos } = buildRouteCells('AGV', [[firstSk.corr, stopPairs]]);
+    const stopIndices = items.map(x => stopPos.get(`0|${liveSkus[x[1]].unit}|${liveSkus[x[1]].stdNum}`));
+    const firstStIdx = stopIndices[0], lastStIdx = stopIndices[nb - 1];
+    const xing33 = byName.XING_33;
+    let xingRetIdx = seq.length - 1;
+    for (let k = lastStIdx; k < seq.length; k++) { if (seq[k] === xing33) { xingRetIdx = k; break; } }
+    const dm = new Map();
+    const cargoAfter = new Map();
+    let fullCnt = nb, emptyCnt = 0;
+    const agvGv = vehOff.AGV + vid;
+    for (let j = 0; j < nb; j++) {
+      const [reqT, sidx] = items[j];
+      const sPos = stopIndices[j], sk = liveSkus[sidx];
+      let dl = dm.get(sPos);
+      if (!dl) { dl = []; dm.set(sPos, dl); }
+      dl.push([agvXyzDwellS, 3, fullCnt, emptyCnt, `Supply @ ${sk.unit} ${sk.std}`, [EV_SKU_DELIVER, [reqT, sidx, 1, agvGv]], '', 0]);
+      fullCnt -= 1;
+      dl.push([agvUtTravelS, fullCnt > 0 ? 0 : 1, fullCnt, emptyCnt, '→Under Table', null, '', 0.18]);
+      dl.push([agvXyzDwellS, 3, fullCnt, emptyCnt + 1, 'Collect empty (Under Table)', null, '', 0.18]);
+      emptyCnt += 1;
+      cargoAfter.set(sPos, [fullCnt, emptyCnt]);
+    }
+    const lastDl = dm.get(seq.length - 1) || [];
+    lastDl.push([agvChargeS, 4, 0, 0, 'Charge 20s @A (AGV)', null, '', 0]);
+    dm.set(seq.length - 1, lastDl);
+    const cg = new Array(seq.length);
+    let curF = nb, curE = 0;
+    for (let k = 0; k < seq.length; k++) {
+      if (k <= firstStIdx) cg[k] = [0, curF, curE, `AGV(${nb}b)→${firstSk.unit} ${firstSk.std}`];
+      else if (k <= lastStIdx) cg[k] = [curF > 0 ? 0 : 1, curF, curE, `AGV→next (${curF}f/${curE}e)`];
+      else cg[k] = [1, 0, curE, '→AGV Charge A'];
+      if (cargoAfter.has(k)) { [curF, curE] = cargoAfter.get(k); }
+    }
+    const steps = buildScaledSteps(seq, firstStIdx, lastStIdx, firstSk.goS, lastSk.backS, dm, cg, new Set([xingRetIdx]));
+    startMover(v, steps, now, [EV_AGV_FREE, vid]);
+  };
+
+  // AMM Dispatch (Upper HAN-CON <= ammMaxBatch Cellcon, 127s/cellcon)
+  const tryDispatchAmm = now => {
+    while (ammPending.length) {
+      const vid = findFreeVeh(amms, now);
+      if (vid < 0) break;
+      ammPending.sort((a, b) => a[0] - b[0]);
+      const earliestDl = ammPending[0][0];
+      if (!(ammPending.length >= ammMaxBatch || now >= earliestDl - 1e-6)) break;
+      const leadCorr = liveSkus[ammPending[0][2]].corr;
+      const sameC = ammPending.filter(x => liveSkus[x[2]].corr === leadCorr);
+      const otherC = ammPending.filter(x => liveSkus[x[2]].corr !== leadCorr);
+      const chosen = sameC.length >= ammMaxBatch ? sameC.slice(0, ammMaxBatch) : sameC.concat(otherC.slice(0, ammMaxBatch - sameC.length));
+      const chosenSet = new Set(chosen);
+      ammPending = ammPending.filter(x => !chosenSet.has(x));
+      const items = chosen.slice().sort((a, b) => {
+        const ca = liveSkus[a[2]].corr === leadCorr ? 0 : 1;
+        const cb = liveSkus[b[2]].corr === leadCorr ? 0 : 1;
+        if (ca !== cb) return ca - cb;
+        return stationRouteOrderJS(liveSkus[a[2]].unit, liveSkus[a[2]].stdNum) - stationRouteOrderJS(liveSkus[b[2]].unit, liveSkus[b[2]].stdNum);
+      });
+      const nb = items.length, v = amms[vid];
+      v.trips += 1; v.boxes += nb;
+      hanconRackLevel = Math.max(0, hanconRackLevel - 1);
+      hanconRackMin = Math.min(hanconRackMin, hanconRackLevel);
+      const corrGroups = [];
+      for (const it of items) {
+        const cIt = liveSkus[it[2]].corr;
+        if (!corrGroups.length || corrGroups[corrGroups.length - 1][0] !== cIt) corrGroups.push([cIt, [it]]);
+        else corrGroups[corrGroups.length - 1][1].push(it);
+      }
+      const corrStops = corrGroups.map(([cn, gis]) => [cn, gis.map(it => [liveSkus[it[2]].unit, liveSkus[it[2]].stdNum])]);
+      const { seq, stopPos } = buildRouteCells('AMM', corrStops);
+      const stopIndices = [];
+      for (let g = 0; g < corrGroups.length; g++) {
+        for (const it of corrGroups[g][1]) stopIndices.push(stopPos.get(`${g}|${liveSkus[it[2]].unit}|${liveSkus[it[2]].stdNum}`));
+      }
+      const firstSk = liveSkus[items[0][2]], lastSk = liveSkus[items[nb - 1][2]];
+      const firstStIdx = stopIndices[0], lastStIdx = stopIndices[nb - 1];
+      const ammChgIdx = seq.indexOf(byName.AMM_CHARGE_A);
+      const cellPickIdx = byName.CELLCON_PICK !== undefined ? seq.indexOf(byName.CELLCON_PICK) : 0;
+      const whTotalLoad = nb * ammWhLoadS;
+      const whHancSwap = cellPickIdx > 0 ? Math.min(15.0, whTotalLoad * 0.35) : 0.0;
+      const whCellPick = Math.max(0.0, whTotalLoad - whHancSwap);
+      const dm = new Map();
+      if (whHancSwap > 0) dm.set(0, [[whHancSwap, 3, 0, 1, 'Pull empty HAN-CON @ HAN_C棚', null, '', 0]]);
+      if (whCellPick > 0) dm.set(cellPickIdx, [[whCellPick, 3, nb, 0, `Pick ${nb} Cellcon @ 4 CELL-CON`, null, '', 0]]);
+      let fullCnt = nb, emptyCnt = 0;
+      const matsReturned = [];
+      const cargoAfter = new Map();
+      const ammGv = vehOff.AMM + vid;
+      for (let j = 0; j < nb; j++) {
+        const [, reqT, sidx] = items[j];
+        const sk = liveSkus[sidx], sPos = stopIndices[j];
+        invDispatches.push([Math.round(now * 10) * 0.1, sidx, ammGv, 1]);
+        let dl = dm.get(sPos);
+        if (!dl) { dl = []; dm.set(sPos, dl); }
+        dl.push([ammOpenLidS, 3, fullCnt, emptyCnt, 'Open HAN-CON lid (12s)', null, '', 0]);
+        dl.push([ammCollectS, 3, fullCnt, emptyCnt + 1, `Collect empty Cellcon (${sk.cellconMat})`, null, '', 0]);
+        emptyCnt += 1;
+        dl.push([ammSupplyS, 3, fullCnt, emptyCnt, `Supply ${sk.partNo} (On Table)`, [EV_SKU_DELIVER, [reqT, sidx, 2, ammGv]], '', 0]);
+        fullCnt -= 1;
+        matsReturned.push(sk.cellconMat || 'P');
+        cargoAfter.set(sPos, [fullCnt, emptyCnt]);
+      }
+      const chgDl = dm.get(ammChgIdx) || [];
+      chgDl.push([ammChargeS, 4, 0, emptyCnt, 'Charge 20s @A (AMM)', null, '', 0]);
+      dm.set(ammChgIdx, chgDl);
+      const dropDl = dm.get(seq.length - 1) || [];
+      dropDl.push([nb * ammWhDropS, 3, 0, emptyCnt, 'Drop/sort empty HAN-CON', null, '', 0]);
+      dm.set(seq.length - 1, dropDl);
+      const cg = new Array(seq.length);
+      let curF = nb, curE = 0;
+      for (let k = 0; k < seq.length; k++) {
+        if (k < cellPickIdx) cg[k] = [1, 0, 1, '空HAN-C→4 giá CELL-CON'];
+        else if (k <= firstStIdx) cg[k] = [0, curF, curE, `AMM(${nb}c)→${firstSk.unit} ${firstSk.std}`];
+        else if (k <= lastStIdx) cg[k] = [curF > 0 ? 0 : 1, curF, curE, `AMM→next (${curF}f/${curE}e)`];
+        else cg[k] = [1, 0, curE, '→AMM Charge A & HAN_C棚'];
+        if (cargoAfter.has(k)) { [curF, curE] = cargoAfter.get(k); }
+      }
+      const steps = buildScaledSteps(seq, firstStIdx, lastStIdx, firstSk.goS, lastSk.backS, dm, cg, null);
+      startMover(v, steps, now, [EV_AMM_FREE, [vid, matsReturned]]);
+    }
+  };
+
+  const fireSkuOrder = (sk, now) => {
+    sk.onOrder += 1;
+    invOrders.push([Math.round(now * 10) * 0.1, sk.idx]);
+    if (sk.modeIdx === 0) {
+      acrQueues[skuAcrSlot[sk.idx][0]].push([now, 0, sk.idx, null]);
+    } else if (sk.modeIdx === 1) {
+      agvPending[sk.corr].push([now, sk.idx]);
+    } else {
+      const tte = (sk.onHand / sk.usage) * taktS;
+      const estSvc = ammMaxBatch * (ammWhLoadS + ammOpenLidS + ammCollectS + ammSupplyS) + sk.goS + ammSafetyS;
+      const dl = Math.max(now, now + tte - estSvc);
+      ammPending.push([dl, now, sk.idx]);
+      push(dl, EV_AMM_DEADLINE, null);
+      cellconSinceHancon += 1;
+      if (cellconSinceHancon >= 6) {
+        cellconSinceHancon -= 6;
+        acrQueues[0].push([now, 1, hanconSupplied, null]);
+      }
+    }
+  };
+
+  // Cold-start interleaved Wave-1 orders if init_stock_mode !== 'steady'
+  if (initStockMode !== 'steady') {
+    const buckets = UNITS_ORDER_JS.map(u => skusByUnit[u]);
+    const maxLen = Math.max(...buckets.map(b => b.length));
+    const interleaved = [];
+    for (let i = 0; i < maxLen; i++) {
+      for (const b of buckets) { if (i < b.length) interleaved.push(b[i]); }
+    }
+    while (true) {
+      let fired = false;
+      for (let i = 0; i < interleaved.length; i++) {
+        const sk = interleaved[i];
+        if (sk.onHand + sk.onOrder * sk.qtyBox <= sk.rop + 1e-9) { fireSkuOrder(sk, 0.0); fired = true; }
+      }
+      if (!fired) break;
+    }
+    tryDispatchAcr(0.0); tryDispatchCtu(0.0); assignAgvPending(0.0); tryDispatchAmm(0.0);
+  }
+  push(taktS, EV_TICK, 1);
+
+  // Main discrete-event loop
+  while (pq.length) {
+    const ev = pq.pop();
+    const now = ev[0], kind = ev[2], pl = ev[3];
+    if (now > horizonS + 1e-6) break;
+
+    if (kind === EV_MOVER_ARRIVE) {
+      const [m, pCid, cCid, sIdx] = pl;
+      m.currCell = cCid; m.stepIdx = sIdx; m.dwellIdx = 0;
+      releaseCell(pCid, m, now);
+      const onArr = m.steps[sIdx].onArrive;
+      if (onArr) push(now, onArr[0], onArr[1]);
+      runDwellOrAdvance(m, now);
+    } else if (kind === EV_MOVER_DWELL) {
+      runDwellOrAdvance(pl, now);
+    } else if (kind === EV_START_DELAYED) {
+      startMover(pl[0], pl[1], now, pl[2]);
+    } else if (kind === EV_ACR_AISLE_EXIT) {
+      const [blkEx, laneEx] = pl;
+      if (acrAisleLock[blkEx][laneEx] > 0) acrAisleLock[blkEx][laneEx] -= 1;
+      tryDispatchAcr(now);
+    } else if (kind === EV_INBOUND_PICKED) {
+      if (pl !== null && pl < convItems.length) convItems[pl][3] = Math.round(now * 10);
+    } else if (kind === EV_TICK) {
+      const tickNo = pl;
+      const shortUnits = new Set();
+      for (let i = 0; i < nSkus; i++) {
+        const sk = liveSkus[i];
+        const prev = sk.onHand;
+        sk.onHand -= sk.usage;
+        if (prev > 1e-9) {
+          const bBef = Math.ceil(prev / sk.qtyBox - 1e-9);
+          const bAft = Math.ceil(Math.max(0, sk.onHand) / sk.qtyBox - 1e-9);
+          if (bAft < bBef) opSwaps.push([sk.modeIdx, Math.round(now * 10), stCodeOfSku[i]]);
+        }
+        if (sk.onHand < -1e-9) {
+          shortUnits.add(sk.unit);
+          sk.stockoutEvents += 1;
+          if (now <= shiftS + 1e-6) day1Stops += 1; else day2to5Stops += 1;
+          if (firstStopS === null) {
+            firstStopS = now;
+            firstStopInfo = `${sk.mode}: ${sk.partNo} @ ${sk.unit} ${sk.std}`;
+          }
+          if (invStockouts.length < 5000) invStockouts.push([Math.round(now * 10) * 0.1, i]);
+          if (stockoutLog.length < 50) stockoutLog.push({ t: Math.round(now * 10) * 0.1, mode: sk.mode, part_no: sk.partNo, unit: sk.unit, std: sk.std });
+          sk.onHand = 0.0;
+        }
+        while (sk.onHand + sk.onOrder * sk.qtyBox <= sk.rop + 1e-9) fireSkuOrder(sk, now);
+      }
+      if (tickNo <= machinesPerShift) { for (const su of shortUnits) day1Missed[su] += 1; }
+      tryDispatchAcr(now); tryDispatchCtu(now); assignAgvPending(now); tryDispatchAmm(now);
+      if (tickNo < totalTicks) push((tickNo + 1) * taktS, EV_TICK, tickNo + 1);
+    } else if (kind === EV_INBOUND_ARR) {
+      const [blkIn, idxIn] = pl;
+      const inKind = blkIn === 1 ? 2 : 3;
+      const inCidx = convItems.length;
+      convItems.push([inKind, Math.round(Math.max(0, now - 97) * 10), Math.round(now * 10), Math.round((horizonS + 60) * 10), idxIn]);
+      acrQueues[blkIn].push([now, 2, idxIn, inCidx]);
+      tryDispatchAcr(now);
+    } else if (kind === EV_INBOUND_DONE) {
+      tryDispatchAcr(now);
+    } else if (kind === EV_ACR_CONV_DROP) {
+      const [visBlk, reqT, jobType, sidx] = pl;
+      const outKind = jobType === 1 ? 5 : (visBlk === 1 ? 0 : 1);
+      const outCidx = convItems.length;
+      convItems.push([outKind, Math.round(now * 10), Math.round((now + convTotalS) * 10), Math.round((horizonS + 60) * 10), sidx]);
+      push(now + convTotalS, EV_CONV_READY, [reqT, jobType, sidx, outCidx]);
+    } else if (kind === EV_ACR_RETURNED) {
+      tryDispatchAcr(now);
+    } else if (kind === EV_CONV_READY) {
+      if (pl[1] === 1) {
+        // HAN-CON flows directly down AMS East conveyor into CELL-入庫 & HAN_C棚 (no CTU)
+        const outCidx = pl[3];
+        if (outCidx !== null && outCidx < convItems.length) convItems[outCidx][3] = Math.round(now * 10);
+        if (convOutCount > 0) convOutCount -= 1;
+        wakeConvOutWaiter(now);
+        push(now, EV_HANCON_DELIV, null);
+      } else {
+        ctuReady.push([now, pl[0], pl[1], pl[2], pl[3]]);
+        tryDispatchCtu(now);
+      }
+    } else if (kind === EV_CONV_PICKED) {
+      if (pl !== null && pl < convItems.length) convItems[pl][3] = Math.round(now * 10);
+      if (convOutCount > 0) convOutCount -= 1;
+      wakeConvOutWaiter(now);
+    } else if (kind === EV_PT32_DROP) {
+      convItems.push([4, Math.round(Math.max(0, now - ctuEmptyDropS) * 10), Math.round(now * 10), Math.round((now + 45) * 10), pl]);
+    } else if (kind === EV_CTU_FREE) {
+      tryDispatchCtu(now);
+    } else if (kind === EV_HANCON_DELIV) {
+      hanconSupplied += 1;
+      hanconRackLevel = Math.min(hanconRackCap, hanconRackLevel + 1);
+    } else if (kind === EV_AGV_DEPART) {
+      executeAgvTrip(now, pl);
+    } else if (kind === EV_AGV_FREE) {
+      agvIdleIds.push(pl);
+      assignAgvPending(now);
+    } else if (kind === EV_AMM_DEADLINE) {
+      tryDispatchAmm(now);
+    } else if (kind === EV_AMM_FREE) {
+      const matsRet = Array.isArray(pl) ? (pl[1] || []) : [];
+      let packedCnt = 0;
+      for (let mi = 0; mi < matsRet.length; mi++) {
+        const m = matsRet[mi] === 'S' ? 'S' : 'P';
+        cellconEmptyBuf[m] += 1;
+        if (cellconEmptyBuf[m] >= 6) {
+          cellconEmptyBuf[m] -= 6;
+          hanconSortedFull[m] += 1;
+          packedCnt += 1;
+        }
+      }
+      if (packedCnt === 0) {
+        hanconBaffaRecycled += 1;
+        hanconRackLevel = Math.min(hanconRackCap, hanconRackLevel + 1);
+      } else if (packedCnt > 1) {
+        hanconRackLevel = Math.max(0, hanconRackLevel - (packedCnt - 1));
+        hanconRackMin = Math.min(hanconRackMin, hanconRackLevel);
+      }
+      tryDispatchAmm(now);
+    } else if (kind === EV_SKU_DELIVER) {
+      const [, sidx, modeIdx, gVidx] = pl;
+      const sk = liveSkus[sidx];
+      if (firstDelivT[sidx] === null) firstDelivT[sidx] = now;
+      sk.onHand += sk.qtyBox;
+      sk.onOrder -= 1;
+      invDeliveries.push([Math.round(now * 10) * 0.1, sidx, gVidx, Math.round(sk.onHand * 100) * 0.01]);
+      const scI = stCodeOfSku[sidx];
+      if (modeIdx === 0) {
+        vSwaps.push([0, Math.round(Math.max(0, now - ctuSwapS) * 10), Math.round(now * 10), scI, gVidx]);
+      } else if (modeIdx === 1) {
+        vSwaps.push([1, Math.round(Math.max(0, now - agvXyzDwellS) * 10), Math.round(now * 10), scI, gVidx]);
+        vSwaps.push([2, Math.round((now + agvUtTravelS) * 10), Math.round((now + agvUtTravelS + agvXyzDwellS) * 10), scI, gVidx]);
+      } else {
+        const tMid = Math.max(0, now - ammSupplyS), tBeg = Math.max(0, tMid - ammCollectS);
+        vSwaps.push([3, Math.round(tBeg * 10), Math.round(tMid * 10), scI, gVidx]);
+        vSwaps.push([4, Math.round(tMid * 10), Math.round(now * 10), scI, gVidx]);
+      }
+    }
+  }
+
+  // Flush trailing blocked states up to horizonS
+  for (const [wm, waitSince] of convOutWaiters) {
+    if (waitSince < horizonS && wm.currCell >= 0) {
+      const wc = cells[wm.currCell];
+      const wd = wm.steps[wm.stepIdx].dwells[wm.dwellIdx];
+      wm.tracker.addInterval(waitSince, horizonS, 2, horizonS, [[wc.x, wc.z]], wd[2], wd[3], 'Outbound conveyor full', 'CONV_OUT_FULL');
+    }
+  }
+  for (const m of activeMovers) {
+    if (m.blockedSince !== null && m.blockedSince < horizonS) {
+      m.tracker.addInterval(m.blockedSince, horizonS, 2, horizonS, [m.blockedPos], m.blockedFull, m.blockedEmpty, `${m.blockedCause} wait`, m.blockedCause);
+    }
+  }
+  for (const st of agvStaging) {
+    if (st.loaderFree < horizonS) agvs[st.vid].addInterval(st.loaderFree, horizonS, 2, horizonS, [agvs[st.vid].home], st.items.length, 0, 'Wait batch cutoff', 'AGV_BATCH_WAIT');
+  }
+
+  // Finalize vehicles, utilization, doorway & blocking summary
+  const fleetGroups = { ACR: acrs, CTU: ctus, AGV: agvs, AMM: amms };
+  const utilPct = {};
+  const statesPct = {};
+  const vehTraces = [];
+  for (const fn of FLEETS) {
+    const flist = fleetGroups[fn];
+    const totals = [0, 0, 0, 0, 0, 0];
+    for (const v of flist) {
+      const act = v.finalizeIdle(horizonS);
+      for (let s = 0; s < 6; s++) totals[s] += v.busyS[s];
+      const vPct = {};
+      for (let s = 0; s < 6; s++) vPct[STATES[s]] = Number(((v.busyS[s] / horizonS) * 100).toFixed(1));
+      vehTraces.push({ id: v.vid, fleet: v.fleet, home: v.home, pct: vPct, util: Number(((act / horizonS) * 100).toFixed(1)), segs: v.exportedSegs() });
+    }
+    const denom = flist.length * horizonS;
+    const fObj = {};
+    for (let s = 0; s < 6; s++) fObj[STATES[s]] = Number(((totals[s] / denom) * 100).toFixed(2));
+    statesPct[fn] = fObj;
+    utilPct[fn] = Number((100.0 - fObj.Idle).toFixed(1));
+  }
+
+  const cOut = cells[byName.SHUTTER_OUT_DOOR];
+  const cRet = cells[byName.SHUTTER_RET_DOOR];
+  const doorH = Number((((cOut.passages + cRet.passages) / (horizonS / 3600.0))).toFixed(1));
+  const dTimes = cOut.passageTimes.concat(cRet.passageTimes).sort((a, b) => a - b);
+  let doorPeak = 0, dLeft = 0;
+  for (let r = 0; r < dTimes.length; r++) {
+    while (dTimes[r] - dTimes[dLeft] > 3600.0) dLeft++;
+    if (r - dLeft + 1 > doorPeak) doorPeak = r - dLeft + 1;
+  }
+
+  const blkSummary = summarizeBlockingJS(fleetGroups, simNet.all_causes, horizonS, nShifts);
+  const lineReadyS = {};
+  let allReadyS = 0;
+  for (const u of UNITS_ORDER_JS) {
+    if (initStockMode === 'zero') {
+      let mx = 0;
+      for (const sk of skusByUnit[u]) {
+        const dt = firstDelivT[sk.idx] !== null ? firstDelivT[sk.idx] : shiftS;
+        if (dt > mx) mx = dt;
+      }
+      lineReadyS[u] = Number(mx.toFixed(1));
+      if (mx > allReadyS) allReadyS = mx;
+    } else {
+      lineReadyS[u] = 0.0;
+    }
+  }
+  let stopsTotal = 0, shortSkusCnt = 0;
+  for (let i = 0; i < nSkus; i++) {
+    stopsTotal += liveSkus[i].stockoutEvents;
+    if (liveSkus[i].stockoutEvents > 0) shortSkusCnt += 1;
+  }
+  const elapsedS = Number(((performance.now() - tStartMs) / 1000).toFixed(2));
+  const totalVeh = nAcr + nCtu + nAgv + nAmm;
+  const trace = {
+    _unpacked: true,
+    label: `Tùy chỉnh (${totalVeh} xe: ${nAcr} ACR · ${nCtu} CTU · ${nAgv} AGV · ${nAmm} AMM)`,
+    horizon_s: horizonS,
+    n_shifts: nShifts,
+    shift_s: shiftS,
+    machines_per_shift: machinesPerShift,
+    takt_s: taktS,
+    init_stock_mode: initStockMode,
+    startup: { line_ready_s: lineReadyS, all_lines_ready_s: Number(allReadyS.toFixed(1)), day1_missed_machines: day1Missed, day1_stops: day1Stops, day2to5_stops: day2to5Stops, short_skus_cnt: shortSkusCnt },
+    pre_dispatches_per_day: 0,
+    fleet_counts: { ACR: nAcr, CTU: nCtu, AGV: nAgv, AMM: nAmm },
+    first_stop_s: firstStopS !== null ? Number(firstStopS.toFixed(1)) : null,
+    first_stop_info: firstStopInfo,
+    stockouts: stockoutLog,
+    door_passages_h: doorH,
+    door_peak_h: doorPeak,
+    blocked_summary: blkSummary,
+    vehicles: vehTraces,
+    inv: { sku_cfg: invSkuCfg, orders: invOrders, dispatches: invDispatches, deliveries: invDeliveries, stockouts: invStockouts },
+    conv_items: convItems,
+    v_swaps: vSwaps,
+    op_swaps: opSwaps,
+  };
+  const summary = {
+    fleet: { ACR: nAcr, CTU: nCtu, AGV: nAgv, AMM: nAmm },
+    total_vehicles: totalVeh,
+    agv_capex_usd: nAgv * 8857,
+    util_pct: utilPct,
+    states_pct: statesPct,
+    stops: { mean_total: stopsTotal, seeds_with_stop: stopsTotal > 0 ? 1 : 0, n_seeds: 1 },
+    doorway: { passages_per_h: doorH, peak_passages_per_h: doorPeak },
+    aux: {
+      hancon_supplied_per_shift: Number((hanconSupplied / nShifts).toFixed(2)),
+      hancon_rack_min_boxes: hanconRackMin,
+      hancon_baffa_recycled_per_shift: Number((hanconBaffaRecycled / nShifts).toFixed(2)),
+      hancon_sorted_p_per_shift: Number((hanconSortedFull.P / nShifts).toFixed(2)),
+      hancon_sorted_s_per_shift: Number((hanconSortedFull.S / nShifts).toFixed(2)),
+    },
+  };
+  return { elapsed_s: elapsedS, summary, trace };
+}
+
+// ---------------------------------------------------------------------------
+// Interactive What-If Fleet Simulator (100% In-Browser, Zero CLI for End Users)
+// ---------------------------------------------------------------------------
+const WHATIF_BOUNDS = {
+  n_acr: { min: 6, max: 22, baseB: 14 },
+  n_ctu: { min: 15, max: 35, baseB: 27 },
+  n_agv: { min: 10, max: 25, baseB: 16 },
+  n_amm: { min: 1, max: 4, baseB: 2 },
+};
+
+const WHATIF_PRESETS = {
+  A: { key: '4line_lean', n_acr: 9, n_ctu: 25, n_agv: 15, n_amm: 2, inbound: 0, ctu_avail: 1.0, init_stock_mode: 'steady', amm_max_batch: 6, conv_s: 194 },
+  B: { key: '4line_recommended', n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2, inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', amm_max_batch: 6, conv_s: 194 },
+  C: { key: '4line_robust', n_acr: 18, n_ctu: 30, n_agv: 17, n_amm: 2, inbound: 516, ctu_avail: 0.90, init_stock_mode: 'steady', amm_max_batch: 5, conv_s: 194 },
+};
+
+const whatIfState = {
+  n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2,
+  inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', amm_max_batch: 6, conv_s: 194,
+  n_shifts: 1,
+};
+
+let whatIfDirty = false;
+let browserSimBusy = false;
+let browserSimSnapshot = null; // { sig, elapsed_s, summary, n_shifts }
+let whatIfDebounceTimer = null;
+let whatIfShellLang = '';
+
+function whatIfSignature(st) {
+  return [
+    st.n_acr, st.n_ctu, st.n_agv, st.n_amm,
+    st.inbound, st.ctu_avail, st.init_stock_mode,
+    st.amm_max_batch, st.conv_s, st.n_shifts,
+  ].join('|');
+}
+
+function activeWhatIfPreset(st) {
+  for (const [k, p] of Object.entries(WHATIF_PRESETS)) {
+    if (
+      st.n_acr === p.n_acr && st.n_ctu === p.n_ctu && st.n_agv === p.n_agv && st.n_amm === p.n_amm &&
+      st.inbound === p.inbound && Math.abs(st.ctu_avail - p.ctu_avail) < 0.001 &&
+      st.init_stock_mode === p.init_stock_mode && st.amm_max_batch === p.amm_max_batch &&
+      Math.abs(st.conv_s - p.conv_s) < 0.5
+    ) return k;
+  }
+  return '';
+}
+
+function collectReportRecords() {
+  if (!DES_REPORT) return [];
+  const out = [];
+  const pushArr = arr => {
+    if (!Array.isArray(arr)) return;
+    for (const r of arr) {
+      if (r && r.fleet && r.params && r.util_pct) out.push(r);
+    }
+  };
+  pushArr(DES_REPORT.packages);
+  if (DES_REPORT.grids) { for (const arr of Object.values(DES_REPORT.grids)) pushArr(arr); }
+  if (DES_REPORT.sensitivity) { for (const arr of Object.values(DES_REPORT.sensitivity)) pushArr(arr); }
+  return out;
+}
+
+function findExactDesRecord(st) {
+  const recs = collectReportRecords();
+  for (const r of recs) {
+    const f = r.fleet, p = r.params;
+    if (f.ACR !== st.n_acr || f.CTU !== st.n_ctu || f.AGV !== st.n_agv || f.AMM !== st.n_amm) continue;
+    const inb = Number(p.inbound_boxes_shift || 0);
+    const ctuA = Number(p.ctu_availability ?? 1.0);
+    const initM = p.init_stock_mode || 'steady';
+    const ammB = Number(p.amm_max_batch ?? 6);
+    const convS = Number(p.conv_total_s ?? 194);
+    const convCap = Number(p.conv_out_capacity ?? 20);
+    if (
+      Math.abs(inb - st.inbound) <= 1.0 && Math.abs(ctuA - st.ctu_avail) <= 0.005 &&
+      initM === st.init_stock_mode && ammB === st.amm_max_batch && Math.abs(convS - st.conv_s) <= 1.0 &&
+      convCap === 20 && !p.rigid_buffers && !p.acr_block_split &&
+      Math.abs(Number(p.agv_xyz_dwell_s ?? 43) - 43) < 0.5 && Math.abs(Number(p.agv_rt_delta_m ?? 0)) < 0.5 &&
+      Math.abs(Number(p.ctu_charge_s ?? 20) - 20) < 0.5 && p.ctu_use_excel_speed !== false &&
+      Math.abs(Number(p.amm_wh_load_per_box_s ?? 35) - 35) < 0.5 && !p.amm_lid_per_stop && p.include_hancon_supply !== false
+    ) return r;
+  }
+  return null;
+}
+
+function executeInBrowserSimNow() {
+  if (!DES_TRACES || !DES_TRACES.sim_net || !DES_TRACES.sku_sim) return null;
+  const sig = whatIfSignature(whatIfState);
+  if (browserSimSnapshot && browserSimSnapshot.sig === sig && DES_TRACES.scenarios.custom_live) {
+    return browserSimSnapshot;
+  }
+  const res = runBrowserDES(whatIfState);
+  browserSimSnapshot = { sig, elapsed_s: res.elapsed_s, summary: res.summary, n_shifts: whatIfState.n_shifts };
+  const tot = whatIfState.n_acr + whatIfState.n_ctu + whatIfState.n_agv + whatIfState.n_amm;
+  SCENARIO_LABELS.vi.custom_live = `Tùy chỉnh (${tot} xe: ${whatIfState.n_acr} ACR · ${whatIfState.n_ctu} CTU · ${whatIfState.n_agv} AGV · ${whatIfState.n_amm} AMM)`;
+  SCENARIO_LABELS.ja.custom_live = `カスタム構成（${tot}台：ACR ${whatIfState.n_acr}・CTU ${whatIfState.n_ctu}・AGV ${whatIfState.n_agv}・AMM ${whatIfState.n_amm}）`;
+  DES_TRACES.scenarios.custom_live = res.trace;
+  if (!SCENARIO_KEYS.includes('custom_live')) SCENARIO_KEYS.unshift('custom_live');
+  populateScenarioSelect();
+  return browserSimSnapshot;
+}
+
+function scheduleAutoBrowserSim() {
+  if (whatIfDebounceTimer) { clearTimeout(whatIfDebounceTimer); whatIfDebounceTimer = null; }
+  if (findExactDesRecord(whatIfState)) return;
+  if (browserSimSnapshot && browserSimSnapshot.sig === whatIfSignature(whatIfState)) return;
+  whatIfDebounceTimer = setTimeout(() => {
+    whatIfDebounceTimer = null;
+    if (findExactDesRecord(whatIfState)) return;
+    browserSimBusy = true;
+    updateWhatIfView();
+    requestAnimationFrame(() => {
+      try {
+        executeInBrowserSimNow();
+      } finally {
+        browserSimBusy = false;
+        updateWhatIfView();
+      }
+    });
+  }, 260);
+}
+
+async function applyWhatIfToCurrentSim() {
+  if (whatIfDebounceTimer) { clearTimeout(whatIfDebounceTimer); whatIfDebounceTimer = null; }
+  whatIfDirty = false;
+  const presetKey = activeWhatIfPreset(whatIfState);
+  if (presetKey && WHATIF_PRESETS[presetKey] && (WHATIF_PRESETS[presetKey].key in DES_SCENARIO_GZ_B64)) {
+    await loadScenario(WHATIF_PRESETS[presetKey].key);
+    return;
+  }
+  // Exact match for Day-1 init0/init1 on Phương án B (59 xe)
+  if (whatIfState.n_acr === 14 && whatIfState.n_ctu === 27 && whatIfState.n_agv === 16 && whatIfState.n_amm === 2 && whatIfState.inbound === 300 && Math.abs(whatIfState.ctu_avail - 0.95) < 0.001 && whatIfState.amm_max_batch === 6 && whatIfState.conv_s === 194) {
+    if (whatIfState.init_stock_mode === 'zero' && ('4line_rec_init0' in DES_SCENARIO_GZ_B64)) { await loadScenario('4line_rec_init0'); return; }
+    if (whatIfState.init_stock_mode === 'one_box' && ('4line_rec_init1' in DES_SCENARIO_GZ_B64)) { await loadScenario('4line_rec_init1'); return; }
+  }
+  executeInBrowserSimNow();
+  if (DES_TRACES.scenarios.custom_live) {
+    await loadScenario('custom_live');
+  }
+}
+
+async function openWhatIfInView(targetView) {
+  browserSimBusy = true;
+  updateWhatIfView();
+  await new Promise(r => requestAnimationFrame(r));
+  try {
+    await applyWhatIfToCurrentSim();
+  } finally {
+    browserSimBusy = false;
+  }
+  activateMainTab(document.getElementById(targetView === '2d' ? 'tab-2d' : 'tab-3d'), false);
+}
+
+function evaluateWhatIf(st) {
+  const sig = whatIfSignature(st);
+  if (browserSimSnapshot && browserSimSnapshot.sig === sig && browserSimSnapshot.summary) {
+    const s = browserSimSnapshot.summary;
+    const stMean = Number(s.stops ? s.stops.mean_total : 0);
+    const maxU = Math.max(s.util_pct.ACR, s.util_pct.CTU, s.util_pct.AGV, s.util_pct.AMM);
+    const severity = stMean > 0.01 ? 'crit' : ((maxU > 80.5 || st.n_amm < 2) ? 'warn' : 'ok');
+    return {
+      source: 'live',
+      elapsed_s: browserSimSnapshot.elapsed_s,
+      n_shifts: browserSimSnapshot.n_shifts,
+      util: { ...s.util_pct },
+      blocked: {
+        ACR: Number((s.states_pct && s.states_pct.ACR && s.states_pct.ACR.Blocked) || 0),
+        CTU: Number((s.states_pct && s.states_pct.CTU && s.states_pct.CTU.Blocked) || 0),
+        AGV: Number((s.states_pct && s.states_pct.AGV && s.states_pct.AGV.Blocked) || 0),
+        AMM: Number((s.states_pct && s.states_pct.AMM && s.states_pct.AMM.Blocked) || 0),
+      },
+      stops_mean: stMean,
+      stops_seeds: s.stops ? `${s.stops.seeds_with_stop}/${s.stops.n_seeds}` : '0/1',
+      door_h: Number(s.doorway ? s.doorway.passages_per_h : 203.6),
+      door_peak: Number(s.doorway ? s.doorway.peak_passages_per_h : 230),
+      agv_usd: st.n_agv * 8857,
+      severity,
+    };
+  }
+
+  const exact = findExactDesRecord(st);
+  if (exact) {
+    const stMean = Number(exact.stops ? exact.stops.mean_total : 0);
+    const maxU = Math.max(exact.util_pct.ACR, exact.util_pct.CTU, exact.util_pct.AGV, exact.util_pct.AMM);
+    const severity = stMean > 0.01 ? 'crit' : ((maxU > 80.5 || st.n_amm < 2) ? 'warn' : 'ok');
+    return {
+      source: 'exact',
+      util: { ...exact.util_pct },
+      blocked: {
+        ACR: Number((exact.states_pct && exact.states_pct.ACR && exact.states_pct.ACR.Blocked) || 0),
+        CTU: Number((exact.states_pct && exact.states_pct.CTU && exact.states_pct.CTU.Blocked) || 0),
+        AGV: Number((exact.states_pct && exact.states_pct.AGV && exact.states_pct.AGV.Blocked) || 0),
+        AMM: Number((exact.states_pct && exact.states_pct.AMM && exact.states_pct.AMM.Blocked) || 0),
+      },
+      stops_mean: stMean,
+      stops_seeds: exact.stops ? `${exact.stops.seeds_with_stop}/${exact.stops.n_seeds}` : '0/5',
+      door_h: Number(exact.doorway ? exact.doorway.passages_per_h : 203.6),
+      door_peak: Number(exact.doorway ? exact.doorway.peak_passages_per_h : 230),
+      agv_usd: st.n_agv * 8857,
+      severity,
+    };
+  }
+
+  // Instant 0 ms preview while dragging sliders (replaced automatically by real in-browser DES after 260 ms)
+  const initAcrBump = st.init_stock_mode === 'zero' ? 11.7 : (st.init_stock_mode === 'one_box' ? 1.2 : 0);
+  const initCtuBump = st.init_stock_mode === 'zero' ? 5.6 : (st.init_stock_mode === 'one_box' ? 3.1 : 0);
+  const initAgvBump = st.init_stock_mode === 'zero' ? 7.6 : (st.init_stock_mode === 'one_box' ? 4.7 : 0);
+  const initAmmBump = st.init_stock_mode === 'zero' ? 19.7 : (st.init_stock_mode === 'one_box' ? 7.0 : 0);
+  const avail = Math.max(0.25, st.ctu_avail);
+  const ctuFail = Math.max(0, 1.0 - avail);
+  const uAcr = Math.min(99.8, ((652.5 + 1.243 * st.inbound) / st.n_acr) + initAcrBump);
+  const uCtu = Math.min(99.5, (((1982.0 / avail) + ctuFail * 780.0 + (st.conv_s < 150 ? -10 : 0)) / st.n_ctu) + initCtuBump);
+  const uAgv = Math.min(99.5, (((1132.0 * (st.n_agv < 14 ? 0.96 : 1.0)) + ctuFail * 780.0) / st.n_agv) + initAgvBump);
+  const uAmm = Math.min(99.5, (((st.amm_max_batch <= 5 ? 48.3 : 42.6) + ctuFail * 42.0) / st.n_amm) + initAmmBump);
+  const ctuEff = st.n_ctu * avail;
+  let estStop = 0, severity = 'ok';
+  if (st.init_stock_mode === 'zero') { estStop = 50000; severity = 'crit'; }
+  else if (st.init_stock_mode === 'one_box') { estStop = 3200; severity = 'crit'; }
+  else if (avail < 0.5 || uAcr >= 92 || uCtu >= 91 || ctuEff < 22.0 || uAgv >= 92) {
+    estStop = Math.max(1, Math.round((Math.max(uAcr, uCtu, uAgv) - 88) * 3)); severity = 'crit';
+  } else if (uAcr > 80.5 || uCtu > 80.5 || uAgv > 80.5 || st.n_amm < 2) { severity = 'warn'; }
+  return {
+    source: 'estimate',
+    util: { ACR: Number(uAcr.toFixed(1)), CTU: Number(uCtu.toFixed(1)), AGV: Number(uAgv.toFixed(1)), AMM: Number(uAmm.toFixed(1)) },
+    blocked: {
+      ACR: Number((st.inbound >= 450 ? 1.2 : 0.6).toFixed(1)),
+      CTU: Number(Math.min(45, Math.max(14, 17.5 + ctuFail * 70 + Math.max(0, st.n_ctu - 25) * 0.25)).toFixed(1)),
+      AGV: Number(Math.min(35, Math.max(10, 12.5 + ctuFail * 40)).toFixed(1)),
+      AMM: Number((1.5 + ctuFail * 15).toFixed(1)),
+    },
+    stops_mean: estStop,
+    stops_seeds: null,
+    door_h: Number((203.6 + (st.n_ctu - 27) * 0.08).toFixed(1)),
+    door_peak: Math.round(230 + (st.n_ctu - 27) * 0.5),
+    agv_usd: st.n_agv * 8857,
+    severity,
+  };
+}
+
+function buildWhatIfNotes(st, ev, isJa) {
+  const notes = [];
+  const u = ev.util;
+  const tot = st.n_acr + st.n_ctu + st.n_agv + st.n_amm;
+  const dTot = tot - 59;
+
+  if (st.init_stock_mode === 'zero') {
+    notes.push(isJa
+      ? '1日目初期在庫 = 0：07:45に488品番すべてが空のため、全4ラインの準備完了まで数時間かかり1日目に大量の欠品が発生します（2～5日目は回復）。'
+      : 'Đầu Ngày 1 = 0 (trống 488 mã): đội xe phải chạy đợt đầu từ 07:45, dây chuyền bị chờ khởi động và thiếu hàng nặng trong Ngày 1 (từ Ngày 2–5 sẽ ổn định lại).');
+  } else if (st.init_stock_mode === 'one_box') {
+    notes.push(isJa
+      ? '1日目初期在庫 = 各1箱：07:45に即稼働できますが、消費の速い品番は2箱目到着前に1日目に欠品します。稼働前に発注点以上を配置してください。'
+      : 'Đầu Ngày 1 = sẵn 1 thùng/mã: dây chuyền chạy ngay 07:45 nhưng các mã tiêu thụ nhanh vẫn cạn trước khi thùng thứ 2 kịp về. Nên bố trí đủ tồn ban đầu trước 07:45.');
+  }
+
+  if (u.ACR > 80.5) {
+    notes.push(isJa
+      ? `ACR（${st.n_acr}台・稼働率 ${u.ACR}%）：安全目安80%を超えています（入庫 ${st.inbound}箱/日）。出庫優先の裏で入庫滞留やオリコン出庫遅延が起きやすくなります。`
+      : `ACR (${st.n_acr} xe, tải ${u.ACR}%): đã vượt ngưỡng an toàn 80% khi nhập kho ${st.inbound} th/ngày → dễ ùn hàng nhập hoặc chậm đẩy thùng Oricon ra băng tải.`);
+  } else if (u.ACR < 60 && st.n_acr > 9) {
+    notes.push(isJa
+      ? `ACR（${st.n_acr}台・稼働率約${u.ACR}%）：余裕が大きい構成です。入庫量が少ない場合は台数を減らして投資を抑えられます。`
+      : `ACR (${st.n_acr} xe, tải ~${u.ACR}%): còn rất dư công suất so với mức nhập ${st.inbound} th/ngày — có thể giảm bớt ACR nếu chưa nhập hàng chung ca.`);
+  }
+
+  if (st.ctu_avail < 0.5) {
+    notes.push(isJa
+      ? `CTU稼働率 ${Math.round(st.ctu_avail * 1000) / 10}%（試運転水準）：小停止が多発し、台数を増やしても1車線通路の渋滞でライン停止を避けられません。まずCTU本体の安定化が最優先です。`
+      : `Độ ổn định CTU ${Math.round(st.ctu_avail * 1000) / 10}% (mức chạy thử 3/11 OK): lỗi liên tục gây tắc hành lang 1 làn — tăng thêm xe cũng không hết dừng line, phải ưu tiên xử lý lỗi CTU trước.`);
+  } else if (u.CTU > 80.5) {
+    notes.push(isJa
+      ? `CTU（${st.n_ctu}台・稼働率 ${u.CTU}%）：安全目安80%を超えています。最もライン停止に直結する車種のため、渋滞や小停止が重なると FUSER・DLP で欠品リスクが高まります。`
+      : `CTU (${st.n_ctu} xe, tải ${u.CTU}%): đã vượt ngưỡng an toàn 80%. Đây là đội xe dễ gây dừng line nhất — khi kẹt hành lang hoặc lỗi nhỏ trùng nhau, FUSER/DLP có nguy cơ thiếu thùng Oricon.`);
+  } else if (st.n_ctu >= 31) {
+    notes.push(isJa
+      ? `CTU ${st.n_ctu}台：供給余裕は十分ですが、1車線追越不可通路のため台数を増やし過ぎると待機・渋滞比率がわずかに上がります。`
+      : `CTU ${st.n_ctu} xe: rất dư tải nhưng trên đường 1 làn không vượt, thêm quá nhiều xe sẽ làm tăng nhẹ tỷ lệ chờ nối đuôi ở cửa cuốn và hành lang giữa.`);
+  }
+
+  if (u.AGV > 80.5) {
+    notes.push(isJa
+      ? `AGV（${st.n_agv}台・稼働率 ${u.AGV}%）：安全目安80%を超えています。別工程最大3箱・300秒混載待ちと100秒/箱の荷役が重なり、非オリコン品番の補充が遅れやすくなります。`
+      : `AGV (${st.n_agv} xe, tải ${u.AGV}%): đã vượt ngưỡng an toàn 80% do thời gian chờ gom 300 s (≤3 thùng khác công đoạn) và cấp+thu vỏ 100 s/thùng.`);
+  }
+
+  if (st.n_amm === 1) {
+    notes.push(isJa
+      ? `AMM 1台（稼働率約${u.AMM}%）：通常稼働は可能ですが予備機がなく、メンテナンスや異常時に4ラインのセルコン供給が止まるリスクがあります（推奨は2台）。`
+      : `AMM 1 xe (tải ~${u.AMM}%): đủ chạy bình thường nhưng không có xe dự phòng khi sạc lâu, bảo trì hoặc lỗi tay gắp (đề xuất dùng 2 xe).`);
+  }
+
+  if (!notes.length) {
+    notes.push(isJa
+      ? `全4車種の稼働率が安全目安（80%以下）に収まり、共用シャッター通過も約 ${ev.door_h}回/h と安定しています（推奨案B 59台との差：${dTot >= 0 ? '+' : ''}${dTot}台）。`
+      : `Cả 4 đội xe đều nằm trong vùng tải an toàn (≤80%), cửa cuốn ổn định ~${ev.door_h} lượt/giờ và không có nguy cơ dừng line (chênh ${dTot >= 0 ? '+' : ''}${dTot} xe so với Phương án B).`);
+  }
+  return notes;
+}
+
+function buildWhatIfShell() {
+  const el = document.getElementById('whatif-inner');
+  if (!el) return;
+  const isJa = currentLang === 'ja';
+  whatIfShellLang = currentLang;
+
+  const presets = isJa
+    ? [
+        { key: 'A', title: '案A（出庫のみ・最小構成）', tot: '51台', fleet: 'ACR 9 · CTU 25 · AGV 15 · AMM 2', desc: '入庫は別直で実施、CTU稼働率100%（不具合ゼロ）を前提とした最小構成。' },
+        { key: 'B', title: '案B（推奨・標準構成）', tot: '59台', fleet: 'ACR 14 · CTU 27 · AGV 16 · AMM 2', desc: '実運用標準：入庫 300箱/日 をACR共用、CTU稼働率95%（小停止5%許容）。' },
+        { key: 'C', title: '案C（高余裕・1:1入出庫）', tot: '67台', fleet: 'ACR 18 · CTU 30 · AGV 17 · AMM 2', desc: '入庫 516箱/日（2ピーク）、CTU稼働率90%、AMM 5個/回でも停止ゼロ。' },
+      ]
+    : [
+        { key: 'A', title: 'Phương án A (Chỉ xuất hàng)', tot: '51 xe', fleet: '9 ACR · 25 CTU · 15 AGV · 2 AMM', desc: 'Nhập kho thực hiện riêng ca khác, giả định CTU chạy ổn định 100% không lỗi.' },
+        { key: 'B', title: 'Phương án B (Đề xuất thực tế)', tot: '59 xe', fleet: '14 ACR · 27 CTU · 16 AGV · 2 AMM', desc: 'Khuyên dùng: ACR vừa xuất vừa nhập 300 th/ngày, dự phòng CTU ổn định 95%.' },
+        { key: 'C', title: 'Phương án C (Dự phòng cao)', tot: '67 xe', fleet: '18 ACR · 30 CTU · 17 AGV · 2 AMM', desc: 'Nhập cân bằng 516 th/ngày (2 khung cao điểm), CTU 90%, AMM 5 hộp/chuyến.' },
+      ];
+
+  const fleetMeta = isJa
+    ? [
+        { key: 'n_acr', name: 'ACR', role: 'AMS倉庫内の入出庫・Hancon補充（Block 2 & 3）' },
+        { key: 'n_ctu', name: 'CTU', role: 'オリコン箱を1対1で4ラインへ供給・32番へ空箱返却' },
+        { key: 'n_agv', name: 'AGV', role: '非オリコン箱（別工程最大3箱混載・100+100秒/箱）' },
+        { key: 'n_amm', name: 'AMM', role: 'セルコン小物箱（HAN-CON棚 ⇄ 4ライン・127秒/個）' },
+      ]
+    : [
+        { key: 'n_acr', name: 'ACR', role: 'Lấy & cất thùng trong kho AMS (Block 2 & 3) + cấp vỏ Cellcon' },
+        { key: 'n_ctu', name: 'CTU', role: 'Chở thùng Oricon 1 đổi 1 ra 4 line, trả vỏ tại điểm 32' },
+        { key: 'n_agv', name: 'AGV', role: 'Chở thùng ngoài Oricon (gom ≤3 khác công đoạn, 100+100 s/thùng)' },
+        { key: 'n_amm', name: 'AMM', role: 'Chở hộp Cellcon từ 4 giá Cellcon ra 4 line (127 s/hộp)' },
+      ];
+
+  const titleTxt = isJa
+    ? '台数調整シミュレーター（1台ずつ変えてそのまま3D・2Dで確認）'
+    : 'Thử chỉnh số xe (nhích từng xe rồi xem thẳng trên 3D & 2D)';
+  const leadTxt = isJa
+    ? '下の 案A・案B・案C を選ぶか − / ＋ で台数を変えると、ブラウザ内で自動的にシミュレーションを実行します。調整後、そのまま「3Dで見る」「2D平面図で見る」（または上部タブ）を押すと変更後の台数が即座に動きます。'
+    : 'Chọn nhanh Phương án A / B / C hoặc bấm − / + để tăng giảm từng xe. Trình duyệt tự chạy mô phỏng thật ngay lập tức; chỉnh xong chỉ cần bấm “Xem trực tiếp trên 3D” / “Xem Sơ đồ 2D” (hoặc chuyển thẳng tab Xem 3D / Sơ đồ 2D phía trên) để xem đúng số xe vừa chọn chạy trên xưởng.';
+
+  el.innerHTML = `
+    <div class="card">
+      <h2>${titleTxt}</h2>
+      <p class="lead">${leadTxt}</p>
+      <div class="whatif-presets" id="whatif-presets">
+        ${presets.map(p => `
+          <button type="button" class="whatif-preset-btn" data-preset="${p.key}">
+            <div class="whatif-preset-head"><span>${p.title}</span><span class="pill pill-info">${p.tot}</span></div>
+            <div class="whatif-preset-fleet">${p.fleet}</div>
+            <div class="whatif-preset-desc">${p.desc}</div>
+          </button>
+        `).join('')}
+      </div>
+      <div class="whatif-grid">
+        <div class="card" style="padding:12px;">
+          <h2 style="font-size:14px;margin-block-end:8px;">${isJa ? '1. 車種別台数と条件を調整' : '1. Chỉnh số xe và điều kiện vận hành'}</h2>
+          <div class="whatif-fleet-list">
+            ${fleetMeta.map(fm => {
+              const b = WHATIF_BOUNDS[fm.key];
+              return `
+                <div class="whatif-stepper-row">
+                  <div class="whatif-stepper-top">
+                    <div class="whatif-fleet-info">
+                      <span class="whatif-fleet-name">${fm.name} <span class="whatif-delta" id="wi-delta-${fm.key}">= B</span></span>
+                      <span class="whatif-fleet-role">${fm.role}</span>
+                    </div>
+                    <div class="whatif-stepper-ctrl">
+                      <button type="button" class="whatif-step-btn" data-step-key="${fm.key}" data-step-dir="-1" aria-label="${fm.name} -1">−</button>
+                      <span class="whatif-step-val" id="wi-val-${fm.key}">${whatIfState[fm.key]}</span>
+                      <button type="button" class="whatif-step-btn" data-step-key="${fm.key}" data-step-dir="1" aria-label="${fm.name} +1">+</button>
+                    </div>
+                  </div>
+                  <input type="range" class="whatif-slider" id="wi-rng-${fm.key}" data-rng-key="${fm.key}" min="${b.min}" max="${b.max}" step="1" value="${whatIfState[fm.key]}">
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="whatif-cond-grid">
+            <div class="whatif-field">
+              <label for="wi-inbound">${isJa ? 'ACR共用 入庫量' : 'Nhập kho dùng chung ACR'}</label>
+              <select id="wi-inbound">
+                <option value="0">${isJa ? '0箱/日（別直入庫・案A）' : '0 th/ngày (nhập ca khác · PA A)'}</option>
+                <option value="150">${isJa ? '150箱/日' : '150 th/ngày'}</option>
+                <option value="300">${isJa ? '300箱/日（推奨・案B）' : '300 th/ngày (đề xuất · PA B)'}</option>
+                <option value="516">${isJa ? '516箱/日（2ピーク・案C）' : '516 th/ngày (2 khung cao điểm · PA C)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
+              <label for="wi-ctu-avail">${isJa ? 'CTU稼働率（安定性）' : 'Độ ổn định CTU'}</label>
+              <select id="wi-ctu-avail">
+                <option value="1">${isJa ? '100%（不具合なし・案A）' : '100% (không lỗi · PA A)'}</option>
+                <option value="0.98">98%</option>
+                <option value="0.95">${isJa ? '95%（推奨・案B）' : '95% (đề xuất · PA B)'}</option>
+                <option value="0.9">${isJa ? '90%（高余裕・案C）' : '90% (dự phòng cao · PA C)'}</option>
+                <option value="0.85">85%</option>
+                <option value="0.273">${isJa ? '27.3%（試運転 3/11 OK）' : '27,3% (chạy thử 3/11 OK)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
+              <label for="wi-init-stock">${isJa ? '1日目 初期在庫' : 'Tồn đầu Ngày 1 (T2)'}</label>
+              <select id="wi-init-stock">
+                <option value="steady">${isJa ? '安定在庫（発注点以上・標準）' : 'Đủ tồn ban đầu (chuẩn)'}</option>
+                <option value="one_box">${isJa ? '各品番 1箱ずつ配置' : 'Sẵn 1 thùng / mã'}</option>
+                <option value="zero">${isJa ? '0（488品番すべて空）' : 'Trống = 0 (488 mã)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
+              <label for="wi-amm-batch">${isJa ? 'AMM 1回最大積載数' : 'Số hộp Cellcon / chuyến AMM'}</label>
+              <select id="wi-amm-batch">
+                <option value="6">${isJa ? '最大6個（推奨・案A/B）' : 'Tối đa 6 hộp (PA A/B)'}</option>
+                <option value="5">${isJa ? '最大5個（交換用1枠空・案C）' : 'Tối đa 5 hộp (chừa 1 ô đổi · PA C)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
+              <label for="wi-conv-s">${isJa ? '出庫コンベア搬送時間' : 'Băng tải xuất kho AMS'}</label>
+              <select id="wi-conv-s">
+                <option value="194">${isJa ? '194秒（往復想定・標準）' : '194 s (đủ 2 lượt · chuẩn)'}</option>
+                <option value="97">${isJa ? '97秒（片道のみ）' : '97 s (chỉ tính 1 chiều)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
+              <label for="wi-nshifts">${isJa ? 'シミュレーション期間' : 'Thời gian chạy mô phỏng'}</label>
+              <select id="wi-nshifts">
+                <option value="1">${isJa ? '1日分（高速・約0.2秒）' : '1 ngày (siêu nhanh · ~0,2 giây)'}</option>
+                <option value="5">${isJa ? '5日分（月～金フル・約1秒）' : '5 ngày (đủ T2–T6 · ~1 giây)'}</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="whatif-live-box" id="wi-action-box"></div>
+        </div>
+
+        <div class="card" style="padding:12px;">
+          <h2 style="font-size:14px;margin-block-end:8px;">${isJa ? '2. 変更結果のリアルタイム判定' : '2. Kết quả khi chọn cấu hình này'}</h2>
+          <div id="wi-result-area"></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const onParamChanged = (fromSliderInput = false) => {
+    whatIfDirty = true;
+    updateWhatIfView();
+    if (!fromSliderInput) scheduleAutoBrowserSim();
+  };
+
+  el.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = WHATIF_PRESETS[btn.dataset.preset];
+      if (!p) return;
+      whatIfState.n_acr = p.n_acr;
+      whatIfState.n_ctu = p.n_ctu;
+      whatIfState.n_agv = p.n_agv;
+      whatIfState.n_amm = p.n_amm;
+      whatIfState.inbound = p.inbound;
+      whatIfState.ctu_avail = p.ctu_avail;
+      whatIfState.init_stock_mode = p.init_stock_mode;
+      whatIfState.amm_max_batch = p.amm_max_batch;
+      whatIfState.conv_s = p.conv_s;
+      onParamChanged(false);
+    });
+  });
+
+  el.querySelectorAll('[data-step-key]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.stepKey;
+      const dir = Number(btn.dataset.stepDir);
+      const b = WHATIF_BOUNDS[k];
+      whatIfState[k] = Math.max(b.min, Math.min(b.max, whatIfState[k] + dir));
+      onParamChanged(false);
+    });
+  });
+
+  el.querySelectorAll('[data-rng-key]').forEach(rng => {
+    rng.addEventListener('input', () => {
+      whatIfState[rng.dataset.rngKey] = Number(rng.value);
+      onParamChanged(true);
+    });
+    rng.addEventListener('change', () => {
+      whatIfState[rng.dataset.rngKey] = Number(rng.value);
+      onParamChanged(false);
+    });
+  });
+
+  const bindSel = (id, key, parseFn) => {
+    const s = document.getElementById(id);
+    if (!s) return;
+    s.addEventListener('change', () => {
+      whatIfState[key] = parseFn(s.value);
+      onParamChanged(false);
+    });
+  };
+  bindSel('wi-inbound', 'inbound', Number);
+  bindSel('wi-ctu-avail', 'ctu_avail', Number);
+  bindSel('wi-init-stock', 'init_stock_mode', String);
+  bindSel('wi-amm-batch', 'amm_max_batch', Number);
+  bindSel('wi-conv-s', 'conv_s', Number);
+  bindSel('wi-nshifts', 'n_shifts', Number);
+}
+
+function updateWhatIfView() {
+  if (!DES_REPORT) return;
+  if (whatIfShellLang !== currentLang) buildWhatIfShell();
+  const isJa = currentLang === 'ja';
+  const curPreset = activeWhatIfPreset(whatIfState);
+
+  document.querySelectorAll('#whatif-presets [data-preset]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.preset === curPreset);
+  });
+
+  for (const [k, b] of Object.entries(WHATIF_BOUNDS)) {
+    const v = whatIfState[k];
+    const valEl = document.getElementById(`wi-val-${k}`);
+    const rngEl = document.getElementById(`wi-rng-${k}`);
+    const dEl = document.getElementById(`wi-delta-${k}`);
+    if (valEl) valEl.textContent = String(v);
+    if (rngEl && Number(rngEl.value) !== v) rngEl.value = String(v);
+    if (dEl) {
+      const d = v - b.baseB;
+      dEl.textContent = d === 0 ? (isJa ? '= 案B' : '= PA B') : `${d > 0 ? '+' : ''}${d}`;
+      dEl.className = 'whatif-delta' + (d > 0 ? ' is-up' : (d < 0 ? ' is-down' : ''));
+    }
+    const minusBtn = document.querySelector(`[data-step-key="${k}"][data-step-dir="-1"]`);
+    const plusBtn = document.querySelector(`[data-step-key="${k}"][data-step-dir="1"]`);
+    if (minusBtn) minusBtn.disabled = v <= b.min;
+    if (plusBtn) plusBtn.disabled = v >= b.max;
+  }
+
+  const syncSel = (id, val) => { const s = document.getElementById(id); if (s) s.value = String(val); };
+  syncSel('wi-inbound', whatIfState.inbound);
+  syncSel('wi-ctu-avail', whatIfState.ctu_avail);
+  syncSel('wi-init-stock', whatIfState.init_stock_mode);
+  syncSel('wi-amm-batch', whatIfState.amm_max_batch);
+  syncSel('wi-conv-s', whatIfState.conv_s);
+  syncSel('wi-nshifts', whatIfState.n_shifts);
+
+  // Direct 1-click action bar (zero server/CLI!)
+  const actBox = document.getElementById('wi-action-box');
+  if (actBox) {
+    const tot = whatIfState.n_acr + whatIfState.n_ctu + whatIfState.n_agv + whatIfState.n_amm;
+    actBox.innerHTML = `
+      <div class="whatif-live-actions">
+        <button type="button" class="whatif-run-btn" id="btn-apply-3d" ${browserSimBusy ? 'disabled' : ''}>
+          ${browserSimBusy
+            ? (isJa ? '計算中...' : 'Đang mô phỏng...')
+            : (isJa ? `この構成（${tot}台）を3Dで見る` : `Xem trực tiếp trên 3D (${tot} xe)`)}
+        </button>
+        <button type="button" class="chip-btn" id="btn-apply-2d" ${browserSimBusy ? 'disabled' : ''}>
+          ${isJa ? '2D平面図で見る' : 'Xem trên Sơ đồ 2D'}
+        </button>
+      </div>
+      <div class="table-note" style="margin:0;">
+        ${isJa
+          ? '※ 調整後に上部の「3D表示」「2D平面図」タブを直接押しても、そのまま変更後の台数が反映されます。'
+          : '※ Sau khi chỉnh, bạn cũng có thể bấm thẳng tab “Xem 3D” hoặc “Sơ đồ 2D” phía trên — hệ thống sẽ tự áp dụng đúng số xe này.'}
+      </div>
+    `;
+    const b3 = document.getElementById('btn-apply-3d');
+    if (b3) b3.addEventListener('click', () => openWhatIfInView('3d'));
+    const b2 = document.getElementById('btn-apply-2d');
+    if (b2) b2.addEventListener('click', () => openWhatIfInView('2d'));
+  }
+
+  // Result panel
+  const resArea = document.getElementById('wi-result-area');
+  if (!resArea) return;
+  const ev = evaluateWhatIf(whatIfState);
+  const tot = whatIfState.n_acr + whatIfState.n_ctu + whatIfState.n_agv + whatIfState.n_amm;
+  const dTot = tot - 59;
+  const dUsd = ev.agv_usd - (16 * 8857);
+
+  const srcBadge = browserSimBusy
+    ? (isJa ? 'シミュレーション計算中...' : 'Đang chạy mô phỏng...')
+    : ev.source === 'live'
+      ? (isJa ? `実シミュレーション結果（${ev.elapsed_s}秒・${ev.n_shifts}日分）` : `Mô phỏng thật ngay trên trình duyệt (${ev.elapsed_s} giây · ${ev.n_shifts} ngày)`)
+      : ev.source === 'exact'
+        ? (isJa ? '事前計算済み 実シミュレーション値（5日×5試行）' : 'Kết quả mô phỏng chuẩn (5 ngày × 5 lượt)')
+        : (isJa ? '即時プレビュー（まもなく実計算）' : 'Xem nhanh (đang tính mô phỏng thật...)');
+
+  const verdictTitle = ev.severity === 'ok'
+    ? (isJa ? `安全域：ライン停止なし（合計 ${tot}台）` : `An toàn — Không dừng line (Tổng ${tot} xe)`)
+    : ev.severity === 'warn'
+      ? (isJa ? `注意域：負荷80%超または予備なし（合計 ${tot}台）` : `Sát ngưỡng — Tải vượt 80% hoặc thiếu dự phòng (Tổng ${tot} xe)`)
+      : (isJa ? `警告：ライン停止・過負荷のリスク高（合計 ${tot}台）` : `Nguy cơ cao — Dễ dừng line / quá tải (Tổng ${tot} xe)`);
+
+  const stopDisplay = ev.source === 'estimate'
+    ? (ev.stops_mean > 0 ? (isJa ? '停止リスク高' : 'Có nguy cơ dừng') : (isJa ? '停止なし見込み' : 'Dự kiến 0 lần dừng'))
+    : (ev.stops_mean <= 0.01 ? (isJa ? '0回（停止なし）' : 'Không dừng (0 lần)') : (isJa ? `${ev.stops_mean.toFixed(1)}回 (${ev.stops_seeds})` : `${ev.stops_mean.toFixed(1)} lần (${ev.stops_seeds} lượt)`));
+
+  const barRows = [
+    { f: 'ACR', n: whatIfState.n_acr, u: ev.util.ACR, blk: ev.blocked.ACR },
+    { f: 'CTU', n: whatIfState.n_ctu, u: ev.util.CTU, blk: ev.blocked.CTU },
+    { f: 'AGV', n: whatIfState.n_agv, u: ev.util.AGV, blk: ev.blocked.AGV },
+    { f: 'AMM', n: whatIfState.n_amm, u: ev.util.AMM, blk: ev.blocked.AMM },
+  ].map(row => {
+    const cls = row.u > 90 ? 'is-crit' : (row.u > 80 ? 'is-warn' : 'is-ok');
+    const blkTxt = isJa ? `待機・渋滞 約${row.blk.toFixed(1)}%` : `Chờ đường / lỗi ~${row.blk.toFixed(1)}%`;
+    return `
+      <div class="whatif-bar-row">
+        <div class="whatif-bar-head">
+          <span><strong>${row.f}</strong> (${row.n} ${isJa ? '台' : 'xe'}) <span style="color:var(--muted);font-size:11px;">· ${blkTxt}</span></span>
+          <strong style="font-family:var(--font-mono);">${row.u.toFixed(1)}%</strong>
+        </div>
+        <div class="whatif-bar-track" title="${row.f}: ${row.u.toFixed(1)}%">
+          <div class="whatif-bar-fill ${cls}" style="inline-size:${Math.min(100, Math.max(2, row.u)).toFixed(1)}%;"></div>
+          <div class="whatif-bar-mark" title="${isJa ? '安全目安 80%' : 'Ngưỡng an toàn 80%'}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const notes = buildWhatIfNotes(whatIfState, ev, isJa);
+  const deltaFleetTxt = [
+    ['ACR', whatIfState.n_acr - 14],
+    ['CTU', whatIfState.n_ctu - 27],
+    ['AGV', whatIfState.n_agv - 16],
+    ['AMM', whatIfState.n_amm - 2],
+  ].filter(([, d]) => d !== 0).map(([f, d]) => `${d > 0 ? '+' : ''}${d} ${f}`).join(', ') || (isJa ? '案Bと同一' : 'Giống Phương án B');
+
+  resArea.innerHTML = `
+    <div class="whatif-verdict is-${ev.severity}">
+      <div class="whatif-verdict-top">
+        <span class="whatif-verdict-title">${verdictTitle}</span>
+        <span class="whatif-source-pill">${srcBadge}</span>
+      </div>
+    </div>
+    <div class="whatif-bars">${barRows}</div>
+    <div class="table-note" style="margin-block-start:-6px;margin-block-end:10px;">
+      ${isJa ? '※ 縦線は安全稼働率の目安 80% です（緑 ≤80%・橙 80～90%・赤 >90%）。' : '※ Vạch dọc là ngưỡng tải an toàn 80% (xanh ≤80%, cam 80–90%, đỏ >90%).'}
+    </div>
+    <div class="whatif-kpi-row">
+      <div class="whatif-kpi-box">
+        <div class="whatif-kpi-lbl">${isJa ? 'ライン停止判定' : 'Tình trạng dừng line'}</div>
+        <div class="whatif-kpi-val">${stopDisplay}</div>
+      </div>
+      <div class="whatif-kpi-box">
+        <div class="whatif-kpi-lbl">${isJa ? '共用シャッター（往復）' : 'Cửa cuốn chung (2 chiều)'}</div>
+        <div class="whatif-kpi-val">${ev.door_h.toFixed(1)} ${isJa ? '回/h' : 'lượt/h'}</div>
+      </div>
+      <div class="whatif-kpi-box">
+        <div class="whatif-kpi-lbl">${isJa ? '推奨 案B（59台）との差' : 'Chênh so với Phương án B (59 xe)'}</div>
+        <div class="whatif-kpi-val">${dTot >= 0 ? '+' : ''}${dTot} ${isJa ? '台' : 'xe'} <span style="font-size:11px;font-weight:400;color:var(--muted);">(${deltaFleetTxt})</span></div>
+      </div>
+      <div class="whatif-kpi-box">
+        <div class="whatif-kpi-lbl">${isJa ? 'AGV参考導入費（8,857 USD/台）' : 'Chi phí AGV mới tham khảo'}</div>
+        <div class="whatif-kpi-val">${ev.agv_usd.toLocaleString('en-US')} USD <span style="font-size:11px;font-weight:400;color:var(--muted);">(${dUsd >= 0 ? '+' : ''}${dUsd.toLocaleString('en-US')})</span></div>
+      </div>
+    </div>
+    <div style="font-weight:700;font-size:12.5px;margin-block-end:6px;">${isJa ? 'この構成で起きること：' : 'Điều gì xảy ra với cấu hình này:'}</div>
+    <ul class="whatif-notes">${notes.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
+  `;
+}
+
+function renderWhatIf() {
+  if (!DES_REPORT) return;
+  if (whatIfShellLang !== currentLang) buildWhatIfShell();
+  updateWhatIfView();
+}
+
 function renderGuide() {
   const el = document.getElementById('guide-inner');
   if (currentLang === 'ja') {
@@ -5370,16 +10394,16 @@ function renderGuide() {
           <li>上部の <b>案の選択</b> から確認したい構成を選びます（初期表示は <b>案B（推奨）：59台</b>）。</li>
           <li><b>3D表示</b>（1:1実寸の工場立体表示・AMS縦8列ラック＋縦主コンベア2本＋各ライン中央通路直進）または <b>2D平面図</b>（動作が軽く、車両クリックが容易）を選びます。</li>
           <li>下部の青い <b>再生</b> ボタン（または <b>Space</b> キー）を押します。再生倍率は <b>30x ～ 180x</b> が見やすい目安です。</li>
-          <li>右欄の <b>状態カラー（チェックで抽出）</b> で <b>待機・渋滞</b> にチェックを入れると、2 m ControlPoint 上で追い越し不可・接触ゼロのまま連なり待機する車両とタイムチャート上の待機区間だけを強調し、下の <b>待機・渋滞の内訳</b> で車種別％と主な渋滞箇所を確認できます。</li>
+          <li>右欄の <b>状態カラー（チェックで抽出）</b> で <b>待機・渋滞</b> にチェックを入れると、1車線追越不可・2 m間隔保持の上で連なり待機する車両とタイムチャート上の待機区間だけを強調し、下の <b>待機・渋滞の内訳</b> で車種別％と主な渋滞箇所を確認できます。</li>
         </ol>
       </div>
       <div class="guide-card">
         <h2>2. マウス操作と主なボタン</h2>
         <ul class="guide-list">
           <li><span class="guide-key">3D表示</span><span>左ドラッグで回転、右ドラッグで平行移動、マウスホイールで拡大縮小できます。</span></li>
-          <li><span class="guide-key">視点ボタン（5種）</span><span>3D画面の左上：工場全体、倉庫・シャッター、FUSER・CONV、DLP・IMAGE、HAN_C棚へ即座に移動します。右上の <b>全画面</b> ボタンで拡大表示できます。</span></li>
-          <li><span class="guide-key">1日目(月)～5日目(金)・STD棚在庫</span><span>再生バーで <b>1日目(月)～5日目(金)</b> の全5日間（136,850秒・実稼働7.6h/日）を切替可能。工場時刻 <b>07:45～17:15</b> の休憩（10:00–10:10、昼 11:30–12:30、15:00–15:10）は顧客確定条件に従いライン・車両とも同時停止します。<b>リアルタイム在庫</b> では80箇所のSTD棚が在庫状態（緑＝安全、黄＝ROP以下で搬送待ち＋車両への信号線、緑点滅＝供給直後、赤＝欠品）で変化し、棚クリックで品番別在庫とノコギリ波グラフを表示します。</span></li>
-          <li><span class="guide-key">1日目初期在庫 3パターン（PULL WG-5）</span><span>上部 <b>案の選択</b> および集計表の <b>1日目初期在庫 (PULL)</b> タブで <b>初期在庫=0（488品番空）</b>・<b>各1箱</b>・<b>PULL安定在庫</b> の3パターンを比較可能（根拠：PTHTCT <code>PULL供給・払い出し方式検討結果(VN)_20261109.pptx</code> Slide 6「初期配置」）。</span></li>
+          <li><span class="guide-key">視点ボタン（6種）</span><span>3D画面の左上：工場全体、倉庫・コンベア、FUSER・CONV、DLP・IMAGE、HAN_C棚、工程クローズアップへ即座に移動します。右上の <b>全画面</b> ボタンで拡大表示できます。</span></li>
+          <li><span class="guide-key">1日目(月)～5日目(金)・STD棚在庫</span><span>再生バーで <b>1日目(月)～5日目(金)</b> の全5日間（136,850秒・実稼働7.6h/日）を切替可能。工場時刻 <b>07:45～17:15</b> の休憩（10:00–10:10、昼 11:30–12:30、15:00–15:10）はライン・車両とも同時停止します。<b>リアルタイム在庫</b> では80箇所のSTD棚が在庫状態（緑＝安全、黄＝発注点以下で搬送待ち＋車両への信号線、緑点滅＝供給直後、赤＝欠品）で変化し、棚クリックで品番別在庫とノコギリ波グラフを表示します。</span></li>
+          <li><span class="guide-key">1日目初期在庫 3パターン</span><span>上部 <b>案の選択</b> および集計表の <b>1日目初期在庫</b> タブで <b>初期在庫=0（488品番空）</b>・<b>各1箱</b>・<b>安定在庫</b> の3パターンを比較できます。</span></li>
           <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>画面の右上：車種ごとの表示 / 非表示を切り替え、特定車種だけを追跡できます。</span></li>
           <li><span class="guide-key">2D平面図</span><span>車両アイコンをクリックすると、右欄の <b>選択中の車両</b> に座標・積載箱数・現在の作業を表示します。</span></li>
           <li><span class="guide-key">1直平均 / 累計</span><span>円グラフ横のボタン：1直全体の平均稼働率と、07:45から現在時刻までの累計稼働率を切り替えます。</span></li>
@@ -5393,7 +10417,7 @@ function renderGuide() {
           <tr><th><span class="swatch" style="display:inline-block;background:var(--st-empty)"></span> 橙（空車走行）</th><td>倉庫へ帰還中（空箱回収を含む）または次の積込場所へ移動中。</td></tr>
           <tr><th><span class="swatch" style="display:inline-block;background:var(--st-blocked)"></span> 青（待機・渋滞）</th><td>片道1車線での先行車待ち、シャッター通過待ち、またはCTU小停止の復旧中。</td></tr>
           <tr><th><span class="swatch" style="display:inline-block;background:var(--st-load)"></span> 紫（積込・供給）</th><td>STD棚での交換、テーブル下の空箱回収、昇降作業、またはピッキング待機中。</td></tr>
-          <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> 緑（充電中）</th><td>Total layout.2 記載の3箇所の充電ポイントで各20秒充電：<b>青丸C（CTU・EV左側）</b>、<b>緑丸A（AMM・EV左側下方）</b>、<b>黄丸A（AGV・EV右側シャッター横）</b>。</td></tr>
+          <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> 緑（充電中）</th><td>Total layout.2 記載の充電ポイントで各20秒充電：<b>青丸C（CTU・EV左側）</b>、<b>緑丸A（AMM・EV左側下方）</b>、<b>黄丸A（AGV・EV右側シャッター横）</b>、および<b>紫丸R（ACR Block 3・Block 2の2箇所、西側コンベア横）</b>。</td></tr>
           <tr><th><span class="swatch" style="display:inline-block;background:var(--st-idle)"></span> 灰（待機・空き）</th><td>次の供給指示を待っている空き状態。</td></tr>
           <tr><th>STD棚の色（負荷）</th><td>1直あたりの供給箱数：緑（10未満）、黄（10～25）、橙（25～50）、赤（50箱/直以上）。</td></tr>
         </tbody></table>
@@ -5415,10 +10439,10 @@ function renderGuide() {
         <h2>5. 推奨の確認手順（約2分）</h2>
         <ol class="guide-steps">
           <li><b>推奨案の動きを確認（45秒）：</b>初期表示の <b>案B（推奨）：59台</b> のまま <b>3D表示</b> で倍率 <b>60x</b>・<b>再生</b> を押します。<b>待機・渋滞</b> にチェックを入れると、AGVの100秒/箱停車による DLP・CONVEYING・FUSER 中央通路の連なり待ちと、AGV 300秒混載待ちを即座に区別できます。</li>
-          <li><b>台数不足ケースを確認（30秒）：</b><b>案の選択</b> を <b>比較用 FUSER 23品番：ACR 1 + CTU 1（ライン停止あり）</b> に切り替え、赤い <b>停止時点へ</b> を押すと、初回停止時刻 <b>11,155秒</b>（STD15・品番 3V2ND25730）へ移動します。</li>
+          <li><b>台数を自由に変えてそのまま3D/2Dで確認（30秒）：</b><b>台数調整</b> タブで <b>案A・案B・案C</b> を切り替えたり、各車種の <b>− / +</b> を1台ずつ動かすとブラウザ内で自動的に実シミュレーションが走り、<b>3D表示</b> や <b>2D平面図</b> で変更後の台数の動きをそのまま確認できます。</li>
           <li><b>集計表で条件を比較（45秒）：</b><b>集計表</b> タブの表1で <b>51台・59台・67台</b> および旧構成（19台）を比較します。入庫量やCTU不具合率の影響は、表2の <b>ACR入庫量</b>・<b>CTU稼働率・充電</b> タブで確認できます。</li>
         </ol>
-        <p class="table-note">注記：本ファイルは事前計算済みデータを内蔵したオフライン表示用です。条件変更時は <code>mo-phong-des/des_engine.py</code> を更新し、<code>des_engine.py</code> と <code>build_replay.py</code> を再実行してください。</p>
+        <p class="table-note">注記：このHTMLファイルを開くだけで、事前計算済みの5日分データ表示も、台数調整からのカスタム3D/2Dシミュレーションもすべてブラウザ内で完結します（インターネット接続や追加ソフト不要）。</p>
       </div>
     </div>`;
     return;
@@ -5427,23 +10451,23 @@ function renderGuide() {
     <div class="guide-card">
       <h2>1. Cách mở và chạy nhanh (30 giây)</h2>
       <ol class="guide-steps">
-        <li>Ở ô <b>Phương án</b> trên thanh đầu trang, chọn gói xe muốn xem (mặc định đang mở sẵn <b>Gói B đề xuất: 59 xe</b>).</li>
-        <li>Chọn chế độ <b>Xem 3D</b> (đúng tỷ lệ 1:1 <code>Total layout.2</code>: kho AMS 8 dãy dọc + 2 băng tải dọc, kệ kho thường, 3 điểm sạc và 4 line chạy xuyên giữa) hoặc <b>Sơ đồ 2D</b> (nhẹ máy, dễ soi vị trí xe).</li>
-        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe nối đuôi trên mạng ControlPoint 2 m (tuyệt đối không xuyên nhau).</li>
-        <li>Tích vào ô <b>Chờ đường / kẹt</b> ở khung <b>Ý nghĩa màu sắc</b> bên phải để làm nổi bật riêng các xe đang bị chờ trên bản đồ 2D/3D và lịch trình Gantt, đồng thời xem chi tiết <b>% kẹt đường, chờ gom 300 s, lỗi nhỏ CTU</b> và Top đoạn đường tắc nặng nhất ở khung ngay bên dưới.</li>
+        <li>Ở ô <b>Phương án</b> trên thanh đầu trang, chọn phương án muốn xem (mặc định đang mở sẵn <b>Phương án B đề xuất: 59 xe</b>).</li>
+        <li>Chọn chế độ <b>Xem 3D</b> (đúng tỷ lệ 1:1 <code>Total layout.2</code>: kho AMS 8 dãy dọc + vòng băng tải thuận chiều kim đồng hồ ↻, thùng xuất nắp xanh dương / thùng nhập nắp xanh lá, 2 trạm sạc ACR + 3 điểm sạc CTU/AMM/AGV và 4 line chạy xuyên giữa) hoặc <b>Sơ đồ 2D</b> (nhẹ máy, dễ soi vị trí xe).</li>
+        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe nối đuôi trên đường 1 làn không vượt (giữ khoảng cách 2 m, tuyệt đối không xuyên nhau).</li>
+        <li>Tích vào ô <b>Chờ đường / kẹt</b> ở khung <b>Ý nghĩa màu sắc</b> bên phải để làm nổi bật riêng các xe đang bị chờ trên bản đồ 2D/3D và lịch trình xe, đồng thời xem chi tiết <b>% kẹt đường, chờ gom 300 s, lỗi nhỏ CTU</b> và Top đoạn đường tắc nặng nhất ở khung ngay bên dưới.</li>
       </ol>
     </div>
     <div class="guide-card">
       <h2>2. Thao tác chuột và các nút chính</h2>
       <ul class="guide-list">
         <li><span class="guide-key">Xem 3D</span><span>Kéo chuột trái để xoay góc nhìn. Kéo chuột phải để trượt bản đồ. Cuộn con lăn chuột để phóng to hoặc thu nhỏ.</span></li>
-        <li><span class="guide-key">5 nút góc nhìn &amp; Toàn màn hình</span><span>Góc trên khung 3D: bấm để chuyển nhanh góc camera hoặc bấm <b>Toàn màn hình</b> để phóng rộng toàn khung 3D sắc nét.</span></li>
-        <li><span class="guide-key">Chọn Ngày 1 (T2)–Ngày 5 (T6) &amp; Tồn kho STD</span><span>Chọn <b>Ngày 1 (T2)</b> đến <b>Ngày 5 (T6)</b> ngay trên thanh phát (đủ 5 ngày = 136.850 s, đồng hồ khớp lịch xưởng <b>07:45–17:15</b>; các khung nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10 line và xe cùng tạm dừng theo xác nhận khách hàng). Chế độ <b>Tồn kho trực tiếp</b> tô màu 80 giá STD theo tồn thực tế (xanh an toàn, vàng chờ cấp kèm tia nối tới đúng xe đang chạy tới, chớp xanh vừa giao +1 thùng, đỏ cạn tồn); bấm vào bất kỳ giá STD nào để xem từng mã và biểu đồ răng cưa.</span></li>
-        <li><span class="guide-key">3 kịch bản tồn đầu Ngày 1 (PULL WG-5)</span><span>Chọn ngay ở ô <b>Phương án</b> hoặc tab <b>Tồn đầu Ngày 1 (PULL)</b> trong Bảng số liệu để so sánh <b>Đầu Ngày 1 = 0</b> (trống 488 mã, đo thời gian chờ khởi động), <b>Sẵn 1 thùng/mã</b> và <b>Đủ ngưỡng PULL ổn định</b> (theo tài liệu PTHTCT <code>PULL供給・払い出し方式検討結果(VN)_20261109.pptx</code> Slide 6).</span></li>
+        <li><span class="guide-key">6 nút góc nhìn &amp; Toàn màn hình</span><span>Góc trên khung 3D: bấm để chuyển nhanh góc nhìn (Toàn xưởng, Kho &amp; băng tải, FUSER và CONV, DLP và IMAGE, Kệ Cellcon, Cận cảnh trạm K) hoặc bấm <b>Toàn màn hình</b> để phóng rộng.</span></li>
+        <li><span class="guide-key">Chọn Ngày 1 (T2)–Ngày 5 (T6) &amp; Tồn kho STD</span><span>Chọn <b>Ngày 1 (T2)</b> đến <b>Ngày 5 (T6)</b> ngay trên thanh phát (đủ 5 ngày = 136.850 s, đồng hồ khớp lịch xưởng <b>07:45–17:15</b>; các khung nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10 dây chuyền và xe cùng tạm dừng). Chế độ <b>Tồn kho trực tiếp</b> tô màu 80 giá STD theo tồn thực tế (xanh an toàn, vàng chờ cấp kèm tia nối tới đúng xe đang chạy tới, chớp xanh vừa giao +1 thùng, đỏ cạn tồn); bấm vào bất kỳ giá STD nào để xem từng mã linh kiện và biểu đồ răng cưa.</span></li>
+        <li><span class="guide-key">3 kịch bản tồn đầu Ngày 1</span><span>Chọn ngay ở ô <b>Phương án</b> hoặc tab <b>Tồn đầu Ngày 1</b> trong Bảng số liệu để so sánh <b>Đầu Ngày 1 = 0</b> (trống 488 mã, đo thời gian chờ khởi động), <b>Sẵn 1 thùng/mã</b> và <b>Đủ tồn kho ban đầu</b>.</span></li>
         <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>Nằm góc trên bên phải: bấm để ẩn hoặc hiện từng loại xe khi muốn soi riêng một đội.</span></li>
         <li><span class="guide-key">Sơ đồ 2D</span><span>Bấm trực tiếp vào một hình tròn xe bất kỳ để xem tọa độ, số thùng đầy/rỗng và việc xe đang làm ở khung <b>Xe đang chọn</b>.</span></li>
         <li><span class="guide-key">Cả ca / Từ đầu ca</span><span>Nút cạnh 4 biểu đồ tròn: chuyển đổi giữa tỷ lệ chạy tính cho cả ca 7,6 giờ và tỷ lệ tính dồn từ 07:45 đến đúng giờ hiện tại.</span></li>
-        <li><span class="guide-key">Đến lúc dừng line</span><span>Nút màu đỏ chỉ sáng ở phương án bị thiếu hàng (ví dụ: 1 ACR + 1 CTU). Bấm vào sẽ nhảy thẳng tới đúng giây dây chuyền dừng đầu tiên.</span></li>
+        <li><span class="guide-key">Đến lúc dừng line</span><span>Nút màu đỏ chỉ sáng ở phương án có xảy ra thiếu hàng (ví dụ: thử giảm số CTU trong <b>Thử chỉnh số xe</b> hoặc chọn <b>Đầu Ngày 1 = sẵn 1 thùng/mã</b>). Bấm vào sẽ nhảy thẳng tới đúng giây dây chuyền dừng đầu tiên.</span></li>
       </ul>
     </div>
     <div class="guide-card">
@@ -5453,7 +10477,7 @@ function renderGuide() {
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-empty)"></span> Cam (Chạy không tải)</th><td>Xe đang quay về kho (có thể kèm vỏ rỗng) hoặc đi đón thùng mới.</td></tr>
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-blocked)"></span> Xanh dương (Chờ đường)</th><td>Xe đang dừng chờ xe phía trước trên đường 1 chiều, chờ qua cửa cuốn hoặc xử lý lỗi nhỏ.</td></tr>
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-load)"></span> Tím (Lấy / giao thùng)</th><td>Xe đang đổi thùng tại giá STD, lấy vỏ gầm bàn, nâng hạ hoặc chờ soạn hàng.</td></tr>
-        <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> Xanh lá (Đang sạc)</th><td>Xe sạc 20 giây mỗi vòng đúng tại 3 điểm sạc khoanh đỏ trên <b>Total layout.2</b>: <b>vòng xanh dương C (CTU, trái EV)</b>, <b>vòng xanh lá A (AMM, dưới trái EV cạnh 4 Cellcon Rack)</b> và <b>vòng vàng A (AGV, trên phải EV sát cửa cuốn)</b>.</td></tr>
+        <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> Xanh lá (Đang sạc)</th><td>Xe sạc 20 giây đúng tại các điểm sạc trên <b>Total layout.2</b>: <b>vòng xanh dương C (CTU, trái EV)</b>, <b>vòng xanh lá A (AMM, dưới trái EV cạnh 4 Cellcon Rack)</b>, <b>vòng vàng A (AGV, trên phải EV sát cửa cuốn)</b> và <b>2 trạm sạc tím R của ACR (Block 3 &amp; Block 2, ngay phía trên cổng xuất sát băng tải Tây)</b>.</td></tr>
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-idle)"></span> Xám (Nghỉ tại bãi)</th><td>Xe rảnh, đang chờ lệnh gọi hàng mới.</td></tr>
         <tr><th>Màu ô giá STD</th><td>Lượng thùng giá STD đó nhận trong 1 ca: xanh lá (dưới 10), vàng (10 đến 25), cam (25 đến 50), đỏ (từ 50 thùng/ca trở lên).</td></tr>
       </tbody></table>
@@ -5474,11 +10498,11 @@ function renderGuide() {
     <div class="guide-card full">
       <h2>5. Gợi ý trình tự xem nhanh (khoảng 2 phút)</h2>
       <ol class="guide-steps">
-        <li><b>Xem phương án đề xuất (45 giây):</b> Giữ nguyên <b>Gói B (Đề xuất): 59 xe</b> ở tab <b>Xem 3D</b> hoặc <b>Sơ đồ 2D</b>, bấm tốc độ <b>60x</b> rồi bấm <b>Chạy</b>. Tích vào ô <b>Chờ đường / kẹt</b> để nhìn rõ dòng xe nối đuôi sau AGV dừng 100 s/thùng dọc hành lang giữa DLP, CONVEYING và FUSER (tuyệt đối 0 xe xuyên nhau).</li>
-        <li><b>Xem ví dụ bị thiếu xe (30 giây):</b> Đổi ô <b>Phương án</b> sang <b>Thử đối chiếu 23 mã FUSER: 1 ACR + 1 CTU (bị dừng line)</b>, rồi bấm nút đỏ <b>Đến lúc dừng line</b>. Thanh thời gian nhảy thẳng tới giây <b>11.155</b> (mã 3V2ND25730 ở STD15 hết hàng).</li>
-        <li><b>Mở bảng so sánh điều kiện (45 giây):</b> Chuyển sang tab <b>Bảng số liệu</b>. Bảng 1 so sánh ngay 3 gói <b>51, 59 và 67 xe</b> cùng cấu hình nháp cũ (19 xe). Khi cần xem rõ lý do số ACR đổi từ 9 lên 18 xe hoặc ảnh hưởng lỗi CTU, bấm vào hai thẻ <b>Nhập kho ACR</b> và <b>Tỷ lệ lỗi và sạc CTU</b> ở bảng 2.</li>
+        <li><b>Xem phương án đề xuất (45 giây):</b> Giữ nguyên <b>Phương án B (Đề xuất): 59 xe</b> ở tab <b>Xem 3D</b> hoặc <b>Sơ đồ 2D</b>, bấm tốc độ <b>60x</b> rồi bấm <b>Chạy</b>. Tích vào ô <b>Chờ đường / kẹt</b> để nhìn rõ dòng xe nối đuôi sau AGV dừng 100 s/thùng dọc hành lang giữa DLP, CONVEYING và FUSER (tuyệt đối 0 xe xuyên nhau).</li>
+        <li><b>Tự chỉnh số xe rồi xem thẳng trên 3D/2D (30 giây):</b> Chuyển sang tab <b>Thử chỉnh số xe</b>, bấm chọn nhanh <b>Phương án A / B / C</b> hoặc nhích từng nút <b>− / +</b> cho ACR, CTU, AGV, AMM. Trình duyệt sẽ tự chạy mô phỏng thật ngay lập tức; bấm <b>Xem trực tiếp trên 3D</b> hoặc <b>Sơ đồ 2D</b> là thấy ngay đúng số xe vừa chỉnh đang chạy trên xưởng.</li>
+        <li><b>Mở bảng so sánh điều kiện (45 giây):</b> Chuyển sang tab <b>Bảng số liệu</b>. Bảng 1 so sánh ngay 3 phương án <b>51, 59 và 67 xe</b> cùng cấu hình thử cũ (19 xe). Khi cần xem rõ lý do số ACR đổi từ 9 lên 18 xe hoặc ảnh hưởng lỗi CTU, bấm vào hai thẻ <b>Nhập kho ACR</b> và <b>Tỷ lệ lỗi và sạc CTU</b> ở bảng 2.</li>
       </ol>
-      <p class="table-note">Lưu ý: File này hiển thị lại kết quả đã chạy sẵn từ máy (không cần mạng internet). Khi phòng PTHTCT chốt số nhập kho, tỷ lệ lỗi CTU hoặc vị trí bãi AGV mới, cập nhật tham số trong file <code>mo-phong-des/des_engine.py</code> rồi chạy lại <code>des_engine.py</code> và <code>build_replay.py</code> để xuất bản HTML mới.</p>
+      <p class="table-note">Lưu ý: Chỉ cần mở trực tiếp file HTML này bằng trình duyệt (không cần mạng internet, không cần cài thêm phần mềm hay gõ lệnh) là xem đầy đủ 3D/2D và tự chỉnh số xe mô phỏng trực tiếp.</p>
     </div>
   </div>`;
 }
@@ -5496,6 +10520,7 @@ function applyLanguage(lang, rerender = true) {
   document.getElementById('lbl-scenario').textContent = ui.lblScenario;
   document.getElementById('tab-3d').textContent = ui.tab3d;
   document.getElementById('tab-2d').textContent = ui.tab2d;
+  document.getElementById('tab-whatif').textContent = ui.tabWhatif;
   document.getElementById('tab-analytics').textContent = ui.tabAnalytics;
   document.getElementById('tab-guide').textContent = ui.tabGuide;
   document.getElementById('fb-title').textContent = ui.fbTitle;
@@ -5510,6 +10535,25 @@ function applyLanguage(lang, rerender = true) {
   });
   document.getElementById('btn-std-inv').textContent = ui.btnStdInv;
   document.getElementById('btn-std-heat').textContent = ui.btnStdHeat;
+  const alertBtn = document.getElementById('btn-toggle-alerts');
+  if (alertBtn) {
+    alertBtn.textContent = ui.btnToggleAlerts;
+    alertBtn.title = ui.btnToggleAlertsTitle;
+  }
+  const measBtn = document.getElementById('btn-measure');
+  if (measBtn) {
+    measBtn.textContent = ui.btnMeasure;
+    measBtn.title = ui.btnMeasureTitle;
+  }
+  const bMLen = document.getElementById('btn-meas-len');
+  if (bMLen) bMLen.textContent = ui.btnMeasLen;
+  const bMArea = document.getElementById('btn-meas-area');
+  if (bMArea) bMArea.textContent = ui.btnMeasArea;
+  const bMClr = document.getElementById('btn-meas-clear');
+  if (bMClr) bMClr.textContent = ui.btnMeasClear;
+  populateMeasurePresets();
+  updateMeasureHint();
+  rebuildMeasure3D();
   const fsBtn = document.getElementById('btn-fullscreen');
   const isFs = Boolean(document.fullscreenElement === stageCardEl || stageCardEl.classList.contains('is-fullscreen'));
   if (fsBtn) fsBtn.textContent = isFs ? ui.btnExitFullscreen : ui.btnFullscreen;
@@ -5524,6 +10568,8 @@ function applyLanguage(lang, rerender = true) {
   const donutBtn = document.getElementById('btn-donut-mode');
   donutBtn.textContent = donutCumMode ? ui.donutCum : ui.donutAll;
   donutBtn.title = ui.donutTitle;
+  const donutHint = document.getElementById('donut-hint');
+  if (donutHint) donutHint.textContent = ui.donutHint;
   document.getElementById('hdr-legend').textContent = ui.hdrLegend;
   document.getElementById('btn-state-all').textContent = ui.btnStateAll;
   document.getElementById('hdr-blocking').textContent = ui.hdrBlocking;
@@ -5551,6 +10597,7 @@ function applyLanguage(lang, rerender = true) {
   }
   populateScenarioSelect();
   populateAnalytics();
+  renderWhatIf();
   renderGuide();
   syncShiftButtons();
   map2dBgDirty = true;
@@ -5634,13 +10681,52 @@ def build_replay() -> Path:
     else:
         raise FileNotFoundError("Run mo-phong-des/des_engine.py first to generate des_traces.json.gz.")
 
-    scenarios = traces.get("scenarios", {})
+    all_scenarios = traces.get("scenarios", {})
+    # Keep only real 4-line scenarios in the user-facing replay dropdown (FlexSim 23-part benchmark stays in report table)
+    scenarios = {k: sc for k, sc in all_scenarios.items() if not k.startswith("fuser23_")}
+
+    # Export exact 214-cell ControlPoint topology & 488-SKU distances for instant in-browser JS DES simulation
+    _spec, skus_bom, _stations = de.load_inputs()
+    net = de.ControlPointNetwork(enable_blocking=True)
+    sim_net = {
+        "cells": [
+            [
+                c.name,
+                c.x,
+                c.z,
+                c.cause,
+                1 if c.is_crossing else 0,
+                1 if c.is_door_out else 0,
+                1 if c.is_door_ret else 0,
+            ]
+            for c in net.cells
+        ],
+        "by_name": net.by_name,
+        "chains": net.chains,
+        "station_cid": {f"{u}|{sn}": cid for (u, sn), cid in net.station_cid.items()},
+        "crossing_watchers": {str(k): v for k, v in net.crossing_watchers.items()},
+        "all_causes": list(de.ALL_BLOCK_CAUSES),
+    }
+    sku_sim = [
+        [
+            round(b.ctu_go_m if b.mode == "CTU" else (b.agv_go_m if b.mode == "AGV" else b.amm_go_m), 2),
+            round(b.ctu_back_m if b.mode == "CTU" else (b.agv_back_m if b.mode == "AGV" else b.amm_back_m), 2),
+            b.process_k,
+            b.cellcon_material,
+            round(b.boxes_day, 4),
+        ]
+        for b in skus_bom
+    ]
+    assert len(sku_sim) == len(traces.get("skus", [])), "sku_sim length mismatch with traces['skus']"
+
     traces_meta = {
         "trace_encoding": traces.get("trace_encoding", "raw"),
         "states": traces["states"],
         "colors": traces["colors"],
         "note_pool": traces.get("note_pool", []),
         "skus": traces.get("skus", []),
+        "sku_sim": sku_sim,
+        "sim_net": sim_net,
         "geometry": traces["geometry"],
         "scenario_labels": {k: sc.get("label", k) for k, sc in scenarios.items()},
     }

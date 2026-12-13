@@ -97,11 +97,11 @@
     },
     {
       "file": "amm.glb",
-      "bytes": 239932,
-      "sha256": "1377b97549be2553",
-      "vertices": 6268,
-      "triangles": 4576,
-      "nodes": 17,
+      "bytes": 251568,
+      "sha256": "c4e216df29d66d61",
+      "vertices": 6556,
+      "triangles": 4720,
+      "nodes": 19,
       "materials": 20,
       "size_m": {
         "x_width": 0.692,
@@ -233,16 +233,16 @@
     },
     {
       "file": "cellcon_box.glb",
-      "bytes": 10928,
-      "sha256": "418efb3baef08cc8",
+      "bytes": 10940,
+      "sha256": "2a067ece72689658",
       "vertices": 264,
       "triangles": 132,
       "nodes": 1,
       "materials": 4,
       "size_m": {
-        "x_width": 0.206,
+        "x_width": 0.196,
         "y_height": 0.144,
-        "z_length": 0.206
+        "z_length": 0.195
       },
       "min_y": 0.0,
       "role": "Hộp linh kiện nhỏ Cellcon nhựa trong nắp xanh (AMM)"
@@ -591,126 +591,223 @@
     },
     {
       "file": "han_c_rack.glb",
-      "bytes": 611860,
-      "sha256": "fe611b0bff6e41b9",
-      "vertices": 17638,
-      "triangles": 12100,
-      "nodes": 13,
-      "materials": 17,
+      "bytes": 178340,
+      "sha256": "40af9b8c3f3a0724",
+      "vertices": 5472,
+      "triangles": 2736,
+      "nodes": 4,
+      "materials": 12,
       "size_m": {
-        "x_width": 7.0,
-        "y_height": 1.98,
-        "z_length": 1.18
+        "x_width": 7.01,
+        "y_height": 2.56,
+        "z_length": 0.914
       },
       "min_y": 0.0,
-      "role": "Hệ kệ trượt trọng lực HAN_C棚 dài 7,0 m + 2 tháp nâng đầu cuối xanh navy + robot 6 trục CELL-入庫 phân loại Cellcon nhựa (P) / kim loại (S)",
-      "capacity": "3 tầng × 12 thùng/tầng = 36 thùng HAN-CON (cao 177 mm) mỗi dãy + làn đáy hồi vỏ 空HAN-C (PA 2)",
-      "reference": "運搬設備説明資料2026.11.18.pptx (Slide 3–5, image17 & image19)",
+      "role": "Giá lưu trữ vỏ HAN-CON rỗng HAN_C棚 dài 7,0 m (PA 2: 1 hàng × 8 tầng trượt trọng lực 1 chiều Tây→Đông, 2 thang nâng PLC đầu vào/ra, 16 cảm biến)",
+      "capacity": "8 tầng × 1 hàng × 12 thùng xếp ngang (639 × 434 × 183 mm) = 96 vỏ 空HAN-C; đầu Đông cấp ngang cho AMM ở cao độ 600–1.000 mm",
+      "reference": "Thông số giá Hancon rỗng.xlsx (33 mục PA 2) · 運搬設備説明資料2026.11.18.pptx Slide 4",
       "animatable_nodes": [
-        "cell_in_robot",
-        "cargo_slot_1",
-        "cargo_slot_2",
-        "cargo_slot_3",
-        "cargo_slot_4",
-        "cargo_slot_5",
-        "cargo_slot_6",
-        "cargo_slot_empty",
-        "cargo_slot_7",
-        "cargo_slot_8",
-        "cargo_slot_9"
+        "west_lift_deck",
+        "east_lift_deck"
       ],
       "cargo_slots": [
         {
-          "name": "cargo_slot_1",
+          "name": "tier_1_slot_1",
           "pos_m": [
-            -1.75,
-            0.56,
-            0.28
+            -1.97,
+            0.51,
+            0.0
           ],
-          "note": "HAN-CON 177 mm làn cấp"
+          "note": "Vỏ 空HAN-C tầng 1/8"
         },
         {
-          "name": "cargo_slot_2",
+          "name": "tier_1_slot_2",
           "pos_m": [
-            2.15,
-            0.39,
-            0.28
+            1.86,
+            0.26,
+            0.0
           ],
-          "note": "HAN-CON 177 mm làn cấp"
+          "note": "Vỏ 空HAN-C tầng 1/8"
         },
         {
-          "name": "cargo_slot_3",
+          "name": "tier_2_slot_3",
           "pos_m": [
-            -1.8,
-            1.12,
-            0.28
+            -0.11,
+            0.62,
+            0.0
           ],
-          "note": "HAN-CON 177 mm làn cấp"
+          "note": "Vỏ 空HAN-C tầng 2/8"
         },
         {
-          "name": "cargo_slot_4",
+          "name": "tier_3_slot_4",
           "pos_m": [
-            0.55,
-            1.02,
-            0.28
+            -1.97,
+            0.98,
+            0.0
           ],
-          "note": "HAN-CON 177 mm làn cấp"
+          "note": "Vỏ 空HAN-C tầng 3/8"
         },
         {
-          "name": "cargo_slot_5",
+          "name": "tier_3_slot_5",
           "pos_m": [
-            -1.8,
-            1.68,
-            0.28
+            1.86,
+            0.73,
+            0.0
           ],
-          "note": "HAN-CON 177 mm làn cấp"
+          "note": "Vỏ 空HAN-C tầng 3/8"
         },
         {
-          "name": "cargo_slot_6",
+          "name": "tier_4_slot_6",
           "pos_m": [
-            0.55,
-            1.58,
-            0.28
+            -0.11,
+            1.09,
+            0.0
           ],
-          "note": "HAN-CON 177 mm làn cấp"
+          "note": "Vỏ 空HAN-C tầng 4/8"
         },
         {
-          "name": "cargo_slot_empty",
+          "name": "tier_5_slot_7",
           "pos_m": [
-            -0.15,
-            0.35,
-            -0.32
+            -1.97,
+            1.45,
+            0.0
           ],
-          "note": "Vỏ 空HAN-C làn hồi"
+          "note": "Vỏ 空HAN-C tầng 5/8"
         },
         {
-          "name": "cargo_slot_7",
+          "name": "tier_5_slot_8",
           "pos_m": [
-            -0.65,
-            1.07,
-            -0.32
+            1.86,
+            1.2,
+            0.0
           ],
-          "note": "HAN-CON 177 mm làn phụ"
+          "note": "Vỏ 空HAN-C tầng 5/8"
         },
         {
-          "name": "cargo_slot_8",
+          "name": "tier_6_slot_9",
           "pos_m": [
-            -0.65,
-            1.63,
-            -0.32
+            -0.11,
+            1.56,
+            0.0
           ],
-          "note": "HAN-CON 177 mm làn phụ"
+          "note": "Vỏ 空HAN-C tầng 6/8"
         },
         {
-          "name": "cargo_slot_9",
+          "name": "tier_7_slot_10",
           "pos_m": [
-            -2.58,
-            1.7,
-            0.28
+            -1.97,
+            1.92,
+            0.0
           ],
-          "note": "Thùng HAN-CON trên thang nạp trái"
+          "note": "Vỏ 空HAN-C tầng 7/8"
+        },
+        {
+          "name": "tier_7_slot_11",
+          "pos_m": [
+            1.86,
+            1.67,
+            0.0
+          ],
+          "note": "Vỏ 空HAN-C tầng 7/8"
+        },
+        {
+          "name": "tier_8_slot_12",
+          "pos_m": [
+            -0.11,
+            2.03,
+            0.0
+          ],
+          "note": "Vỏ 空HAN-C tầng 8/8"
+        },
+        {
+          "name": "west_lift_deck",
+          "pos_m": [
+            -3.02,
+            1.97,
+            0.0
+          ],
+          "note": "Vỏ 空HAN-C trên thang nâng nạp Tây"
+        },
+        {
+          "name": "east_lift_deck",
+          "pos_m": [
+            3.02,
+            0.78,
+            0.0
+          ],
+          "note": "Vỏ 空HAN-C sẵn sàng cho AMM đầu Đông (780 mm)"
         }
       ]
+    },
+    {
+      "file": "cellcon_rack_12tier.glb",
+      "bytes": 150096,
+      "sha256": "ad35f5efe8d0d501",
+      "vertices": 4536,
+      "triangles": 2268,
+      "nodes": 6,
+      "materials": 10,
+      "size_m": {
+        "x_width": 2.9,
+        "y_height": 3.12,
+        "z_length": 0.52
+      },
+      "min_y": 0.0,
+      "role": "1 giá CELL-CON RACK 12 tầng × 2 hàng (trong cụm 4 giá song song phía Bắc HAN_C棚) — mỗi giá lưu 24 mã Cellcon (190 × 189 × 140 mm)",
+      "capacity": "12 tầng × 2 hàng × 12 hộp = 288 hộp Cellcon/giá (4 giá = 96 mã / 1.152 hộp, đủ 75 mã Cellcon của 4 line)",
+      "reference": "CELL-CON供給方法報告資料(説明)_2026.08.pptx Slide 7 · Total layout.2 image15.png",
+      "animatable_nodes": [
+        "west_lift_a",
+        "west_lift_b",
+        "east_lift_a",
+        "east_lift_b"
+      ],
+      "cargo_slots": []
+    },
+    {
+      "file": "cell_in_robot.glb",
+      "bytes": 73056,
+      "sha256": "7431cfcf9882fa29",
+      "vertices": 1832,
+      "triangles": 976,
+      "nodes": 6,
+      "materials": 16,
+      "size_m": {
+        "x_width": 1.317,
+        "y_height": 1.484,
+        "z_length": 3.6
+      },
+      "min_y": 0.0,
+      "role": "Robot 6 trục màu xám CELL-入庫 chạy trên ray trượt tuyến tính dọc Bắc–Nam — gắp hộp Cellcon từ băng tải kho AMS nạp vào cả 4 giá CELL-CON RACK",
+      "capacity": "Hành trình ray 3,60 m bao phủ cả 4 giá CELL-CON RACK + 2 bàn trung chuyển thùng HAN-C đầy",
+      "reference": "Total layout.2 image15.png · 運搬設備説明資料2026.11.18.pptx Slide 3",
+      "animatable_nodes": [
+        "rail_carriage",
+        "cell_in_robot"
+      ],
+      "cargo_slots": []
+    },
+    {
+      "file": "cellcon_sorter.glb",
+      "bytes": 78876,
+      "sha256": "1e84d5569390a3cf",
+      "vertices": 2000,
+      "triangles": 1060,
+      "nodes": 5,
+      "materials": 18,
+      "size_m": {
+        "x_width": 1.87,
+        "y_height": 1.59,
+        "z_length": 1.38
+      },
+      "min_y": 0.0,
+      "role": "Trạm phân loại vỏ Cellcon rỗng 空CELL-C分類位置 đặt cạnh thang máy Elevator — robot cam 6 trục + máng 2 làn P (nhựa) / S (kim loại) + băng tải đệm Baffa",
+      "capacity": "Đủ 6 hộp P hoặc 6 hộp S cùng loại → đóng thùng HAN-C đẩy vào Elevator; chưa đủ 6 → hồi vỏ 空HAN-C qua Baffa cho AMM tái sử dụng ngay",
+      "reference": "運搬設備説明資料2026.11.18.pptx Slide 2, 3, 5, 8, 9",
+      "animatable_nodes": [
+        "sorter_robot"
+      ],
+      "cargo_slots": []
     },
     {
       "file": "oricon_gate.glb",
