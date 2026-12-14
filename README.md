@@ -61,7 +61,7 @@ PM_mophongLayoutAMS/
 │   └── luu-tru-cu/ban-do-lien-ket.html                 # Bản v1 cũ (giữ nguyên để đối chiếu)
 ├── mo-phong-des/                                       # Phase 2: Engine DES v4.1 (mạng ControlPoint 2,0 m không xuyên nhau), tối ưu CPU & nén delta
 │   ├── des_engine.py                                   # Bộ mô phỏng DES v4.1 (479 ô ControlPoint 2,0 m, băng tải ra 20 thùng chặn ngược ACR, tồn HAN_C棚 96 vỏ, 5 ngày × 5 seeds)
-│   ├── build_replay.py                                 # Script đóng gói bao-cao/replay_des_4lines.html (InstancedMesh 80 trạm K, CTU đổi đồng thời 2 tay, chống đè nhãn 3D, donut tương tác, tab Thử chỉnh số xe chạy trực tiếp trong trình duyệt, tab Điểm vấn đề liệt kê 11 mã vượt chuẩn + 12 điểm mù + checklist họp VI/JP)
+│   ├── build_replay.py                                 # Script đóng gói bao-cao/replay_des_4lines.html (InstancedMesh 80 trạm K, CTU đổi đồng thời 2 tay, chống đè nhãn 3D, donut tương tác, tab Thử chỉnh số xe chạy trực tiếp trong trình duyệt, tab Điểm vấn đề liệt kê 11 mã vượt chuẩn + 12 vấn đề cần giải quyết + 5 mục chốt họp VI/JP)
 │   ├── test_des_engine.py                              # Bộ test tự động 16 hạng mục (SHA-256, 0 đè xe, chặn ngược băng tải, 20 GLB, 3 cụm Cellcon/HAN_C/EV3, Q5 PULL, tab Điểm vấn đề 11 mã & Soi 3D, Playwright E2E)
 │   ├── des_summary.txt                                 # Bảng tóm tắt kết quả DES dạng chữ
 │   ├── des_report.json                                 # Toàn bộ số liệu đầu ra có cấu trúc
@@ -205,7 +205,7 @@ Thư mục dự án trên Google Drive: https://drive.google.com/drive/folders/1
 
 Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, các tài liệu nội bộ công ty, video họp nặng và bản sao thành phẩm phát hành được lưu đồng bộ trên Google Drive riêng tư:
 - **Thư mục `bao-cao/` (4 file thành phẩm mới nhất):** https://drive.google.com/drive/folders/1XVbC0kmEEA7rk8_Fw_ZY17iSblFGLIpZ
-  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (`15,88 MB` · `15.877.134 B`)
+  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (`15,88 MB` · `15.876.589 B`)
   - [`ban-do-lien-ket-v2.html`](https://drive.google.com/file/d/12ow-ucN4LRJyQBEQtal1NAcI3G2hVd3_/view) (`2,14 MB`)
   - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx`](https://drive.google.com/file/d/1nZM8en5MFE6ZssQQJWiCzMwCNCbv5Ngw/view) (`2,96 MB`)
   - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx`](https://drive.google.com/file/d/1o6s1qbLZ8ek5OxAV2ib1145nyy-QTK9D/view) (`3,17 MB`)
@@ -214,7 +214,7 @@ Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, c�
 
 ---
 
-## 5 điểm cần xác nhận trước khi khóa đơn đặt hàng *(chi tiết 12 điểm mù & checklist họp xem trực tiếp tại tab `Điểm vấn đề` trong `bao-cao/replay_des_4lines.html`)*
+## 5 điểm cần xác nhận trước khi khóa đơn đặt hàng *(chi tiết 12 vấn đề cần giải quyết và 5 mục chốt họp xem tại tab `Điểm vấn đề` trong `bao-cao/replay_des_4lines.html`)*
 
 1. **Xử lý đủ 11 mã chạy siêu nhanh vượt sức chứa giá STD** (đặc biệt `3V2L700140`: `10 th`, `3V2XC29011`: `7 th`, `3V2ND29010`: `7 th`, `3V2L712010`: `5 th` — chọn mở rộng giá phụ, đổi quy cách đóng gói `入数`, hay tách cấp riêng) & rà soát **nhân công + số cổng xếp/dỡ tại kho ngoài Oricon (`gốc A`)** cho `544 thùng AGV/ca` (`15,1 giờ-người/ca`).
 2. **Sản lượng & khung giờ nhập kho dùng chung `ACR Block 2 & 3`:** chốt nhập lệch ca (`0 th/ca → 9 ACR`) hay nhập song song (`300 → 14 ACR`, `516 → 18 ACR`).

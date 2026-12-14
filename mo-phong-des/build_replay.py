@@ -10840,220 +10840,220 @@ function renderIssues() {
 
   const issueCards = isJa ? [
     {
-      id: 'A1', group: 'A', sev: 'crit', sevTxt: '最優先で決定',
-      title: 'A1. 高消費11品番に対するSTD棚の物理容量不足（最大10箱/品番）',
-      fact: '上記表の11品番（CTU 4品番・AGV 7品番）は、標準棚上限（CTU 3箱 / AGV 2箱）を超え、最大10箱（3V2L700140）や7箱（3V2XC29011・3V2ND29010）のバッファが必要です。標準棚容量に固定すると52台でも 199.2回/直（5/5回）ライン停止します。',
-      blind: '現行STD棚の実寸上に同一品番を5～10箱載せられるか、他品番と干渉しないかが未検証です。',
-      ask: '協議事項：11品番について①補助棚増設、②荷姿（入数）変更、③別ルート供給のいずれで対応するか決定。',
+      id: 'A1', group: 'A', sev: 'crit', sevTxt: '最優先',
+      title: 'A1. 高消費11品番のSTD棚容量不足（最大10箱/品番）',
+      fact: '上の11品番（CTU 4品番・AGV 7品番）は、標準棚上限（CTU 3箱・AGV 2箱）では足りず、最大10箱（3V2L700140）や7箱（3V2XC29011・3V2ND29010）が必要です。標準容量のままにすると52台でも5直で 199.2回（全5試行で発生）ライン停止します。',
+      issue: '現行STD棚の実寸上に同一品番を5～10箱置けるか、同じ棚の他品番と干渉しないかがまだ確認できていません。',
+      ask: '決定事項：11品番について①補助棚を増やす、②入数を変更する、③別ルートで供給する、のどれで対応するか決める。',
     },
     {
-      id: 'A2', group: 'A', sev: 'crit', sevTxt: '最優先で決定',
-      title: 'A2. 非オリコン倉庫（原点A）でのAGV 16台向け仕分け要員・積込間口',
-      fact: 'AGV供給量は 543.8箱/直（約71.5箱/時）。条件A32の受入100秒/箱を掛けると、1直7.6時間内で延べ 15.1人・時間分の積込作業が発生します。現状は倉庫側の作業者待ちゼロ・空箱降ろし0秒（ライン側100秒に包含）前提です。',
-      blind: '作業者人数や並列積込バース数に上限がある場合、原点AでAGV待ち行列が急増します。',
-      ask: '協議事項：原点Aに常時何名（最低2～3名フル稼働相当）と何バースを配置できるか、空箱降ろし工数を分離するか確認。',
+      id: 'A2', group: 'A', sev: 'crit', sevTxt: '最優先',
+      title: 'A2. 非オリコン倉庫（原点A）のAGV 16台向け作業者数・積込間口',
+      fact: 'AGVの供給量は 543.8箱/直（約71.5箱/時）です。要求条件の受入100秒/箱を掛けると、1直7.6時間の中で延べ 15.1人・時間分の積込作業になります。現状の計算では倉庫側の待ちゼロ・空箱降ろし0秒（ライン側100秒に含む）としています。',
+      issue: '作業者や並列積込スペースに上限があると、原点AでAGVの待ち行列が一気に増えます。',
+      ask: '決定事項：原点Aに常時何名（最低2～3名相当）と何バースを確保できるか、空箱降ろし工数を別に計上するか確認する。',
     },
     {
-      id: 'A3', group: 'A', sev: 'crit', sevTxt: '最優先で決定',
-      title: 'A3. 実バッテリー収支（充電残量%）と「毎周20秒充電」の成立性',
-      fact: 'Excel条件通り毎周20秒停車を再現していますが、消費電力(Wh)と充電量(Wh)の電池残量モデルは未組込です。案BのCTU 27台は 67.6回/時 のため単一充電点Cの占有率が 37.5%（RFID実測30秒なら56.3%、充電待ち81分/直）に達します。',
-      blind: '渋滞21%を含む12～15分走行＋2段アーム昇降の消費電力を20秒充電で補えない場合、直中に本充電・電池交換で稼働台数が3～5台減ります。',
-      ask: '協議事項：設備メーカーと20秒機会充電の電力収支と、充電ポール本数（1基か複数か）を確定。',
+      id: 'A3', group: 'A', sev: 'crit', sevTxt: '最優先',
+      title: 'A3. バッテリー残量と「毎周20秒充電」の電力収支',
+      fact: '要求条件通り毎周20秒の充電停車を入れていますが、消費電力(Wh)と充電量(Wh)の残量計算までは入っていません。案BのCTU 27台は 67.6回/時 のため充電点Cが 37.5% 占有されます（実測30秒設定なら56.3%、充電待ち81分/直）。',
+      issue: '渋滞21%を含む12～15分走行と2段アーム昇降の消費電力を20秒充電で補えないと、直の途中で本充電や電池交換が必要になり稼働台数が3～5台減ります。',
+      ask: '決定事項：設備メーカーと20秒充電の電力収支を確認し、充電ポールの本数（1基か複数か）を決める。',
     },
     {
-      id: 'A4', group: 'A', sev: 'crit', sevTxt: '最優先で決定',
-      title: 'A4. CTU稼働率（仮定95% vs 試運転27.3%）と1車線内での故障復旧体制',
-      fact: '現場試運転は3/11 OK（27.3%）。案Bの仮定95%（平均復旧3分）でも 122.8回/直（約16回/時・3.7分毎）の小停止が発生します。稼働率が85%へ低下すると31台でも 1,294回/直 停止し破綻します。',
-      blind: '現在は各車が3分で独立復旧する前提で、保全要員の人数制限や、1車線中央通路で10～15分立ち往生した際の後続ライン全停止リスクは未再現です。',
-      ask: '協議事項：量産前にCTU稼働率 ≥95% へ改善する計画、保全対応人数、および通路内故障時の退避手順を確認。',
+      id: 'A4', group: 'A', sev: 'crit', sevTxt: '最優先',
+      title: 'A4. CTU稼働率（仮定95%・試運転27.3%）と1車線内の故障対応',
+      fact: '現場試運転は3/11 OK（27.3%）でした。案Bの95%前提（平均復旧3分）でも 122.8回/直（約16回/時、3.7分に1回）の小停止が起きます。稼働率が85%まで落ちると31台でも5直で 1,294回 停止します。',
+      issue: '各車が3分で独立復旧する設定になっており、保全要員の人数制限や、中央通路で10～15分止まった際に後続ライン全体が詰まる状況までは再現していません。',
+      ask: '決定事項：量産前にCTU稼働率を95%以上へ上げる改善計画、保全対応人数、通路内故障時の退避手順を確認する。',
     },
     {
       id: 'B5', group: 'B', sev: 'warn', sevTxt: 'レイアウト・動線',
-      title: 'B5. 共用シャッター通過 230回/時 とEV黄色通路の他車両交差',
-      fact: '案Bでは共用シャッター通過が平均 203.7回/時・ピーク 230.4回/時（平均15.6秒に1台、1直約1,550回）に達します。',
-      blind: '防塵シャッター開閉待機時間に加え、Total layout.2上の完成品AGV（濃青動線）・フォークリフト・EV1～EV4出入り作業者との交差待ちが未加算です。',
-      ask: '協議事項：シャッター常時開放の可否（防塵・空調影響）と、EV通路の優先制御ルールを確認。',
+      title: 'B5. 共用シャッター通過 230回/時 とEV黄色通路での交差',
+      fact: '案Bの共用シャッター通過は平均 203.7回/時、ピーク 230.4回/時（約15.6秒に1台、1直約1,550回）です。',
+      issue: '防塵シャッターの開閉待ちに加え、Total layout.2上の完成品AGV（濃青動線）、フォークリフト、EV1～EV4の作業者との交差待ちは加算していません。',
+      ask: '決定事項：シャッター常時開放が防塵・空調面で問題ないか、EV通路の優先ルールをどうするか確認する。',
     },
     {
       id: 'B6', group: 'B', sev: 'warn', sevTxt: 'レイアウト・動線',
-      title: 'B6. CTU 27台＋AGV 16台の物理待機・整列スペース検証',
-      fact: '始業前後・休憩時・負荷低下時に原点C周辺へ最大27台のCTU、原点A周辺へ最大16台のAGVが滞留します。',
-      blind: 'シミュレーション上の待機セル群は簡易整列であり、Total layout.2の実寸法上で10～15台連なった際にEV通路や1番/32番口を塞がないか未照合です。',
-      ask: '協議事項：原点C・原点Aの実際の待機枠寸法を図面上で1:1確認し、はみ出し有無を検証。',
+      title: 'B6. CTU 27台・AGV 16台の待機スペース不足の有無',
+      fact: '始業前後や休憩時、負荷が低い時間帯は原点C周辺に最大27台のCTU、原点A周辺に最大16台のAGVが集まります。',
+      issue: '10～15台が並んだ際にEV通路や1番/32番口へはみ出さないか、Total layout.2の実寸法上での照合がまだ必要です。',
+      ask: '決定事項：原点Cと原点Aの待機枠を図面上に1:1で並べ、収まり切るか確認する。',
     },
     {
       id: 'B7', group: 'B', sev: 'warn', sevTxt: 'レイアウト・動線',
-      title: 'B7. ライン中央1車線のAGV 100秒停車による渋滞（CTU +4～6台増の主因）',
-      fact: '片道1車線追越不可でAGVが100秒/箱停車するため、DLP中央通路（846.5分/直・22.4%）とCONVEYING中央通路（542.6分/直・14.4%）が最大ボトルネックとなり、CTUが4～6台増えています。',
-      blind: '元課題には退避ポケット設置やAGV荷役時間短縮による投資削減試算が含まれていません。',
-      ask: '協議事項：DLP・CONVEYINGへのAGV退避スペース追加、またはAGV荷役100秒→50～60秒短縮の実現性を検討。',
+      title: 'B7. ライン中央1車線でのAGV 100秒停車（CTU +4～6台増の要因）',
+      fact: '追い越し不可の1車線でAGVが100秒/箱止まるため、DLP中央通路（846.5分/直・22.4%）とCONVEYING中央通路（542.6分/直・14.4%）が詰まり、CTUが4～6台増えています。',
+      issue: '要求条件には追い越しルールや退避スペースの記載がないため、安全側で完全1車線固定として計算しています。',
+      ask: '決定事項：DLP・CONVEYINGにAGV退避スペースを設けるか、AGV荷役を100秒から50～60秒へ短縮してCTU台数を減らせるか検討する。',
     },
     {
       id: 'B8', group: 'B', sev: 'warn', sevTxt: 'レイアウト・動線',
-      title: 'B8. Cellcon 4架・HAN_C棚・EV3仕分けステーションの詳細サイクル未組込',
-      fact: '3設備の物理配置と空HAN-C 96箱・Baffaの収支は再現済みですが、ロボット単体の細部動作までは簡略化しています。',
-      blind: '灰ロボット（CELL-入庫）の1箱ずつの移載サイクル、橙ロボットのP/S仕分け時間、AMM単色カメラQR読取エラー、75品番個別の4架在庫管理は未モデル化です。',
-      ask: '協議事項：35箱/直（約5.6箱HAN-C/直）の負荷に対し、各ロボットおよびPLC昇降機のサイクル余裕とQRエラー復帰手順を確認。',
+      title: 'B8. Cellcon 4架・HAN_C棚・EV3仕分け機の細部サイクル確認',
+      fact: '3設備の配置と空HAN-C 96箱・Baffaの増減は組み込んでいます（1直あたり35箱、HAN-CON約5.6箱）。',
+      issue: '灰ロボット（CELL-入庫）の1箱ごとの移載時間、橙ロボットのP/S仕分け時間、AMM単色カメラのQR読取エラー、75品番ごとの4架在庫管理までは簡略化しています。',
+      ask: '決定事項：各ロボットとPLC昇降機の処理能力余裕、QR読取エラー時の復帰手順を確認する。',
     },
     {
-      id: 'C9', group: 'C', sev: 'info', sevTxt: '前提条件・運用', wide: true,
-      title: 'C9. 顧客Excelと現場条件の間で未確定・差異がある5つの主要パラメータ',
-      fact: '以下の5項目は元ファイルに明記がないか現場仕様と差異があり、結論台数（特にACRとAMM）を大きく左右します。',
-      blind: '未確定のまま進めると、量産立ち上げ時にACR最大9台差やAMM 1台構成でのライン停止リスクが残ります。',
-      ask: '協議事項：上記5項目について正式な基準値を決定し、採用案（A / B / C）を確定。',
+      id: 'C9', group: 'C', sev: 'info', sevTxt: '条件・運用', wide: true,
+      title: 'C9. 要求条件表と現場条件で未確定または差がある5項目',
+      fact: '下の5項目は要求条件表に記載がないか現場仕様と差があり、必要台数（特にACRとAMM）に大きく響きます。',
+      issue: '未確定のままだと、ACRが最大9台ぶれ、AMMを1台に絞った場合にライン停止する恐れがあります。',
+      ask: '決定事項：上の5項目について基準値を決め、採用案（A / B / C）を確定する。',
       tableHtml: `<table class="issue-mini-table">
-        <thead><tr><th>項目</th><th>顧客Excel記載</th><th>現場条件・検討差</th><th>台数・稼働への影響</th></tr></thead>
+        <thead><tr><th>項目</th><th>要求条件表</th><th>現場条件・検討差</th><th>台数・稼働への影響</th></tr></thead>
         <tbody>
           <tr><td><b>1. ACR共用入庫量</b></td><td>記載なし</td><td>0 / 300 / 516箱/直が未確定</td><td>ACRが <b>9台 → 14台 → 18台</b>（最大9台差）</td></tr>
-          <tr><td><b>2. AMMロボット作業</b></td><td>127秒/セルコン (A33)</td><td>技術試算は 180秒/個（蓋60+供給60+回収60）</td><td>2台なら余裕、1台へ削減するとライン停止発生</td></tr>
-          <tr><td><b>3. AMS出庫コンベア</b></td><td>97秒 (A27・片道/往復不明)</td><td>安全側で往復194秒を採用</td><td>CTU発注点・待機時間に直接影響</td></tr>
-          <tr><td><b>4. カーブ実測速度</b></td><td>一律 25 m/分</td><td>CTU実測は直線30・カーブ9.87 m/分（AGV/AMM未測）</td><td>屈曲が多いルートの所要時間に差が生じる可能性</td></tr>
-          <tr><td><b>5. AGV 300秒混載窓</b></td><td>300秒例示 (A15–A21)</td><td>300秒固定打切りか、追加要求で延長するか未明記</td><td>平均混載率 2.10箱 vs 2.67箱/回に影響</td></tr>
+          <tr><td><b>2. AMMロボット作業</b></td><td>127秒/セルコン (A33)</td><td>技術試算は 180秒/個（蓋60+供給60+回収60）</td><td>2台なら余裕、1台に減らすとライン停止発生</td></tr>
+          <tr><td><b>3. AMS出庫コンベア</b></td><td>97秒 (A27・片道/往復不明)</td><td>安全側で往復194秒を採用</td><td>CTU発注点・待ち時間に影響</td></tr>
+          <tr><td><b>4. カーブ実測速度</b></td><td>一律 25 m/分</td><td>CTU実測は直線30・カーブ9.87 m/分（AGV/AMM未測）</td><td>曲がり角が多いルートで所要時間に差が出る可能性</td></tr>
+          <tr><td><b>5. AGV 300秒混載窓</b></td><td>300秒例示 (A15–A21)</td><td>300秒で打ち切るか延長するか未明記</td><td>平均混載率 2.10箱 vs 2.67箱/回に影響</td></tr>
         </tbody>
       </table>`,
     },
     {
-      id: 'C10', group: 'C', sev: 'info', sevTxt: '前提条件・運用',
-      title: 'C10. 機種切替（段取り替え）時の部品回収・一斉投入ショック',
-      fact: '現在は単一機種（488品番・タクト115秒）を5日間連続稼働する前提です。',
-      blind: '実際の機種切替では旧機種残材の回収と新機種部品の一斉投入が重なり、1日目初期在庫=0に近い負荷急増が発生します。',
-      ask: '協議事項：機種切替頻度と切替時の先行配車・残材回収ルール（自動か手作業か）を確認。',
+      id: 'C10', group: 'C', sev: 'info', sevTxt: '条件・運用',
+      title: 'C10. 機種切替（段取り替え）時の部品回収・投入負荷',
+      fact: '現在は1機種（488品番・タクト115秒）を5日間連続で流す条件で計算しています。',
+      issue: '実際の機種切替では旧機種の残材回収と新機種部品の一斉投入が重なり、1日目初期在庫=0に近い負荷集中が起きます。',
+      ask: '決定事項：機種切替の頻度と、切替時の残材回収・先行投入を自動で行うか手作業にするか確認する。',
     },
     {
-      id: 'C11', group: 'C', sev: 'info', sevTxt: '前提条件・運用',
-      title: 'C11. 昼休憩（11:30–12:30）および小休憩中の車両稼働ポリシー',
-      fact: '5日間集計表（案A/B/C）は休憩中断なしの連続稼働で評価し、再生ビューではライン・車両同時停止として表示しています。',
-      blind: '昼休み1時間に車両だけ先行稼働させてSTD棚補充・渋滞解消・充電を行えるなら、午後の余裕が大きく改善します。',
-      ask: '協議事項：昼休憩中に自動搬送車のみ補充・充電を継続できるか、安全上完全停止とするか確認。',
+      id: 'C11', group: 'C', sev: 'info', sevTxt: '条件・運用',
+      title: 'C11. 昼休憩（11:30–12:30）と小休憩中の車両稼働ルール',
+      fact: '5日間集計表（案A/B/C）は休憩なしの連続稼働で計算し、再生画面ではライン・車両とも休憩停止としています。',
+      issue: '昼休み1時間に車両だけ動かしてSTD棚補充や充電をできれば、午後の負荷は大きく下がります。',
+      ask: '決定事項：昼休憩中に自動搬送車だけ補充・充電を続けられるか、安全面で全停止とするか決める。',
     },
     {
-      id: 'C12', group: 'C', sev: 'info', sevTxt: '前提条件・運用', wide: true,
-      title: 'C12. 欠品時のライン連動停止とIT/倉庫トラブルの簡略化範囲',
-      fact: '1品番が欠品した際、モデル上は欠品回数を記録しますが同一ラインの他品番消費は停止しません（案A/B/Cは欠品0回のため影響なし）。',
-      blind: 'AMS倉庫本体の在庫切れ、棚上の幽霊在庫、上位システム間の指示欠落、北端NG箱排出によるコンベア中断は未組込です。',
-      ask: '協議事項：異常時（欠品・IT通信断・NG箱）の現場リカバリ手順を別途運用ルールとして整備。',
+      id: 'C12', group: 'C', sev: 'info', sevTxt: '条件・運用', wide: true,
+      title: 'C12. 欠品時のライン連動停止とIT・倉庫トラブルの扱い',
+      fact: '1品番が欠品した際、欠品回数は数えますが同じラインの他品番消費は止めずに継続しています（案A/B/Cは欠品0回のため影響なし）。',
+      issue: 'AMS倉庫本体の在庫切れ、棚在庫のズレ、上位システムからの指示欠落、北端NG箱排出によるコンベア停止は組み込んでいません。',
+      ask: '決定事項：在庫切れや通信エラー、NG箱発生時の現場復旧ルールを別途決めておく。',
     },
   ] : [
     {
-      id: 'A1', group: 'A', sev: 'crit', sevTxt: 'Chốt gấp',
-      title: 'A1. Sức chứa vật lý giá STD không đủ cho 11 mã chạy siêu nhanh (tối đa 10 thùng/mã)',
-      fact: '11 mã trong bảng trên (4 mã CTU, 7 mã AGV) buộc phải vượt sức chứa tiêu chuẩn (CTU 3 thùng / AGV 2 thùng), cao nhất tới 10 thùng (3V2L700140) và 7 thùng (3V2XC29011, 3V2ND29010). Khi ép đúng kệ cứng 3 CTU / 2 AGV, dù có 52 xe vẫn dừng line 199,2 lần/ca (5/5 lượt).',
-      blind: 'Chưa đối chiếu kích thước thực tế giá STD xem có đặt vừa 5–10 thùng cho 1 mã mà không chiếm chỗ các mã khác dùng chung giá hay không.',
-      ask: 'Cần cùng bàn: Với 11 mã trên, chọn ① lắp thêm giá phụ, ② tăng số lượng đóng gói (入数), hay ③ tách phương án cấp riêng?',
+      id: 'A1', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
+      title: 'A1. Giá STD tiêu chuẩn không chứa đủ 11 mã tiêu thụ nhanh (tối đa 10 thùng/mã)',
+      fact: '11 mã trong bảng trên (4 mã CTU, 7 mã AGV) đều vượt mức chứa của giá STD chuẩn (CTU 3 thùng, AGV 2 thùng), cao nhất tới 10 thùng (3V2L700140) và 7 thùng (3V2XC29011, 3V2ND29010). Nếu giữ nguyên sức chứa chuẩn thì chạy 52 xe vẫn dừng line 199,2 lần trong 5 ca (cả 5 lần chạy thử đều dừng).',
+      issue: 'Chưa đo thực tế xem giá STD hiện tại có xếp vừa 5 đến 10 thùng cho 1 mã mà không chiếm chỗ các mã khác để chung giá hay không.',
+      ask: 'Cần chốt: Với 11 mã này, chọn lắp thêm giá phụ, tăng số chiếc đóng gói trong thùng (入数), hay tách cách cấp riêng?',
     },
     {
-      id: 'A2', group: 'A', sev: 'crit', sevTxt: 'Chốt gấp',
-      title: 'A2. Nhân công & số cổng xếp/dỡ cho 16 xe AGV tại kho ngoài Oricon (gốc A)',
-      fact: 'Sản lượng AGV đạt 543,8 thùng/ca (~71,5 thùng/giờ). Với định mức nhận 100 s/thùng (điều kiện A32), tổng công xếp hàng lên tới 15,1 giờ-người trong 1 ca 7,6 giờ. Mô phỏng hiện coi có đủ người/cổng song song (không xếp hàng chờ người) và thời gian dỡ 544 vỏ rỗng/ca = 0 s riêng (gộp vào 100 s ở line).',
-      blind: 'Nếu chỉ bố trí 1–2 trạm xếp hoặc thiếu người soạn hàng, 16 xe AGV sẽ ùn ứ ngay tại kho gốc A.',
-      ask: 'Cần cùng bàn: Tại gốc A bố trí tối đa mấy công nhân đứng cấp/dỡ liên tục (cần ít nhất 2–3 người không nghỉ) và mấy ô đậu AGV song song?',
+      id: 'A2', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
+      title: 'A2. Số người và số vị trí chất hàng cho 16 xe AGV tại kho ngoài Oricon (gốc A)',
+      fact: 'Sản lượng AGV là 543,8 thùng/ca (khoảng 71,5 thùng/giờ). Nhân với thời gian nhận 100 s/thùng (yêu cầu A32), tổng thời gian xếp hàng lên tới 15,1 giờ-người trong 1 ca 7,6 giờ. Hiện mô phỏng đang tính là không phải chờ người và thời gian dỡ 544 vỏ rỗng/ca bằng 0 s riêng (gộp trong 100 s ở line).',
+      issue: 'Nếu kho gốc A chỉ có 1 đến 2 vị trí xếp hàng hoặc thiếu người soạn, 16 xe AGV sẽ phải xếp hàng chờ ngay tại kho.',
+      ask: 'Cần chốt: Tại gốc A bố trí được mấy người cấp/dỡ liên tục (cần ít nhất 2 đến 3 người làm đều) và mấy chỗ đậu AGV song song?',
     },
     {
-      id: 'A3', group: 'A', sev: 'crit', sevTxt: 'Chốt gấp',
-      title: 'A3. Cân bằng năng lượng pin thực tế (% pin) so với dừng sạc cố định 20 s/chuyến',
-      fact: 'Mô phỏng bám sát Excel dừng sạc 20 s mỗi chuyến, nhưng chưa mô hình hóa dung lượng pin (Wh / % pin). Ở Phương án B, 27 CTU chạy 67,6 chuyến/giờ chiếm 37,5% công suất 1 cọc sạc C (nếu dùng 30 s theo thực tế tăng lên 56,3%, hàng chờ sạc tốn 81 ph/ca).',
-      blind: 'Chưa kiểm chứng sạc nhanh 20 s có bù đủ điện cho 1 vòng 12–15 phút (kể cả 21% thời gian kẹt đường + nâng hạ 2 cánh tay) hay giữa ca xe sẽ tụt pin phải đi sạc sâu 30–60 phút (mất 3–5 xe).',
-      ask: 'Cần cùng bàn: Xác nhận với nhà cung cấp xe bảng cân bằng điện năng 20 s/vòng và chốt số lượng cọc sạc thực tế (1 hay nhiều cọc).',
+      id: 'A3', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
+      title: 'A3. Pin thực tế so với mức sạc 20 s mỗi chuyến',
+      fact: 'Mô phỏng đang cho xe dừng sạc 20 s mỗi chuyến đúng theo bảng yêu cầu, chưa tính điện năng tiêu thụ (Wh) hay % pin tụt theo thời gian. Ở Phương án B, 27 CTU chạy 67,6 chuyến/giờ chiếm 37,5% thời gian của 1 cọc sạc C (nếu sạc 30 s như thực tế sẽ lên 56,3%, chờ sạc tốn 81 ph/ca).',
+      issue: 'Chưa rõ sạc 20 s có bù đủ điện cho 1 vòng chạy 12 đến 15 phút (kể cả 21% thời gian kẹt và nâng hạ 2 tay) hay không. Nếu pin tụt giữa ca phải đi sạc lâu 30 đến 60 phút thì số xe chạy thực tế sẽ hụt ngay 3 đến 5 xe.',
+      ask: 'Cần chốt: Xác nhận với nhà cung cấp xe mức bù pin khi sạc 20 s/chuyến và số cọc sạc cần lắp (1 cọc hay nhiều cọc).',
     },
     {
-      id: 'A4', group: 'A', sev: 'crit', sevTxt: 'Chốt gấp',
-      title: 'A4. Độ ổn định cơ khí CTU (95% giả định vs 27,3% thử nghiệm) & chết xe trên đường 1 làn',
-      fact: 'Chạy thử thực tế CTU mới đạt 3/11 OK (27,3%). Phương án B giả định đạt 95% (sửa lỗi 3 phút/lần), vẫn phát sinh 122,8 lần lỗi nhỏ/ca (~16 lần/giờ, cứ ~3,7 phút có 1 xe đứng lỗi). Nếu độ ổn định tụt xuống 85%, kể cả 31 CTU vẫn dừng line 1.294 lần/ca.',
-      blind: 'Mô phỏng cho xe tự hồi phục độc lập sau 3 phút (chưa giới hạn số nhân viên bảo trì khi 3–4 xe cùng lỗi) và chưa xét sự cố xe chết cứng 10–15 phút giữa hành lang 1 làn làm khóa chết cả 2 line phía sau.',
-      ask: 'Cần cùng bàn: Lộ trình nâng độ ổn định CTU từ 27,3% lên ≥ 95%, số nhân sự trực lỗi và quy trình cứu hộ khi xe hỏng giữa hành lang 1 làn.',
+      id: 'A4', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
+      title: 'A4. Tỷ lệ chạy ổn định của CTU (giả định 95% so với chạy thử 27,3%) và xử lý xe hỏng giữa đường',
+      fact: 'Kết quả chạy thử CTU ngoài xưởng mới đạt 3/11 lần OK (27,3%). Phương án B giả định đạt 95% (sửa lỗi 3 phút/lần), vẫn có 122,8 lần dừng lỗi nhỏ/ca (khoảng 16 lần/giờ, trung bình 3,7 phút có 1 xe lỗi). Nếu tỷ lệ ổn định chỉ đạt 85%, chạy 31 CTU vẫn dừng line 1.294 lần trong 5 ca.',
+      issue: 'Mô phỏng đang cho mỗi xe tự chạy lại sau 3 phút, chưa tính trường hợp thiếu người xử lý khi 3 đến 4 xe cùng lỗi một lúc, hoặc 1 xe hỏng nặng nằm giữa hành lang 1 làn 10 đến 15 phút làm kẹt cả 2 line phía sau.',
+      ask: 'Cần chốt: Kế hoạch nâng độ ổn định CTU từ 27,3% lên tối thiểu 95%, số người trực xử lý lỗi và cách kéo xe hỏng ra khỏi hành lang 1 làn.',
     },
     {
-      id: 'B5', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & giao thông',
-      title: 'B5. Cửa cuốn chung (đỉnh 230 lượt/giờ) & giao cắt hành lang vàng thang máy EV',
-      fact: 'Phương án B có trung bình 203,7 lượt/giờ, giờ đông nhất 230,4 lượt/giờ (cứ 15,6 giây có 1 xe đi qua, ~1.550 lượt/ca).',
-      blind: 'Chưa tính thời gian đóng/mở cảm biến cửa cuốn phòng sạch và chưa cộng luồng xe AGV thành phẩm (đường xanh đậm trên Total layout.2), xe nâng, công nhân ra vào thang máy EV1–EV4 cắt ngang tuyến cấp hàng.',
-      ask: 'Cần cùng bàn: Có chấp nhận mở cửa cuốn gần như liên tục (ảnh hưởng bụi/điều hòa) không, và quy tắc nhường đường tại hành lang vàng EV?',
+      id: 'B5', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & đường chạy',
+      title: 'B5. Cửa cuốn chung (đỉnh 230 lượt/giờ) và giao cắt tại hành lang vàng thang máy EV',
+      fact: 'Ở Phương án B, trung bình có 203,7 lượt xe qua cửa cuốn mỗi giờ, giờ cao nhất là 230,4 lượt/giờ (cứ 15,6 giây có 1 xe qua, khoảng 1.550 lượt/ca).',
+      issue: 'Mô phỏng chưa cộng thời gian đóng mở cảm biến cửa cuốn phòng sạch và chưa tính các xe khác cắt ngang hành lang vàng EV như xe AGV thành phẩm (đường xanh đậm trên Total layout.2), xe nâng và người đi vào thang máy EV1 đến EV4.',
+      ask: 'Cần chốt: Cửa cuốn có để mở gần như liên tục được không (xét yếu tố bụi và điều hòa), và quy tắc nhường đường tại hành lang EV.',
     },
     {
-      id: 'B6', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & giao thông',
-      title: 'B6. Diện tích bãi đậu vật lý cho 27 CTU + 16 AGV quanh gốc C và gốc A',
-      fact: 'Lúc đầu ca, giờ nghỉ hoặc vơi việc, khu vực quanh gốc C cần chỗ đỗ tới 27 CTU và khu quanh gốc A cần chỗ cho tới 16 AGV.',
-      blind: 'Mô phỏng xếp xe theo các ô chờ thu gọn, chưa đối chiếu 1:1 kích thước mặt bằng trên Total layout.2 xem khi 10–15 xe xếp hàng cùng lúc có tràn ra chắn hành lang EV hoặc cửa xuất Điểm 1 / Điểm 32 hay không.',
-      ask: 'Cần cùng bàn: Vẽ kiểm tra thực tế đủ 27 ô đỗ CTU và 16 ô đỗ AGV trên bản vẽ mặt bằng trước khi chốt số xe.',
+      id: 'B6', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & đường chạy',
+      title: 'B6. Chỗ đậu thực tế cho 27 CTU và 16 AGV quanh gốc C và gốc A',
+      fact: 'Đầu ca, giờ nghỉ hoặc lúc vơi hàng, khu quanh gốc C cần chỗ đậu cho tối đa 27 xe CTU và khu gốc A cần chỗ cho tối đa 16 xe AGV.',
+      issue: 'Chưa xếp thử kích thước thật 1:1 lên mặt bằng Total layout.2 xem khi 10 đến 15 xe đậu chờ cùng lúc có bị tràn ra chắn hành lang EV hoặc cửa xuất Điểm 1, Điểm 32 hay không.',
+      ask: 'Cần chốt: Vẽ kiểm tra đủ 27 vị trí đậu CTU và 16 vị trí đậu AGV trên bản vẽ mặt bằng trước khi chốt số lượng xe.',
     },
     {
-      id: 'B7', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & giao thông',
-      title: 'B7. Hành lang giữa line 1 làn khóa cứng khi AGV dừng 100 s/thùng (tốn thêm 4–6 CTU)',
-      fact: 'Đường 1 làn không vượt khiến AGV dừng 100 s/thùng gây tắc nặng tại DLP (846,5 ph/ca = 22,4%) và CONVEYING (542,6 ph/ca = 14,4%), làm đội thêm +4 đến +6 xe CTU.',
-      blind: 'Bài toán gốc không ghi luật vượt hay hốc tránh nên mô phỏng chạy theo phương án thận trọng khóa cứng 1 làn 100%.',
-      ask: 'Cần cùng bàn: Có thể mở hốc tránh cho AGV tại DLP/CONVEYING hoặc rút thời gian thao tác AGV xuống 50–60 s để giảm 4–6 xe CTU tiết kiệm chi phí đầu tư không?',
+      id: 'B7', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & đường chạy',
+      title: 'B7. AGV dừng 100 s/thùng trên đường 1 làn giữa line (làm tăng thêm 4 đến 6 xe CTU)',
+      fact: 'Do hành lang giữa line chỉ có 1 làn không vượt được, mỗi lần AGV dừng 100 s/thùng gây kẹt nặng ở DLP (846,5 ph/ca, chiếm 22,4%) và CONVEYING (542,6 ph/ca, chiếm 14,4%), làm đội thêm 4 đến 6 xe CTU.',
+      issue: 'Bảng yêu cầu không ghi quy định vượt hay hốc tránh nên mô phỏng đang khóa cứng 1 làn theo hướng an toàn.',
+      ask: 'Cần chốt: Có mở thêm hốc tránh cho AGV ở DLP, CONVEYING hoặc rút thời gian giao nhận AGV từ 100 s xuống 50 đến 60 s để cắt giảm 4 đến 6 xe CTU không?',
     },
     {
-      id: 'B8', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & giao thông',
-      title: 'B8. Chi tiết nhịp robot 3 cụm Cellcon / HAN_C棚 / Trạm phân loại cạnh EV3',
-      fact: '3 cụm thiết bị đã tách đúng mặt bằng và kiểm soát chính xác 96 vỏ HAN-CON + Baffa (35 hộp Cellcon/ca ≈ 5,6 thùng HAN-CON/ca).',
-      blind: 'Chưa mô phỏng chu kỳ gắp lẻ từng hộp của robot xám CELL-入庫, robot cam phân loại P/S, lỗi đọc QR đơn sắc không AI của AMM, hay tồn riêng lẻ từng mã trong 75 mã trên 4 giá CELL-CON.',
-      ask: 'Cần cùng bàn: Xác nhận công suất gắp của robot xám/cam, 2 thang nâng PLC trên giá HAN_C棚 và cách xử lý khi camera AMM không đọc được QR.',
+      id: 'B8', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & đường chạy',
+      title: 'B8. Chi tiết chu kỳ gắp của 3 cụm Cellcon, HAN_C棚 và trạm phân loại cạnh EV3',
+      fact: 'Ba cụm thiết bị đã bố trí tách riêng đúng bản vẽ và tính đúng lượng tồn 96 vỏ HAN-CON cùng băng tải đệm Baffa (35 hộp Cellcon/ca, khoảng 5,6 thùng HAN-CON/ca).',
+      issue: 'Chưa tính thời gian gắp từng hộp của robot xám CELL-入庫, robot cam phân loại P/S, lỗi đọc mã QR của camera đơn sắc trên AMM và tồn riêng từng mã trong 75 mã trên 4 giá CELL-CON.',
+      ask: 'Cần chốt: Xác nhận tốc độ gắp của 2 robot, 2 thang nâng PLC trên giá HAN_C棚 và cách xử lý khi AMM đọc lỗi mã QR.',
     },
     {
-      id: 'C9', group: 'C', sev: 'info', sevTxt: 'Đầu vào & vận hành', wide: true,
-      title: 'C9. Năm tham số đầu vào chưa có xác nhận chốt hoặc chênh lệch giữa Excel và hiện trường',
-      fact: 'Bảng dưới tổng hợp 5 điểm còn bỏ ngỏ/khác nhau giữa file Excel khách hàng và thông số kỹ thuật hiện trường — ảnh hưởng trực tiếp tới số xe ACR và AMM.',
-      blind: 'Nếu chưa chốt các tham số này, riêng đội ACR có biên độ lệch tới 9 xe (9 → 18 xe) và AMM có nguy cơ dừng line nếu cắt xuống 1 xe.',
-      ask: 'Cần cùng bàn: Chốt chính thức từng giá trị trong 5 dòng trên để khóa cấu hình Phương án A / B / C.',
+      id: 'C9', group: 'C', sev: 'info', sevTxt: 'Điều kiện & vận hành', wide: true,
+      title: 'C9. Năm thông số đầu vào chưa chốt hoặc đang khác giữa bảng yêu cầu và thực tế',
+      fact: '5 mục dưới đây chưa ghi rõ trong bảng yêu cầu hoặc đang chênh với thông số kỹ thuật hiện trường, ảnh hưởng trực tiếp tới số xe ACR và AMM.',
+      issue: 'Chưa chốt 5 mục này thì riêng số xe ACR lệch tới 9 xe (từ 9 lên 18 xe), còn AMM nếu giảm xuống 1 xe sẽ có nguy cơ dừng line.',
+      ask: 'Cần chốt: Thống nhất giá trị áp dụng cho từng dòng ở bảng trên để khóa Phương án A, B hoặc C.',
       tableHtml: `<table class="issue-mini-table">
-        <thead><tr><th>Tham số</th><th>Excel khách hàng</th><th>Thực tế hiện trường / dự kiến</th><th>Ảnh hưởng tới số xe</th></tr></thead>
+        <thead><tr><th>Thông số</th><th>Trong bảng yêu cầu</th><th>Thực tế hiện trường / đang cân nhắc</th><th>Ảnh hưởng tới số xe</th></tr></thead>
         <tbody>
           <tr><td><b>1. Nhập kho dùng chung ACR</b></td><td>Không ghi</td><td>Chưa chốt (0 / 300 / 516 th/ca)</td><td>Số ACR lệch tới <b>9 xe</b> (9 → 14 → 18 xe)</td></tr>
-          <tr><td><b>2. Thao tác tay gắp AMM</b></td><td>127 s/cellcon (A33)</td><td>Mức dự kiến kỹ thuật 180 s (60+60+60 s)</td><td>2 AMM vẫn dư; nếu giảm còn 1 AMM sẽ <b>dừng line</b></td></tr>
-          <tr><td><b>3. Băng tải xuất kho AMS</b></td><td>97 s (A27, chưa rõ 1 hay 2 chiều)</td><td>Mô phỏng chạy thận trọng 194 s</td><td>Ảnh hưởng thời gian chờ & ngưỡng gọi hàng CTU</td></tr>
-          <tr><td><b>4. Tốc độ vào cua thực tế</b></td><td>Đều 25 m/phút</td><td>CTU đo thật thẳng 30, cua 9,87 m/ph (AGV/AMM chưa đo)</td><td>Tuyến nhiều khúc cua có thể chậm hơn tính toán đều</td></tr>
-          <tr><td><b>5. Cửa sổ gom AGV 300 s</b></td><td>Nêu ví dụ 300 s (A15–A21)</td><td>Cắt cứng 300 s hay gia hạn thêm khi có thùng mới?</td><td>Đổi hệ số gom (2,10 so với 2,67 thùng/chuyến)</td></tr>
+          <tr><td><b>2. Thao tác tay gắp AMM</b></td><td>127 s/cellcon (A33)</td><td>Dự kiến kỹ thuật 180 s (60+60+60 s)</td><td>2 AMM vẫn dư; giảm còn 1 AMM sẽ <b>dừng line</b></td></tr>
+          <tr><td><b>3. Băng tải xuất kho AMS</b></td><td>97 s (A27, chưa rõ 1 hay 2 chiều)</td><td>Mô phỏng tính thận trọng 194 s</td><td>Đổi thời gian chờ và ngưỡng gọi hàng CTU</td></tr>
+          <tr><td><b>4. Tốc độ vào cua thực tế</b></td><td>Đều 25 m/phút</td><td>CTU đo thật thẳng 30, cua 9,87 m/ph (AGV/AMM chưa đo)</td><td>Tuyến nhiều khúc cua có thể chậm hơn mức tính đều</td></tr>
+          <tr><td><b>5. Cửa sổ gom AGV 300 s</b></td><td>Nêu ví dụ 300 s (A15–A21)</td><td>Cắt cứng 300 s hay gia hạn thêm khi có thùng mới?</td><td>Đổi số thùng gom/chuyến (2,10 so với 2,67 th/chuyến)</td></tr>
         </tbody>
       </table>`,
     },
     {
-      id: 'C10', group: 'C', sev: 'info', sevTxt: 'Đầu vào & vận hành',
-      title: 'C10. Đổi mã hàng / chuyển đổi model giữa ca sản xuất',
-      fact: 'Mô phỏng chạy ổn định 1 model cố định (488 mã linh kiện, Takt 115 s) liên tục suốt 5 ngày.',
-      blind: 'Thực tế khi đổi model phải thu hồi thùng tồn dư model cũ và nạp đồng loạt mã mới — tạo cú sốc tải giống “Đầu Ngày 1” thu nhỏ giữa ca mà chưa có số liệu đánh giá.',
-      ask: 'Cần cùng bàn: Tần suất đổi model mỗi tuần/ca và quy trình thu hồi/nạp mới khi đổi mã (dùng xe tự hành hay cấp tay trước)?',
+      id: 'C10', group: 'C', sev: 'info', sevTxt: 'Điều kiện & vận hành',
+      title: 'C10. Chuyển đổi mã hàng (đổi model) giữa ca',
+      fact: 'Mô phỏng đang chạy cố định 1 model (488 mã linh kiện, Takt 115 s) liên tục 5 ngày.',
+      issue: 'Khi đổi model ngoài thực tế phải thu hồi linh kiện dư của model cũ và cấp đồng loạt mã mới. Tải gọi hàng lúc đó sẽ dồn lên giống lúc khởi động đầu Ngày 1.',
+      ask: 'Cần chốt: Tần suất đổi model mỗi ca/tuần và cách thu hồi, cấp mới khi đổi mã (chạy xe tự hành hay cấp tay trước).',
     },
     {
-      id: 'C11', group: 'C', sev: 'info', sevTxt: 'Đầu vào & vận hành',
-      title: 'C11. Chính sách vận hành đội xe trong giờ nghỉ trưa (11:30–12:30) và giải lao',
-      fact: 'Bảng chốt 5 ngày (Phương án A/B/C) chạy liên tục không ngắt giờ nghỉ; chế độ xem mô phỏng 3D/2D đang dừng đồng bộ cả line và xe theo giờ nghỉ.',
-      blind: 'Nếu trong 1 tiếng nghỉ trưa cho phép đội xe chạy tiếp để nạp đầy giá STD, xả hàng chờ và sạc pin, tải đầu giờ chiều sẽ nhẹ hơn rõ rệt.',
-      ask: 'Cần cùng bàn: Chốt quy định giờ nghỉ trưa 11:30–12:30 xe tự hành có được chạy tiếp nạp hàng/sạc pin hay phải dừng hẳn cùng dây chuyền?',
+      id: 'C11', group: 'C', sev: 'info', sevTxt: 'Điều kiện & vận hành',
+      title: 'C11. Cách chạy xe trong giờ nghỉ trưa (11:30 đến 12:30) và giải lao',
+      fact: 'Bảng tổng hợp 5 ngày (Phương án A, B, C) chạy liên tục không ngắt giờ nghỉ; còn trên màn hình xem 3D/2D thì dây chuyền và xe cùng dừng theo giờ nghỉ.',
+      issue: 'Nếu giờ nghỉ trưa 1 tiếng cho xe chạy tiếp để nạp đầy giá STD, xả hàng chờ và sạc pin thì tải đầu giờ chiều sẽ nhẹ hơn nhiều.',
+      ask: 'Cần chốt: Trong giờ nghỉ trưa 11:30 đến 12:30, xe có được phép chạy nạp hàng và sạc pin hay phải dừng hoàn toàn cùng line?',
     },
     {
-      id: 'C12', group: 'C', sev: 'info', sevTxt: 'Đầu vào & vận hành', wide: true,
-      title: 'C12. Giới hạn mô hình khi dừng dây chuyền & rủi ro hệ thống IT / kho trung tâm',
-      fact: 'Khi 1 mã thiếu hàng, mô phỏng ghi nhận sự cố nhưng không dừng nhịp Takt của các mã còn lại (không ảnh hưởng các phương án đạt 0 dừng line như A/B/C).',
-      blind: 'Chưa mô hình hóa tình huống hết tồn kho trung tâm AMS, tồn lệch trên kệ, rớt lệnh hệ thống điều phối hay nhánh xuất thùng lỗi NG chen ngang băng tải.',
-      ask: 'Cần cùng bàn: Xây dựng quy trình xử lý sự cố IT/hết kho trung tâm song song với hệ thống tự hành.',
+      id: 'C12', group: 'C', sev: 'info', sevTxt: 'Điều kiện & vận hành', wide: true,
+      title: 'C12. Cách xử lý khi dừng line và các lỗi từ kho trung tâm / hệ thống IT',
+      fact: 'Khi 1 mã hết hàng, mô phỏng ghi nhận lượt thiếu nhưng không dừng nhịp Takt của các mã còn lại (các phương án A, B, C đạt 0 dừng nên không bị ảnh hưởng).',
+      issue: 'Mô phỏng chưa xét trường hợp kho trung tâm AMS hết hàng, lệch tồn trên kệ, rớt lệnh cấp phát từ hệ thống IT hoặc thùng lỗi NG ra nhánh đầu Bắc làm gián đoạn băng tải.',
+      ask: 'Cần chốt: Chuẩn bị quy trình xử lý sự cố IT, hết tồn kho trung tâm và thùng NG đi kèm hệ thống xe tự hành.',
     },
   ];
 
   const checklistItems = isJa ? [
-    { id: 'c1', txt: '<b>高消費11品番（特に 3V2L700140: 10箱・3V2XC29011: 7箱・3V2ND29010: 7箱・3V2L712010: 5箱）</b>：STD棚への積載可否と対策（補助棚・入数見直し・別供給）を確定する。' },
-    { id: 'c2', txt: '<b>非オリコン倉庫（原点A）</b>：AGV 544箱/直に対する作業者人数（最低2～3名相当）と並列積込バース数を確定する。' },
-    { id: 'c3', txt: '<b>ACR共用入庫量</b>：0 / 300 / 516箱/直のいずれを前提とするか決定し、ACR台数（9～18台）をロックする。' },
-    { id: 'c4', txt: '<b>20秒充電の電力収支＆CTU稼働率</b>：設備メーカーと電力バランスを確認し、量産前CTU稼働率 ≥95% 達成計画を確定する。' },
-    { id: 'c5', txt: '<b>シャッター230回/時・EV交差・昼休憩運用</b>：シャッター開放可否、完成品AGV交差ルール、および昼休み中の補充・充電可否を確定する。' },
+    { id: 'c1', txt: '<b>高消費11品番（特に 3V2L700140: 10箱・3V2XC29011: 7箱・3V2ND29010: 7箱・3V2L712010: 5箱）</b>：STD棚に載るか確認し、対策（補助棚・入数見直し・別供給）を決める。' },
+    { id: 'c2', txt: '<b>非オリコン倉庫（原点A）</b>：AGV 544箱/直に対する作業者数（最低2～3名相当）と並列積込バース数を決める。' },
+    { id: 'c3', txt: '<b>ACR共用入庫量</b>：0 / 300 / 516箱/直のどれを前提とするか決め、ACR台数（9～18台）を確定する。' },
+    { id: 'c4', txt: '<b>20秒充電の電力収支とCTU稼働率</b>：設備メーカーと電力収支を確認し、量産前CTU稼働率95%以上の改善計画を確定する。' },
+    { id: 'c5', txt: '<b>シャッター230回/時・EV交差・昼休憩運用</b>：シャッター開放の可否、完成品AGVとの交差ルール、昼休み中の補充・充電可否を決める。' },
   ] : [
-    { id: 'c1', txt: '<b>11 mã chạy siêu nhanh (đặc biệt 3V2L700140: 10 th, 3V2XC29011: 7 th, 3V2ND29010: 7 th, 3V2L712010: 5 th)</b>: Chốt khả năng đặt trên giá STD hay lắp giá phụ / đổi quy cách đóng gói / tách cấp riêng.' },
-    { id: 'c2', txt: '<b>Kho ngoài Oricon (gốc A)</b>: Chốt số công nhân đứng cấp/dỡ liên tục (cần tối thiểu 2–3 người) và số cổng đậu song song cho 544 thùng AGV/ca.' },
-    { id: 'c3', txt: '<b>Sản lượng nhập kho dùng chung ACR</b>: Chốt mốc chính thức (0 / 300 / 516 thùng/ca) để khóa số xe ACR (biên độ 9–18 xe).' },
-    { id: 'c4', txt: '<b>Cân bằng pin sạc 20 s & Độ ổn định CTU</b>: Xác nhận cân bằng điện năng 20 s/chuyến với nhà cung cấp xe và lộ trình đưa độ ổn định CTU từ 27,3% lên ≥ 95%.' },
-    { id: 'c5', txt: '<b>Cửa cuốn 230 lượt/giờ, giao cắt EV & giờ nghỉ trưa</b>: Chốt mở cửa cuốn liên tục, quy tắc giao cắt xe thành phẩm tại hành lang EV và việc xe có chạy nạp đệm/sạc trong giờ trưa 11:30–12:30 không.' },
+    { id: 'c1', txt: '<b>11 mã tiêu thụ nhanh (3V2L700140: 10 th, 3V2XC29011: 7 th, 3V2ND29010: 7 th, 3V2L712010: 5 th...)</b>: kiểm tra sức chứa giá STD thực tế và chọn phương án xử lý (thêm giá phụ, đổi đóng gói hay tách cấp riêng).' },
+    { id: 'c2', txt: '<b>Kho ngoài Oricon (gốc A)</b>: chốt số công nhân cấp/dỡ liên tục (cần ít nhất 2 đến 3 người) và số chỗ đậu AGV song song cho 544 thùng/ca.' },
+    { id: 'c3', txt: '<b>Lượng nhập kho dùng chung ACR</b>: chốt mốc 0, 300 hay 516 thùng/ca để khóa số lượng ACR (9 đến 18 xe).' },
+    { id: 'c4', txt: '<b>Sạc 20 s và độ ổn định CTU</b>: xác nhận cân bằng pin 20 s/chuyến với nhà cung cấp xe và kế hoạch nâng độ ổn định CTU từ 27,3% lên tối thiểu 95%.' },
+    { id: 'c5', txt: '<b>Cửa cuốn 230 lượt/giờ, hành lang EV và giờ nghỉ trưa</b>: chốt việc mở cửa cuốn, quy tắc giao cắt xe thành phẩm tại EV và việc xe có chạy nạp hàng, sạc pin lúc 11:30 đến 12:30 không.' },
   ];
 
   const groupDefs = isJa
     ? [
-        { k: 'A', label: 'グループA — 最優先で決定すべき4課題（設備台数・稼働成立に直結）' },
-        { k: 'B', label: 'グループB — レイアウト・動線・付帯設備の4課題' },
-        { k: 'C', label: 'グループC — 未確定パラメータ・実運用シナリオの4課題' },
+        { k: 'A', label: 'グループA: 最優先で決める課題（4件・台数と稼働成立に直結）' },
+        { k: 'B', label: 'グループB: レイアウト・動線・付帯設備の課題（4件）' },
+        { k: 'C', label: 'グループC: 未確定条件・実運用の課題（4件）' },
       ]
     : [
-        { k: 'A', label: 'Nhóm A — 4 điểm kỹ thuật cần chốt gấp (ảnh hưởng trực tiếp chạy thật & số xe)' },
-        { k: 'B', label: 'Nhóm B — 4 điểm mù mặt bằng, giao thông & thiết bị phụ trợ' },
-        { k: 'C', label: 'Nhóm C — 4 khoảng trống tham số đầu vào & kịch bản vận hành nhà máy' },
+        { k: 'A', label: 'Nhóm A: 4 vấn đề cần chốt gấp (ảnh hưởng trực tiếp tới số xe và khả năng chạy thực tế)' },
+        { k: 'B', label: 'Nhóm B: 4 vấn đề về mặt bằng, đường chạy và thiết bị phụ trợ' },
+        { k: 'C', label: 'Nhóm C: 4 vấn đề về thông số đầu vào chưa chốt và vận hành thực tế' },
       ];
 
   const visibleGroups = issuesGroupFilter === 'all' ? groupDefs : groupDefs.filter(g => g.k === issuesGroupFilter);
@@ -11067,8 +11067,8 @@ function renderIssues() {
             <span class="badge-sev is-${c.sev}">${c.sevTxt}</span>
           </div>
           <dl class="issue-dl">
-            <dt>${isJa ? '数値・現状' : 'Số liệu hiện tại'}</dt><dd>${c.fact}</dd>
-            <dt>${isJa ? '盲点・リスク' : 'Điểm mù / Rủi ro'}</dt><dd>${c.blind}</dd>
+            <dt>${isJa ? '現状・数値' : 'Số liệu hiện tại'}</dt><dd>${c.fact}</dd>
+            <dt>${isJa ? '課題・懸念' : 'Vấn đề cần giải quyết'}</dt><dd>${c.issue}</dd>
           </dl>
           ${c.tableHtml || ''}
           <div class="issue-ask">${c.ask}</div>
@@ -11082,14 +11082,14 @@ function renderIssues() {
     <div class="issues-hero">
       <div class="issues-hero-top">
         <div>
-          <h2>${isJa ? '検討課題・未確定事項リスト（会議協議用）' : 'Bảng điểm vấn đề & điểm mù cần cùng thảo luận'}</h2>
+          <h2>${isJa ? '検討課題・未確定事項一覧（会議用）' : 'Danh sách điểm vấn đề cần giải quyết'}</h2>
           <p>${isJa
-            ? '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）、レイアウト図（Total layout.2）、および5日間シミュレーション（案B 59台）を突き合わせて抽出した、量産前に確認・合意が必要な全12項目と高消費11品番の詳細一覧です。'
-            : 'Tổng hợp đầy đủ 12 điểm mù kỹ thuật, tham số chưa chốt và danh sách chi tiết toàn bộ 11 mã linh kiện tiêu thụ siêu nhanh cần đối chiếu trực tiếp giữa bài toán gốc (Excel khách hàng), mặt bằng Total layout.2 và kết quả mô phỏng 5 ngày (Phương án B: 59 xe).'}</p>
+            ? '要求条件表（Dữ liệu mô phỏng 4 line 1 (2).xlsx）、レイアウト図（Total layout.2）、5日間シミュレーション（案B 59台）を突き合わせて抽出した12課題と、標準STD棚を超える高消費11品番の一覧です。'
+            : '12 điểm vấn đề cần giải quyết và danh sách 11 mã tiêu thụ nhanh vượt sức chứa giá STD, đối chiếu giữa bảng yêu cầu (Dữ liệu mô phỏng 4 line 1 (2).xlsx), mặt bằng Total layout.2 và kết quả chạy mô phỏng 5 ngày (Phương án B: 59 xe).'}</p>
         </div>
         <div class="issues-kpis">
-          <span class="issues-kpi-pill is-crit">${isJa ? '高消費超過：11品番（CTU 4・AGV 7）' : 'Vượt giá STD: 11 mã (4 CTU · 7 AGV)'}</span>
-          <span class="issues-kpi-pill is-warn">${isJa ? '協議課題：12件（A4 / B4 / C4）' : 'Điểm cần bàn: 12 mục (A4 · B4 · C4)'}</span>
+          <span class="issues-kpi-pill is-crit">${isJa ? '棚容量超過：11品番（CTU 4・AGV 7）' : 'Vượt giá STD: 11 mã (4 CTU · 7 AGV)'}</span>
+          <span class="issues-kpi-pill is-warn">${isJa ? '要検討課題：12件（A4 / B4 / C4）' : 'Vấn đề cần bàn: 12 mục (A4 · B4 · C4)'}</span>
           <span class="issues-kpi-pill is-info">${isJa ? `確認済：${checkedCount}/${checklistItems.length}` : `Đã chốt họp: ${checkedCount}/${checklistItems.length}`}</span>
         </div>
       </div>
@@ -11097,11 +11097,11 @@ function renderIssues() {
 
     <div class="card">
       <h2>${isJa
-        ? `1. 標準STD棚容量を超える全11品番の詳細一覧（CTU > 3箱：${ctuFastCnt}品番 / AGV > 2箱：${agvFastCnt}品番）`
-        : `1. Danh sách chi tiết đầy đủ 11 mã linh kiện vượt sức chứa giá STD chuẩn (CTU > 3 thùng: ${ctuFastCnt} mã · AGV > 2 thùng: ${agvFastCnt} mã)`}</h2>
+        ? `1. 標準STD棚容量を超える全11品番一覧（CTU > 3箱：${ctuFastCnt}品番 / AGV > 2箱：${agvFastCnt}品番）`
+        : `1. Danh sách đủ 11 mã linh kiện vượt sức chứa giá STD chuẩn (CTU > 3 thùng: ${ctuFastCnt} mã · AGV > 2 thùng: ${agvFastCnt} mã)`}</h2>
       <p class="lead">${isJa
-        ? '全488品番から抽出（AMM 75品番は全品2箱以下で超過なし）。各品番の正確な品番・品名・工程・STD棚・入数・消費ピッチ・距離・発注点・必要箱数を一覧化しています。「3Dで確認」を押すと該当STD棚へ即座に移動します。'
-        : 'Trích xuất trực tiếp từ đủ 488 mã linh kiện trong file Excel khách hàng (75 mã AMM đều ≤ 2 hộp nên không vượt). Liệt kê đủ mã linh kiện, tên linh kiện, công đoạn, giá STD, số chiếc/thùng, tốc độ hết 1 thùng, quãng đường, ngưỡng gọi hàng và số thùng cần bố trí. Bấm "Soi 3D" để nhảy thẳng tới đúng giá STD đó trên mô hình.'}</p>
+        ? '全488品番から抽出しました（AMM 75品番はすべて2箱以下で超過なし）。品番・品名・工程・STD棚・入数・消費ピッチ・距離・発注点・必要箱数をまとめています。「3Dで確認」を押すと該当STD棚へ移動します。'
+        : 'Trích từ đủ 488 mã linh kiện trong bảng yêu cầu (75 mã AMM đều từ 2 hộp trở xuống nên không vượt). Bảng liệt kê đủ mã linh kiện, tên, công đoạn, giá STD, đóng gói, tốc độ hết 1 thùng, quãng đường, ngưỡng gọi hàng và số thùng cần bố trí. Bấm "Soi 3D" để mở ngay giá STD đó trên mô hình.'}</p>
       <div class="issues-toolbar">
         <div class="issues-filter-group" role="group" aria-label="${isJa ? '車種で絞り込み' : 'Lọc theo loại xe'}">
           <button type="button" class="chip-btn" data-fast-mode="all" aria-pressed="${issuesFastModeFilter === 'all'}">${isJa ? `すべて (${allFast.length})` : `Tất cả (${allFast.length} mã)`}</button>
@@ -11124,10 +11124,10 @@ function renderIssues() {
               <th>${isJa ? '車種' : 'Loại xe'}</th>
               <th>${isJa ? '品番・品名' : 'Mã & Tên linh kiện'}</th>
               <th>${isJa ? 'ライン・工程・STD' : 'Line · Công đoạn · Giá STD'}</th>
-              <th>${isJa ? '入数・消費速度 (Excel)' : 'Đóng gói & Tiêu thụ (Excel)'}</th>
+              <th>${isJa ? '入数・消費速度' : 'Đóng gói & Tiêu thụ'}</th>
               <th>${isJa ? '距離・供給所要時間' : 'Quãng đường & Thời gian cấp'}</th>
               <th>${isJa ? '必要箱数・発注点' : 'Sức chứa cần & Ngưỡng gọi'}</th>
-              <th>${isJa ? '超過要因・適用条件' : 'Điều kiện & Ràng buộc gây vượt'}</th>
+              <th>${isJa ? '超過要因・条件' : 'Điều kiện gây vượt'}</th>
               <th>${isJa ? '確認' : 'Xem'}</th>
             </tr>
           </thead>
@@ -11136,19 +11136,19 @@ function renderIssues() {
       </div>
       <div class="issues-proof-callout">
         ${isJa
-          ? '<b>シミュレーション検証根拠（固定棚テスト）：</b>STD棚を標準上限（CTU 3箱 / AGV 2箱）に厳密固定した場合、52台投入しても <b>199.2回/直（5/5回試行すべて）でライン停止</b> します。したがって上記11品番の棚容量・荷姿・供給方式の合意が「停止ゼロ」実現の必須条件です。'
-          : '<b>Bằng chứng từ chạy thử kệ cứng trong mô phỏng:</b> Khi giới hạn cứng đúng sức chứa chuẩn (CTU tối đa 3 thùng / AGV tối đa 2 thùng), dù bố trí 52 xe vẫn bị <b>dừng line 199,2 lần/ca (5/5 lượt chạy đều dừng)</b>. Do đó, việc chốt phương án xử lý cho đúng 11 mã liệt kê ở trên là điều kiện bắt buộc để chạy thực tế đạt 0 dừng line.'}
+          ? '<b>固定棚テストの結果：</b>STD棚を標準上限（CTU 3箱・AGV 2箱）に固定した場合、52台投入しても <b>5直で 199.2回（5/5試行すべて）ライン停止</b> します。停止ゼロで動かすには、上記11品番の棚容量・荷姿・供給方式を先に決める必要があります。'
+          : '<b>Kết quả chạy thử khi giữ nguyên giá STD chuẩn:</b> Nếu giới hạn cứng CTU tối đa 3 thùng và AGV tối đa 2 thùng, dù chạy 52 xe vẫn bị <b>dừng line 199,2 lần trong 5 ca (cả 5 lượt chạy đều dừng)</b>. Cần xử lý xong 11 mã trên mới tránh được dừng line.'}
       </div>
     </div>
 
     <div class="card">
       <div class="issues-toolbar" style="margin-block-end:4px;">
-        <h2 style="margin:0;">${isJa ? '2. 技術的盲点・未確定条件（全12項目）' : '2. Chi tiết 12 điểm vấn đề & điểm mù cần thảo luận'}</h2>
+        <h2 style="margin:0;">${isJa ? '2. 解決が必要な12の課題' : '2. Chi tiết 12 điểm vấn đề cần giải quyết'}</h2>
         <div class="issues-filter-group" role="group" aria-label="${isJa ? '課題グループで絞り込み' : 'Lọc nhóm vấn đề'}">
           <button type="button" class="chip-btn" data-issue-grp="all" aria-pressed="${issuesGroupFilter === 'all'}">${isJa ? 'すべて (12)' : 'Tất cả (12)'}</button>
           <button type="button" class="chip-btn" data-issue-grp="A" aria-pressed="${issuesGroupFilter === 'A'}">${isJa ? 'A: 最優先 (4)' : 'Nhóm A: Chốt gấp (4)'}</button>
           <button type="button" class="chip-btn" data-issue-grp="B" aria-pressed="${issuesGroupFilter === 'B'}">${isJa ? 'B: 動線・設備 (4)' : 'Nhóm B: Mặt bằng (4)'}</button>
-          <button type="button" class="chip-btn" data-issue-grp="C" aria-pressed="${issuesGroupFilter === 'C'}">${isJa ? 'C: 前提・運用 (4)' : 'Nhóm C: Đầu vào (4)'}</button>
+          <button type="button" class="chip-btn" data-issue-grp="C" aria-pressed="${issuesGroupFilter === 'C'}">${isJa ? 'C: 条件・運用 (4)' : 'Nhóm C: Điều kiện (4)'}</button>
         </div>
       </div>
       ${cardsSectionHtml}
@@ -11156,7 +11156,7 @@ function renderIssues() {
 
     <div class="card">
       <div class="issues-toolbar">
-        <h2 style="margin:0;">${isJa ? '3. 会議で合意すべき5つの確認チェックリスト（自動保存）' : '3. Checklist 5 quyết định cần chốt trong buổi họp (tự lưu trên máy)'}</h2>
+        <h2 style="margin:0;">${isJa ? '3. 会議で確認・決定する5項目（自動保存）' : '3. 5 mục cần chốt trong buổi họp (tự lưu trên máy)'}</h2>
         <button type="button" class="chip-btn" id="btn-issues-reset-chk">${isJa ? 'チェック解除' : 'Xóa dấu tích'}</button>
       </div>
       <ul class="checklist-list">
