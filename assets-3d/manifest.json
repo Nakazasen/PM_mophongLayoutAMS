@@ -283,28 +283,27 @@
   "environment": [
     {
       "file": "workbench_3tier.glb",
-      "bytes": 173008,
-      "sha256": "1a085cba717bfcf8",
-      "vertices": 4740,
-      "triangles": 3328,
-      "nodes": 10,
+      "bytes": 171312,
+      "sha256": "9c6c67d6417fb2e1",
+      "vertices": 4704,
+      "triangles": 3408,
+      "nodes": 9,
       "materials": 12,
       "size_m": {
         "x_width": 1.0,
-        "y_height": 1.394,
+        "y_height": 1.37,
         "z_length": 0.791
       },
       "min_y": 0.0,
-      "role": "Bàn thao tác lắp ráp 3 tầng khung ống nhôm (mặt trước +Z công nhân, mặt sau -Z xe AMM cấp/thu Cellcon, gầm y = 200 mm trả vỏ AGV Under Table)",
-      "capacity": "Tầng 1 DANPLA (y = 771,5 mm) thu vỏ Cellcon · Tầng 2 (1.019–1.050 mm) & Tầng 3 (1.237,5–1.264,5 mm) đặt hộp Cellcon 190×189×140 mm",
-      "reference": "BVL-BTT-001-A 3.pdf · BTT2+BOX.PNG · Kích thước bàn thao tác AMS.xlsx",
+      "role": "Bàn thao tác lắp ráp 3 tầng khung ống nhôm (mặt trước +Z công nhân, mặt sau -Z xe AMM cấp/thu Cellcon, tầng 3 ray con lăn trượt khay KIT liên trạm, gầm y = 200 mm trả vỏ AGV Under Table)",
+      "capacity": "Tầng 1 DANPLA (y = 771,5 mm) thu vỏ Cellcon · Tầng 2 (1.019–1.050 mm) đặt hộp Cellcon · Tầng 3 (1.237,5–1.264,5 mm) ray con lăn trắng trượt khay KIT đen giữa các công đoạn K",
+      "reference": "BVL-BTT-001-A 3.pdf · BTT2+BOX.PNG · Ảnh thực tế xưởng KDTVN",
       "animatable_nodes": [
         "cargo_slot_1",
         "cargo_slot_2",
         "cargo_slot_3",
         "cargo_slot_4",
         "cargo_slot_5",
-        "cargo_slot_6",
         "cargo_slot_empty"
       ],
       "cargo_slots": [
@@ -356,40 +355,31 @@
         {
           "name": "cargo_slot_5",
           "pos_m": [
-            -0.22,
+            0.0,
             1.266,
-            -0.229
+            -0.209
           ],
-          "note": "Tầng 3 (thanh con lăn nghiêng): khay KIT"
-        },
-        {
-          "name": "cargo_slot_6",
-          "pos_m": [
-            0.02,
-            1.266,
-            -0.229
-          ],
-          "note": "Tầng 3 (thanh con lăn nghiêng): khay KIT"
+          "note": "Tầng 3 (2 dãy con lăn trắng nghiêng): khay KIT đen trượt liên trạm"
         }
       ]
     },
     {
       "file": "std_rack.glb",
-      "bytes": 135572,
-      "sha256": "6d3f0373f3240d33",
-      "vertices": 3908,
-      "triangles": 2444,
+      "bytes": 107588,
+      "sha256": "5561ba88e69c69e9",
+      "vertices": 3108,
+      "triangles": 1876,
       "nodes": 4,
-      "materials": 12,
+      "materials": 9,
       "size_m": {
-        "x_width": 0.712,
+        "x_width": 0.546,
         "y_height": 1.119,
-        "z_length": 0.592
+        "z_length": 0.716
       },
       "min_y": 0.0,
-      "role": "Giá STD 2 tầng cạnh line (cấp/trả Oricon cho CTU hoặc cấp 非Oricon cho AGV; 20 giá/line × 4 line = 80 cụm giá)",
-      "capacity": "Tầng trên cấp thùng đầy (mặt con lăn y = 768 mm, đỉnh Oricon = 1.119 mm) · Tầng dưới trả vỏ rỗng 空ORI (y = 318 mm)",
-      "reference": "AGV tự động.11.11.2026.pptx · image13.png (318 / 768 / 1.119 mm)",
+      "role": "Giá STD 2 tầng cấp thùng theo phương dọc (rộng 0,46 m x sâu 0,60 m khớp mặt ngắn 366 mm hướng lối đi CTU; tầng trên 768 mm cấp ORI + 非ORI; tầng dưới 318 mm dốc 1,5° phẳng không bậc đẩy trả vỏ 空ORI thẳng từ giá chữ L ra CTU)",
+      "capacity": "Tầng trên 768 mm: cấp dọc ORI/非ORI thông suốt · Tầng dưới 318 mm (dốc 1,5° phẳng không bậc): trả dọc vỏ 空ORI",
+      "reference": "Ảnh hiện trường STD KDTVN (hướng dọc) · Detail layout (見た図 · 矢視図A) · AGV tự động.11.11.2026.pptx (318 / 768 / 1.119 mm)",
       "animatable_nodes": [
         "cargo_slot_full",
         "cargo_slot_empty"
@@ -402,7 +392,7 @@
             0.768,
             0.0
           ],
-          "note": "Tầng trên 768 mm: thùng đầy"
+          "note": "Tầng trên 768 mm: thùng đầy ORI + 非ORI đặt dọc (CTU + AGV)"
         },
         {
           "name": "cargo_slot_empty",
@@ -411,27 +401,27 @@
             0.318,
             0.0
           ],
-          "note": "Tầng dưới 318 mm: vỏ rỗng 空ORI"
+          "note": "Tầng dưới 318 mm phẳng không bậc: vỏ rỗng 空ORI đặt dọc (CTU)"
         }
       ]
     },
     {
       "file": "ams_rack_5tier.glb",
-      "bytes": 633972,
-      "sha256": "546713bd3df764d8",
-      "vertices": 19120,
-      "triangles": 10320,
-      "nodes": 14,
+      "bytes": 350688,
+      "sha256": "97f7b162eb6bbc69",
+      "vertices": 9200,
+      "triangles": 5240,
+      "nodes": 18,
       "materials": 10,
       "size_m": {
-        "x_width": 2.06,
-        "y_height": 2.348,
-        "z_length": 0.56
+        "x_width": 2.052,
+        "y_height": 2.338,
+        "z_length": 0.622
       },
       "min_y": 0.0,
-      "role": "Mô-đun kệ kho tự động AMS 5 tầng × 3 khoang khung ống nhôm khớp kẹp (Block 2 / Block 3, ghép nối tiếp cho ACR #42 gắp Oricon hai phía ±Z)",
-      "capacity": "15 vị trí thùng Oricon/mô-đun (bước tầng 450 mm, đang hiển thị 12 thùng mẫu + 3 ô trống)",
-      "reference": "IMG_20260928_111437.jpg (kho AMS thực tế KDTVN)",
+      "role": "Mô-đun kệ kho tự động AMS 5 tầng × 4 khoang khung ống nhôm khớp kẹp (Block 2 / Block 3, thùng Oricon xếp dọc 366 mm quay mặt tem ra lối đi ACR, chiều sâu 530 mm)",
+      "capacity": "20 vị trí thùng Oricon/mô-đun (bước khoang 495 mm, bước tầng 450 mm, đang hiển thị 16 thùng mẫu + 4 ô trống)",
+      "reference": "Ảnh thực tế kho AMS KDTVN & thông số bước kệ 450 mm",
       "animatable_nodes": [
         "cargo_slot_1",
         "cargo_slot_2",
@@ -444,13 +434,17 @@
         "cargo_slot_9",
         "cargo_slot_10",
         "cargo_slot_11",
-        "cargo_slot_12"
+        "cargo_slot_12",
+        "cargo_slot_13",
+        "cargo_slot_14",
+        "cargo_slot_15",
+        "cargo_slot_16"
       ],
       "cargo_slots": [
         {
           "name": "cargo_slot_1",
           "pos_m": [
-            -0.66,
+            -0.7425,
             0.22,
             0.0
           ],
@@ -459,7 +453,7 @@
         {
           "name": "cargo_slot_2",
           "pos_m": [
-            0.0,
+            -0.2475,
             0.22,
             0.0
           ],
@@ -468,25 +462,25 @@
         {
           "name": "cargo_slot_3",
           "pos_m": [
-            -0.66,
+            0.2475,
+            0.22,
+            0.0
+          ],
+          "note": "Tầng 1 · Khoang 3"
+        },
+        {
+          "name": "cargo_slot_4",
+          "pos_m": [
+            -0.7425,
             0.67,
             0.0
           ],
           "note": "Tầng 2 · Khoang 1"
         },
         {
-          "name": "cargo_slot_4",
-          "pos_m": [
-            0.0,
-            0.67,
-            0.0
-          ],
-          "note": "Tầng 2 · Khoang 2"
-        },
-        {
           "name": "cargo_slot_5",
           "pos_m": [
-            0.66,
+            0.2475,
             0.67,
             0.0
           ],
@@ -495,65 +489,101 @@
         {
           "name": "cargo_slot_6",
           "pos_m": [
-            -0.66,
+            0.7425,
+            0.67,
+            0.0
+          ],
+          "note": "Tầng 2 · Khoang 4"
+        },
+        {
+          "name": "cargo_slot_7",
+          "pos_m": [
+            -0.7425,
             1.12,
             0.0
           ],
           "note": "Tầng 3 · Khoang 1"
         },
         {
-          "name": "cargo_slot_7",
+          "name": "cargo_slot_8",
           "pos_m": [
-            0.66,
+            -0.2475,
+            1.12,
+            0.0
+          ],
+          "note": "Tầng 3 · Khoang 2"
+        },
+        {
+          "name": "cargo_slot_9",
+          "pos_m": [
+            0.2475,
             1.12,
             0.0
           ],
           "note": "Tầng 3 · Khoang 3"
         },
         {
-          "name": "cargo_slot_8",
+          "name": "cargo_slot_10",
           "pos_m": [
-            -0.66,
+            0.7425,
+            1.12,
+            0.0
+          ],
+          "note": "Tầng 3 · Khoang 4"
+        },
+        {
+          "name": "cargo_slot_11",
+          "pos_m": [
+            -0.7425,
             1.57,
             0.0
           ],
           "note": "Tầng 4 · Khoang 1"
         },
         {
-          "name": "cargo_slot_9",
+          "name": "cargo_slot_12",
           "pos_m": [
-            0.0,
+            -0.2475,
             1.57,
             0.0
           ],
           "note": "Tầng 4 · Khoang 2"
         },
         {
-          "name": "cargo_slot_10",
+          "name": "cargo_slot_13",
           "pos_m": [
-            0.66,
+            0.7425,
             1.57,
             0.0
           ],
-          "note": "Tầng 4 · Khoang 3"
+          "note": "Tầng 4 · Khoang 4"
         },
         {
-          "name": "cargo_slot_11",
+          "name": "cargo_slot_14",
           "pos_m": [
-            0.0,
+            -0.2475,
             2.02,
             0.0
           ],
           "note": "Tầng 5 · Khoang 2"
         },
         {
-          "name": "cargo_slot_12",
+          "name": "cargo_slot_15",
           "pos_m": [
-            0.66,
+            0.2475,
             2.02,
             0.0
           ],
           "note": "Tầng 5 · Khoang 3"
+        },
+        {
+          "name": "cargo_slot_16",
+          "pos_m": [
+            0.7425,
+            2.02,
+            0.0
+          ],
+          "note": "Tầng 5 · Khoang 4"
         }
       ]
     },
@@ -833,40 +863,49 @@
     },
     {
       "file": "gia_ori_rack.glb",
-      "bytes": 24932,
-      "sha256": "2d7c0badbe8005b6",
-      "vertices": 656,
-      "triangles": 512,
+      "bytes": 45252,
+      "sha256": "7776101c64159b4e",
+      "vertices": 1272,
+      "triangles": 972,
       "nodes": 2,
       "materials": 4,
       "size_m": {
-        "x_width": 0.9,
-        "y_height": 0.675,
-        "z_length": 0.5
+        "x_width": 0.924,
+        "y_height": 0.768,
+        "z_length": 0.656
       },
       "min_y": 0.0,
-      "role": "Giá Ori phụ cạnh công nhân (đặt 1–2 thùng Oricon đang mở nắp lấy linh kiện lắp ráp; công nhân nhấc từ STD sang)",
-      "capacity": "2 khoang đặt Oricon cao 640 mm (phối hợp với STD 2 tầng)",
-      "reference": "Dữ liệu mô phỏng 4 line 1 (2).xlsx (Detail layout · xl2_image9.png)",
+      "role": "Giá chữ L hình bậc thang nối phẳng sau giá STD (cột cao 2 tầng thẳng hàng STD: trên 768 mm trượt dọc thùng đầy, dưới 324 mm tấm đen đẩy trả vỏ 空ORI không bậc; cánh bậc thang thấp 324 mm mở rộng sang cạnh bàn để đặt thêm thùng)",
+      "capacity": "1 thùng đầy đặt dọc tầng trên (768 mm) · 1 làn trả vỏ rỗng tầng dưới (324 mm) · +1 thùng bổ sung trên bậc thang chữ L (324 mm)",
+      "reference": "Ảnh thực tế hiện trường KDTVN (giá chữ L hình bậc thang) · Detail layout (矢視図A)",
       "animatable_nodes": [],
       "cargo_slots": [
         {
-          "name": "ori_bay_left",
+          "name": "bridge_upper",
           "pos_m": [
-            -0.21,
-            0.64,
+            0.0,
+            0.768,
             0.0
           ],
-          "note": "Khoang Oricon đang dùng #1"
+          "note": "Bậc trên 768 mm: trượt dọc thùng đầy từ STD"
         },
         {
-          "name": "ori_bay_right",
+          "name": "bridge_lower",
           "pos_m": [
-            0.21,
-            0.64,
+            0.0,
+            0.324,
             0.0
           ],
-          "note": "Khoang Oricon đang dùng #2"
+          "note": "Tấm đen tầng dưới 324 mm: đẩy trả vỏ 空ORI phẳng không bậc"
+        },
+        {
+          "name": "l_step_extra",
+          "pos_m": [
+            0.445,
+            0.324,
+            0.0
+          ],
+          "note": "Cánh bậc thang thấp chữ L (324 mm): đặt thêm 1 thùng ORI/非ORI"
         }
       ]
     },

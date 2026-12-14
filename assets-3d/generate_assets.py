@@ -1488,30 +1488,37 @@ def build_workbench_3tier() -> tuple[SceneNode, dict[str, Any]]:
     surfaces.box("label_white", 0.220, 0.014, 0.220, (0.340, y_t2 - 0.005, t1_z + 0.065), rot=t2_tilt)
     surfaces.box("alu_silver", 0.906, 0.028, 0.008, (0.0, y_t2 - 0.006, z_mid - 0.004))
 
-    # Tier 3 rear top angled KIT roller rail (matching Kích thước bàn thao tác AMS.xlsx & IMG_105930)
-    t3_z = z_rear + 0.110
+    # Tier 3 rear top angled KIT roller rail (dual white Placon wheel tracks matching real factory photos 1, 2, 6, 7)
+    t3_z = z_rear + 0.135
     t3_tilt = (math.radians(14.0), 0.0, 0.0)
-    surfaces.box("alu_silver", 0.900, 0.020, 0.055, (0.0, y_t3 + 0.02, z_rear + 0.06), rot=t3_tilt)
-    surfaces.box("alu_silver", 0.900, 0.020, 0.055, (0.0, y_t3 - 0.02, z_rear + 0.21), rot=t3_tilt)
-    for rx in (-0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36):
-        surfaces.cyl("label_white", 0.015, 0.015, 0.035, (rx, y_t3 + 0.036, z_rear + 0.06), rot=(0.0, 0.0, math.pi * 0.5), segments=8)
+    surfaces.box("alu_silver", 0.920, 0.022, 0.052, (0.0, y_t3 + 0.019, z_rear + 0.06), rot=t3_tilt)
+    surfaces.box("alu_silver", 0.920, 0.022, 0.052, (0.0, y_t3 - 0.019, z_rear + 0.21), rot=t3_tilt)
+    for rx in (-0.38, -0.26, -0.14, -0.02, 0.10, 0.22, 0.34):
+        surfaces.cyl("label_white", 0.014, 0.014, 0.032, (rx, y_t3 + 0.034, z_rear + 0.06), rot=(0.0, 0.0, math.pi * 0.5), segments=8)
+        surfaces.cyl("label_white", 0.014, 0.014, 0.032, (rx, y_t3 - 0.004, z_rear + 0.21), rot=(0.0, 0.0, math.pi * 0.5), segments=8)
 
-    # Sample translucent Cellcon bins (190 x 189 x 140 mm official spec) on tiers 2 & 3
+    # Sample translucent Cellcon bins (190 x 189 x 140 mm official spec) on tier 2 + authentic black compartmented KIT tray on tier 3
     cargo_meta: list[dict[str, Any]] = [{"name": "cargo_slot_empty", "pos_m": [-0.22, y_t1, round(t1_z, 3)], "note": "Tầng 1 (mặt đen 771,5 mm): trả vỏ Cellcon rỗng cho AMM"}]
     for idx, cx in enumerate((-0.315, -0.105, 0.105, 0.315), 1):
         slot = root.child(f"cargo_slot_{idx}", translation=(cx, y_t2 + 0.008, t1_z + 0.03), euler=t2_tilt)
         add_cellcon_box(slot, sx=0.186, sy=0.132, sz=0.184, base_y=0.0, mat="cellcon_clear")
         cargo_meta.append({"name": f"cargo_slot_{idx}", "pos_m": [cx, round(y_t2 + 0.008, 3), round(t1_z + 0.03, 3)], "note": "Tầng 2 (mặt trắng): cấp Cellcon"})
-    for idx, (cx, cmat) in enumerate(((-0.22, "cellcon_teal"), (0.02, "cellcon_orange")), 5):
-        slot = root.child(f"cargo_slot_{idx}", translation=(cx, y_t3 + 0.018, t3_z + 0.005), euler=t3_tilt)
-        add_cellcon_box(slot, sx=0.184, sy=0.128, sz=0.172, base_y=0.0, mat=cmat)
-        cargo_meta.append({"name": f"cargo_slot_{idx}", "pos_m": [cx, round(y_t3 + 0.018, 3), round(t3_z + 0.005, 3)], "note": "Tầng 3 (thanh con lăn nghiêng): khay KIT"})
+    kit_slot = root.child("cargo_slot_5", translation=(0.0, y_t3 + 0.018, t3_z), euler=t3_tilt)
+    kit_slot.box("oricon_black", 0.52, 0.016, 0.30, (0.0, 0.008, 0.0))
+    kit_slot.box("oricon_black", 0.52, 0.072, 0.018, (0.0, 0.044, -0.141))
+    kit_slot.box("oricon_black", 0.52, 0.072, 0.018, (0.0, 0.044, 0.141))
+    kit_slot.box("oricon_black", 0.018, 0.072, 0.264, (-0.251, 0.044, 0.0))
+    kit_slot.box("oricon_black", 0.018, 0.072, 0.264, (0.251, 0.044, 0.0))
+    for dx in (-0.085, 0.085):
+        kit_slot.box("chassis_mid", 0.012, 0.056, 0.260, (dx, 0.036, 0.0))
+    kit_slot.box("label_white", 0.16, 0.036, 0.006, (0.0, 0.044, 0.152))
+    cargo_meta.append({"name": "cargo_slot_5", "pos_m": [0.0, round(y_t3 + 0.018, 3), round(t3_z, 3)], "note": "Tầng 3 (2 dãy con lăn trắng nghiêng): khay KIT đen trượt liên trạm"})
 
     meta = {
-        "role": "Bàn thao tác lắp ráp 3 tầng khung ống nhôm (mặt trước +Z công nhân, mặt sau -Z xe AMM cấp/thu Cellcon, gầm y = 200 mm trả vỏ AGV Under Table)",
-        "capacity": "Tầng 1 DANPLA (y = 771,5 mm) thu vỏ Cellcon · Tầng 2 (1.019–1.050 mm) & Tầng 3 (1.237,5–1.264,5 mm) đặt hộp Cellcon 190×189×140 mm",
-        "reference": "BVL-BTT-001-A 3.pdf · BTT2+BOX.PNG · Kích thước bàn thao tác AMS.xlsx",
-        "animatable_nodes": ["cargo_slot_1", "cargo_slot_2", "cargo_slot_3", "cargo_slot_4", "cargo_slot_5", "cargo_slot_6", "cargo_slot_empty"],
+        "role": "Bàn thao tác lắp ráp 3 tầng khung ống nhôm (mặt trước +Z công nhân, mặt sau -Z xe AMM cấp/thu Cellcon, tầng 3 ray con lăn trượt khay KIT liên trạm, gầm y = 200 mm trả vỏ AGV Under Table)",
+        "capacity": "Tầng 1 DANPLA (y = 771,5 mm) thu vỏ Cellcon · Tầng 2 (1.019–1.050 mm) đặt hộp Cellcon · Tầng 3 (1.237,5–1.264,5 mm) ray con lăn trắng trượt khay KIT đen giữa các công đoạn K",
+        "reference": "BVL-BTT-001-A 3.pdf · BTT2+BOX.PNG · Ảnh thực tế xưởng KDTVN",
+        "animatable_nodes": ["cargo_slot_1", "cargo_slot_2", "cargo_slot_3", "cargo_slot_4", "cargo_slot_5", "cargo_slot_empty"],
         "cargo_slots": cargo_meta,
     }
     return root, meta
@@ -1519,62 +1526,94 @@ def build_workbench_3tier() -> tuple[SceneNode, dict[str, Any]]:
 
 def build_std_rack() -> tuple[SceneNode, dict[str, Any]]:
     """
-    2-tier line-side Oricon / non-Oricon supply & empty-return stand (STD rack)
-    — exact vertical heights from AGV tự động.11.11.2026.pptx (image13.png):
-      - Lower roller deck top : 318 mm (empty return 空ORI).
-      - Upper roller deck top : 768 mm (full supply ORI).
-      - Top of upper Oricon   : 1,119 mm.
+    2-tier longitudinal line-side ORI + non-ORI supply & flush empty-return stand (STD rack)
+    matching real KDTVN aisle photo (short 366 mm end facing aisle, 530 mm long axis depth-wise):
+      - Narrow aisle width 0.46 m (fx = 0.230 m) x depth 0.60 m (fz = 0.300 m), 4 black floor anchor feet.
+      - Lower slide pipes (空ORI -> CTU): flush unobstructed surface at y = 318 mm
+        (gentle 1.5 deg slope 324 mm rear -Z -> 312 mm aisle +Z), 2 outer + 2 inner longitudinal pipes,
+        NO rear step or stopper bar so operator pushes empty Oricon straight under STD from the L-rack.
+      - Upper slide pipes (ORI + 非ORI from CTU + AGV): open both ends at y = 768 mm
+        (matches L-stepped middle rack flush height, NO rear step).
+      - Top of upper longitudinal Oricon: 1,119 mm.
     """
     root = SceneNode("STD_Rack_Root")
     frame = root.child("pipe_frame")
-    pr = 0.015
-    fx, fz = 0.315, 0.255
+    pr = 0.014
+    fx, fz = 0.230, 0.300
+    y_empty_rear = 0.324
+    y_empty_front = 0.312
     y_empty = 0.318
     y_full = 0.768
-    post_h = 0.890
+    y_low_frame = 0.284
+    y_top_frame = 0.736
+    y_foot_brace = 0.110
+    post_h = 0.766
 
+    # 4 corner posts + signature black angled floor anchor feet (matching field photo 2)
     for sx_s in (-1.0, 1.0):
         x = sx_s * fx
         for sz_s in (-1.0, 1.0):
             z = sz_s * fz
-            frame.box("steel_dark", 0.082, 0.010, 0.082, (x, 0.005, z))
-            frame.cyl("alu_frame", pr, pr, post_h - 0.010, (x, 0.010 + (post_h - 0.010) * 0.5, z), segments=12)
-            _add_pipe_joint(frame, (x, y_empty - 0.022, z), 0.038)
-            _add_pipe_joint(frame, (x, y_full - 0.022, z), 0.038)
-        for hy, stripe in ((y_empty - 0.022, "safety_yellow"), (y_full - 0.022, "start_green")):
-            frame.strut("alu_frame", (x, hy, -fz), (x, hy, fz), pr, cylindrical=True, segments=10)
-            # Guide lip rail + subtle color-coded tier band (green = FULL 768 mm, yellow = EMPTY 318 mm)
-            frame.box("alu_silver", 0.016, 0.034, fz * 2, (x + sx_s * 0.004, hy + 0.024, 0.0))
-            frame.box(stripe, 0.006, 0.020, fz * 1.85, (x + sx_s * 0.014, hy + 0.024, 0.0))
-        frame.strut("alu_silver", (x, y_empty - 0.022, -fz), (x, y_full - 0.022, fz), 0.010, cylindrical=True, segments=8)
+            frame.box("chassis_dark", 0.072, 0.014, 0.092, (x, 0.007, z + sz_s * 0.012))
+            frame.box("chassis_dark", 0.044, 0.036, 0.044, (x, 0.024, z))
+            frame.cyl("alu_frame", pr, pr, post_h - 0.014, (x, 0.014 + (post_h - 0.014) * 0.5, z), segments=8)
+            _add_pipe_joint(frame, (x, y_foot_brace, z), 0.034)
+            _add_pipe_joint(frame, (x, y_low_frame, z), 0.036)
+            _add_pipe_joint(frame, (x, y_top_frame, z), 0.036)
+        # Side longitudinal rails below decks (clean natural silver lean-pipe)
+        frame.strut("alu_frame", (x, y_foot_brace, -fz), (x, y_foot_brace, fz), pr * 0.85, cylindrical=True, segments=8)
+        frame.strut("alu_frame", (x, y_low_frame, -fz), (x, y_low_frame, fz), pr, cylindrical=True, segments=8)
+        frame.strut("alu_frame", (x, y_top_frame, -fz), (x, y_top_frame, fz), pr, cylindrical=True, segments=8)
 
-    rot_z = (math.pi * 0.5, 0.0, 0.0)
-    for hy in (y_empty, y_full):
-        for sz_s in (-1.0, 1.0):
-            frame.strut("alu_frame", (-fx, hy - 0.022, sz_s * fz), (fx, hy - 0.022, sz_s * fz), pr, cylindrical=True, segments=10)
-        # Rear operator-side stopper bar (-Z) + front roller bed (rollers top strictly at hy)
-        frame.box("steel_dark", fx * 2, 0.038, 0.014, (0.0, hy + 0.019, -fz))
-        for rx in (-0.23, -0.14, -0.05, 0.05, 0.14, 0.23):
-            frame.cyl("alu_silver", 0.014, 0.014, fz * 2 - 0.03, (rx, hy - 0.014, 0.0), rot=rot_z, segments=10)
-    # Front tier ID strips (white + tiny color bar)
-    frame.box("start_green", fx * 1.82, 0.022, 0.006, (0.0, y_full - 0.022, fz + 0.016))
-    frame.box("safety_yellow", fx * 1.82, 0.022, 0.006, (0.0, y_empty - 0.022, fz + 0.016))
-    frame.strut("alu_silver", (-fx, post_h - 0.012, -fz), (fx, post_h - 0.012, -fz), 0.011, cylindrical=True, segments=8)
+    # Transverse crossbars strictly UNDERNEATH the slide pipes so longitudinal boxes glide straight -Z <-> +Z
+    for sz_s in (-1.0, 1.0):
+        z = sz_s * fz
+        frame.strut("alu_frame", (-fx, y_low_frame, z), (fx, y_low_frame, z), pr, cylindrical=True, segments=8)
+        frame.strut("alu_frame", (-fx, y_top_frame, z), (fx, y_top_frame, z), pr, cylindrical=True, segments=8)
+    frame.strut("alu_frame", (-fx, y_foot_brace, fz), (fx, y_foot_brace, fz), pr * 0.85, cylindrical=True, segments=8)
 
-    # Lower empty return tote (空ORI, toggleable) & upper full supply tote (peak = 0.768 + 0.333 + 0.018 = 1.119 m)
-    slot_empty = root.child("cargo_slot_empty", translation=(0.0, y_empty, 0.0))
-    add_oricon_tote(slot_empty, sx=0.53, sy=0.31, sz=0.366, base_y=0.0, closed_lid=False, hudson_tags=True)
-    slot_full = root.child("cargo_slot_full", translation=(0.0, y_full, 0.0))
-    add_oricon_tote(slot_full, sx=0.53, sy=0.333, sz=0.366, base_y=0.0, closed_lid=True, hudson_tags=True)
+    # 2 inner + 2 outer flush longitudinal slide pipes (matching field photo 2 exactly!)
+    r_slide = 0.013
+    for rx in (-0.185, -0.088, 0.088, 0.185):
+        if abs(rx) < 0.12:
+            for sz_s in (-1.0, 1.0):
+                _add_pipe_joint(frame, (rx, y_low_frame + 0.010, sz_s * fz), 0.030)
+                _add_pipe_joint(frame, (rx, y_top_frame + 0.010, sz_s * fz), 0.030)
+        frame.strut(
+            "alu_silver",
+            (rx, y_empty_rear - r_slide, -fz - 0.004),
+            (rx, y_empty_front - r_slide, fz + 0.004),
+            r_slide,
+            cylindrical=True,
+            segments=8,
+        )
+        frame.strut(
+            "alu_silver",
+            (rx, y_full - r_slide, -fz - 0.004),
+            (rx, y_full - r_slide, fz + 0.004),
+            r_slide,
+            cylindrical=True,
+            segments=8,
+        )
+
+    # Discreet small aisle-side tier ID labels
+    frame.box("label_white", 0.09, 0.016, 0.005, (0.10, y_top_frame - 0.002, fz + 0.016))
+    frame.box("label_white", 0.09, 0.016, 0.005, (0.10, y_low_frame - 0.002, fz + 0.016))
+
+    # Longitudinal preview totes (-90 deg Y: 366 mm short end faces +Z aisle; live HUDSON tags rendered via oricon_box.glb)
+    slot_empty = root.child("cargo_slot_empty", translation=(0.0, y_empty, 0.0), euler=(0.0, -math.pi * 0.5, 0.0))
+    add_oricon_tote(slot_empty, sx=0.53, sy=0.31, sz=0.366, base_y=0.0, closed_lid=False, hudson_tags=False)
+    slot_full = root.child("cargo_slot_full", translation=(0.0, y_full, 0.0), euler=(0.0, -math.pi * 0.5, 0.0))
+    add_oricon_tote(slot_full, sx=0.53, sy=0.333, sz=0.366, base_y=0.0, closed_lid=True, hudson_tags=False)
 
     meta = {
-        "role": "Giá STD 2 tầng cạnh line (cấp/trả Oricon cho CTU hoặc cấp 非Oricon cho AGV; 20 giá/line × 4 line = 80 cụm giá)",
-        "capacity": "Tầng trên cấp thùng đầy (mặt con lăn y = 768 mm, đỉnh Oricon = 1.119 mm) · Tầng dưới trả vỏ rỗng 空ORI (y = 318 mm)",
-        "reference": "AGV tự động.11.11.2026.pptx · image13.png (318 / 768 / 1.119 mm)",
+        "role": "Giá STD 2 tầng cấp thùng theo phương dọc (rộng 0,46 m x sâu 0,60 m khớp mặt ngắn 366 mm hướng lối đi CTU; tầng trên 768 mm cấp ORI + 非ORI; tầng dưới 318 mm dốc 1,5° phẳng không bậc đẩy trả vỏ 空ORI thẳng từ giá chữ L ra CTU)",
+        "capacity": "Tầng trên 768 mm: cấp dọc ORI/非ORI thông suốt · Tầng dưới 318 mm (dốc 1,5° phẳng không bậc): trả dọc vỏ 空ORI",
+        "reference": "Ảnh hiện trường STD KDTVN (hướng dọc) · Detail layout (見た図 · 矢視図A) · AGV tự động.11.11.2026.pptx (318 / 768 / 1.119 mm)",
         "animatable_nodes": ["cargo_slot_full", "cargo_slot_empty"],
         "cargo_slots": [
-            {"name": "cargo_slot_full", "pos_m": [0.0, y_full, 0.0], "note": "Tầng trên 768 mm: thùng đầy"},
-            {"name": "cargo_slot_empty", "pos_m": [0.0, y_empty, 0.0], "note": "Tầng dưới 318 mm: vỏ rỗng 空ORI"},
+            {"name": "cargo_slot_full", "pos_m": [0.0, y_full, 0.0], "note": "Tầng trên 768 mm: thùng đầy ORI + 非ORI đặt dọc (CTU + AGV)"},
+            {"name": "cargo_slot_empty", "pos_m": [0.0, y_empty, 0.0], "note": "Tầng dưới 318 mm phẳng không bậc: vỏ rỗng 空ORI đặt dọc (CTU)"},
         ],
     }
     return root, meta
@@ -1582,58 +1621,72 @@ def build_std_rack() -> tuple[SceneNode, dict[str, Any]]:
 
 def build_ams_rack_5tier() -> tuple[SceneNode, dict[str, Any]]:
     """
-    5-tier x 3-bay tubular aluminum AMS warehouse storage rack (Block 2 / Block 3)
-    modeled from KDTVN field photo IMG_20260928_111437.jpg, sized for ACR #42.
+    5-tier x 4-bay tubular aluminum AMS warehouse storage rack (Block 2 / Block 3)
+    modeled from KDTVN real warehouse photos & Matecon ACR spec (450-495 mm slot pitch):
+      - Oricon totes sit LONGITUDINALLY (short 366 mm face with white EDI label & split-lid seam
+        facing the ACR aisle +Z, long 530 mm depth going straight into the rack along Z).
+      - Matches ACR onboard & fork orientation (zero 90-deg rotation from rack -> ACR -> conveyor -> CTU).
     """
     root = SceneNode("AMS_Rack_5Tier_Root")
     frame = root.child("rack_frame")
-    pr = 0.016
-    post_xs = [-0.99, -0.33, 0.33, 0.99]
-    bay_xs = [-0.66, 0.0, 0.66]
-    fz = 0.24
+    pr = 0.015
+    post_xs = [-0.99, -0.495, 0.0, 0.495, 0.99]
+    bay_xs = [-0.7425, -0.2475, 0.2475, 0.7425]
+    fz = 0.275
     level_ys = [0.22, 0.67, 1.12, 1.57, 2.02]
     top_y = 2.30
 
     for px in post_xs:
         for sz_s in (-1.0, 1.0):
             z = sz_s * fz
-            frame.box("steel_dark", 0.080, 0.010, 0.080, (px, 0.005, z))
-            frame.cyl("alu_frame", pr, pr, top_y - 0.010, (px, 0.010 + (top_y - 0.010) * 0.5, z), segments=10)
+            frame.box("steel_dark", 0.072, 0.010, 0.072, (px, 0.005, z))
+            frame.cyl("alu_frame", pr, pr, top_y - 0.010, (px, 0.010 + (top_y - 0.010) * 0.5, z), segments=8)
             for ly in (*level_ys, top_y):
-                _add_pipe_joint(frame, (px, ly - 0.018, z), 0.036)
+                _add_pipe_joint(frame, (px, ly - 0.018, z), 0.032)
         for ly in (*level_ys, top_y):
-            frame.strut("alu_frame", (px, ly - 0.018, -fz), (px, ly - 0.018, fz), pr * 0.9, cylindrical=True, segments=8)
+            frame.strut("alu_frame", (px, ly - 0.018, -fz), (px, ly - 0.018, fz), pr * 0.9, cylindrical=True, segments=6)
     # End-frame X-bracing
     for px in (post_xs[0], post_xs[-1]):
         for y0, y1 in ((0.22, 1.12), (1.12, 2.02)):
-            frame.strut("alu_silver", (px, y0, -fz), (px, y1, fz), 0.009, cylindrical=True, segments=8)
-            frame.strut("alu_silver", (px, y0, fz), (px, y1, -fz), 0.009, cylindrical=True, segments=8)
+            frame.strut("alu_silver", (px, y0, -fz), (px, y1, fz), 0.009, cylindrical=True, segments=6)
+            frame.strut("alu_silver", (px, y0, fz), (px, y1, -fz), 0.009, cylindrical=True, segments=6)
     # Continuous longitudinal beams + QR bay address tags
     for ly in (*level_ys, top_y):
         for sz_s in (-1.0, 1.0):
-            frame.strut("alu_frame", (post_xs[0], ly - 0.018, sz_s * fz), (post_xs[-1], ly - 0.018, sz_s * fz), pr, cylindrical=True, segments=8)
+            frame.strut("alu_frame", (post_xs[0], ly - 0.018, sz_s * fz), (post_xs[-1], ly - 0.018, sz_s * fz), pr, cylindrical=True, segments=6)
 
-    # Tote L-guide rails + representative live inventory (12 filled bays, 3 open slots)
-    skip_cells = {(0, 2), (2, 1), (4, 0)}
+    # Tote L-guide rails + representative live inventory (16 filled bays, 4 open slots)
+    # Each Oricon is rotated 90 deg around Y so short 366 mm face (+white label) faces +Z aisle and 530 mm depth goes deep into rack
+    skip_cells = {(0, 3), (1, 1), (3, 2), (4, 0)}
     cargo_meta: list[dict[str, Any]] = []
     slot_idx = 0
     for r_i, ly in enumerate(level_ys):
         for c_i, bx in enumerate(bay_xs):
-            for gx in (-0.255, 0.255):
-                frame.box("alu_silver", 0.024, 0.012, fz * 2 - 0.02, (bx + gx, ly - 0.006, 0.0))
-            frame.box("label_white", 0.095, 0.022, 0.004, (bx, ly - 0.018, fz + 0.018))
-            frame.box("hole_dark", 0.024, 0.016, 0.005, (bx - 0.028, ly - 0.018, fz + 0.019))
+            for gx in (-0.195, 0.195):
+                frame.box("alu_silver", 0.020, 0.012, fz * 2 - 0.02, (bx + gx, ly - 0.006, 0.0))
+            frame.box("label_white", 0.088, 0.022, 0.004, (bx, ly - 0.018, fz + 0.016))
+            frame.box("hole_dark", 0.022, 0.016, 0.005, (bx - 0.024, ly - 0.018, fz + 0.017))
             if (r_i, c_i) in skip_cells:
                 continue
             slot_idx += 1
-            slot = root.child(f"cargo_slot_{slot_idx}", translation=(bx, ly, 0.0))
-            add_oricon_tote(slot, sx=0.53, sy=0.31, sz=0.366, base_y=0.0, closed_lid=True, hudson_tags=True)
+            slot = root.child(f"cargo_slot_{slot_idx}", translation=(bx, ly, 0.0), euler=(0.0, math.pi * 0.5, 0.0))
+            # Lightweight high-parity longitudinal Oricon (530 mm deep along local X, 366 mm wide along local Z;
+            # white EDI slip + barcode + orange HUDSON tag on +/-X short faces facing ACR aisle, matching Photos 1-2)
+            slot.box("oricon_black", 0.530, 0.264, 0.366, (0.0, 0.132, 0.0))
+            slot.box("chassis_dark", 0.538, 0.016, 0.374, (0.0, 0.155, 0.0))
+            slot.box("oricon_sky", 0.544, 0.048, 0.380, (0.0, 0.288, 0.0))
+            slot.box("oricon_sky_dark", 0.546, 0.008, 0.036, (0.0, 0.314, 0.0))
+            for sx_s in (-1.0, 1.0):
+                fx = sx_s * 0.269
+                slot.box("hudson_orange", 0.004, 0.026, 0.080, (fx + sx_s * 0.005, 0.288, 0.080))
+                slot.box("label_white", 0.004, 0.092, 0.090, (fx, 0.145, -0.025))
+                slot.box("hole_dark", 0.005, 0.014, 0.062, (fx + sx_s * 0.001, 0.118, -0.025))
             cargo_meta.append({"name": f"cargo_slot_{slot_idx}", "pos_m": [bx, ly, 0.0], "note": f"Tầng {r_i + 1} · Khoang {c_i + 1}"})
 
     meta = {
-        "role": "Mô-đun kệ kho tự động AMS 5 tầng × 3 khoang khung ống nhôm khớp kẹp (Block 2 / Block 3, ghép nối tiếp cho ACR #42 gắp Oricon hai phía ±Z)",
-        "capacity": "15 vị trí thùng Oricon/mô-đun (bước tầng 450 mm, đang hiển thị 12 thùng mẫu + 3 ô trống)",
-        "reference": "IMG_20260928_111437.jpg (kho AMS thực tế KDTVN)",
+        "role": "Mô-đun kệ kho tự động AMS 5 tầng × 4 khoang khung ống nhôm khớp kẹp (Block 2 / Block 3, thùng Oricon xếp dọc 366 mm quay mặt tem ra lối đi ACR, chiều sâu 530 mm)",
+        "capacity": "20 vị trí thùng Oricon/mô-đun (bước khoang 495 mm, bước tầng 450 mm, đang hiển thị 16 thùng mẫu + 4 ô trống)",
+        "reference": "Ảnh thực tế kho AMS KDTVN & thông số bước kệ 450 mm",
         "animatable_nodes": [c["name"] for c in cargo_meta],
         "cargo_slots": cargo_meta,
     }
@@ -2169,39 +2222,90 @@ def build_oricon_gate() -> tuple[SceneNode, dict[str, Any]]:
 
 def build_gia_ori_rack() -> tuple[SceneNode, dict[str, Any]]:
     """
-    Line-side 2-bay Oricon working stand (Giá Ori) placed next to each operator on CTU stations
-    matching Detail layout (xl2_image9.png — light-blue 'Giá Ori' twin stand).
+    L-shaped / stepped (hình bậc thang / chữ L cải tiến) middle transfer & extra-box buffer rack
+    placed flush directly behind longitudinal STD rack (matching real KDTVN field photo 3):
+      - Symmetrical along Z (depth 0.60 m, fz = 0.300 m) so yaw = 0 places the lower L-step on +X
+        (toward workbench for stdSide='W') and yaw = pi places it on -X (for stdSide='E').
+      - Tall 2-tier column (x in [-0.230, +0.230], width 0.46 m, flush with longitudinal STD):
+          * Upper deck (y = 768 mm): 4 longitudinal open aluminum slide pipes receiving full ORI/非ORI.
+          * Lower deck (y = 324 mm): smooth matte-black return deck aligned flush with STD lower rails
+            so operator pushes 空ORI straight under STD without any step.
+      - Stepped-down lower L wing (x in [+0.230, +0.660], width 0.43 m, height 324 mm ONLY):
+          * Open tubular aluminum pipe terrace flush at y = 324 mm with 2 half-height outer legs,
+            forming the unmistakable staircase / L profile to hold +1 extra box beside the upper lane.
     """
     root = SceneNode("Gia_Ori_Root")
     frame = root.child("pipe_frame")
     pr = 0.014
-    fx, fz = 0.42, 0.22
-    deck_y = 0.64
-    for sx_s in (-1.0, 1.0):
-        x = sx_s * fx
+    fx, fz = 0.230, 0.300
+    x_step_outer = 0.640
+    y_bot_frame = 0.298
+    y_bot_deck = 0.324
+    y_top_frame = 0.736
+    y_top_deck = 0.768
+    post_h = 0.766
+    step_post_h = 0.322
+
+    # 1) Tall 2-tier column (x = -fx, +fx) aligned dead-flush behind longitudinal STD
+    for x in (-fx, fx):
         for sz_s in (-1.0, 1.0):
             z = sz_s * fz
-            frame.box("steel_dark", 0.06, 0.010, 0.06, (x, 0.005, z))
-            frame.cyl("alu_frame", pr, pr, deck_y, (x, deck_y * 0.5, z), segments=10)
-        frame.strut("alu_frame", (x, 0.18, -fz), (x, 0.18, fz), pr * 0.85, cylindrical=True, segments=8)
-        frame.strut("alu_frame", (x, deck_y - 0.015, -fz), (x, deck_y - 0.015, fz), pr, cylindrical=True, segments=8)
-    for hy in (0.18, deck_y - 0.015):
+            frame.box("steel_dark", 0.056, 0.010, 0.056, (x, 0.005, z))
+            frame.cyl("alu_frame", pr, pr, post_h - 0.010, (x, 0.010 + (post_h - 0.010) * 0.5, z), segments=8)
+            _add_pipe_joint(frame, (x, y_bot_frame, z), 0.034)
+            _add_pipe_joint(frame, (x, y_top_frame, z), 0.034)
+        frame.strut("alu_frame", (x, y_bot_frame, -fz), (x, y_bot_frame, fz), pr, cylindrical=True, segments=8)
+        frame.strut("alu_frame", (x, y_top_frame, -fz), (x, y_top_frame, fz), pr, cylindrical=True, segments=8)
+
+    # Transverse crossbars on tall column (strictly underneath slide decks)
+    for hy in (y_bot_frame, y_top_frame):
         for sz_s in (-1.0, 1.0):
             frame.strut("alu_frame", (-fx, hy, sz_s * fz), (fx, hy, sz_s * fz), pr, cylindrical=True, segments=8)
-    # Sky-blue side identification bands + twin working surface for active open Oricon boxes
-    frame.box("gia_ori_sky", fx * 2.02, 0.026, 0.014, (0.0, deck_y - 0.012, fz + 0.012))
-    frame.box("gia_ori_sky", fx * 2.02, 0.026, 0.014, (0.0, deck_y - 0.012, -fz - 0.012))
-    frame.box("alu_silver", fx * 1.92, 0.014, fz * 1.88, (0.0, deck_y - 0.007, 0.0))
-    frame.box("gia_ori_sky", 0.02, 0.04, fz * 1.88, (0.0, deck_y + 0.015, 0.0))
+
+    # Lower smooth matte-black return deck under tall column (top strictly at y = 324 mm flush with STD)
+    frame.box("chassis_dark", fx * 1.92, 0.014, fz * 1.96, (0.0, y_bot_deck - 0.007, 0.0))
+
+    # Upper open longitudinal slide pipes on tall column (top strictly at y = 768 mm flush with STD)
+    r_slide = 0.013
+    for rx in (-0.185, -0.088, 0.088, 0.185):
+        frame.strut(
+            "alu_silver",
+            (rx, y_top_deck - r_slide, -fz - 0.004),
+            (rx, y_top_deck - r_slide, fz + 0.004),
+            r_slide,
+            cylindrical=True,
+            segments=8,
+        )
+
+    # 2) Stepped-down lower L-wing (bậc thang thấp at y = 324 mm ONLY, x in [+fx .. +x_step_outer])
+    for sz_s in (-1.0, 1.0):
+        z = sz_s * fz
+        frame.box("steel_dark", 0.052, 0.010, 0.052, (x_step_outer, 0.005, z))
+        frame.cyl("alu_frame", pr, pr, step_post_h - 0.010, (x_step_outer, 0.010 + (step_post_h - 0.010) * 0.5, z), segments=8)
+        _add_pipe_joint(frame, (x_step_outer, y_bot_frame, z), 0.034)
+        # Transverse lower step crossbars linking middle column (+fx) to outer step post (+x_step_outer)
+        frame.strut("alu_frame", (fx, y_bot_frame, z), (x_step_outer, y_bot_frame, z), pr, cylindrical=True, segments=8)
+    # Outer longitudinal edge rail + 3 inner longitudinal open slide pipes on the L-step terrace (matching photo 3)
+    frame.strut("alu_frame", (x_step_outer, y_bot_frame, -fz), (x_step_outer, y_bot_frame, fz), pr, cylindrical=True, segments=8)
+    for rx in (0.330, 0.435, 0.540):
+        frame.strut(
+            "alu_silver",
+            (rx, y_bot_deck - r_slide, -fz - 0.002),
+            (rx, y_bot_deck - r_slide, fz + 0.002),
+            r_slide,
+            cylindrical=True,
+            segments=8,
+        )
 
     meta = {
-        "role": "Giá Ori phụ cạnh công nhân (đặt 1–2 thùng Oricon đang mở nắp lấy linh kiện lắp ráp; công nhân nhấc từ STD sang)",
-        "capacity": "2 khoang đặt Oricon cao 640 mm (phối hợp với STD 2 tầng)",
-        "reference": "Dữ liệu mô phỏng 4 line 1 (2).xlsx (Detail layout · xl2_image9.png)",
+        "role": "Giá chữ L hình bậc thang nối phẳng sau giá STD (cột cao 2 tầng thẳng hàng STD: trên 768 mm trượt dọc thùng đầy, dưới 324 mm tấm đen đẩy trả vỏ 空ORI không bậc; cánh bậc thang thấp 324 mm mở rộng sang cạnh bàn để đặt thêm thùng)",
+        "capacity": "1 thùng đầy đặt dọc tầng trên (768 mm) · 1 làn trả vỏ rỗng tầng dưới (324 mm) · +1 thùng bổ sung trên bậc thang chữ L (324 mm)",
+        "reference": "Ảnh thực tế hiện trường KDTVN (giá chữ L hình bậc thang) · Detail layout (矢視図A)",
         "animatable_nodes": [],
         "cargo_slots": [
-            {"name": "ori_bay_left", "pos_m": [-0.21, deck_y, 0.0], "note": "Khoang Oricon đang dùng #1"},
-            {"name": "ori_bay_right", "pos_m": [0.21, deck_y, 0.0], "note": "Khoang Oricon đang dùng #2"},
+            {"name": "bridge_upper", "pos_m": [0.0, y_top_deck, 0.0], "note": "Bậc trên 768 mm: trượt dọc thùng đầy từ STD"},
+            {"name": "bridge_lower", "pos_m": [0.0, y_bot_deck, 0.0], "note": "Tấm đen tầng dưới 324 mm: đẩy trả vỏ 空ORI phẳng không bậc"},
+            {"name": "l_step_extra", "pos_m": [0.445, y_bot_deck, 0.0], "note": "Cánh bậc thang thấp chữ L (324 mm): đặt thêm 1 thùng ORI/非ORI"},
         ],
     }
     return root, meta

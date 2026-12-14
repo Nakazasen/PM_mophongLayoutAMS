@@ -86,7 +86,7 @@ def _load_assets() -> tuple[dict[str, str], dict[str, str], str, str]:
         p = ASSETS_DIR / name
         if not p.exists():
             raise FileNotFoundError(f"Missing 3D asset: {p}")
-        glbs[name] = base64.b64encode(p.read_bytes()).decode("ascii")
+        glbs[name] = base64.b64encode(gzip.compress(p.read_bytes(), compresslevel=9)).decode("ascii")
 
     svgs: dict[str, str] = {}
     for name in SVG_FILES:
@@ -357,6 +357,412 @@ body {
   background: rgba(30, 41, 59, 0.84);
   color: #f8fafc;
   font-size: 10.2px;
+}
+.lbl-3d.is-matecon {
+  background: rgba(15, 23, 42, 0.90);
+  color: #f8fafc;
+  font-size: 10px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.lbl-3d.is-matecon.is-mc-acr { border-color: #a855f7; }
+.lbl-3d.is-matecon.is-mc-ctu { border-color: #38bdf8; }
+.lbl-3d.is-matecon:hover { background: var(--accent); border-color: #ffffff; }
+.matecon-pop {
+  position: absolute;
+  inset-inline-start: 10px;
+  inset-block-end: 42px;
+  z-index: 16;
+  inline-size: min(355px, calc(100% - 20px));
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+  padding: 10px 12px;
+  font-size: 11.5px;
+  color: var(--ink);
+  backdrop-filter: blur(4px);
+}
+.matecon-pop-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 6px;
+}
+.matecon-pop-title {
+  font-weight: 800;
+  font-size: 12.2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.matecon-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+.matecon-close {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-radius: 5px;
+  inline-size: 22px;
+  block-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  font-weight: 700;
+}
+.matecon-close:hover { background: var(--accent-soft); }
+.matecon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 6px 0;
+}
+.matecon-stat {
+  background: var(--surface-alt);
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 10.5px;
+}
+.matecon-stat b { display: block; font-size: 12px; color: var(--ink); }
+.matecon-meta {
+  font-size: 10.8px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin: 4px 0 0;
+}
+.matecon-foot {
+  margin-block-start: 7px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.station-pop {
+  position: absolute;
+  inset-inline-end: 10px;
+  inset-block-start: 48px;
+  z-index: 17;
+  inline-size: min(448px, calc(100% - 20px));
+  max-block-size: calc(100% - 92px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.26);
+  color: var(--ink);
+  font-size: 11.5px;
+  backdrop-filter: blur(5px);
+}
+.station-pop[hidden] { display: none !important; }
+.st-pop-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--border-soft);
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+}
+.st-pop-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-inline-size: 0;
+}
+.st-k-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 36px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #fef08a;
+  border: 1.5px solid #ca8a04;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  flex-shrink: 0;
+}
+.st-pop-title {
+  min-inline-size: 0;
+  line-height: 1.25;
+}
+.st-pop-title b {
+  display: block;
+  font-size: 12.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-pop-title span {
+  display: block;
+  font-size: 10.4px;
+  color: var(--muted);
+}
+.st-pop-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.st-nav-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 2px 6px;
+  block-size: 22px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.st-nav-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+.st-sum-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px 4px;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--border-soft);
+}
+.st-clock-pill {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10.2px;
+  font-weight: 700;
+  color: #334155;
+  background: #e2e8f0;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.st-sum-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.2px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+.st-sum-pill.p-crit { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; }
+.st-sum-pill.p-warn { background: #fffbeb; color: #b45309; border-color: #fcd34d; }
+.st-sum-pill.p-deliv { background: #ecfdf5; color: #047857; border-color: #6ee7b7; }
+.st-sum-pill.p-ok { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+.st-meta-bar {
+  padding: 4px 10px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.st-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 10px 6px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.st-fchip {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10.4px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.st-fchip:hover { border-color: var(--accent); background: #eff6ff; }
+.st-fchip.is-on { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+.st-fchip.is-alert-on { background: #b45309; color: #ffffff; border-color: #92400e; }
+.st-part-list {
+  flex: 1 1 auto;
+  min-block-size: 112px;
+  overflow-y: auto;
+  padding: 5px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.st-part-card {
+  border: 1px solid var(--border-soft);
+  border-inline-start: 4px solid #16a34a;
+  border-radius: 6px;
+  padding: 5px 7px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.st-part-card:hover { border-color: #64748b; }
+.st-part-card.is-sel {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 1.5px rgba(37, 99, 235, 0.25);
+}
+.st-part-card.st-s1 { border-inline-start-color: #d97706; background: #fffbeb; }
+.st-part-card.st-s2 { border-inline-start-color: #dc2626; background: #fef2f2; }
+.st-part-card.st-s3 { border-inline-start-color: #059669; background: #ecfdf5; }
+.st-pc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.st-pc-id {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 0;
+}
+.st-part-code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 800;
+  font-size: 11.4px;
+  color: var(--ink);
+}
+.st-mode-tag {
+  font-size: 9.6px;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 4px;
+  color: #ffffff;
+}
+.st-mode-tag.m-ctu { background: #0284c7; }
+.st-mode-tag.m-agv { background: #d97706; }
+.st-mode-tag.m-amm { background: #7c3aed; }
+.st-status-tag {
+  font-size: 9.8px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.st-status-tag.b-crit { background: #dc2626; color: #ffffff; }
+.st-status-tag.b-warn { background: #f59e0b; color: #451a03; }
+.st-status-tag.b-deliv { background: #059669; color: #ffffff; }
+.st-status-tag.b-ok { background: #dcfce7; color: #166534; }
+.st-pc-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 2px;
+  font-size: 10.4px;
+  color: var(--muted);
+}
+.st-pc-name span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-bar-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-block-start: 4px;
+  font-size: 10.6px;
+  font-variant-numeric: tabular-nums;
+}
+.st-bar-hand { font-weight: 800; }
+.st-bar-hand.c-crit { color: #b91c1c; }
+.st-bar-hand.c-warn { color: #b45309; }
+.st-bar-hand.c-deliv { color: #047857; }
+.st-bar-hand.c-ok { color: #15803d; }
+.st-bar-delta {
+  font-size: 9.8px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 3px;
+  margin-inline-start: 4px;
+}
+.st-bar-delta.is-neg { background: #fee2e2; color: #b91c1c; }
+.st-bar-delta.is-zero { background: #fef3c7; color: #92400e; }
+.st-bar-delta.is-pos { background: #e2e8f0; color: #334155; }
+.st-bar-track {
+  position: relative;
+  block-size: 8px;
+  margin: 3px 0 3px;
+  background: linear-gradient(90deg, rgba(254, 243, 199, 0.95) 0%, rgba(254, 243, 199, 0.95) 35%, #e2e8f0 35%, #e2e8f0 100%);
+  border-radius: 999px;
+  overflow: visible;
+}
+.st-bar-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  transition: width 0.16s ease;
+}
+.st-bar-thresh {
+  position: absolute;
+  inset-block: -3px;
+  inline-size: 2px;
+  background: #92400e;
+  border-radius: 1px;
+  pointer-events: none;
+}
+.st-bar-thresh::before {
+  content: '';
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-start: -2.5px;
+  border-inline: 3.5px solid transparent;
+  border-top: 4px solid #92400e;
+}
+.st-pc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.2px;
+  color: var(--muted);
+}
+.st-veh-link {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 4px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.st-veh-link:hover { border-color: #2563eb; color: #1d4ed8; }
+.st-pop-chart {
+  border-top: 1px solid var(--border-soft);
+  background: #f8fafc;
+  padding: 5px 9px 6px;
+  flex-shrink: 0;
+}
+.st-pop-chart svg.sawtooth-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.st-pop-chart-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-block-end: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.st-pop-chart-btns {
+  display: flex;
+  gap: 4px;
+}
+.st-pop-empty {
+  padding: 14px 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
 }
 .lbl-3d.is-door {
   background: rgba(154, 52, 18, 0.92);
@@ -1817,7 +2223,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
   overflow-x: auto;
   container-type: inline-size;
 }
-.fast-table th, .fast-table td {
+.fast-table th, .fast-table td, .q7-table th, .q7-table td {
   white-space: normal;
   font-family: var(--font-sans);
   font-size: 11.5px;
@@ -1825,18 +2231,18 @@ details.tech-details[open] summary { margin-block-end: 10px; }
   vertical-align: top;
   padding: 7px 8px;
 }
-.fast-table thead th {
+.fast-table thead th, .q7-table thead th {
   text-align: start;
   white-space: nowrap;
 }
-.fast-table tbody th {
+.fast-table tbody th, .q7-table tbody th {
   max-inline-size: 230px;
   min-inline-size: 165px;
 }
-.fast-table tbody td {
+.fast-table tbody td, .q7-table tbody td {
   text-align: start;
 }
-.fast-table td.num-col, .fast-table th.num-col {
+.fast-table td.num-col, .fast-table th.num-col, .q7-table td.num-col, .q7-table th.num-col {
   text-align: end;
   font-family: var(--font-mono);
   white-space: nowrap;
@@ -1909,14 +2315,62 @@ details.tech-details[open] summary { margin-block-end: 10px; }
 }
 .issues-proof-callout {
   margin-block-start: 10px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: 7px;
-  border: 1px solid #fca5a5;
-  background: var(--crit-bg);
-  color: var(--crit-ink);
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: var(--ink);
   font-size: 12px;
-  line-height: 1.48;
+  line-height: 1.5;
 }
+.fast11-sim-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 9px;
+}
+.fast11-sim-btn {
+  appearance: none;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fast11-sim-btn:hover { background: #1d4ed8; color: #ffffff; border-color: #1d4ed8; }
+.fast11-sim-btn.is-ok { border-color: #86efac; background: #f0fdf4; color: #166534; }
+.fast11-sim-btn.is-ok:hover { background: #16a34a; color: #ffffff; border-color: #16a34a; }
+.fast11-sim-btn.is-crit { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
+.fast11-sim-btn.is-crit:hover { background: #dc2626; color: #ffffff; border-color: #dc2626; }
+.badge-over.is-ok {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+.std-rack-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.std-rack-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-weight: 600;
+}
+.std-rack-pill.is-mix { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+.std-rack-pill.is-hot { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
 .issues-group-hdr {
   display: flex;
   align-items: center;
@@ -2130,6 +2584,8 @@ details.tech-details[open] summary { margin-block-end: 10px; }
               <span class="measure-hint" id="measure-hint">Giữ chuột trái kéo trên sàn để đo (1:1 m) · Esc thoát</span>
             </div>
           </div>
+          <div class="matecon-pop" id="matecon-pop" hidden role="dialog" aria-label="Thông tin máy Matecon"></div>
+          <div class="station-pop" id="station-pop" hidden role="dialog" aria-label="Danh sách linh kiện công đoạn"></div>
           <div class="hud-bottom">
             <span class="hud-badge" id="hud-activity">Đang mở mô hình 3D...</span>
             <span class="hud-badge" id="hud-door">Cửa cuốn: đang tính...</span>
@@ -2301,6 +2757,15 @@ const SCENARIO_CACHE_MAX = 2;
 const scenarioCacheOrder = [];
 let scenarioLoadSeq = 0;
 
+async function decodeGzBytes(b64) {
+  const binStr = atob(b64);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+  const ds = new DecompressionStream('gzip');
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 async function decodeGzJson(b64) {
   const binStr = atob(b64);
   const bytes = new Uint8Array(binStr.length);
@@ -2310,6 +2775,7 @@ async function decodeGzJson(b64) {
   const txt = await new Response(stream).text();
   return JSON.parse(txt);
 }
+const glbBytesMap = {};
 
 function unpackScenarioSegs(sc, encoding) {
   if (encoding !== 'delta_cs_cm_v1' || !sc || sc._unpacked) return sc;
@@ -2332,6 +2798,29 @@ function unpackScenarioSegs(sc, encoding) {
   return sc;
 }
 
+const VIRTUAL_SCENARIO_CFGS = {
+  fast11_three_tier: {
+    n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2,
+    inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady',
+    amm_max_batch: 6, conv_s: 194, rack_policy: 'three_tier_only', pull_trigger_mode: 'box_place', n_shifts: 1,
+  },
+  fast11_rigid: {
+    n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2,
+    inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady',
+    amm_max_batch: 6, conv_s: 194, rack_policy: 'rigid_3_2', pull_trigger_mode: 'box_place', n_shifts: 1,
+  },
+  pull_box_place_1box: {
+    n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2,
+    inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady',
+    amm_max_batch: 6, conv_s: 194, rack_policy: 'flexible', pull_trigger_mode: 'box_place_1box', n_shifts: 1,
+  },
+  pull_legacy_piece: {
+    n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2,
+    inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady',
+    amm_max_batch: 6, conv_s: 194, rack_policy: 'flexible', pull_trigger_mode: 'legacy_piece', n_shifts: 1,
+  },
+};
+
 async function ensureScenarioLoaded(key) {
   if (!DES_TRACES) return null;
   if (DES_TRACES.scenarios[key]) {
@@ -2340,6 +2829,13 @@ async function ensureScenarioLoaded(key) {
     scenarioCacheOrder.push(key);
     return DES_TRACES.scenarios[key];
   }
+  if (key in VIRTUAL_SCENARIO_CFGS) {
+    const res = runBrowserDES(VIRTUAL_SCENARIO_CFGS[key]);
+    const sc = res.trace;
+    sc.label = (SCENARIO_LABELS[currentLang] && SCENARIO_LABELS[currentLang][key]) || key;
+    DES_TRACES.scenarios[key] = sc;
+    return sc;
+  }
   const chunkB64 = DES_SCENARIO_GZ_B64[key];
   if (!chunkB64) return null;
   const sc = unpackScenarioSegs(await decodeGzJson(chunkB64), DES_TRACES.trace_encoding);
@@ -2347,7 +2843,7 @@ async function ensureScenarioLoaded(key) {
   scenarioCacheOrder.push(key);
   while (scenarioCacheOrder.length > SCENARIO_CACHE_MAX) {
     const evictKey = scenarioCacheOrder.shift();
-    if (evictKey && evictKey !== key && evictKey !== currentKey && evictKey !== 'custom_live') {
+    if (evictKey && evictKey !== key && evictKey !== currentKey && evictKey !== 'custom_live' && !(evictKey in VIRTUAL_SCENARIO_CFGS)) {
       delete DES_TRACES.scenarios[evictKey];
     }
   }
@@ -2429,9 +2925,15 @@ const UI_TEXT = {
       : mode === 'one_box'
         ? 'Đầu Ngày 1 = sẵn 1 thùng/mã: dây chuyền chạy ngay 07:45, theo dõi các mã tiêu thụ nhanh bị hụt thùng đầu trước khi thùng thứ 2 kịp về.'
         : 'Đầu Ngày 1 = đủ tồn kho ban đầu: đã bố trí sẵn tồn kho trên ngưỡng gọi hàng trước 07:45. Giờ nghỉ: dây chuyền và xe cùng tạm dừng.',
-    startupTitle: mode => mode === 'zero'
+    startupTitle: (mode, rackPolicy, pullMode) => mode === 'zero'
       ? 'Khởi động Ngày 1 (tồn đầu = 0 · 488 mã trống)'
-      : 'Khởi động Ngày 1 (tồn đầu = sẵn 1 thùng/mã)',
+      : mode === 'one_box'
+        ? 'Khởi động Ngày 1 (tồn đầu = sẵn 1 thùng/mã)'
+        : pullMode === 'box_place_1box'
+          ? 'Cảnh báo dừng line — Ép chỉ 1 thùng/mã (chưa có thùng đệm nhóm mã nhanh)'
+          : rackPolicy === 'rigid_3_2'
+            ? 'Cảnh báo dừng line — Ép cứng cũ (≤3 CTU / ≤2 AGV)'
+            : 'Tình trạng tồn kho Ngày 1',
     startupReady: (allM, linesStr) => allM > 0
       ? `Chờ đủ 488 mã (4 line): ${allM.toFixed(1)} ph (${linesStr})`
       : 'Cả 4 line sẵn sàng chạy ngay tại 07:45 (0 ph chờ)',
@@ -2625,9 +3127,15 @@ const UI_TEXT = {
       : mode === 'one_box'
         ? '1日目初期在庫 = 各1箱：07:45に即起動し、2箱目到着前に欠品する高消費品番と2～5日目の回復を検証。'
         : '1日目初期在庫 = 安定在庫：07:45前に発注点以上の初期配置済み前提。休憩中はライン・車両とも停止。',
-    startupTitle: mode => mode === 'zero'
+    startupTitle: (mode, rackPolicy, pullMode) => mode === 'zero'
       ? '1日目立上り（初期在庫 = 0・488品番空）'
-      : '1日目立上り（初期在庫 = 各1箱）',
+      : mode === 'one_box'
+        ? '1日目立上り（初期在庫 = 各1箱）'
+        : pullMode === 'box_place_1box'
+          ? '欠品停止 — 各品番1箱固定（高消費品番のバッファなし）'
+          : rackPolicy === 'rigid_3_2'
+            ? '欠品停止 — 旧固定上限（CTU 3箱・AGV 2箱）'
+            : '1日目在庫状況',
     startupReady: (allM, linesStr) => allM > 0
       ? `4ライン全品番完了：${allM.toFixed(1)}分（${linesStr}）`
       : '4ラインとも07:45即稼働（待ち0分）',
@@ -2793,6 +3301,10 @@ const SCENARIO_LABELS = {
     '4line_robust': 'Phương án C (Dự phòng cao): 67 xe — nhập 516 th/ngày, CTU 90%',
     '4line_flexsim_old': 'Cấu hình thử cũ: 19 xe (3 ACR, 5 CTU, 10 AGV, 1 AMM)',
     '4line_rigid_fail': 'Thử giữ kệ cũ (3 th CTU / 2 th AGV): 52 xe',
+    'fast11_three_tier': 'Thực tế 11 mã — Chỉ 1 giá 3 tầng (≤6 CTU / ≤5 AGV · chưa kê giá phụ): 59 xe',
+    'fast11_rigid': 'Đối chiếu 11 mã — Giả định cứng cũ (≤3 CTU / ≤2 AGV · xem dừng line): 59 xe',
+    'pull_box_place_1box': 'Đối chiếu đặt thùng lên bàn — Ép chỉ 1 thùng/mã (không đệm mã nhanh · xem dừng line): 59 xe',
+    'pull_legacy_piece': 'Đối chiếu cách cũ — CTU gọi theo chiếc lẻ (~23 chiếc): 59 xe',
     'fuser23_1x1': 'Mẫu FlexSim cũ (23 mã FUSER): 1 ACR + 1 CTU — thiếu xe, dừng line',
     'fuser23_3x5': 'Mẫu FlexSim cũ (23 mã FUSER): 3 ACR + 5 CTU — đủ xe, không dừng',
   },
@@ -2804,6 +3316,10 @@ const SCENARIO_LABELS = {
     '4line_robust': '案C（余裕構成）：67台（入庫516箱/日、CTU稼働率90%）',
     '4line_flexsim_old': '旧試算構成：19台（ACR 3、CTU 5、AGV 10、AMM 1）',
     '4line_rigid_fail': '固定棚検証（CTU 3箱 / AGV 2箱）：52台',
+    'fast11_three_tier': '11品番実態検証 — 3段棚のみ（CTU最大6箱・AGV最大5箱・補助棚なし）：59台',
+    'fast11_rigid': '11品番対照 — 旧固定上限（CTU 3箱・AGV 2箱・停止再現）：59台',
+    'pull_box_place_1box': '作業台トリガー対照 — 全品番1箱固定（高消費バッファなし・停止再現）：59台',
+    'pull_legacy_piece': '旧方式対照 — CTU端数個数トリガー（残約23個）：59台',
     'fuser23_1x1': '旧FlexSim照合（FUSER 23品番）：ACR 1 + CTU 1（停止あり）',
     'fuser23_3x5': '旧FlexSim照合（FUSER 23品番）：ACR 3 + CTU 5（停止なし）',
   },
@@ -2880,7 +3396,7 @@ const FLEETS = ['ACR', 'CTU', 'AGV', 'AMM'];
 const FLEET_GLB = { ACR: 'acr.glb', CTU: 'ctu.glb', AGV: 'agv.glb', AMM: 'amm.glb' };
 const FLEET_SVG = { ACR: 'acr_top.svg', CTU: 'ctu_top.svg', AGV: 'agv_top.svg', AMM: 'amm_top.svg' };
 
-const SCENARIO_ORDER = ['4line_recommended', '4line_rec_init0', '4line_rec_init1', '4line_lean', '4line_robust'];
+const SCENARIO_ORDER = ['4line_recommended', 'pull_box_place_1box', 'pull_legacy_piece', 'fast11_three_tier', 'fast11_rigid', '4line_rec_init0', '4line_rec_init1', '4line_lean', '4line_robust'];
 let currentKey = '4line_recommended';
 let currentShift = 0;
 let activeView = '3d';
@@ -3642,16 +4158,21 @@ panelSim.addEventListener('beforematch', () => activateMainTab(document.getEleme
 document.getElementById('btn-switch-2d').addEventListener('click', () => activateMainTab(document.getElementById('tab-2d'), false));
 
 // Minimal binary glTF 2.0 loader reusing the exact convention from assets-3d/preview.html
-function parseGLB(b64) {
-  const binStr = atob(b64);
-  const bytes = new Uint8Array(binStr.length);
-  for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-  const dv = new DataView(bytes.buffer);
+function parseGLB(src) {
+  let bytes;
+  if (src instanceof Uint8Array) {
+    bytes = src;
+  } else {
+    const binStr = atob(src);
+    bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+  }
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('Invalid GLB header');
   const jLen = dv.getUint32(12, true);
   const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jLen)));
   const bOff = 20 + jLen + 8;
-  const bin = bytes.buffer.slice(bOff);
+  const bin = bytes.buffer.slice(bytes.byteOffset + bOff, bytes.byteOffset + bytes.byteLength);
 
   const materials = (gltf.materials || []).map(m => {
     const pbr = m.pbrMetallicRoughness || {};
@@ -3741,7 +4262,9 @@ function sampleConvPolyline(routeObj, distM) {
       return {
         x: pts[i - 1][0] + dx * r,
         z: pts[i - 1][1] + dz * r,
-        yaw: Math.atan2(dx, dz),
+        // Right-angle pop-up roller transfers on AMS conveyor never rotate Oricon boxes:
+        // long 530 mm side stays strictly East-West (yaw = 0) across main belt, U-turns, OriconGate1, Pt1 CTU exit, NG exit & Pt32!
+        yaw: 0,
       };
     }
   }
@@ -3805,26 +4328,39 @@ function precomputeConveyorTrajs(convRaw, routes) {
   order.sort((a, b) => (convRaw[a][1] - convRaw[b][1]) || (a - b));
 
   let nextPtr = 0;
-  const pending = [];
+  // Group pending spawns by route kind (only 6 discrete spawn points) so each tick checks at most 1 head box per kind
+  // instead of O(pending * active) redundant checks during heavy Day-1 init=0 surges!
+  const pendingByKind = new Map();
+  let pendingTotal = 0;
   const active = [];
   let t = convRaw[order[0]][1] * 0.1;
 
-  function canPlace(px, pz, pu, isEmpty, minSep, ignoreObj) {
+  function blockedBy(px, pz, pu, isEmpty, minSep, ignoreObj, hint) {
     const minSep2 = minSep * minSep;
+    if (hint && hint.alive && hint !== ignoreObj && hint.isEmpty === isEmpty) {
+      const dx = hint.x - px, dz = hint.z - pz;
+      if (dx > -minSep && dx < minSep && dz > -minSep && dz < minSep && (dx * dx + dz * dz) < minSep2) return hint;
+      if (pu >= 0 && hint.u >= 0) {
+        let gap = hint.u - pu;
+        if (gap < -CONV_LOOP_LEN * 0.5) gap += CONV_LOOP_LEN;
+        else if (gap > CONV_LOOP_LEN * 0.5) gap -= CONV_LOOP_LEN;
+        if (gap >= -0.05 && gap < minSep) return hint;
+      }
+    }
     for (let j = 0; j < active.length; j++) {
       const o = active[j];
-      if (o === ignoreObj || o.isEmpty !== isEmpty) continue;
+      if (o === ignoreObj || o === hint || o.isEmpty !== isEmpty) continue;
       const dx = o.x - px;
       const dz = o.z - pz;
-      if (dx * dx + dz * dz < minSep2) return false;
+      if (dx > -minSep && dx < minSep && dz > -minSep && dz < minSep && (dx * dx + dz * dz) < minSep2) return o;
       if (pu >= 0 && o.u >= 0) {
         let gap = o.u - pu;
         if (gap < -CONV_LOOP_LEN * 0.5) gap += CONV_LOOP_LEN;
         else if (gap > CONV_LOOP_LEN * 0.5) gap -= CONV_LOOP_LEN;
-        if (gap >= -0.05 && gap < minSep) return false;
+        if (gap >= -0.05 && gap < minSep) return o;
       }
     }
-    return true;
+    return null;
   }
 
   function nextEventTime(curT) {
@@ -3836,14 +4372,19 @@ function precomputeConveyorTrajs(convRaw, routes) {
     for (let i = 0; i < active.length; i++) {
       if (active[i].tEnd > curT + 1e-5 && active[i].tEnd < nxt) nxt = active[i].tEnd;
     }
-    for (let i = 0; i < pending.length; i++) {
-      if (pending[i].tEnd > curT + 1e-5 && pending[i].tEnd < nxt) nxt = pending[i].tEnd;
+    for (const pq of pendingByKind.values()) {
+      for (let i = pq.head; i < pq.arr.length; i++) {
+        const te = pq.arr[i].tEnd;
+        if (te > curT + 1e-5 && te < nxt) nxt = te;
+      }
     }
     return nxt < Infinity ? nxt : (curT + dt);
   }
 
-  while (nextPtr < n || pending.length > 0 || active.length > 0) {
-    if (active.length === 0 && pending.length === 0) {
+  let tickId = 0;
+  while (nextPtr < n || pendingTotal > 0 || active.length > 0) {
+    tickId++;
+    if (active.length === 0 && pendingTotal === 0) {
       t = convRaw[order[nextPtr]][1] * 0.1;
     }
     while (nextPtr < n && convRaw[order[nextPtr]][1] * 0.1 <= t + 1e-6) {
@@ -3856,8 +4397,11 @@ function precomputeConveyorTrajs(convRaw, routes) {
       if (tEnd <= t0 + 0.05) continue;
       const p0 = sampleConvPolyline(rt, 0);
       const isEmpty = it[0] === 4;
-      pending.push({
-        idx, kind: it[0], rt, t0, tEnd,
+      const kKey = it[0];
+      let pq = pendingByKind.get(kKey);
+      if (!pq) { pq = { arr: [], head: 0, blocker: null }; pendingByKind.set(kKey, pq); }
+      pq.arr.push({
+        idx, kind: kKey, rt, t0, tEnd,
         sM: 0, x: p0.x, z: p0.z,
         u: isEmpty ? -1 : convLoopArcU(p0.x, p0.z),
         isEmpty,
@@ -3865,7 +4409,11 @@ function precomputeConveyorTrajs(convRaw, routes) {
         speed: isEmpty ? (rt.total / Math.max(0.5, (it[2] - it[1]) * 0.1)) : vBelt,
         lastV: -1,
         kf: null,
+        alive: true,
+        movedTick: -1,
+        blocker: null,
       });
+      pendingTotal++;
     }
 
     // Remove completed boxes before spawning/advancing so freed slots open immediately
@@ -3874,35 +4422,46 @@ function precomputeConveyorTrajs(convRaw, routes) {
       if (t >= b.tEnd - 1e-6) {
         if (b.kf[b.kf.length - 2] < b.tEnd - 1e-4) b.kf.push(b.tEnd, b.sM);
         trajs[b.idx] = b.kf;
+        b.alive = false;
         active.splice(i, 1);
       }
     }
 
-    // Release pending spur spawns once spawn point is clear by >= minSep
+    // Release pending spur spawns: at most 1 box per discrete spawn point per tick (with O(1) blocker fast-path)
     let anySpawned = false;
-    for (let i = 0; i < pending.length; ) {
-      const b = pending[i];
-      if (t >= b.tEnd - 1e-6) {
-        pending.splice(i, 1);
-        continue;
-      }
-      if (canPlace(b.x, b.z, b.u, b.isEmpty, b.minSep, null)) {
-        b.kf = [t, 0];
-        active.push(b);
-        pending.splice(i, 1);
-        anySpawned = true;
-      } else {
-        i++;
+    if (pendingTotal > 0) {
+      for (const pq of pendingByKind.values()) {
+        while (pq.head < pq.arr.length && t >= pq.arr[pq.head].tEnd - 1e-6) {
+          pq.head++;
+          pendingTotal--;
+        }
+        if (pq.head < pq.arr.length) {
+          const b = pq.arr[pq.head];
+          const blk = blockedBy(b.x, b.z, b.u, b.isEmpty, b.minSep, null, pq.blocker);
+          pq.blocker = blk;
+          if (!blk) {
+            b.kf = [t, 0];
+            active.push(b);
+            pq.blocker = b;
+            pq.head++;
+            pendingTotal--;
+            anySpawned = true;
+          }
+        }
+        if (pq.head > 64 && pq.head * 2 >= pq.arr.length) {
+          pq.arr = pq.arr.slice(pq.head);
+          pq.head = 0;
+        }
       }
     }
 
     if (active.length === 0) {
-      if (pending.length > 0) { t = nextEventTime(t); continue; }
+      if (pendingTotal > 0) { t = nextEventTime(t); continue; }
       continue;
     }
 
     // Advance lead boxes first (smallest remaining distance to destination) so queues drain smoothly forward
-    active.sort((a, b) => (a.rt.total - a.sM) - (b.rt.total - b.sM));
+    if (active.length > 1) active.sort((a, b) => (a.rt.total - a.sM) - (b.rt.total - b.sM));
     let anyMoved = false;
     for (let i = 0; i < active.length; i++) {
       const b = active[i];
@@ -3914,29 +4473,39 @@ function precomputeConveyorTrajs(convRaw, routes) {
         }
         continue;
       }
+      // O(1) fast-skip when previous blocker is still alive and didn't move this tick!
+      if (b.blocker && b.blocker.alive && b.blocker.movedTick !== tickId && b.lastV === 0) {
+        continue;
+      }
       const maxStep = Math.min(rem, b.speed * dt);
       let step = 0;
-      let np = null;
-      for (const mult of [1.0, 0.5, 0.25]) {
-        const tryStep = maxStep * mult;
+      let nx = 0, nz = 0, nu = -1;
+      let lastBlk = null;
+      for (let mi = 0; mi < 3; mi++) {
+        const tryStep = mi === 0 ? maxStep : (mi === 1 ? maxStep * 0.5 : maxStep * 0.25);
         const cp = sampleConvPolyline(b.rt, b.sM + tryStep);
         const cu = b.isEmpty ? -1 : convLoopArcU(cp.x, cp.z);
-        if (canPlace(cp.x, cp.z, cu, b.isEmpty, b.minSep, b)) {
+        const blk = blockedBy(cp.x, cp.z, cu, b.isEmpty, b.minSep, b, b.blocker);
+        if (!blk) {
           step = tryStep;
-          np = { x: cp.x, z: cp.z, u: cu };
+          nx = cp.x; nz = cp.z; nu = cu;
+          lastBlk = null;
           break;
         }
+        lastBlk = blk;
       }
+      b.blocker = lastBlk;
       const actualV = step / dt;
       if (Math.abs(actualV - b.lastV) > 0.02) {
         if (b.kf[b.kf.length - 2] < t - 1e-4) b.kf.push(t, b.sM);
         b.lastV = actualV;
       }
-      if (step > 1e-5 && np) {
+      if (step > 1e-5) {
         b.sM += step;
-        b.x = np.x;
-        b.z = np.z;
-        b.u = np.u;
+        b.x = nx;
+        b.z = nz;
+        b.u = nu;
+        b.movedTick = tickId;
         anyMoved = true;
       }
     }
@@ -4051,7 +4620,11 @@ const stationByCode = {};
 const stationPickList3d = [];
 const stationByKey = {};
 let instStdRack = null, instWorkbench = null, instGiaOri = null, instOperator = null;
-let poolOriFull = null, poolOriIn = null, poolOriEmpty = null, poolAgvBlue = null, poolCarton = null, poolCellcon = null;
+let instRear1T = null, instRear2T = null, instRear3T = null, instAuxRack = null, instKitBridge = null, instKitStub = null, instKitGantry = null;
+let auxRackBaseCount = 0;
+let poolOriFull = null, poolOriRack = null, poolOriIn = null, poolOriEmpty = null, poolAgvBlue = null, poolGreenTote = null, poolCarton = null, poolCellcon = null, poolKitTray = null, poolKitCradle = null, poolKitCw = null;
+const kitFlowByUnit = {};
+const kitGantryByUnit = {};
 let animCellInCarriage = null, animCellInRobot = null, animSorterRobot = null, animHanCEastLift = null, animHanCWestLift = null;
 const animCellconLifts = [];
 const gateBeaconMats = [];
@@ -4097,6 +4670,19 @@ function createInstancedAsset(templateGroup, maxCount, skipCargo = false) {
         parts[i].im.setMatrixAt(idx, _tmpMat2);
       }
     },
+    pushTilt(x, y, z, yaw = 0, pitch = 0, sx = 1, sy = 1, sz = 1) {
+      if (this.count >= this.maxCount) return;
+      _tmpPos.set(x, y, z);
+      _tmpEuler.set(pitch, yaw, 0, 'YXZ');
+      _tmpQuat.setFromEuler(_tmpEuler);
+      _tmpScale.set(sx, sy, sz);
+      _tmpMat.compose(_tmpPos, _tmpQuat, _tmpScale);
+      const idx = this.count++;
+      for (let i = 0; i < parts.length; i++) {
+        _tmpMat2.multiplyMatrices(_tmpMat, parts[i].local);
+        parts[i].im.setMatrixAt(idx, _tmpMat2);
+      }
+    },
     setAt(idx, x, y, z, yaw = 0, sx = 1, sy = 1, sz = 1) {
       if (idx >= this.maxCount) return;
       _tmpPos.set(x, y, z);
@@ -4120,6 +4706,15 @@ function createInstancedAsset(templateGroup, maxCount, skipCargo = false) {
 }
 const projLabels3d = []; // { el, pos: Vector3, getText, clsName, tier, w, h, dimsDirty }
 const alertLabels3d = []; // pooled dynamic alert pills
+const mateconPickList3d = []; // raycast targets for the 2 Matecon PCs (ACR left, CTU right)
+let activeMateconId = null;
+let selectedStationHighlight3d = null;
+let stationPopOpen = false;
+let stationPopFilter = 'all'; // 'all' | 'thresh' | 'CTU' | 'AGV' | 'AMM'
+let stationPopChartOpen = true;
+let stationPopLastKey = null;
+let lastPopDomMs = 0;
+let lastEvalMap = null;
 const beamPool3d = []; // pre-allocated reusable THREE.Line pool (zero per-frame GPU alloc/dispose)
 const BEAM_POOL_SIZE = 10;
 const BEAM_SEG_PTS = 19;
@@ -4701,9 +5296,9 @@ function init3D() {
     fill.position.set(-34, 24, -26);
     scene.add(fill);
 
-    // Parse all 12 GLB models once into templates
+    // Parse all 20 decompressed GLB models once into templates
     for (const name of Object.keys(GLB_B64)) {
-      templates3d[name] = parseGLB(GLB_B64[name]);
+      templates3d[name] = parseGLB(glbBytesMap[name] || GLB_B64[name]);
     }
 
     // Floor: Warehouse (left, X = -102..0, Z = -28..+28) + Workshop (right, X = 0..+92) — covers full 8-rack AMS + Express Ring
@@ -4911,16 +5506,72 @@ function init3D() {
     }
 
     // 2. Two parallel vertical main AMS roller conveyors + North/South loop connectors + exact blueprint West/East spurs + OriconGate1
-    const convFrameMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.45 });
-    const convTopMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
+    //    Enhanced from real KDTVN AMS warehouse photos (cream belt rails, brushed rollers, clear acrylic side guards, side control box + yellow floor arc)
+    const convFrameMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.48, roughness: 0.45 });
+    const convCreamMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, metalness: 0.08, roughness: 0.48 });
+    const convTopMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.72, roughness: 0.30 });
     const enterTopMat = new THREE.MeshStandardMaterial({ color: 0x86efac, metalness: 0.35, roughness: 0.45 });
+    const convGuardMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.20, metalness: 0.05, transparent: true, opacity: 0.22, depthWrite: false });
+    const convAluMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, metalness: 0.65, roughness: 0.34 });
+    const convWarnYelMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.50 });
     for (const mc of (wh.main_conveyors || [])) {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.78, mc.d), convFrameMat);
-      base.position.set(mc.x, 0.39, mc.z);
-      scene.add(base);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.84, 0.08, mc.d * 0.98), convTopMat);
-      top.position.set(mc.x, 0.82, mc.z);
-      scene.add(top);
+      const isLongNS = mc.d > mc.w * 2.5;
+      if (isLongNS) {
+        // Open-leg aluminum frame + cream side rails + silver roller bed (matching real KDTVN AMS Photos 1, 2, 4)
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.94, 0.14, mc.d), convFrameMat);
+        deck.position.set(mc.x, 0.72, mc.z);
+        scene.add(deck);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.78, 0.06, mc.d * 0.99), convTopMat);
+        top.position.set(mc.x, 0.82, mc.z);
+        scene.add(top);
+        for (const sx of [-1, 1]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.10, mc.d), convCreamMat);
+          rail.position.set(mc.x + sx * (mc.w * 0.46), 0.81, mc.z);
+          scene.add(rail);
+        }
+        // Aluminum support legs + clear acrylic side guard posts along belt length (every ~4.2 m)
+        const z0 = mc.z - mc.d * 0.5 + 0.6, z1 = mc.z + mc.d * 0.5 - 0.6;
+        const nLegs = Math.max(3, Math.round((z1 - z0) / 4.2));
+        const legStep = (z1 - z0) / nLegs;
+        for (let li = 0; li <= nLegs; li++) {
+          const lz = z0 + li * legStep;
+          for (const sx of [-1, 1]) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.70, 0.045), convAluMat);
+            leg.position.set(mc.x + sx * (mc.w * 0.44), 0.35, lz);
+            scene.add(leg);
+          }
+          // Outer acrylic guard upright on East side of East belt (skipping NG / OriconGate1 / Pt1 spur openings)
+          if (mc.x > -63.0 && Math.abs(lz - (-15.2)) > 1.3 && Math.abs(lz - (-5.5)) > 1.3 && Math.abs(lz - 4.0) > 1.3 && Math.abs(lz - 14.0) > 2.2) {
+            const gPost = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.54, 0.032), convAluMat);
+            gPost.position.set(mc.x + mc.w * 0.48, 1.09, lz);
+            scene.add(gPost);
+          }
+        }
+        // Translucent acrylic guard panels along clear straight spans of East belt
+        if (mc.x > -63.0) {
+          for (const [za, zb] of [[-19.8, -16.4], [-13.8, -6.7], [-4.3, 2.7], [5.3, 11.4]]) {
+            const gp = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.46, zb - za), convGuardMat);
+            gp.position.set(mc.x + mc.w * 0.48, 1.08, (za + zb) * 0.5);
+            scene.add(gp);
+          }
+          // Cream side electrical junction box + yellow door-swing floor semi-circle arc (real Photo 4)
+          const sideBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.44, 0.68), convCreamMat);
+          sideBox.position.set(mc.x + mc.w * 0.56, 0.50, -9.2);
+          scene.add(sideBox);
+          const arcGeo = new THREE.RingGeometry(0.52, 0.58, 16, 1, -Math.PI * 0.5, Math.PI);
+          arcGeo.rotateX(-Math.PI * 0.5);
+          const arcMesh = new THREE.Mesh(arcGeo, convWarnYelMat);
+          arcMesh.position.set(mc.x + mc.w * 0.52, 0.035, -9.2);
+          scene.add(arcMesh);
+        }
+      } else {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.78, mc.d), convFrameMat);
+        base.position.set(mc.x, 0.39, mc.z);
+        scene.add(base);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.86, 0.08, mc.d * 0.96), convTopMat);
+        top.position.set(mc.x, 0.82, mc.z);
+        scene.add(top);
+      }
     }
     function cloneEmptyConveyorSeg() {
       const seg = templates3d['conveyor_seg.glb'].clone();
@@ -4959,11 +5610,11 @@ function init3D() {
         const ngStripe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.06, 0.88), ngYellowMat);
         ngStripe.position.set(fc.x + (fc.w || 1.70) * 0.5 - 0.04, 0.99, fc.z);
         scene.add(ngStripe);
-        // Sample NG Oricon waiting on NG spur (with crimson NG status tag on lid)
+        // Sample NG Oricon waiting on NG spur (long 530 mm side along East-West spur, matching real Photo 1)
         if (templates3d['oricon_box.glb']) {
           const ngBox = templates3d['oricon_box.glb'].clone();
           ngBox.position.set(fc.x + 0.22, 0.82, fc.z);
-          ngBox.rotation.y = Math.PI * 0.5;
+          ngBox.rotation.y = 0;
           scene.add(ngBox);
           const ngTag = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.16), ngRedMat);
           ngTag.position.set(fc.x + 0.22, 1.16, fc.z);
@@ -5154,6 +5805,216 @@ function init3D() {
         scene.add(pg);
       }
     }
+    // 3b. 2 bộ máy tính Matecon áp sát, quay lưng lại với băng tải kho AMS (mặt Nam cua Nam z=+21.30 m):
+    //     Trái (Tây, x=-63.82): Matecon ACR (YY2_Z151.002.006) | Phải (Đông, x=-62.58): Matecon CTU (YY2_Z152.002.007)
+    mateconPickList3d.length = 0;
+    const mateconList = (Array.isArray(wh.matecon_pcs) && wh.matecon_pcs.length)
+      ? wh.matecon_pcs
+      : [
+          { id: 'matecon_acr', role: 'ACR', side: 'left', software: 'YY2_Z151.002.006', x: -63.82, z: 21.68, w: 1.12, d: 0.72, h: 1.48, facing: '+Z', label: 'Matecon ACR' },
+          { id: 'matecon_ctu', role: 'CTU', side: 'right', software: 'YY2_Z152.002.007', x: -62.58, z: 21.68, w: 1.12, d: 0.72, h: 1.48, facing: '+Z', label: 'Matecon CTU' },
+        ];
+    if (mateconList.length) {
+      const mcPadMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.90 });
+      const mcBorderMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55 });
+      const mcFrameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.50, metalness: 0.30 });
+      const mcTopMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45, metalness: 0.08 });
+      const mcCaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.35 });
+      const mcKeyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52 });
+      const mcChairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62 });
+      const mcLanMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.42 });
+      const mcLedGreen = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.75 });
+      const minMx = Math.min(...mateconList.map(m => m.x - m.w * 0.5)) - 0.10;
+      const maxMx = Math.max(...mateconList.map(m => m.x + m.w * 0.5)) + 0.10;
+      const minMz = Math.min(...mateconList.map(m => m.z - m.d * 0.5));
+      const maxMz = Math.max(...mateconList.map(m => m.z + m.d * 0.5)) + 0.66;
+      const padW = maxMx - minMx, padD = maxMz - minMz;
+      const padCx = (minMx + maxMx) * 0.5, padCz = (minMz + maxMz) * 0.5;
+      const mcPad = new THREE.Mesh(new THREE.PlaneGeometry(padW, padD), mcPadMat);
+      mcPad.rotation.x = -Math.PI * 0.5;
+      mcPad.position.set(padCx, 0.030, padCz);
+      scene.add(mcPad);
+      for (const [bx, bz, bw, bd] of [
+        [padCx, minMz, padW + 0.05, 0.04], [padCx, maxMz, padW + 0.05, 0.04],
+        [minMx, padCz, 0.04, padD + 0.05], [maxMx, padCz, 0.04, padD + 0.05],
+      ]) {
+        const mb = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.02, bd), mcBorderMat);
+        mb.position.set(bx, 0.034, bz);
+        scene.add(mb);
+      }
+
+      const buildMateconScreenTex = (mc) => {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 160;
+        const g = c.getContext('2d');
+        const isAcr = mc.role === 'ACR';
+        const acc = isAcr ? '#7c3aed' : '#0284c7';
+        g.fillStyle = '#0f172a';
+        g.fillRect(0, 0, 256, 160);
+        // WinForms top header bar matching YY2-Z151 / YY2-Z152
+        g.fillStyle = acc;
+        g.fillRect(0, 0, 256, 26);
+        g.fillStyle = '#ffffff';
+        g.font = '800 13px "Segoe UI", Arial, sans-serif';
+        g.fillText(isAcr ? 'MATECON ACR' : 'MATECON CTU', 8, 18);
+        g.font = '700 10px ui-monospace, Consolas, monospace';
+        g.fillText(isAcr ? 'YY2-Z151' : 'YY2-Z152', 132, 17);
+        // AUTO status pill
+        g.fillStyle = '#16a34a';
+        g.fillRect(206, 5, 42, 16);
+        g.fillStyle = '#ffffff';
+        g.font = '800 10px "Segoe UI", Arial, sans-serif';
+        g.fillText('AUTO', 213, 17);
+        // 3 WinForms tabs: Status | ErrorInfo | Parts Rec/Out
+        const tabs = isAcr ? ['Status', 'ErrorInfo', 'Parts Rec/Out'] : ['Status', 'ErrorInfo', 'Parts Out'];
+        let tx = 8;
+        for (let ti = 0; ti < tabs.length; ti++) {
+          const tw = ti === 2 ? 84 : 56;
+          g.fillStyle = ti === 0 ? '#1e293b' : '#334155';
+          g.fillRect(tx, 32, tw, 16);
+          if (ti === 0) {
+            g.fillStyle = acc;
+            g.fillRect(tx, 32, tw, 2);
+          }
+          g.fillStyle = ti === 0 ? '#f8fafc' : '#cbd5e1';
+          g.font = '700 9.5px "Segoe UI", Arial, sans-serif';
+          g.fillText(tabs[ti], tx + 5, 43);
+          tx += tw + 4;
+        }
+        // DataGridView status rows
+        g.fillStyle = '#1e293b';
+        g.fillRect(8, 52, 240, 82);
+        const rows = isAcr
+          ? ['ACR-01  A02  RUN   MQTT:OK', 'ACR-02  A03  OUT   SLMP:OK', 'ACR-03  A02  REC   SQL:OK', 'INTERSECT: 0..4  MON:1000ms']
+          : ['CTU-01  C01  OUT   MQTT:OK', 'CTU-02  C07  LINE  SLMP:OK', 'CTU-03  C11  PT32  SQL:OK', 'PAY_REQ/PER:OK  MON:1000ms'];
+        for (let ri = 0; ri < rows.length; ri++) {
+          g.fillStyle = ri % 2 === 0 ? '#0f172a' : '#172554';
+          g.fillRect(12, 56 + ri * 18, 232, 15);
+          g.fillStyle = ri === 3 ? '#38bdf8' : '#86efac';
+          g.font = '700 10px ui-monospace, Consolas, monospace';
+          g.fillText(rows[ri], 16, 67 + ri * 18);
+        }
+        // Bottom protocol bar
+        g.fillStyle = '#020617';
+        g.fillRect(0, 138, 256, 22);
+        g.fillStyle = '#94a3b8';
+        g.font = '700 9.5px ui-monospace, Consolas, monospace';
+        g.fillText(isAcr ? 'WMS SQL · PLC SLMP · MQTT 8883' : 'PULL OUT · PLC SLMP · MQTT 8883', 8, 153);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      };
+
+      for (const mc of mateconList) {
+        const grp = new THREE.Group();
+        const isAcr = mc.role === 'ACR';
+        const accColor = isAcr ? 0x7c3aed : 0x0284c7;
+        const accMat = new THREE.MeshStandardMaterial({ color: accColor, emissive: accColor, emissiveIntensity: 0.28, roughness: 0.35 });
+        const deskY = 0.76;
+        // 4 steel legs + lower crossbars
+        const legGeo = new THREE.BoxGeometry(0.045, deskY - 0.02, 0.045);
+        for (const lx of [-mc.w * 0.45, mc.w * 0.45]) {
+          for (const lz of [-mc.d * 0.44, mc.d * 0.44]) {
+            const leg = new THREE.Mesh(legGeo, mcFrameMat);
+            leg.position.set(lx, (deskY - 0.02) * 0.5, lz);
+            grp.add(leg);
+          }
+        }
+        // Solid rear modesty/back panel (-Z side, flush against South face of AMS conveyor)
+        const backPanel = new THREE.Mesh(new THREE.BoxGeometry(mc.w - 0.06, 0.52, 0.028), mcFrameMat);
+        backPanel.position.set(0, 0.46, -mc.d * 0.46);
+        grp.add(backPanel);
+        // ESD tabletop
+        const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.04, mc.d), mcTopMat);
+        top.position.set(0, deskY, 0);
+        grp.add(top);
+        const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(mc.w + 0.008, 0.042, 0.018), accMat);
+        frontTrim.position.set(0, deskY, mc.d * 0.5);
+        grp.add(frontTrim);
+        // Under-desk industrial PC tower (front panel & green LED facing +Z South)
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.44, 0.42), mcCaseMat);
+        tower.position.set(mc.w * 0.30, 0.24, -0.06);
+        grp.add(tower);
+        const pwrLed = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.014), mcLedGreen);
+        pwrLed.position.set(mc.w * 0.30 + 0.055, 0.39, 0.155);
+        grp.add(pwrLed);
+        // Blue SLMP/LAN conduit from rear (-Z) into the South side of the conveyor
+        const lanCord = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 8), mcLanMat);
+        lanCord.rotation.x = Math.PI * 0.5;
+        lanCord.position.set(mc.w * 0.30, 0.36, -mc.d * 0.46 - 0.08);
+        grp.add(lanCord);
+        // Widescreen 24" monitor near rear (-Z) facing South (+Z), back facing conveyor (-Z)
+        const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.16), mcCaseMat);
+        standBase.position.set(-0.08, deskY + 0.028, -0.18);
+        grp.add(standBase);
+        const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.036), mcCaseMat);
+        standNeck.position.set(-0.08, deskY + 0.15, -0.22);
+        grp.add(standNeck);
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.37, 0.042), mcCaseMat);
+        bezel.position.set(-0.08, deskY + 0.36, -0.18);
+        grp.add(bezel);
+        const scrMat = new THREE.MeshBasicMaterial({ map: buildMateconScreenTex(mc) });
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.32), scrMat);
+        scr.position.set(-0.08, deskY + 0.36, -0.157);
+        grp.add(scr);
+        // Colored top role bar + rear status pole with green beacon
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.032, 0.048), accMat);
+        topBar.position.set(-0.08, deskY + 0.56, -0.18);
+        grp.add(topBar);
+        const statusPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.68, 8), mcFrameMat);
+        statusPole.position.set(mc.w * 0.40, deskY + 0.36, -mc.d * 0.40);
+        grp.add(statusPole);
+        const statusLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.075, 10), mcLedGreen);
+        statusLamp.position.set(mc.w * 0.40, deskY + 0.72, -mc.d * 0.40);
+        grp.add(statusLamp);
+        // Keyboard + mousepad + mouse on front (+Z) side of desk
+        const kb = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.022, 0.14), mcKeyMat);
+        kb.position.set(-0.14, deskY + 0.031, 0.14);
+        grp.add(kb);
+        const mpad = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.008, 0.18), mcFrameMat);
+        mpad.position.set(0.24, deskY + 0.024, 0.14);
+        grp.add(mpad);
+        const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.024, 0.10), mcKeyMat);
+        mouse.position.set(0.24, deskY + 0.036, 0.14);
+        grp.add(mouse);
+        // Compact black swivel chair on the South front (+Z) facing North toward monitor
+        const chairZ = mc.d * 0.5 + 0.28;
+        const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.04, 10), mcFrameMat);
+        cBase.position.set(-0.08, 0.04, chairZ);
+        grp.add(cBase);
+        const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), mcFrameMat);
+        cStem.position.set(-0.08, 0.25, chairZ);
+        grp.add(cStem);
+        const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.055, 0.40), mcChairMat);
+        cSeat.position.set(-0.08, 0.47, chairZ);
+        grp.add(cSeat);
+        const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.38, 0.05), mcChairMat);
+        cBack.position.set(-0.08, 0.68, chairZ + 0.18);
+        grp.add(cBack);
+        // Invisible click target covering the whole workstation for raycast inspection
+        const hitBox = new THREE.Mesh(
+          new THREE.BoxGeometry(mc.w + 0.06, mc.h + 0.08, mc.d + 0.56),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
+        );
+        hitBox.position.set(0, mc.h * 0.5, 0.18);
+        hitBox.userData = { mateconId: mc.id };
+        grp.add(hitBox);
+        mateconPickList3d.push(hitBox);
+
+        grp.position.set(mc.x, 0.02, mc.z);
+        scene.add(grp);
+        addProjectedLabel(
+          new THREE.Vector3(mc.x - 0.08, mc.h + 0.32, mc.z - 0.14),
+          () => (currentLang === 'ja'
+            ? (isAcr ? 'マテコン ACR' : 'マテコン CTU')
+            : (isAcr ? 'Matecon ACR' : 'Matecon CTU')),
+          isAcr ? 'is-matecon is-mc-acr' : 'is-matecon is-mc-ctu',
+          null,
+          () => openMateconInspector(mc.id)
+        );
+      }
+    }
     gateBeaconMats.length = 0;
     if (wh.oricon_gate && templates3d['oricon_gate.glb']) {
       const gate = templates3d['oricon_gate.glb'].clone();
@@ -5169,6 +6030,20 @@ function init3D() {
         }
       });
       scene.add(gate);
+      // Yellow tubular safety fences flanking inbound pass-through roller conveyor East of OriconGate1 (real Photo 3)
+      const fenceYelMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.25 });
+      for (const fz of [wh.oricon_gate.z - 0.62, wh.oricon_gate.z + 0.62]) {
+        for (const fx of [wh.oricon_gate.x + 1.05, wh.oricon_gate.x + 1.65, wh.oricon_gate.x + 2.25]) {
+          const fp = new THREE.Mesh(new THREE.BoxGeometry(0.042, 1.08, 0.042), fenceYelMat);
+          fp.position.set(fx, 0.54, fz);
+          scene.add(fp);
+        }
+        for (const fy of [0.56, 1.04]) {
+          const fr = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.036, 0.036), fenceYelMat);
+          fr.position.set(wh.oricon_gate.x + 1.65, fy, fz);
+          scene.add(fr);
+        }
+      }
       addProjectedLabel(
         new THREE.Vector3(wh.oricon_gate.x, 2.75, wh.oricon_gate.z - 0.8),
         () => (currentLang === 'ja' ? '入庫口' : 'Cổng nhập kho'),
@@ -5383,8 +6258,32 @@ function init3D() {
       const px = xm => ((xm - ln.x) / ln.length) * c.width;
       const py = zm => ((zm - (ln.z - ln.width / 2)) / ln.width) * c.height;
 
-      // Central 1-way West->East corridor stencil ("CTU+AGV+AMM ->") & 5 chevrons
+      // Real factory floor lines (matching Field Photos 1-7):
+      // 1) Crisp white aisle boundary rails + outer workstation pocket lines
+      const yAisleN = py(ln.z - 0.76);
+      const yAisleS = py(ln.z + 0.76);
+      g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.moveTo(0, yAisleN); g.lineTo(c.width, yAisleN);
+      g.moveTo(0, yAisleS); g.lineTo(c.width, yAisleS);
+      g.stroke();
+      // Outer white perimeter line inside red boundary
+      g.lineWidth = 2.0;
+      g.beginPath();
+      g.moveTo(2, 5); g.lineTo(c.width - 2, 5);
+      g.moveTo(2, c.height - 5); g.lineTo(c.width - 2, c.height - 5);
+      g.stroke();
+
+      // 2) Center dark magnetic/optical guide tape along robot corridor (Photo 4)
       const cy = c.height * 0.5;
+      g.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(0, cy); g.lineTo(c.width, cy);
+      g.stroke();
+
+      // Central 1-way West->East corridor stencil ("CTU+AGV+AMM ->") & 5 chevrons
       g.fillStyle = 'rgba(250, 204, 21, 0.92)';
       g.fillRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
       g.strokeStyle = '#0f172a';
@@ -5411,14 +6310,33 @@ function init3D() {
         g.fill();
       }
 
-      // Per-station K1..K20 yellow badges & STD1..20 floor tags matching Detail layout
+      // Per-station K1..K20 yellow badges, white bay dividers, black optical STD stop markers (Photo 4) & STD1..20 tags
       for (const st of lineStations) {
         const isSouth = st.std_num <= 10;
         const dir = isSouth ? 1 : -1;
         const stdSide = st.std_side || (st.std_num === 10 ? 'E' : 'W');
         const isEastStd = stdSide === 'E';
-        const sx = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
-        const wx = isEastStd ? (st.x - 0.35) : (st.x + 0.35);
+        const specEq = st.special_equip || '';
+        const isCompGia = (specEq === 'k17_press_chk' || specEq === 'k19_unit_clean');
+        const sx = isCompGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
+        const wx = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
+
+        // Subtle white station bay divider line perpendicular to corridor
+        const divX = px(st.x - 0.985);
+        if (divX > 4 && divX < c.width - 4) {
+          g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+          g.lineWidth = 1.4;
+          g.beginPath();
+          g.moveTo(divX, isSouth ? yAisleS : 5);
+          g.lineTo(divX, isSouth ? c.height - 5 : yAisleN);
+          g.stroke();
+        }
+
+        // Black optical/RFID stop marker aligned dead-center with STD rack inside aisle (Photo 4)
+        const stx = px(sx);
+        const markY = py(st.z + dir * 0.50);
+        g.fillStyle = '#0f172a';
+        g.fillRect(stx - 3.5, markY - 5, 7, 10);
 
         // K badge along outer edge behind operator walkway (cleanly readable top-down)
         const kx = px(wx);
@@ -5433,7 +6351,6 @@ function init3D() {
         g.fillText(`K${st.std_num}`, kx, ky + 0.5);
 
         // STD pill right along inner corridor edge
-        const stx = px(sx);
         const sty = py(st.z + dir * 0.72);
         g.fillStyle = 'rgba(71, 85, 105, 0.90)';
         g.fillRect(stx - 19, sty - 7.5, 38, 15);
@@ -5506,20 +6423,20 @@ function init3D() {
         gRim.position.set(stRec.x + 0.88, 0.79, stRec.z + 1.88);
         grp.add(gRim);
       } else if (kind === 'k17_press_chk') {
-        // Kiểm tra ép (80x60x60) yellow-framed press tester flanking compact Giá Ori at K17
-        const press = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.96, 0.54), specBodyMat);
-        press.position.set(stRec.x - 0.75, 0.56, stRec.z - 1.78);
+        // Kiểm tra ép (80x60x60) yellow-framed press tester flanking compact bridge at K17
+        const press = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.96, 0.52), specBodyMat);
+        press.position.set(stRec.x - 0.80, 0.56, stRec.z - 1.78);
         grp.add(press);
-        const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 0.58), specYellowMat);
-        pTop.position.set(stRec.x - 0.75, 1.06, stRec.z - 1.78);
+        const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.08, 0.56), specYellowMat);
+        pTop.position.set(stRec.x - 0.80, 1.06, stRec.z - 1.78);
         grp.add(pTop);
       } else if (kind === 'k19_unit_clean') {
-        // Làm sạch UNIT (90x60x130) tall cleaning booth flanking compact Giá Ori at K19
-        const booth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.26, 0.56), specBodyMat);
-        booth.position.set(stRec.x - 0.75, 0.71, stRec.z - 1.78);
+        // Làm sạch UNIT (90x60x130) tall cleaning booth flanking compact bridge at K19
+        const booth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.26, 0.54), specBodyMat);
+        booth.position.set(stRec.x - 0.80, 0.71, stRec.z - 1.78);
         grp.add(booth);
-        const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.60), specYellowMat);
-        bTop.position.set(stRec.x - 0.75, 1.35, stRec.z - 1.78);
+        const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.07, 0.58), specYellowMat);
+        bTop.position.set(stRec.x - 0.80, 1.35, stRec.z - 1.78);
         grp.add(bTop);
       } else if (kind === 'k20_final_chk') {
         // Kiểm tra cuối (80x60x120) final inspection cabinet at K20 (FUSER K20 has no CTU/Giá Ori!)
@@ -5571,25 +6488,11 @@ function init3D() {
       overlayMesh.position.set(cx, 0.068, ln.z);
       scene.add(overlayMesh);
 
-      // 2 Green U-line End Bridges (West K20<->K1 & East K10<->K11) with clear 2.15 m overhead gantry for vehicles
-      for (const bx of [ln.x + 0.16, ln.x + ln.length - 0.16]) {
-        // Floor threshold band across central lane
-        const band = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.014, 1.54), uBridgeGreenMat);
+      // Floor threshold bands across central lane at West (K20->K1) and East (K10->K11) overhead pulley gantries
+      for (const bx of [ln.x - 0.32, ln.x + ln.length + 0.32]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.014, 1.56), uBridgeGreenMat);
         band.position.set(bx, 0.062, ln.z);
         scene.add(band);
-        // North & South transfer decks + slim vertical posts flanking vehicle lane (zero vehicle clipping!)
-        for (const side of [-1, 1]) {
-          const deck = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.78, 0.76), uBridgeGreenMat);
-          deck.position.set(bx, 0.44, ln.z + side * 1.18);
-          scene.add(deck);
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.15, 0.07), uBridgeFrameMat);
-          post.position.set(bx, 1.10, ln.z + side * 0.84);
-          scene.add(post);
-        }
-        // Overhead U-bridge transfer beam at y = 2.18 m (clear above 1.85 m CTU/AGV/AMM)
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 1.76), uBridgeGreenMat);
-        beam.position.set(bx, 2.18, ln.z);
-        scene.add(beam);
       }
 
       // 2 Finished-goods carts (xe để thành phẩm 1200x700) at Northwest exit (K20) on all 4 lines
@@ -5607,20 +6510,329 @@ function init3D() {
       );
     }
 
-    // ALL 80/80 K-stations (exact 1:1 Detail layout: STD -> 2 Giá Ori -> AGV bay column | Workbench -> clean Operator column)
+    // Procedural lean-pipe rear multi-tier rack templates (1T / 2T / 3T sloped 12 deg toward operator -Z, matching Detail layout 矢視図A)
+    const rearPipeMat = new THREE.MeshStandardMaterial({ color: 0xcfd6df, roughness: 0.38, metalness: 0.65 });
+    const rearRailMat = new THREE.MeshStandardMaterial({ color: 0xbcc5d0, roughness: 0.34, metalness: 0.72 });
+    const rearFootMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.60 });
+    const rearDeckMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62, metalness: 0.15 });
+    const rearTrimMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.42, metalness: 0.18 });
+    const auxTrimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, metalness: 0.18 });
+
+    function mergeBoxesByMat(items) {
+      // Merge multiple oriented BoxGeometry items sharing identical material into 1 BufferGeometry per material (5-10x faster WebGL)
+      const byMat = new Map();
+      const tmpM = new THREE.Matrix4();
+      const tmpE = new THREE.Euler(0, 0, 0, 'YXZ');
+      const tmpQ = new THREE.Quaternion();
+      const tmpP = new THREE.Vector3();
+      const tmpS = new THREE.Vector3(1, 1, 1);
+      for (const it of items) {
+        const g = new THREE.BoxGeometry(it.sx, it.sy, it.sz);
+        tmpP.set(it.x, it.y, it.z);
+        tmpE.set(it.rx || 0, it.ry || 0, it.rz || 0);
+        tmpQ.setFromEuler(tmpE);
+        tmpM.compose(tmpP, tmpQ, tmpS);
+        g.applyMatrix4(tmpM);
+        let arr = byMat.get(it.mat);
+        if (!arr) { arr = []; byMat.set(it.mat, arr); }
+        arr.push(g);
+      }
+      const grp = new THREE.Group();
+      for (const [mat, geoms] of byMat.entries()) {
+        let vTot = 0, iTot = 0;
+        for (const g of geoms) {
+          vTot += g.attributes.position.count;
+          iTot += g.index ? g.index.count : g.attributes.position.count;
+        }
+        const pos = new Float32Array(vTot * 3);
+        const nrm = new Float32Array(vTot * 3);
+        const idx = new Uint32Array(iTot);
+        let vOff = 0, iOff = 0;
+        for (const g of geoms) {
+          const pArr = g.attributes.position.array;
+          const nArr = g.attributes.normal.array;
+          pos.set(pArr, vOff * 3);
+          nrm.set(nArr, vOff * 3);
+          if (g.index) {
+            const gIdx = g.index.array;
+            for (let k = 0; k < gIdx.length; k++) idx[iOff + k] = gIdx[k] + vOff;
+            iOff += gIdx.length;
+          } else {
+            const cnt = g.attributes.position.count;
+            for (let k = 0; k < cnt; k++) idx[iOff + k] = vOff + k;
+            iOff += cnt;
+          }
+          vOff += g.attributes.position.count;
+          g.dispose();
+        }
+        const mg = new THREE.BufferGeometry();
+        mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        mg.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+        mg.setIndex(new THREE.BufferAttribute(idx, 1));
+        grp.add(new THREE.Mesh(mg, mat));
+      }
+      return grp;
+    }
+
+    function buildRearRackTemplate3d(tiers, width, depth, isAux = false) {
+      // Exact match to real factory photos 1, 2, 5, 6, 7:
+      // - 1T & 2T: clean silver lean-pipe frame with flat matte-black tabletop plates on both tiers (Photo 5 left, 6 right, 7 left)
+      // - 3T: clean silver open 4-pipe lean-pipe frame on tiers 1 & 2 + sloped 10-deg open pipes on tier 3 (Photo 1, 2, 5 right, 7 foreground)
+      const fx = width * 0.5;
+      const fz = depth * 0.5;
+      const hFront = tiers === 3 ? 1.15 : (tiers === 2 ? 0.75 : 0.75);
+      const hBack = tiers === 3 ? 1.25 : hFront;
+      const parts = [];
+      const addBox = (mat, sx, sy, sz, x, y, z, rx = 0) => parts.push({ mat, sx, sy, sz, x, y, z, rx });
+      // 4 vertical corner posts + leveling feet (local -Z faces operator/bridge, +Z faces outer line border)
+      for (const sxS of [-1, 1]) {
+        const px = sxS * fx;
+        addBox(rearFootMat, 0.052, 0.012, 0.052, px, 0.006, -fz);
+        addBox(rearFootMat, 0.052, 0.012, 0.052, px, 0.006, fz);
+        addBox(rearPipeMat, 0.024, hFront, 0.024, px, hFront * 0.5, -fz);
+        addBox(rearPipeMat, 0.024, hBack, 0.024, px, hBack * 0.5, fz);
+      }
+      const addFlatShelf = (y, withDarkPlate = false) => {
+        for (const szS of [-1, 1]) addBox(rearPipeMat, width, 0.022, 0.022, 0, y - 0.016, szS * fz);
+        for (const sxS of [-1, 1]) addBox(rearPipeMat, 0.022, 0.022, depth, sxS * fx, y - 0.016, 0);
+        if (withDarkPlate) {
+          addBox(rearDeckMat, width - 0.02, 0.014, depth - 0.02, 0, y - 0.005, 0);
+        } else {
+          const nRails = width > 0.8 ? 4 : 2;
+          for (let ri = 0; ri < nRails; ri++) {
+            const rx = -fx + 0.11 + (ri * (width - 0.22) / Math.max(1, nRails - 1));
+            addBox(rearRailMat, 0.022, 0.022, depth - 0.01, rx, y - 0.006, 0);
+          }
+        }
+      };
+      if (tiers === 1) {
+        addBox(rearPipeMat, width, 0.020, 0.020, 0, 0.18, fz);
+        addFlatShelf(0.74, true);
+      } else if (tiers === 2) {
+        // Photo 5 left & Photo 6 right: 2-tier flat matte-black tabletop rack
+        addFlatShelf(0.28, true);
+        addFlatShelf(0.74, true);
+        if (isAux) addBox(auxTrimMat, 0.14, 0.014, 0.006, 0, 0.72, -fz - 0.014);
+      } else {
+        // Photo 1, 2, 5 right, 7 foreground: 3-tier open 4-pipe aluminum rack (sloped ~10 deg on top tier)
+        addFlatShelf(0.28, false);
+        addFlatShelf(0.74, false);
+        const tiltRad = -0.18;
+        const yMid = 1.195;
+        addBox(rearPipeMat, width, 0.022, 0.022, 0, 1.142, -fz);
+        addBox(rearPipeMat, width, 0.022, 0.022, 0, 1.242, fz);
+        for (const sxS of [-1, 1]) addBox(rearPipeMat, 0.022, 0.022, depth + 0.02, sxS * fx, yMid - 0.012, 0, tiltRad);
+        const nRails = width > 0.8 ? 4 : 2;
+        for (let ri = 0; ri < nRails; ri++) {
+          const rx = -fx + 0.11 + (ri * (width - 0.22) / Math.max(1, nRails - 1));
+          addBox(rearRailMat, 0.022, 0.022, depth, rx, yMid - 0.006, 0, tiltRad);
+        }
+        // Subtle front aluminum anti-slip stopper on operator edge (-fz)
+        addBox(rearRailMat, width - 0.02, 0.032, 0.012, 0, 1.164, -fz - 0.010);
+      }
+      return mergeBoxesByMat(parts);
+    }
+
+    function buildKitBridgeTemplate3d() {
+      // 1.0 m unit overhead/tier-3 KIT flow-roller bridge spanning workbench K_i -> K_{i+1} (Photos 1, 2, 6, 7)
+      // Scaled along X per station gap; tilted +14 deg toward operator (+Z local) matching workbench Tier 3
+      const whiteRollerMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48, metalness: 0.04 });
+      const t3Rad = 0.244; // +14 deg
+      const parts = [
+        // 2 structural aluminum support pipes underneath
+        { mat: rearPipeMat, sx: 1.0, sy: 0.022, sz: 0.022, x: 0, y: 0.005, z: -0.075 },
+        { mat: rearPipeMat, sx: 1.0, sy: 0.022, sz: 0.022, x: 0, y: -0.032, z: 0.075 },
+        // 2 inclined Placon roller channels
+        { mat: rearRailMat, sx: 1.0, sy: 0.022, sz: 0.048, x: 0, y: 0.019, z: -0.075, rx: t3Rad },
+        { mat: rearRailMat, sx: 1.0, sy: 0.022, sz: 0.048, x: 0, y: -0.019, z: 0.075, rx: t3Rad },
+      ];
+      // White plastic Placon wheels along both rails
+      for (let wi = 0; wi < 7; wi++) {
+        const wx = -0.42 + wi * 0.14;
+        parts.push({ mat: whiteRollerMat, sx: 0.024, sy: 0.024, sz: 0.034, x: wx, y: 0.033, z: -0.075, rx: t3Rad });
+        parts.push({ mat: whiteRollerMat, sx: 0.024, sy: 0.024, sz: 0.034, x: wx, y: -0.005, z: 0.075, rx: t3Rad });
+      }
+      return mergeBoxesByMat(parts);
+    }
+
+    function buildKitTrayTemplate3d() {
+      // Authentic black compartmented KIT tray gliding K_i -> K_{i+1} on Tier 3 rollers (Photos 1, 2, 3, 6, 7)
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.52, metalness: 0.06 });
+      const divMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.50, metalness: 0.10 });
+      const lblMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
+      return mergeBoxesByMat([
+        { mat: bodyMat, sx: 0.52, sy: 0.016, sz: 0.30, x: 0, y: 0.008, z: 0 },
+        { mat: bodyMat, sx: 0.52, sy: 0.072, sz: 0.018, x: 0, y: 0.044, z: -0.141 },
+        { mat: bodyMat, sx: 0.52, sy: 0.072, sz: 0.018, x: 0, y: 0.044, z: 0.141 },
+        { mat: bodyMat, sx: 0.018, sy: 0.072, sz: 0.264, x: -0.251, y: 0.044, z: 0 },
+        { mat: bodyMat, sx: 0.018, sy: 0.072, sz: 0.264, x: 0.251, y: 0.044, z: 0 },
+        { mat: divMat, sx: 0.012, sy: 0.056, sz: 0.260, x: -0.085, y: 0.036, z: 0 },
+        { mat: divMat, sx: 0.012, sy: 0.056, sz: 0.260, x: 0.085, y: 0.036, z: 0 },
+        { mat: lblMat, sx: 0.16, sy: 0.034, sz: 0.006, x: 0, y: 0.044, z: 0.152 },
+      ]);
+    }
+
+    function buildKitPulleyGantryTemplate3d() {
+      // Authentic Kyocera overhead KIT pulley gantry (GFF-000N alu pipe cage, GFK-910 pulleys,
+      // GFW-424 green cable, GFW-441 linear slider, AIRTAC SC40-700 cylinder, Placon GFC-027 overhead bridge,
+      // translucent PVC safety wrap + red/yellow NGUY HIEM sign; 2.26 m clear headroom > 2.12 m AGV!)
+      const aluMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.36, metalness: 0.68 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.42 });
+      const cylMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.78 });
+      const cableMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42, metalness: 0.12 });
+      const mintMat = new THREE.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.45, metalness: 0.10 });
+      const placonMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38, metalness: 0.06 });
+      const signRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.02 });
+      const signYelMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.48, metalness: 0.02 });
+      const pvcMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.16, depthWrite: false });
+      const boxes = [];
+      const hTower = 2.66;
+      const hx = 0.25;
+      const zIn = 0.85, zOut = 1.34, zMid = (zIn + zOut) * 0.5;
+      const zSpan = zOut - zIn;
+      // 1) Twin vertical aluminum pipe lifter towers (South +Z and North -Z, leaving 1.70 m clear aisle!)
+      for (const s of [-1, 1]) {
+        const zi = s * zIn, zo = s * zOut, zm = s * zMid;
+        for (const sx of [-hx, hx]) {
+          for (const zz of [zi, zo]) {
+            boxes.push({ mat: darkMat, sx: 0.068, sy: 0.016, sz: 0.068, x: sx, y: 0.008, z: zz });
+            boxes.push({ mat: aluMat, sx: 0.028, sy: hTower, sz: 0.028, x: sx, y: hTower * 0.5, z: zz });
+          }
+          for (const hy of [0.14, 1.28, 2.26, hTower - 0.02]) {
+            boxes.push({ mat: aluMat, sx: 0.024, sy: 0.024, sz: zSpan, x: sx, y: hy, z: zm });
+          }
+        }
+        for (const hy of [0.14, 1.28, 2.26, hTower - 0.02]) {
+          boxes.push({ mat: aluMat, sx: hx * 2 + 0.02, sy: 0.024, sz: 0.024, x: 0, y: hy, z: zo });
+          if (hy !== 1.28) boxes.push({ mat: aluMat, sx: hx * 2 + 0.02, sy: 0.024, sz: 0.024, x: 0, y: hy, z: zi });
+        }
+        // Vertical linear guide rails (GFW-441) + pneumatic cylinder (AIRTAC SC40-700) on outer tower face
+        for (const lx of [-0.15, 0.15]) {
+          boxes.push({ mat: cylMat, sx: 0.018, sy: 2.24, sz: 0.018, x: lx, y: 1.38, z: zo - s * 0.02 });
+        }
+        boxes.push({ mat: cylMat, sx: 0.044, sy: 0.90, sz: 0.044, x: 0, y: 0.78, z: zo - s * 0.03 });
+        boxes.push({ mat: darkMat, sx: 0.056, sy: 0.04, sz: 0.056, x: 0, y: 0.34, z: zo - s * 0.03 });
+        boxes.push({ mat: darkMat, sx: 0.056, sy: 0.04, sz: 0.056, x: 0, y: 1.24, z: zo - s * 0.03 });
+        // Top pulley sheaves (GFK-910) + green pulley cables (GFW-424)
+        for (const px of [-0.12, 0.12]) {
+          boxes.push({ mat: darkMat, sx: 0.032, sy: 0.088, sz: 0.088, x: px, y: hTower - 0.08, z: zm });
+          boxes.push({ mat: darkMat, sx: 0.032, sy: 0.088, sz: 0.088, x: px, y: hTower - 0.08, z: zo - s * 0.03 });
+          boxes.push({ mat: cableMat, sx: 0.011, sy: 1.32, sz: 0.011, x: px, y: 1.94, z: zm });
+          boxes.push({ mat: cableMat, sx: 0.011, sy: 1.85, sz: 0.011, x: px, y: 1.66, z: zo - s * 0.01 });
+          boxes.push({ mat: cableMat, sx: 0.011, sy: 0.011, sz: zSpan * 0.48, x: px, y: hTower - 0.035, z: (zm + zo) * 0.5 });
+        }
+        // Clear translucent PVC safety wrap + red/yellow NGUY HIEM warning plaque (matching factory video)
+        boxes.push({ mat: pvcMat, sx: hx * 1.92, sy: 2.38, sz: 0.008, x: 0, y: 1.34, z: zo + s * 0.016 });
+        boxes.push({ mat: signRedMat, sx: 0.22, sy: 0.055, sz: 0.012, x: 0, y: 1.72, z: zo + s * 0.024 });
+        boxes.push({ mat: signYelMat, sx: 0.22, sy: 0.135, sz: 0.012, x: 0, y: 1.62, z: zo + s * 0.024 });
+      }
+      // 2) Overhead Placon roller bridge spanning across vehicle corridor at y = 2.28 m (clear above 2.12 m AGV!)
+      for (const sx of [-hx, hx]) {
+        boxes.push({ mat: aluMat, sx: 0.032, sy: 0.048, sz: zOut * 2, x: sx, y: 2.285, z: 0 });
+        boxes.push({ mat: mintMat, sx: 0.016, sy: 0.095, sz: zIn * 2 + 0.06, x: sx + (sx > 0 ? 0.022 : -0.022), y: 2.31, z: 0 });
+      }
+      for (const tx of [-0.14, 0.14]) {
+        boxes.push({ mat: placonMat, sx: 0.046, sy: 0.028, sz: zMid * 2 + 0.36, x: tx, y: 2.305, z: 0 });
+      }
+      for (let rz = -0.80; rz <= 0.81; rz += 0.32) {
+        boxes.push({ mat: aluMat, sx: hx * 2, sy: 0.020, sz: 0.020, x: 0, y: 2.268, z: rz });
+      }
+      // Overhead guide cable linking top pulleys across corridor
+      for (const px of [-0.12, 0.12]) {
+        boxes.push({ mat: cableMat, sx: 0.010, sy: 0.010, sz: zMid * 2, x: px, y: hTower - 0.04, z: 0 });
+      }
+      return mergeBoxesByMat(boxes);
+    }
+
+    function buildKitCradleTemplate3d() {
+      // Animated moving Placon roller elevator cradle inside each lifter tower
+      const aluMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.34, metalness: 0.72 });
+      const placonMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.36, metalness: 0.06 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.42, metalness: 0.15 });
+      return mergeBoxesByMat([
+        { mat: aluMat, sx: 0.46, sy: 0.026, sz: 0.028, x: 0, y: 0, z: -0.18 },
+        { mat: aluMat, sx: 0.46, sy: 0.026, sz: 0.028, x: 0, y: 0, z: 0.18 },
+        { mat: trimMat, sx: 0.028, sy: 0.032, sz: 0.40, x: -0.22, y: 0.003, z: 0 },
+        { mat: trimMat, sx: 0.028, sy: 0.032, sz: 0.40, x: 0.22, y: 0.003, z: 0 },
+        { mat: placonMat, sx: 0.42, sy: 0.024, sz: 0.042, x: 0, y: 0.018, z: -0.11 },
+        { mat: placonMat, sx: 0.42, sy: 0.024, sz: 0.042, x: 0, y: 0.018, z: 0.11 },
+      ]);
+    }
+
+    function buildKitCwTemplate3d() {
+      // Synchronized pulley counterweight block riding opposite the roller cradle on outer guide rail
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.38, metalness: 0.75 });
+      const clampMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.40, metalness: 0.18 });
+      return mergeBoxesByMat([
+        { mat: steelMat, sx: 0.24, sy: 0.28, sz: 0.042, x: 0, y: 0, z: 0 },
+        { mat: clampMat, sx: 0.26, sy: 0.036, sz: 0.052, x: 0, y: 0.14, z: 0 },
+      ]);
+    }
+
+    function buildGreenToteTemplate3d() {
+      // Dark-green industrial plastic crate visible under green workbench & lower tier of 2T black rack (Photos 3, 4, 5, 6)
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.50, metalness: 0.04 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.44, metalness: 0.05 });
+      const lblMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
+      return mergeBoxesByMat([
+        { mat: bodyMat, sx: 0.46, sy: 0.27, sz: 0.34, x: 0, y: 0.135, z: 0 },
+        { mat: rimMat, sx: 0.48, sy: 0.024, sz: 0.36, x: 0, y: 0.282, z: 0 },
+        { mat: lblMat, sx: 0.13, sy: 0.078, sz: 0.346, x: 0.06, y: 0.15, z: 0 },
+      ]);
+    }
+
+    function buildLiteOriconTemplate3d() {
+      // 60-tri visual-parity Oricon tote for static rear/aux rack storage (10x lighter than 600-tri GLB)
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.54, metalness: 0.04 });
+      const lidMat = new THREE.MeshStandardMaterial({ color: 0x7cc5e3, roughness: 0.44, metalness: 0.05 });
+      const latchMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.46, metalness: 0.02 });
+      const lblMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
+      return mergeBoxesByMat([
+        { mat: bodyMat, sx: 0.53, sy: 0.275, sz: 0.366, x: 0, y: 0.1375, z: 0 },
+        { mat: lidMat, sx: 0.548, sy: 0.044, sz: 0.382, x: 0, y: 0.296, z: 0 },
+        { mat: latchMat, sx: 0.09, sy: 0.026, sz: 0.388, x: -0.14, y: 0.282, z: 0 },
+        { mat: lblMat, sx: 0.12, sy: 0.072, sz: 0.372, x: 0.04, y: 0.16, z: 0 },
+      ]);
+    }
+
+    // ALL 80/80 K-stations (1:1 Detail layout: flush STD -> flush Middle Bridge -> dynamic 1..3-tier Rear Rack [+ Aux Rack for hot stations])
     stationList3d.length = 0;
     for (const k of Object.keys(stationByCode)) delete stationByCode[k];
     instStdRack = createInstancedAsset(templates3d['std_rack.glb'], 80, true);
     instWorkbench = createInstancedAsset(templates3d['workbench_3tier.glb'], 80, true);
     instGiaOri = createInstancedAsset(templates3d['gia_ori_rack.glb'], 80, false);
+    instRear1T = createInstancedAsset(buildRearRackTemplate3d(1, 1.04, 0.50, false), 80, false);
+    instRear2T = createInstancedAsset(buildRearRackTemplate3d(2, 1.04, 0.50, false), 80, false);
+    instRear3T = createInstancedAsset(buildRearRackTemplate3d(3, 1.04, 0.50, false), 80, false);
+    instAuxRack = createInstancedAsset(buildRearRackTemplate3d(2, 0.64, 0.38, true), 40, false);
+    instKitBridge = createInstancedAsset(buildKitBridgeTemplate3d(), 80, false);
+    instKitStub = createInstancedAsset(buildKitBridgeTemplate3d(), 20, false);
+    instKitGantry = createInstancedAsset(buildKitPulleyGantryTemplate3d(), 10, false);
     instOperator = createInstancedAsset(templates3d['operator.glb'], 80, false);
 
     const stdPadGeo = new THREE.BoxGeometry(1.62, 0.04, 0.98);
-    const agvBayGeo = new THREE.PlaneGeometry(0.86, 0.42);
+    const stationHitGeo = new THREE.BoxGeometry(1.94, 0.72, 1.98);
+    const stationHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
+    const agvBayGeo = new THREE.PlaneGeometry(0.96, 0.44);
     agvBayGeo.rotateX(-Math.PI / 2);
-    const agvBayMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.80, transparent: true, opacity: 0.82 });
+    const agvBayMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.80, transparent: true, opacity: 0.55 });
 
-    let giaIdx = 0;
+    // Glowing 3D selection outline wrapping the entire clicked K bay (STD -> Workbench -> Operator -> Rear Rack -> K badge)
+    selectedStationHighlight3d = new THREE.Group();
+    const selBorderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.92, 0.06, 1.96));
+    const selBorderMat = new THREE.LineBasicMaterial({ color: 0x0284c7 });
+    const selBorderLine = new THREE.LineSegments(selBorderGeo, selBorderMat);
+    selBorderLine.position.y = 0.03;
+    const selTintGeo = new THREE.PlaneGeometry(1.92, 1.96);
+    selTintGeo.rotateX(-Math.PI / 2);
+    const selTintMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.14, depthWrite: false });
+    const selTintMesh = new THREE.Mesh(selTintGeo, selTintMat);
+    selTintMesh.position.y = 0.008;
+    selectedStationHighlight3d.add(selTintMesh, selBorderLine);
+    selectedStationHighlight3d.visible = false;
+    scene.add(selectedStationHighlight3d);
+
+    let giaIdx = 0, r1Idx = 0, r2Idx = 0, r3Idx = 0, auxIdx = 0;
     geo.stations.forEach((st, idx) => {
       const isSouth = st.std_num <= 10;
       const dir = isSouth ? 1 : -1;
@@ -5628,25 +6840,41 @@ function init3D() {
       const isEastStd = stdSide === 'E';
       const specEquip = st.special_equip || '';
       const zRack = st.rack_z !== undefined ? st.rack_z : (st.z + dir * 1.15);
-      const stdX = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
-      const stdZ = st.z + dir * 1.08;
+      const compactGia = (specEquip === 'k17_press_chk' || specEquip === 'k19_unit_clean');
+      const skipBridge = (specEquip === 'k7_clean_glue' || specEquip === 'k20_final_chk');
+      // Longitudinal STD rack (0.46 m aisle width x 0.60 m depth, short 366 mm face toward aisle — Photo 2!)
+      const stdX = compactGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
+      const stdZ = st.z + dir * 1.06;
       const stdYaw = isSouth ? Math.PI : 0;
-      const wbX = isEastStd ? (st.x - 0.35) : (st.x + 0.35);
+      const oriLongYaw = isSouth ? (Math.PI * 0.5) : (-Math.PI * 0.5);
+      const wbX = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
       const wbZ = st.z + dir * 1.25;
       const wbYaw = isSouth ? 0 : Math.PI;
-      const compactGia = (specEquip === 'k17_press_chk' || specEquip === 'k19_unit_clean');
-      const giaX = compactGia ? (st.x - 0.26) : (isEastStd ? (st.x + 0.44) : (st.x - 0.44));
-      const giaZ = st.z + dir * 1.78;
-      const agvX = isEastStd ? (st.x + 0.44) : (st.x - 0.44);
+      // L-shaped / stepped (hình bậc thang) middle rack connects FLUSH behind longitudinal STD (1.06 + 0.30 + 0.30 = 1.66 m, 0 mm gap!)
+      // Symmetrical in Z so giaYaw = 0 places lower L-step on +X (toward workbench for stdSide='W'), giaYaw = PI on -X ('E')
+      const giaX = stdX;
+      const giaZ = st.z + dir * 1.66;
+      const giaYaw = isEastStd ? Math.PI : 0;
+      const giaStepX = giaX + (isEastStd ? -0.435 : 0.435);
+      // Rear multi-tier rack (1..3 tiers max) sits directly behind L-stepped rack (1.66 + 0.30 + 0.29 = 2.25 m, inside 2.60 m red border)
+      const rearX = compactGia ? (st.x - 0.34) : (isEastStd ? (st.x + 0.46) : (st.x - 0.46));
+      const rearZ = st.z + dir * 2.25;
+      const rearTiers = st.rear_tiers || 2;
+      const hasAuxRack = Boolean(st.aux_rack) && !skipBridge;
+      // Auxiliary reserve rack behind operator back along outer red border (2.38 m +/- 0.19 -> max 2.57 m < 2.60 m border)
+      const auxX = wbX;
+      const auxZ = st.z + dir * 2.38;
+      const agvX = isEastStd ? (st.x + 0.46) : (st.x - 0.46);
       const agvZ = st.z + dir * 2.34;
       const opX = wbX;
-      const opZ = st.z + dir * 1.96;
+      const opZ = st.z + dir * 1.92;
       const opYaw = isSouth ? Math.PI : 0;
 
       const stKey = `${st.unit}|${st.std}`;
       const stRec = {
-        ...st, rackZ: zRack, stKey, idx, isSouth, dir, stdSide, specEquip, compactGia,
-        stdX, stdZ, stdYaw, wbX, wbZ, wbYaw, giaX, giaZ, agvX, agvZ, opX, opZ, opYaw,
+        ...st, rackZ: zRack, stKey, idx, isSouth, dir, stdSide, specEquip, compactGia, skipBridge,
+        stdX, stdZ, stdYaw, oriLongYaw, wbX, wbZ, wbYaw, giaX, giaZ, giaYaw, giaStepX, rearX, rearZ, rearTiers,
+        hasAuxRack, auxX, auxZ, agvX, agvZ, opX, opZ, opYaw,
         hasCtu: (st.ctu_cnt || 0) > 0 || (st.ctu_b || 0) > 0,
         hasAgv: (st.agv_cnt || 0) > 0 || (st.agv_b || 0) > 0,
         hasAmm: (st.amm_cnt || 0) > 0 || (st.amm_b || 0) > 0,
@@ -5657,17 +6885,29 @@ function init3D() {
 
       const padMat = new THREE.MeshStandardMaterial({ color: heatColorHex(st.tot_b), roughness: 0.55 });
       const pad = new THREE.Mesh(stdPadGeo, padMat);
-      pad.position.set(isEastStd ? (st.x + 0.04) : (st.x - 0.04), 0.075, st.z + dir * 1.24);
+      pad.position.set(st.x, 0.075, st.z + dir * 1.24);
       pad.userData.stKey = stKey;
       scene.add(pad);
       stationMeshes3d[stKey] = { mesh: pad, mat: padMat, st: stRec, rackZ: zRack };
-      stationPickList3d.push(pad);
+      // Full-bay invisible 3D hitbox covering STD pill (0.72) -> STD -> Workbench -> Operator -> Rear/Aux Rack -> K badge (2.42)
+      const hitBox = new THREE.Mesh(stationHitGeo, stationHitMat);
+      hitBox.position.set(st.x, 0.40, st.z + dir * 1.66);
+      hitBox.userData.stKey = stKey;
+      scene.add(hitBox);
+      stationPickList3d.push(hitBox);
 
       instStdRack.setAt(idx, stdX, 0.08, stdZ, stdYaw);
       instWorkbench.setAt(idx, wbX, 0.08, wbZ, wbYaw);
       instOperator.setAt(idx, opX, 0.08, opZ, opYaw);
-      if (stRec.hasCtu) {
-        instGiaOri.setAt(giaIdx++, giaX, 0.08, giaZ, wbYaw, compactGia ? 0.54 : 1.04, 1.0, 1.32);
+      if (!skipBridge) {
+        instGiaOri.setAt(giaIdx++, giaX, 0.08, giaZ, giaYaw, compactGia ? 0.52 : 1.0, 1.0, 1.0);
+        const rearSx = compactGia ? 0.54 : 0.96;
+        if (rearTiers <= 1) instRear1T.setAt(r1Idx++, rearX, 0.08, rearZ, wbYaw, rearSx, 1.0, 1.0);
+        else if (rearTiers === 2) instRear2T.setAt(r2Idx++, rearX, 0.08, rearZ, wbYaw, rearSx, 1.0, 1.0);
+        else instRear3T.setAt(r3Idx++, rearX, 0.08, rearZ, wbYaw, rearSx, 1.0, 1.0);
+      }
+      if (hasAuxRack) {
+        instAuxRack.setAt(auxIdx++, auxX, 0.08, auxZ, wbYaw, 1.0, 1.0, 1.0);
       }
       if (stRec.hasAgv) {
         const bay = new THREE.Mesh(agvBayGeo, agvBayMat);
@@ -5681,9 +6921,55 @@ function init3D() {
     instStdRack.commit(geo.stations.length);
     instWorkbench.commit(geo.stations.length);
     instGiaOri.commit(giaIdx);
+    instRear1T.commit(r1Idx);
+    instRear2T.commit(r2Idx);
+    instRear3T.commit(r3Idx);
+    auxRackBaseCount = auxIdx;
+    instAuxRack.commit(auxRackBaseCount);
     instOperator.commit(geo.stations.length);
 
+    // Build 72 continuous inter-station KIT roller bridges (18 per line) + 8 overhead KIT pulley gantries (East K10->K11 & West K20->K1)
+    for (const k of Object.keys(kitFlowByUnit)) delete kitFlowByUnit[k];
+    for (const k of Object.keys(kitGantryByUnit)) delete kitGantryByUnit[k];
+    let kitBrIdx = 0, kitStubIdx = 0, kitGanIdx = 0;
+    for (const ln of geo.lines) {
+      const unitSts = stationList3d.filter(s => s.unit === ln.unit).sort((a, b) => a.std_num - b.std_num);
+      kitFlowByUnit[ln.unit] = unitSts;
+      for (const sideSts of [unitSts.slice(0, 10), unitSts.slice(10, 20)]) {
+        const sortedX = sideSts.slice().sort((a, b) => a.wbX - b.wbX);
+        for (let bi = 0; bi < sortedX.length - 1; bi++) {
+          const a = sortedX[bi], b = sortedX[bi + 1];
+          const x0 = a.wbX + 0.45, x1 = b.wbX - 0.45;
+          const span = Math.max(0.18, x1 - x0);
+          const midX = (x0 + x1) * 0.5;
+          const kitZ = a.wbZ - a.dir * 0.209;
+          instKitBridge.setAt(kitBrIdx++, midX, 1.328, kitZ, a.wbYaw, span, 1.0, 1.0);
+        }
+      }
+      const bxW = ln.x - 0.32;
+      const bxE = ln.x + ln.length + 0.32;
+      const zS = ln.z + 1.041;
+      const zN = ln.z - 1.041;
+      instKitGantry.setAt(kitGanIdx++, bxW, 0.06, ln.z, 0);
+      instKitGantry.setAt(kitGanIdx++, bxE, 0.06, ln.z, 0);
+      kitGantryByUnit[ln.unit] = { bxW, bxE, lnZ: ln.z, zS, zN };
+      // Continuous Placon feeder stub rails linking K1, K10, K11, K20 straight into West/East lifter towers
+      const k1 = unitSts[0], k10 = unitSts[9], k11 = unitSts[10], k20 = unitSts[19];
+      const addStub = (xA, xB, zR, yawR) => {
+        const x0 = Math.min(xA, xB), x1 = Math.max(xA, xB);
+        if (x1 - x0 > 0.02) instKitStub.setAt(kitStubIdx++, (x0 + x1) * 0.5, 1.328, zR, yawR, x1 - x0, 1.0, 1.0);
+      };
+      if (k10) addStub(k10.wbX + 0.45, bxE - 0.24, zS, k10.wbYaw);
+      if (k11) addStub(k11.wbX + 0.45, bxE - 0.24, zN, k11.wbYaw);
+      if (k20) addStub(bxW + 0.24, k20.wbX - 0.45, zN, k20.wbYaw);
+      if (k1) addStub(bxW + 0.24, k1.wbX - 0.45, zS, k1.wbYaw);
+    }
+    instKitBridge.commit(kitBrIdx);
+    instKitStub.commit(kitStubIdx);
+    instKitGantry.commit(kitGanIdx);
+
     poolOriFull = createInstancedAsset(templates3d['oricon_box.glb'], 320, false);
+    poolOriRack = createInstancedAsset(buildLiteOriconTemplate3d(), 640, false);
     // Distinct two-tone emerald-green lid Oricon template for INBOUND boxes (Cổng nhập kho -> VirtualEnter) vs sky-blue OUTBOUND boxes!
     const oriInTpl = templates3d['oricon_box.glb'].clone();
     const inLidMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.40, metalness: 0.08 });
@@ -5696,10 +6982,14 @@ function init3D() {
       }
     });
     poolOriIn = createInstancedAsset(oriInTpl, 120, false);
-    poolOriEmpty = createInstancedAsset(templates3d['oricon_empty_box.glb'], 160, false);
-    poolAgvBlue = createInstancedAsset(templates3d['agv_blue_box.glb'], 160, false);
-    poolCarton = createInstancedAsset(templates3d['non_oricon_carton.glb'], 160, false);
+    poolOriEmpty = createInstancedAsset(templates3d['oricon_empty_box.glb'], 200, false);
+    poolAgvBlue = createInstancedAsset(templates3d['agv_blue_box.glb'], 440, false);
+    poolGreenTote = createInstancedAsset(buildGreenToteTemplate3d(), 180, false);
+    poolCarton = createInstancedAsset(templates3d['non_oricon_carton.glb'], 240, false);
     poolCellcon = createInstancedAsset(templates3d['cellcon_box.glb'], 240, false);
+    poolKitTray = createInstancedAsset(buildKitTrayTemplate3d(), 100, false);
+    poolKitCradle = createInstancedAsset(buildKitCradleTemplate3d(), 20, false);
+    poolKitCw = createInstancedAsset(buildKitCwTemplate3d(), 20, false);
 
     // Pool of 3 crisp projected STD alert pills for 3D view (collision-free with leader lines)
     for (let i = 0; i < 3; i++) {
@@ -5709,7 +6999,7 @@ function init3D() {
       const rec = { el, pos: new THREE.Vector3(), active: false, stKey: '', lastText: '', lastCls: 'lbl-3d is-alert', isCrit: false, isSelected: false, w: 0, h: 0, dimsDirty: true, lastSlotIdx: 0 };
       el.addEventListener('click', ev => {
         ev.stopPropagation();
-        if (rec.stKey) selectStation(rec.stKey, false);
+        if (rec.stKey) openStationPop(rec.stKey, null, null, false);
       });
       labels3dLayer.appendChild(el);
       alertLabels3d.push(rec);
@@ -5752,7 +7042,7 @@ function init3D() {
     measureFloorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.09);
     _measHitVec = new THREE.Vector3();
 
-    let downX = 0, downY = 0;
+    let downX = 0, downY = 0, lastHoverMs = 0;
     renderer.domElement.addEventListener('pointerdown', ev => {
       downX = ev.clientX; downY = ev.clientY;
       if (measureMode !== 'off' && ev.button === 0) {
@@ -5767,15 +7057,28 @@ function init3D() {
       }
     });
     renderer.domElement.addEventListener('pointermove', ev => {
-      if (!measureDragging3d || !measureDraft) return;
-      const pt = raycastFloor3D(ev.clientX, ev.clientY);
-      if (pt) {
-        measureDraft.x2 = pt[0];
-        measureDraft.z2 = pt[1];
-        updateMeasureHint();
-        rebuildMeasure3D();
-        renderer.render(scene, camera);
+      if (measureDragging3d && measureDraft) {
+        const pt = raycastFloor3D(ev.clientX, ev.clientY);
+        if (pt) {
+          measureDraft.x2 = pt[0];
+          measureDraft.z2 = pt[1];
+          updateMeasureHint();
+          rebuildMeasure3D();
+          renderer.render(scene, camera);
+        }
+        return;
       }
+      if (measureMode !== 'off' || ev.buttons !== 0 || !_raycaster || !_ptrNdc) return;
+      const nowH = performance.now();
+      if (nowH - lastHoverMs < 70) return;
+      lastHoverMs = nowH;
+      const rect = renderer.domElement.getBoundingClientRect();
+      _ptrNdc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      _ptrNdc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      _raycaster.setFromCamera(_ptrNdc, camera);
+      const isHit = _raycaster.intersectObjects(mateconPickList3d, false).length > 0
+        || _raycaster.intersectObjects(stationPickList3d, false).length > 0;
+      renderer.domElement.style.cursor = isHit ? 'pointer' : '';
     });
     renderer.domElement.addEventListener('pointerup', ev => {
       if (measureDragging3d && measureDraft) {
@@ -5800,9 +7103,14 @@ function init3D() {
       _ptrNdc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
       _ptrNdc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
       _raycaster.setFromCamera(_ptrNdc, camera);
+      const mcHits = _raycaster.intersectObjects(mateconPickList3d, false);
+      if (mcHits.length > 0 && mcHits[0].object.userData.mateconId) {
+        openMateconInspector(mcHits[0].object.userData.mateconId);
+        return;
+      }
       const hits = _raycaster.intersectObjects(stationPickList3d, false);
       if (hits.length > 0 && hits[0].object.userData.stKey) {
-        selectStation(hits[0].object.userData.stKey, false);
+        openStationPop(hits[0].object.userData.stKey, null, null, false);
       }
     });
 
@@ -5920,18 +7228,35 @@ function update3D(evalMap, invSnap) {
       rec.mesh.scale.set(isSel ? 1.06 : 1.0, isSel ? 1.8 : 1.0, isSel ? 1.08 : 1.0);
     }
   }
+  if (selectedStationHighlight3d) {
+    const selSt = stationPopOpen && selectedStationKey ? stationByKey[selectedStationKey] : null;
+    if (selSt) {
+      selectedStationHighlight3d.visible = true;
+      selectedStationHighlight3d.position.set(selSt.x, 0.088, selSt.z + selSt.dir * 1.66);
+      if (selectedStationHighlight3d.children[0] && selectedStationHighlight3d.children[0].material) {
+        selectedStationHighlight3d.children[0].material.opacity = 0.11 + 0.08 * pulse;
+      }
+    } else {
+      selectedStationHighlight3d.visible = false;
+    }
+  }
 
   // Live Warehouse Conveyors + 80 Station Dynamic Boxes + 80 Animated Operators + Live ACR/CTU/AGV/AMM Swaps
   const activeCtuSwapByVehId = {};
   const activeCtuPt1ByVehId = {};
   const activeAcrXferByVehId = {};
-  if (poolOriFull && poolOriIn && poolOriEmpty && poolAgvBlue && poolCarton && poolCellcon) {
+  if (poolOriFull && poolOriRack && poolOriIn && poolOriEmpty && poolAgvBlue && poolGreenTote && poolCarton && poolCellcon && poolKitTray && poolKitCradle && poolKitCw) {
     poolOriFull.reset();
+    poolOriRack.reset();
     poolOriIn.reset();
     poolOriEmpty.reset();
     poolAgvBlue.reset();
+    poolGreenTote.reset();
     poolCarton.reset();
     poolCellcon.reset();
+    poolKitTray.reset();
+    poolKitCradle.reset();
+    poolKitCw.reset();
     const tDs = simTime * 10;
 
     // 0) Detect active CTU perpendicular Point-1 (Cửa xuất CTU) pickup before drawing conveyor boxes
@@ -6008,7 +7333,7 @@ function update3D(evalMap, invSnap) {
         if (f > 0.22 && f < 0.78) {
           const uS = smooth01((f - 0.22) / 0.56);
           const dist = isDropOrPut ? (0.82 * uS) : (0.82 * (1 - uS));
-          boxPool.push(ev.x + dist, 0.88, ev.z, Math.PI * 0.5);
+          boxPool.push(ev.x + dist, 0.88, ev.z, 0);
           hideOnboard = true;
         } else if ((isDropOrPut && f >= 0.78) || (!isDropOrPut && f <= 0.22)) {
           hideOnboard = true;
@@ -6017,7 +7342,7 @@ function update3D(evalMap, invSnap) {
       } else {
         // Rack face pick/put (strictly RIGHT side = local -X -> world (-cos yaw, sin yaw)):
         //   Target rack EAST of lane (West face): yaw = PI (NORTH) -> RIGHT points +X EAST straight into rack!
-        //   Target rack WEST of lane (East face, after 180° turnaround): yaw = 0 (SOUTH) -> RIGHT points -X WEST straight into rack!
+        //   Target rack WEST of lane (East face, after 180° open-end turnaround): yaw = 0 (SOUTH) -> RIGHT points -X WEST straight into rack!
         const rIdx = parseInt(mRack[1], 10) - 1;
         const targetRackX = amsRackXs3d[rIdx];
         const bayYaw = (targetRackX !== undefined) ? (targetRackX > ev.x ? Math.PI : 0) : ev.yaw;
@@ -6032,7 +7357,7 @@ function update3D(evalMap, invSnap) {
         if (f > 0.26 && f < 0.74) {
           const uS = smooth01((f - 0.26) / 0.48);
           const dist = isDropOrPut ? (0.66 * uS) : (0.66 * (1 - uS));
-          boxPool.push(ev.x + rx * dist, liftY + 0.03, ev.z + rz * dist, bayYaw + Math.PI * 0.5);
+          boxPool.push(ev.x + rx * dist, liftY + 0.03, ev.z + rz * dist, bayYaw);
           hideOnboard = true;
         } else if ((isDropOrPut && f >= 0.74) || (!isDropOrPut && f <= 0.26)) {
           hideOnboard = true;
@@ -6095,10 +7420,12 @@ function update3D(evalMap, invSnap) {
             vEv.yaw
           );
         } else if (kind === 1) {
-          const tx = stRec.hasCtu ? (stRec.wbX - 0.18) : stRec.stdX;
-          const ty = stRec.hasCtu ? 0.28 : 0.85;
-          const tz = stRec.hasCtu ? stRec.wbZ : stRec.stdZ;
-          poolAgvBlue.push(vEv.x + (tx - vEv.x) * frac, 0.78 + (ty - 0.78) * frac, vEv.z + (tz - vEv.z) * frac, stRec.wbYaw);
+          // Detail layout: AGV supplies non-Oricon onto STD upper deck (ORI+非ORI); falls back to under-workbench right lane if CTU is swapping STD
+          const useUnderTbl = Boolean(activeVehSwapSt[sw[3]] && activeVehSwapSt[sw[3]].has(0));
+          const tx = useUnderTbl ? (stRec.wbX - 0.18) : stRec.stdX;
+          const ty = useUnderTbl ? 0.28 : 0.85;
+          const tz = useUnderTbl ? stRec.wbZ : stRec.stdZ;
+          poolAgvBlue.push(vEv.x + (tx - vEv.x) * frac, 0.78 + (ty - 0.78) * frac, vEv.z + (tz - vEv.z) * frac, useUnderTbl ? stRec.wbYaw : stRec.oriLongYaw);
         } else if (kind === 2) {
           const fx = stRec.wbX + 0.18;
           poolCarton.push(fx + (vEv.x - fx) * frac, 0.28 + (0.48 - 0.28) * frac, stRec.wbZ + (vEv.z - stRec.wbZ) * frac, stRec.wbYaw);
@@ -6127,7 +7454,9 @@ function update3D(evalMap, invSnap) {
       }
     }
 
-    // 4) Render all 80 stations' TRUE dynamic boxes + 80 animated Kyocera operators
+    // 4) Render all 80 stations' TRUE dynamic boxes (ORI + 非ORI on STD upper deck, flush 空ORI under STD, 1..3-tier sloped rear rack & aux rack)
+    const activeRackPolicy = (sc && sc.rack_policy) || 'flexible';
+    const showAuxBoxes = activeRackPolicy === 'flexible';
     const phaseAnim = simTime * 0.45;
     for (let i = 0; i < stationList3d.length; i++) {
       const st = stationList3d[i];
@@ -6148,23 +7477,25 @@ function update3D(evalMap, invSnap) {
         const turnSign = (st.isSouth ? 1 : -1) * sideSign;
         const turnAmt = Math.sin(opAct.frac * Math.PI);
         opYaw += turnSign * 0.72 * turnAmt;
-        opX -= sideSign * 0.18 * turnAmt;
-        opZ -= st.dir * 0.14 * turnAmt;
+        opX -= sideSign * 0.16 * turnAmt;
+        opZ -= st.dir * 0.12 * turnAmt;
         if (opAct.frac < 0.5) {
+          // Flat flush longitudinal slide of 空ORI straight from L-rack lower black deck (324 mm) through under STD (312 mm) — zero step!
           const p = opAct.frac * 2;
           poolOriEmpty.push(
             st.giaX + (st.stdX - st.giaX) * p,
-            0.72 + (0.40 - 0.72) * p + Math.sin(p * Math.PI) * 0.22,
+            0.404 - 0.012 * p,
             st.giaZ + (st.stdZ - st.giaZ) * p,
-            st.stdYaw
+            st.oriLongYaw
           );
         } else if (ctuB >= 1) {
+          // Flat flush longitudinal slide of full box from STD upper deck (768 mm) onto L-rack upper lane (768 mm)
           const p = (opAct.frac - 0.5) * 2;
           poolOriFull.push(
             st.stdX + (st.giaX - st.stdX) * p,
-            0.85 + (0.72 - 0.85) * p + Math.sin(p * Math.PI) * 0.22,
+            0.848,
             st.stdZ + (st.giaZ - st.stdZ) * p,
-            st.stdYaw
+            st.oriLongYaw
           );
         }
       } else if (stStatus !== 2) {
@@ -6172,35 +7503,123 @@ function update3D(evalMap, invSnap) {
       }
       instOperator.setAt(i, opX, 0.08, opZ, opYaw);
 
-      if (st.hasCtu) {
-        const activeOnGia = Math.min(st.compactGia ? 1 : 2, ctuB);
-        if (st.compactGia) {
-          if (activeOnGia >= 1) poolOriFull.push(st.giaX, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.82, 0.86, 0.84);
-        } else {
-          if (activeOnGia >= 1) poolOriFull.push(st.giaX - 0.21, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.84, 0.86, 0.86);
-          if (activeOnGia >= 2) poolOriFull.push(st.giaX + 0.21, 0.72, st.giaZ, st.wbYaw + Math.PI * 0.5, 0.84, 0.86, 0.86);
+      let ctuRem = Math.max(0, Math.round(ctuB));
+      let agvRem = Math.max(0, Math.round(agvB));
+      const hideStdTop = Boolean((vAct && (vAct.has(0) || vAct.has(1))) || (opAct && opAct.mode === 0 && opAct.frac >= 0.5));
+      const hideStdBot = Boolean((vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac < 0.5));
+
+      // A) STD Upper Deck (y = 0.848 m): LONGITUDINAL ORI + 非ORI (CTU + AGV, short 366 mm face toward aisle — Photo 2!)
+      if (!hideStdTop) {
+        const showAgvOnStd = st.hasAgv && agvRem >= 1 && (!st.hasCtu || ctuRem === 0 || (st.agv_b > st.ctu_b && (i % 2 === 1)));
+        if (showAgvOnStd) {
+          poolAgvBlue.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.94);
+          agvRem -= 1;
+        } else if (st.hasCtu && ctuRem >= 1) {
+          poolOriFull.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.96);
+          ctuRem -= 1;
+        } else if (st.hasAgv && agvRem >= 1) {
+          poolAgvBlue.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.94);
+          agvRem -= 1;
         }
-        const hideTop = (vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac >= 0.5);
-        if (ctuB >= 2 && !hideTop) {
-          poolOriFull.push(st.stdX, 0.85, st.stdZ, st.stdYaw);
+      }
+      // B) STD Lower Deck (y = 0.398 m): flat unobstructed LONGITUDINAL 空ORI return lane -> CTU
+      if (st.hasCtu && (emp.ctuEmp || (info && info.ctuOrd > 0 && ctuB > 0)) && !hideStdBot) {
+        poolOriEmpty.push(st.stdX, 0.398, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.96);
+      }
+
+      // C) L-Shaped / Stepped Middle Rack (hình bậc thang — Photo 3):
+      //    C1) Tall upper lane (y = 0.848 m, flush behind STD): longitudinal full ORI/非ORI
+      //    C2) Lower L-step terrace (y = 0.404 m, beside upper lane): +1 extra longitudinal box!
+      if (!st.skipBridge) {
+        if (ctuRem >= 1) {
+          poolOriFull.push(st.giaX, 0.848, st.giaZ, st.oriLongYaw, st.compactGia ? 0.82 : 0.94, 0.94, st.compactGia ? 0.78 : 0.94);
+          ctuRem -= 1;
+        } else if (agvRem >= 1) {
+          poolAgvBlue.push(st.giaX, 0.848, st.giaZ, st.oriLongYaw, st.compactGia ? 0.82 : 0.94, 0.94, st.compactGia ? 0.78 : 0.94);
+          agvRem -= 1;
         }
-        const hideBot = (vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac < 0.5);
-        if ((emp.ctuEmp || (info && info.ctuOrd > 0 && ctuB > 0)) && !hideBot) {
-          poolOriEmpty.push(st.stdX, 0.40, st.stdZ, st.stdYaw);
+        if (!st.compactGia) {
+          if (ctuRem >= 1) {
+            poolOriRack.push(st.giaStepX, 0.404, st.giaZ, st.oriLongYaw, 0.92, 0.92, 0.92);
+            ctuRem -= 1;
+          } else if (agvRem >= 1) {
+            poolAgvBlue.push(st.giaStepX, 0.404, st.giaZ, st.oriLongYaw, 0.90, 0.90, 0.90);
+            agvRem -= 1;
+          }
+        }
+
+        // D) Rear Multi-Tier Rack (1T / 2T / 3T sloped 12 deg toward operator, exact 矢視図A profile!)
+        const colOffsets = st.compactGia ? [0] : [-0.24, 0.24];
+        const rearSx = st.compactGia ? 0.78 : 0.82;
+        const tiers = st.rearTiers || 2;
+        // Tier 1 (bottom y = 0.36 m, flat): dark-green crate on 2T matte-black rack (Photo 5/6) or blue 非ORI on 3T open pipes
+        if (tiers >= 2) {
+          for (let ci = 0; ci < colOffsets.length; ci++) {
+            const bx = st.rearX + colOffsets[ci];
+            if (agvRem >= 1) {
+              if (tiers === 2 && ci === 0) poolGreenTote.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.90, 0.88);
+              else poolAgvBlue.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.88, 0.86);
+              agvRem -= 1;
+            } else if (ctuRem >= 3) {
+              poolOriRack.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.86, 0.84);
+              ctuRem -= 1;
+            }
+          }
+        }
+        // Tier 2 (middle y = 0.82 m, flat): active picking ORI & 非ORI boxes
+        for (let ci = 0; ci < colOffsets.length; ci++) {
+          const bx = st.rearX + colOffsets[ci];
+          if (ctuRem >= 1) {
+            poolOriRack.push(bx, 0.82, st.rearZ, st.wbYaw, rearSx, 0.86, 0.84);
+            ctuRem -= 1;
+          } else if (agvRem >= 1) {
+            poolAgvBlue.push(bx, 0.82, st.rearZ, st.wbYaw, rearSx, 0.88, 0.86);
+            agvRem -= 1;
+          }
+        }
+        // Tier 3 (top y = 1.28 m, tilted -10 deg toward operator local -Z, matching Photos 1, 2, 5, 7!)
+        if (tiers >= 3) {
+          for (let ci = 0; ci < colOffsets.length; ci++) {
+            const bx = st.rearX + colOffsets[ci];
+            if (ctuRem >= 1) {
+              poolOriRack.pushTilt(bx, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.86, 0.84);
+              ctuRem -= 1;
+            } else if (agvRem >= 1) {
+              poolAgvBlue.pushTilt(bx, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.88, 0.86);
+              agvRem -= 1;
+            }
+          }
         }
       }
 
+      // E) Under-Workbench 3-Tier (Photos 3, 6: dark-green crate & blue 非ORI supply/empty return under green table)
       if (st.hasAgv) {
-        if (agvB >= 1 && !(vAct && vAct.has(1))) {
-          poolAgvBlue.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.88, 0.88, 0.88);
-          if (!st.hasCtu) {
-            poolAgvBlue.push(st.stdX, 0.85, st.stdZ, st.stdYaw);
-          }
+        if (agvRem >= 1 && !(vAct && vAct.has(1))) {
+          if (i % 2 === 0) poolGreenTote.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.88, 0.90, 0.88);
+          else poolAgvBlue.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.86, 0.86, 0.86);
+          agvRem -= 1;
         }
         if ((emp.agvEmp || (info && info.agvOrd > 0 && agvB > 0)) && !(vAct && vAct.has(2))) {
-          poolCarton.push(st.wbX + 0.18, 0.28, st.wbZ, st.wbYaw, 0.85, 0.78, 0.85);
-        } else if (agvB >= 2) {
-          poolCarton.push(st.agvX, 0.10, st.agvZ, st.wbYaw, 0.88, 0.88, 0.88);
+          poolCarton.push(st.wbX + 0.18, 0.28, st.wbZ, st.wbYaw, 0.84, 0.76, 0.84);
+        }
+      }
+
+      // F) Auxiliary Rear Reserve Rack (visible only in 'flexible' mode for the 12 heavy / 11-item stations needing 5..10 boxes)
+      if (st.hasAuxRack && showAuxBoxes && (ctuRem > 0 || agvRem > 0)) {
+        const auxSlots = [
+          [st.auxX, 0.36],
+          [st.auxX, 0.82],
+          [st.auxX, 1.15],
+        ];
+        for (let ai = 0; ai < auxSlots.length; ai++) {
+          const [ax, ay] = auxSlots[ai];
+          if (ctuRem >= 1) {
+            poolOriRack.push(ax, ay, st.auxZ, st.wbYaw, 0.86, 0.84, 0.82);
+            ctuRem -= 1;
+          } else if (agvRem >= 1) {
+            poolAgvBlue.push(ax, ay, st.auxZ, st.wbYaw, 0.86, 0.84, 0.82);
+            agvRem -= 1;
+          }
         }
       }
 
@@ -6215,13 +7634,135 @@ function update3D(evalMap, invSnap) {
         }
       }
     }
+    // 5) Animate 80 black compartmented KIT trays + 8 overhead pulley gantries (16 cradles + 16 counterweights):
+    //    - K1->K9 & K11->K19: smooth glide along Tier-3 Placon roller bridges
+    //    - K10->K11 (East) & K20->K1 (West): 5-phase overhead pulley lift UP -> roll OVER corridor (2.32 m) -> lower DOWN!
+    const taktKit = (sc && sc.takt_s) || 115.0;
+    const shSpanKit = (sc && sc.shift_s) || 27370.0;
+    const phaseKit = (simTime % shSpanKit) % taktKit;
+    const kitSlideDur = 12.0; // smooth 12-second transfer & overhead pulley cycle at end of each 115 s Takt
+    const rawU = phaseKit >= (taktKit - kitSlideDur) ? Math.max(0, Math.min(1, (phaseKit - (taktKit - kitSlideDur)) / kitSlideDur)) : 0;
+    const resetU = phaseKit < 4.0 ? smooth01(phaseKit / 4.0) : 1.0;
+    const easeKit = rawU > 0 ? smooth01(rawU) : 0;
+    const kitYLow = 1.348;
+    const kitYTop = 2.382;
+    const cradleYLow = 1.318;
+    const cradleYTop = 2.352;
+    const kitPitch = 0.244; // +14 deg tilted toward operator on workbench Tier 3
+    const subEase = (a, b, u) => smooth01((u - a) / (b - a));
+    const pushOverheadKit = (xFrom, zFrom, yawFrom, xTo, zTo, yawTo, bxGate, u) => {
+      let kx, ky, kz, kyaw, kpitch;
+      if (u < 0.16) {
+        const p = subEase(0.0, 0.16, u);
+        kx = xFrom + (bxGate - xFrom) * p;
+        ky = kitYLow;
+        kz = zFrom;
+        kyaw = yawFrom;
+        kpitch = kitPitch * (1 - p);
+      } else if (u < 0.38) {
+        const p = subEase(0.16, 0.38, u);
+        kx = bxGate;
+        ky = kitYLow + (kitYTop - kitYLow) * p;
+        kz = zFrom;
+        kyaw = yawFrom;
+        kpitch = 0;
+      } else if (u < 0.62) {
+        const p = subEase(0.38, 0.62, u);
+        kx = bxGate;
+        ky = kitYTop;
+        kz = zFrom + (zTo - zFrom) * p;
+        kyaw = yawFrom;
+        kpitch = 0;
+      } else if (u < 0.84) {
+        const p = subEase(0.62, 0.84, u);
+        kx = bxGate;
+        ky = kitYTop + (kitYLow - kitYTop) * p;
+        kz = zTo;
+        kyaw = yawTo;
+        kpitch = 0;
+      } else {
+        const p = subEase(0.84, 1.0, u);
+        kx = bxGate + (xTo - bxGate) * p;
+        ky = kitYLow;
+        kz = zTo;
+        kyaw = yawTo;
+        kpitch = kitPitch * p;
+      }
+      poolKitTray.pushTilt(kx, ky, kz, kyaw, kpitch);
+    };
+    for (const [uName, kList] of Object.entries(kitFlowByUnit)) {
+      let unitHalted = false;
+      if (invSnap) {
+        for (let k = 0; k < kList.length; k++) {
+          const stInfo = invSnap.stationStatus[kList[k].stKey];
+          if (stInfo && stInfo.status === 2) { unitHalted = true; break; }
+        }
+      }
+      const uProg = unitHalted ? 0 : easeKit;
+      const uLin = unitHalted ? 0 : rawU;
+      const gInfo = kitGantryByUnit[uName];
+      // Animate both East (K10 South -> K11 North) and West (K20 North -> K1 South) pulley cradles + counterweights
+      if (gInfo) {
+        let ySend = cradleYLow;
+        let yRecv = cradleYTop;
+        if (uLin > 0) {
+          if (uLin < 0.16) ySend = cradleYLow;
+          else if (uLin < 0.38) ySend = cradleYLow + (cradleYTop - cradleYLow) * subEase(0.16, 0.38, uLin);
+          else if (uLin < 0.66) ySend = cradleYTop;
+          else ySend = cradleYTop + (cradleYLow - cradleYTop) * subEase(0.66, 0.96, uLin);
+
+          if (uLin < 0.62) yRecv = cradleYTop;
+          else if (uLin < 0.84) yRecv = cradleYTop + (cradleYLow - cradleYTop) * subEase(0.62, 0.84, uLin);
+          else yRecv = cradleYLow;
+        } else if (!unitHalted) {
+          yRecv = cradleYLow + (cradleYTop - cradleYLow) * resetU;
+        }
+        const cwY = yc => 2.24 - (yc - cradleYLow) * 0.78;
+        // East gantry (bxE): South = sender (K10), North = receiver (K11)
+        poolKitCradle.push(gInfo.bxE, ySend, gInfo.zS, 0);
+        poolKitCw.push(gInfo.bxE, cwY(ySend), gInfo.lnZ + 1.29, 0);
+        poolKitCradle.push(gInfo.bxE, yRecv, gInfo.zN, 0);
+        poolKitCw.push(gInfo.bxE, cwY(yRecv), gInfo.lnZ - 1.29, 0);
+        // West gantry (bxW): North = sender (K20), South = receiver (K1)
+        poolKitCradle.push(gInfo.bxW, ySend, gInfo.zN, 0);
+        poolKitCw.push(gInfo.bxW, cwY(ySend), gInfo.lnZ - 1.29, 0);
+        poolKitCradle.push(gInfo.bxW, yRecv, gInfo.zS, 0);
+        poolKitCw.push(gInfo.bxW, cwY(yRecv), gInfo.lnZ + 1.29, 0);
+      }
+      for (let k = 0; k < kList.length; k++) {
+        const cur = kList[k];
+        const curZ = cur.wbZ - cur.dir * 0.209;
+        if (uProg <= 0) {
+          poolKitTray.pushTilt(cur.wbX, kitYLow, curZ, cur.wbYaw, kitPitch);
+        } else if (k === 9 && kList[10] && gInfo) {
+          // East pulley gantry turnaround: K10 (South) -> Lift UP -> Overhead Bridge -> Lower DOWN -> K11 (North)
+          const nxt = kList[10];
+          pushOverheadKit(cur.wbX, curZ, cur.wbYaw, nxt.wbX, nxt.wbZ - nxt.dir * 0.209, nxt.wbYaw, gInfo.bxE, uLin);
+        } else if (k === kList.length - 1 && kList[0] && gInfo) {
+          // West pulley gantry return: K20 (North) -> Lift UP -> Overhead Bridge -> Lower DOWN -> K1 (South)
+          const nxt = kList[0];
+          pushOverheadKit(cur.wbX, curZ, cur.wbYaw, nxt.wbX, nxt.wbZ - nxt.dir * 0.209, nxt.wbYaw, gInfo.bxW, uLin);
+        } else {
+          // Smooth horizontal glide along the continuous Tier-3 roller bridge K_i -> K_{i+1}
+          const nxt = kList[k + 1];
+          const kx = cur.wbX + (nxt.wbX - cur.wbX) * uProg;
+          poolKitTray.pushTilt(kx, kitYLow, curZ, cur.wbYaw, kitPitch);
+        }
+      }
+    }
+
     instOperator.commit(stationList3d.length);
     poolOriFull.commit();
+    poolOriRack.commit();
     poolOriIn.commit();
     poolOriEmpty.commit();
     poolAgvBlue.commit();
+    poolGreenTote.commit();
     poolCarton.commit();
     poolCellcon.commit();
+    poolKitTray.commit();
+    poolKitCradle.commit();
+    poolKitCw.commit();
   }
 
   // Live 3D Dispatch Signal Beams using pre-allocated pool (zero BufferGeometry alloc/dispose)
@@ -6643,6 +8184,30 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.fillRect(qx, qy, Math.max(4, qr.w * s), Math.max(2.6, qr.d * s));
     c.strokeRect(qx, qy, Math.max(4, qr.w * s), Math.max(2.6, qr.d * s));
   }
+  if (Array.isArray(wh.matecon_pcs) && wh.matecon_pcs.length) {
+    let mcMinX = Infinity, mcMaxX = -Infinity, mcMaxY = -Infinity;
+    for (const mc of wh.matecon_pcs) {
+      const isAcr = mc.role === 'ACR';
+      const [mx, my] = worldTo2d(mc.x - mc.w / 2, mc.z - mc.d / 2, cw, ch);
+      const mw = Math.max(4.5, mc.w * s), md = Math.max(3.4, mc.d * s);
+      c.fillStyle = isAcr ? '#ede9fe' : '#e0f2fe';
+      c.strokeStyle = isAcr ? '#7c3aed' : '#0284c7';
+      c.lineWidth = 1.05;
+      c.fillRect(mx, my, mw, md);
+      c.strokeRect(mx, my, mw, md);
+      // Monitor bar along North edge (-Z, facing South +Z)
+      c.fillStyle = isAcr ? '#7c3aed' : '#0284c7';
+      c.fillRect(mx + mw * 0.16, my + 0.8, mw * 0.68, Math.max(1.3, md * 0.26));
+      mcMinX = Math.min(mcMinX, mx);
+      mcMaxX = Math.max(mcMaxX, mx + mw);
+      mcMaxY = Math.max(mcMaxY, my + md);
+    }
+    c.fillStyle = '#0f172a';
+    c.font = '700 6.8px ui-monospace, Consolas, monospace';
+    c.textAlign = 'center';
+    c.textBaseline = 'top';
+    c.fillText('MC: ACR|CTU', (mcMinX + mcMaxX) * 0.5, mcMaxY + 2.2);
+  }
   if (Array.isArray(wh.ng_pallets)) {
     for (const pal of wh.ng_pallets) {
       const [px, py] = worldTo2d(pal.x - pal.w / 2, pal.z - pal.d / 2, cw, ch);
@@ -6947,7 +8512,9 @@ function render2D(evalMap, invSnap) {
       ctx2d.lineWidth = 2.0;
       ctx2d.strokeRect(px - bw / 2 - 2, py - bh / 2 - 2, bw + 4, bh + 4);
     }
-    hitStations2d.push({ stKey, px, py, bw: Math.max(10, bw + 4), bh: Math.max(10, bh + 4) });
+    const dir2d = st.std_num <= 10 ? 1 : -1;
+    const [hpx, hpy] = worldTo2d(st.x, st.z + dir2d * 1.56, cw, ch);
+    hitStations2d.push({ stKey, px: hpx, py: hpy, bw: Math.max(11, s * 1.94), bh: Math.max(12, s * 2.02) });
   }
 
   // Animated 2D Dispatch Signal Beams (waiting STD -> assigned ACR/CTU/AGV/AMM)
@@ -7139,7 +8706,7 @@ canvas2d.addEventListener('click', e => {
   }
   for (const sh of hitStations2d) {
     if (Math.abs(mx - sh.px) <= sh.bw / 2 && Math.abs(my - sh.py) <= sh.bh / 2) {
-      selectStation(sh.stKey, false);
+      openStationPop(sh.stKey, null, null, false);
       return;
     }
   }
@@ -7746,13 +9313,15 @@ function renderTelemetryStatic() {
   const stInfo = sc.startup;
   if (stBox && stInfo && (stInfo.all_lines_ready_s > 0 || stInfo.day1_stops > 0)) {
     const mode = sc.init_stock_mode || 'steady';
+    const rPol = sc.rack_policy || 'flexible';
+    const pMode = sc.pull_trigger_mode || 'box_place';
     const lr = stInfo.line_ready_s || {};
     const mm = stInfo.day1_missed_machines || {};
     const lineShort = [['FUSER', 'F'], ['CONVEYING ASSY', 'C'], ['DLP', 'D'], ['IMAGE', 'I']];
     const linesStr = lineShort.map(([u, tag]) => `${tag} ${((lr[u] || 0) / 60).toFixed(0)}m`).join(' / ');
     const missStr = lineShort.map(([u, tag]) => `${tag} ${mm[u] || 0}`).join(' / ');
-    stBox.className = 'startup-box' + (mode === 'zero' ? ' is-crit' : '');
-    stBox.innerHTML = `<strong>${escapeHtml(ui.startupTitle(mode))}</strong><div>${escapeHtml(ui.startupReady((stInfo.all_lines_ready_s || 0) / 60, linesStr))}</div><div class="startup-meta">${escapeHtml(ui.startupMissed(missStr, stInfo.day1_stops || 0, stInfo.day2to5_stops || 0, stInfo.short_skus_cnt || 0))}</div>`;
+    stBox.className = 'startup-box' + ((mode === 'zero' || rPol === 'rigid_3_2' || pMode === 'box_place_1box') ? ' is-crit' : '');
+    stBox.innerHTML = `<strong>${escapeHtml(ui.startupTitle(mode, rPol, pMode))}</strong><div>${escapeHtml(ui.startupReady((stInfo.all_lines_ready_s || 0) / 60, linesStr))}</div><div class="startup-meta">${escapeHtml(ui.startupMissed(missStr, stInfo.day1_stops || 0, stInfo.day2to5_stops || 0, stInfo.short_skus_cnt || 0))}</div>`;
     stBox.hidden = false;
   } else if (stBox) {
     stBox.hidden = true;
@@ -7788,7 +9357,7 @@ function renderWatchlist(invSnap) {
   }).join('');
 }
 
-function buildSawtoothSvg(sidx, sc) {
+function buildSawtoothSvg(sidx, sc, compact = false) {
   if (!currentInvIdx || sidx === null || sidx < 0 || sidx >= currentInvIdx.skus.length) return '';
   const sk = currentInvIdx.skus[sidx];
   const { shStart, shEnd } = activeShiftBounds(sc);
@@ -7832,7 +9401,7 @@ function buildSawtoothSvg(sidx, sc) {
     samples.push([ts, h]);
   }
 
-  const W = 310, H = 110, padL = 32, padR = 6, padT = 8, padB = 18;
+  const W = compact ? 420 : 310, H = compact ? 84 : 110, padL = 34, padR = 6, padT = 8, padB = 16;
   const pw = W - padL - padR, ph = H - padT - padB;
   const mapX = ts => padL + ((ts - t0) / span) * pw;
   const mapY = val => padT + ph - (Math.max(0, val) / yMax) * ph;
@@ -7891,8 +9460,34 @@ function renderStdInspector(sc) {
 
   const curSk = currentInvIdx.skus[selectedSkuIdx];
   const scopeLbl = sawtoothAllShifts ? ui.btnSawAll : ui.btnSawShift;
+  let rackMetaHtml = '';
+  if (stMeta) {
+    const isJa = currentLang === 'ja';
+    const sm = stMeta.std_supply_mode || (stMeta.hasCtu && stMeta.hasAgv ? 'ORI+NON_ORI' : (stMeta.hasCtu ? 'ORI' : 'NON_ORI'));
+    const supLbl = sm === 'ORI+NON_ORI'
+      ? (isJa ? 'STD上段：ORI＋非ORI（CTU＋AGV）' : 'Tầng trên STD: ORI + 非ORI (CTU + AGV)')
+      : (sm === 'ORI'
+        ? (isJa ? 'STD上段：ORI（CTU）' : 'Tầng trên STD: ORI (CTU)')
+        : (isJa ? 'STD上段：非ORI（AGV）' : 'Tầng trên STD: 非ORI (AGV)'));
+    const tiers = stMeta.rearTiers || stMeta.rear_tiers || 2;
+    const activePol = (sc && sc.rack_policy) || 'flexible';
+    const auxActive = Boolean(stMeta.hasAuxRack || stMeta.aux_rack) && activePol === 'flexible';
+    const rearLbl = isJa
+      ? `後方棚：${tiers}段${tiers === 3 ? '（上段傾斜）' : ''}${auxActive ? '＋補助棚' : ''}`
+      : `Giá sau: ${tiers} tầng${tiers === 3 ? ' (tầng 3 nghiêng)' : ''}${auxActive ? ' + giá phụ' : ''}`;
+    const f11 = stMeta.fast11_codes || [];
+    const f11Pill = f11.length
+      ? `<span class="std-rack-pill is-hot">${isJa ? `高消費11品番（${f11.length}件）` : `Nhóm 11 mã nhanh (${f11.length})`}</span>`
+      : '';
+    rackMetaHtml = `<div class="std-rack-meta">
+      <span class="std-rack-pill${sm === 'ORI+NON_ORI' ? ' is-mix' : ''}">${escapeHtml(supLbl)}</span>
+      <span class="std-rack-pill">${escapeHtml(rearLbl)}</span>
+      ${f11Pill}
+    </div>`;
+  }
   box.innerHTML = `
     <div style="font-weight:700;color:var(--ink)">${escapeHtml(hdrTitle)} (${skuIds.length} ${escapeHtml(ui.lblCodeUnit)})</div>
+    ${rackMetaHtml}
     <div class="std-sku-list">${listHtml}</div>
     <div class="sawtooth-wrap">
       <div class="sawtooth-hdr"><span>${escapeHtml(ui.stdSawTitle(curSk.part_no, scopeLbl))}</span><span>${escapeHtml(ui.stdRateFmt(curSk.usage, curSk.qty_box))}</span></div>
@@ -7901,13 +9496,20 @@ function renderStdInspector(sc) {
     <div class="std-note">${escapeHtml(initNote)}</div>`;
 }
 
-function selectStation(stKey, zoom3d = true, skuIdx = null, vehId = null) {
+function selectStation(stKey, zoom3d = true, skuIdx = null, vehId = null, openPop = false) {
   selectedStationKey = stKey;
   if (skuIdx !== null && skuIdx !== undefined) selectedSkuIdx = skuIdx;
   else if (currentInvIdx && currentInvIdx.byStation[stKey]) selectedSkuIdx = currentInvIdx.byStation[stKey][0];
   if (vehId) {
     selectedVehicleId = vehId;
     ganttDirty = true;
+  }
+  if (openPop) {
+    stationPopOpen = true;
+    if (stKey !== stationPopLastKey) {
+      stationPopFilter = 'all';
+      stationPopLastKey = stKey;
+    }
   }
   if (zoom3d && activeView === '3d' && stationByKey[stKey]) {
     const st = stationByKey[stKey];
@@ -7916,9 +9518,385 @@ function selectStation(stKey, zoom3d = true, skuIdx = null, vehId = null) {
   renderFrame(true);
 }
 
+function openStationPop(stKey, skuIdx = null, vehId = null, zoom3d = false) {
+  if (!stKey) return;
+  if (skuIdx === null && currentInvIdx && currentInvIdx.byStation[stKey]) {
+    const ids = currentInvIdx.byStation[stKey];
+    const rank = s => (s === 2 ? 0 : s === 1 ? 1 : s === 3 ? 2 : 3);
+    const top = ids.map(id => evalSkuAt(currentInvIdx, id, simTime)).sort((a, b) => {
+      const rd = rank(a.status) - rank(b.status);
+      if (rd !== 0) return rd;
+      const ra = a.hand / Math.max(1e-6, a.sk.rop);
+      const rb = b.hand / Math.max(1e-6, b.sk.rop);
+      return Math.abs(ra - rb) > 1e-4 ? (ra - rb) : (a.minLeft - b.minLeft);
+    })[0];
+    if (top) skuIdx = top.sidx;
+  }
+  selectStation(stKey, zoom3d, skuIdx, vehId, true);
+}
+
+function closeStationPop() {
+  stationPopOpen = false;
+  const pop = document.getElementById('station-pop');
+  if (pop) pop.hidden = true;
+  renderFrame(true);
+}
+
+function stepStationPop(delta) {
+  const stMeta = selectedStationKey ? stationByKey[selectedStationKey] : null;
+  if (!stMeta) return;
+  const nextNum = ((stMeta.std_num - 1 + delta + 20) % 20) + 1;
+  const nextKey = `${stMeta.unit}|STD${nextNum}`;
+  if (stationByKey[nextKey]) openStationPop(nextKey, null, null, false);
+}
+
+function renderStationPop(sc) {
+  const pop = document.getElementById('station-pop');
+  if (!pop) return;
+  if (!stationPopOpen || !selectedStationKey || !currentInvIdx || !sc) {
+    pop.hidden = true;
+    return;
+  }
+  const prevList = pop.querySelector('.st-part-list');
+  const savedScroll = prevList ? prevList.scrollTop : 0;
+  const sameStation = pop.dataset.stKey === selectedStationKey;
+
+  const isJa = currentLang === 'ja';
+  const ui = tUI();
+  const stMeta = stationByKey[selectedStationKey];
+  const stNum = stMeta ? stMeta.std_num : Number(String(selectedStationKey).replace(/.*STD/i, '')) || 1;
+  const unitName = stMeta ? stMeta.unit : String(selectedStationKey).split('|')[0];
+  const stdCode = stMeta ? stMeta.std : (String(selectedStationKey).split('|')[1] || `STD${stNum}`);
+  const prevNum = ((stNum - 2 + 20) % 20) + 1;
+  const nextNum = (stNum % 20) + 1;
+
+  const skuIds = currentInvIdx.byStation[selectedStationKey] || [];
+  if (skuIds.length && (selectedSkuIdx === null || !skuIds.includes(selectedSkuIdx))) {
+    selectedSkuIdx = skuIds[0];
+  }
+  const statusRank = s => (s === 2 ? 0 : s === 1 ? 1 : s === 3 ? 2 : 3);
+  const rows = skuIds.map(id => evalSkuAt(currentInvIdx, id, simTime)).sort((a, b) => {
+    const rd = statusRank(a.status) - statusRank(b.status);
+    if (rd !== 0) return rd;
+    const ra = a.hand / Math.max(1e-6, a.sk.rop);
+    const rb = b.hand / Math.max(1e-6, b.sk.rop);
+    if (Math.abs(ra - rb) > 1e-4) return ra - rb;
+    return a.minLeft - b.minLeft;
+  });
+
+  let nCrit = 0, nWarn = 0, nDeliv = 0, nOk = 0;
+  const modeCounts = { CTU: 0, AGV: 0, AMM: 0 };
+  for (const ev of rows) {
+    if (ev.status === 2) nCrit++;
+    else if (ev.status === 1) nWarn++;
+    else if (ev.status === 3) nDeliv++;
+    else nOk++;
+    if (modeCounts[ev.sk.mode] !== undefined) modeCounts[ev.sk.mode]++;
+  }
+  const nThresh = nCrit + nWarn;
+  if (['CTU', 'AGV', 'AMM'].includes(stationPopFilter) && !modeCounts[stationPopFilter]) {
+    stationPopFilter = 'all';
+  }
+  const filtered = rows.filter(ev => {
+    if (stationPopFilter === 'thresh') return ev.status === 2 || ev.status === 1;
+    if (stationPopFilter === 'CTU' || stationPopFilter === 'AGV' || stationPopFilter === 'AMM') {
+      return ev.sk.mode === stationPopFilter;
+    }
+    return true;
+  });
+  if (filtered.length && !filtered.some(ev => ev.sidx === selectedSkuIdx)) {
+    selectedSkuIdx = filtered[0].sidx;
+  }
+
+  const shiftS = sc.shift_s || 27370;
+  const shIdx = Math.min((sc.n_shifts || 1) - 1, Math.max(0, Math.floor(simTime / shiftS)));
+  const inDay = Math.max(0, simTime - shIdx * shiftS);
+  const clockStr = `${isJa ? `${shIdx + 1}日目` : `N${shIdx + 1}`} · ${activeToWallClock(inDay)}`;
+
+  let rackMetaHtml = '';
+  if (stMeta) {
+    const sm = stMeta.std_supply_mode || (stMeta.hasCtu && stMeta.hasAgv ? 'ORI+NON_ORI' : (stMeta.hasCtu ? 'ORI' : 'NON_ORI'));
+    const supLbl = sm === 'ORI+NON_ORI'
+      ? (isJa ? 'STD上段: ORI＋非ORI' : 'STD: ORI + 非ORI')
+      : (sm === 'ORI' ? (isJa ? 'STD上段: ORI (CTU)' : 'STD: ORI (CTU)') : (isJa ? 'STD上段: 非ORI (AGV)' : 'STD: 非ORI (AGV)'));
+    const tiers = stMeta.rearTiers || stMeta.rear_tiers || 2;
+    const activePol = sc.rack_policy || 'flexible';
+    const auxActive = Boolean(stMeta.hasAuxRack || stMeta.aux_rack) && activePol === 'flexible';
+    const rearLbl = isJa
+      ? `後方棚: ${tiers}段${auxActive ? '＋補助棚' : ''}`
+      : `Giá sau: ${tiers} tầng${auxActive ? ' + giá phụ' : ''}`;
+    const f11 = stMeta.fast11_codes || [];
+    const f11Pill = f11.length
+      ? `<span class="std-rack-pill is-hot">${isJa ? `高消費11品番 (${f11.length})` : `Nhóm 11 mã nhanh (${f11.length})`}</span>`
+      : '';
+    rackMetaHtml = `<div class="st-meta-bar">
+      <span class="std-rack-pill${sm === 'ORI+NON_ORI' ? ' is-mix' : ''}">${escapeHtml(supLbl)}</span>
+      <span class="std-rack-pill">${escapeHtml(rearLbl)}</span>
+      ${f11Pill}
+    </div>`;
+  }
+
+  const filterChips = [
+    `<button type="button" class="st-fchip${stationPopFilter === 'all' ? ' is-on' : ''}" data-st-filter="all">${isJa ? '全て' : 'Tất cả'} (${rows.length})</button>`,
+    `<button type="button" class="st-fchip${stationPopFilter === 'thresh' ? ' is-alert-on' : ''}" data-st-filter="thresh">${isJa ? '発注点以下' : 'Đến ngưỡng (≤)'} (${nThresh})</button>`,
+  ];
+  for (const m of ['CTU', 'AGV', 'AMM']) {
+    if (modeCounts[m] > 0) {
+      filterChips.push(`<button type="button" class="st-fchip${stationPopFilter === m ? ' is-on' : ''}" data-st-filter="${m}">${m} (${modeCounts[m]})</button>`);
+    }
+  }
+
+  const cardsHtml = filtered.length ? filtered.map(ev => {
+    const sk = ev.sk;
+    const isSel = ev.sidx === selectedSkuIdx;
+    const cardCls = ev.status === 2 ? ' st-s2' : ev.status === 1 ? ' st-s1' : ev.status === 3 ? ' st-s3' : '';
+    const modeCls = sk.mode === 'AGV' ? 'm-agv' : sk.mode === 'AMM' ? 'm-amm' : 'm-ctu';
+    const stBadgeCls = ev.status === 2 ? 'b-crit' : ev.status === 1 ? 'b-warn' : ev.status === 3 ? 'b-deliv' : 'b-ok';
+    const stBadgeTxt = ev.status === 2
+      ? (isJa ? '欠品' : 'Cạn tồn')
+      : ev.status === 1
+        ? (isJa ? '発注点到達・呼出' : 'Đến ngưỡng · gọi xe')
+        : ev.status === 3
+          ? (isJa ? '補充直後 +1' : 'Vừa cấp +1')
+          : (isJa ? '安全' : 'An toàn');
+    const handCls = ev.status === 2 ? 'c-crit' : ev.status === 1 ? 'c-warn' : ev.status === 3 ? 'c-deliv' : 'c-ok';
+    const barCol = ev.status === 2 ? '#dc2626' : ev.status === 1 ? '#f59e0b' : ev.status === 3 ? '#059669' : '#22c55e';
+    // Threshold-anchored Andon gauge: threshold line aligned cleanly at 35% across all parts so crossing threshold is unmistakable
+    const threshPct = 35;
+    const ropSafe = Math.max(1e-6, sk.rop);
+    const aboveSpan = Math.max(sk.qty_box, sk.rop * 1.5, (sk.max_boxes * sk.qty_box) - sk.rop, ev.hand - sk.rop, 1);
+    const fillPct = ev.hand <= sk.rop
+      ? Math.max(0, Math.min(threshPct, (ev.hand / ropSafe) * threshPct))
+      : Math.max(threshPct, Math.min(100, threshPct + ((ev.hand - sk.rop) / aboveSpan) * (100 - threshPct)));
+    const delta = Math.round(ev.hand - sk.rop);
+    const deltaCls = delta < 0 ? 'is-neg' : delta === 0 ? 'is-zero' : 'is-pos';
+    const deltaTxt = delta > 0 ? `+${delta}` : `${delta}`;
+    const pcsUnit = isJa ? '個' : 'chiếc';
+    const boxUnit = isJa ? '箱' : 'th';
+    const handLbl = isJa
+      ? `現在: ${Math.round(ev.hand)}${pcsUnit} (${ev.boxes.toFixed(1)}${boxUnit})`
+      : `Tồn: ${Math.round(ev.hand)} ${pcsUnit} (${ev.boxes.toFixed(1)} ${boxUnit})`;
+    const ropBoxes = sk.rop / Math.max(1e-6, sk.qty_box);
+    const ropBoxTag = Math.abs(ropBoxes - Math.round(ropBoxes)) < 0.05
+      ? `${Math.round(ropBoxes)} ${boxUnit}`
+      : `${ropBoxes.toFixed(1)} ${boxUnit}`;
+    const ropLbl = isJa
+      ? `発注点: ${Math.round(sk.rop)}${pcsUnit} (${ropBoxTag})`
+      : `Ngưỡng: ${Math.round(sk.rop)} ${pcsUnit} (${ropBoxTag})`;
+    const vehHtml = ev.assignedVehId
+      ? `<button type="button" class="st-veh-link" data-st-veh="${escapeHtml(ev.assignedVehId)}">${escapeHtml(ev.assignedVehId)} · ~${ev.etaS !== null ? ev.etaS : '?'}s</button>`
+      : ev.onOrder > 0
+        ? `<span style="color:#b45309;font-weight:700">${escapeHtml(ui.wlQueued)}</span>`
+        : `<span>${isJa ? '供給不要' : 'Chưa cần gọi xe'}</span>`;
+    return `<div class="st-part-card${cardCls}${isSel ? ' is-sel' : ''}" data-st-sku="${ev.sidx}">
+      <div class="st-pc-top">
+        <div class="st-pc-id">
+          <span class="st-part-code">${escapeHtml(sk.part_no)}</span>
+          <span class="st-mode-tag ${modeCls}">${escapeHtml(sk.mode)}</span>
+        </div>
+        <span class="st-status-tag ${stBadgeCls}">${escapeHtml(stBadgeTxt)}</span>
+      </div>
+      <div class="st-pc-name">
+        <span title="${escapeHtml(sk.part_name || '')}">${escapeHtml(sk.part_name || '')}</span>
+        <span>${escapeHtml(ui.stdRateFmt(sk.usage, sk.qty_box))}</span>
+      </div>
+      <div class="st-bar-hdr">
+        <span class="st-bar-hand ${handCls}">${escapeHtml(handLbl)}</span>
+        <span>${escapeHtml(ropLbl)}<span class="st-bar-delta ${deltaCls}">${deltaTxt}</span></span>
+      </div>
+      <div class="st-bar-track" title="${escapeHtml(handLbl + ' / ' + ropLbl)}">
+        <div class="st-bar-fill" style="width:${fillPct.toFixed(1)}%;background:${barCol}"></div>
+        <div class="st-bar-thresh" style="inset-inline-start:${threshPct.toFixed(1)}%"></div>
+      </div>
+      <div class="st-pc-foot">
+        <span>${escapeHtml(ui.wlMinLeft(ev.minLeft))}</span>
+        ${vehHtml}
+      </div>
+    </div>`;
+  }).join('') : `<div class="st-pop-empty">${escapeHtml(
+    rows.length === 0
+      ? (isJa ? 'この工程には自動供給対象の品番がありません。' : 'Công đoạn này không có mã linh kiện cấp tự động trong dữ liệu.')
+      : (isJa ? `現在 K${stNum} で発注点以下の品番はありません。` : `Hiện tại công đoạn K${stNum} chưa có mã nào chạm ngưỡng gọi hàng.`)
+  )}</div>`;
+
+  let chartHtml = '';
+  const curSk = (selectedSkuIdx !== null && skuIds.includes(selectedSkuIdx)) ? currentInvIdx.skus[selectedSkuIdx] : null;
+  if (curSk) {
+    const scopeLbl = sawtoothAllShifts ? ui.btnSawAll : ui.btnSawShift;
+    const toggleLbl = stationPopChartOpen ? (isJa ? '隠す' : 'Thu gọn') : (isJa ? 'グラフ表示' : 'Xem biểu đồ');
+    chartHtml = `<div class="st-pop-chart">
+      <div class="st-pop-chart-hdr">
+        <span>${escapeHtml(ui.stdSawTitle(curSk.part_no, scopeLbl))}</span>
+        <div class="st-pop-chart-btns">
+          <button type="button" class="st-nav-btn" data-st-act="saw-scope">${escapeHtml(scopeLbl)}</button>
+          <button type="button" class="st-nav-btn" data-st-act="chart-toggle">${escapeHtml(toggleLbl)}</button>
+        </div>
+      </div>
+      ${stationPopChartOpen ? buildSawtoothSvg(selectedSkuIdx, sc, true) : ''}
+    </div>`;
+  }
+
+  pop.dataset.stKey = selectedStationKey;
+  pop.setAttribute('aria-label', isJa ? `工程 K${stNum} の品番一覧` : `Danh sách linh kiện công đoạn K${stNum}`);
+  pop.innerHTML = `
+    <div class="st-pop-hdr">
+      <div class="st-pop-title-wrap">
+        <span class="st-k-badge">K${stNum}</span>
+        <div class="st-pop-title">
+          <b title="${escapeHtml(unitName)}">${escapeHtml(unitName)}</b>
+          <span>${escapeHtml(stdCode)} · ${rows.length} ${escapeHtml(ui.lblCodeUnit)}</span>
+        </div>
+      </div>
+      <div class="st-pop-nav">
+        <button type="button" class="st-nav-btn" data-st-act="prev" title="${isJa ? '前の工程へ' : 'Công đoạn trước'}">‹ K${prevNum}</button>
+        <button type="button" class="st-nav-btn" data-st-act="next" title="${isJa ? '次の工程へ' : 'Công đoạn tiếp'}">K${nextNum} ›</button>
+        <button type="button" class="st-nav-btn" data-st-act="zoom" title="${isJa ? '3Dで拡大' : 'Soi cận công đoạn'}">${isJa ? '拡大' : 'Soi cận'}</button>
+        <button type="button" class="matecon-close" data-st-act="close" aria-label="Close">×</button>
+      </div>
+    </div>
+    <div class="st-sum-strip">
+      <span class="st-clock-pill">${escapeHtml(clockStr)}</span>
+      ${nCrit > 0 ? `<span class="st-sum-pill p-crit">${isJa ? '欠品' : 'Cạn tồn'}: ${nCrit}</span>` : ''}
+      <span class="st-sum-pill p-warn">${isJa ? '発注点到達' : 'Đến ngưỡng'}: ${nWarn}</span>
+      ${nDeliv > 0 ? `<span class="st-sum-pill p-deliv">${isJa ? '補充直後' : 'Vừa cấp'}: ${nDeliv}</span>` : ''}
+      <span class="st-sum-pill p-ok">${isJa ? '安全' : 'An toàn'}: ${nOk}</span>
+    </div>
+    ${rackMetaHtml}
+    <div class="st-filter-row">${filterChips.join('')}</div>
+    <div class="st-part-list">${cardsHtml}</div>
+    ${chartHtml}`;
+  pop.hidden = false;
+  if (sameStation && savedScroll > 0) {
+    const nextList = pop.querySelector('.st-part-list');
+    if (nextList) nextList.scrollTop = savedScroll;
+  }
+}
+
+(function bindStationPopEvents() {
+  const pop = document.getElementById('station-pop');
+  if (!pop) return;
+  pop.addEventListener('click', e => {
+    const actEl = e.target.closest('[data-st-act]');
+    if (actEl) {
+      const act = actEl.dataset.stAct;
+      if (act === 'close') closeStationPop();
+      else if (act === 'prev') stepStationPop(-1);
+      else if (act === 'next') stepStationPop(1);
+      else if (act === 'zoom') {
+        const st = selectedStationKey ? stationByKey[selectedStationKey] : null;
+        if (st) {
+          if (activeView !== '3d') activateMainTab(document.getElementById('tab-3d'), false);
+          focusCameraOn(st.x, st.z + st.dir * 1.55, 8.2, 9.2);
+        }
+      } else if (act === 'chart-toggle') {
+        stationPopChartOpen = !stationPopChartOpen;
+        if (DES_TRACES) renderStationPop(DES_TRACES.scenarios[currentKey]);
+      } else if (act === 'saw-scope') {
+        const btnSaw = document.getElementById('btn-saw-scope');
+        if (btnSaw) btnSaw.click();
+      }
+      return;
+    }
+    const fEl = e.target.closest('[data-st-filter]');
+    if (fEl) {
+      stationPopFilter = fEl.dataset.stFilter || 'all';
+      if (DES_TRACES) renderStationPop(DES_TRACES.scenarios[currentKey]);
+      return;
+    }
+    const vehEl = e.target.closest('[data-st-veh]');
+    if (vehEl) {
+      selectedVehicleId = vehEl.dataset.stVeh;
+      ganttDirty = true;
+      renderFrame(true);
+      return;
+    }
+    const skuEl = e.target.closest('[data-st-sku]');
+    if (skuEl) {
+      selectedSkuIdx = Number(skuEl.dataset.stSku);
+      renderFrame(true);
+    }
+  });
+})();
+
 let lastStdDomMs = 0;
 
+function closeMateconInspector() {
+  activeMateconId = null;
+  const pop = document.getElementById('matecon-pop');
+  if (pop) pop.hidden = true;
+}
+
+function renderMateconPop(evalMap) {
+  const pop = document.getElementById('matecon-pop');
+  if (!pop || !activeMateconId || !DES_TRACES) return;
+  const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
+  const isAcr = activeMateconId === 'matecon_acr';
+  const fleet = isAcr ? 'ACR' : 'CTU';
+  const isJa = currentLang === 'ja';
+  const accent = isAcr ? '#7c3aed' : '#0284c7';
+  const swVer = isAcr ? 'YY2_Z151.002.006' : 'YY2_Z152.002.007';
+  const counts = [0, 0, 0, 0, 0, 0];
+  let totalF = 0;
+  for (const v of sc.vehicles) {
+    if (v.fleet !== fleet) continue;
+    totalF++;
+    const ev = evalMap && evalMap[v.id];
+    const idx = ev ? ev.stateIdx : 5;
+    if (idx >= 0 && idx < 6) counts[idx]++;
+  }
+  const title = isJa
+    ? (isAcr ? 'マテコン ACR（左側PC）' : 'マテコン CTU（右側PC）')
+    : (isAcr ? 'Matecon ACR (Máy bên trái)' : 'Matecon CTU (Máy bên phải)');
+  const roleDesc = isJa
+    ? (isAcr
+      ? 'AMS倉庫（Block 2・3）のACR入出庫運行を制御。片側フォーク仕様のため背面棚アクセス時は通路両端の開放部で180°旋回する3パス運行＋通路単位の排他制御（interSect）を適用。WMS指示（T_PARTS_RECEIVE / T_PARTS_OUT）をPLC（SLMP）とMQTT TLS（8883）で1秒周期監視。'
+      : 'CTU出庫口から各工程への供給・32番空箱返却のCTU運行を制御。出庫指示（T_PARTS_OUT）と工程在庫（ProcessInventoryControl）からコース01〜12を割当し、払出許可確認・PLC（SLMP）連携・MQTT TLS（8883）制御を1秒周期で監視。')
+    : (isAcr
+      ? 'Điều phối đội xe ACR nhập/xuất kho AMS (Block 2 & 3). Do ACR dùng 1 càng gắp cố định bên phải, khi thao tác mặt sau giá xe chạy xuyên lối 3 lượt và chỉ quay 180° tại 2 đầu lối thoáng ngoài dãy kệ (khóa độc quyền từng lối interSect). Nhận lệnh T_PARTS_RECEIVE / T_PARTS_OUT, đồng bộ PLC băng tải qua SLMP & điều khiển qua MQTT TLS (8883) chu kỳ 1 giây.'
+      : 'Điều phối đội xe CTU nhận thùng tại Cửa xuất CTU, cấp ra các trạm công đoạn và trả vỏ tại điểm 32. Đọc lệnh T_PARTS_OUT & tồn công đoạn (ProcessInventoryControl), chọn tuyến Course 01–12, kiểm tra yêu cầu/cho phép cấp hàng, đồng bộ PLC qua SLMP & điều khiển xe qua MQTT TLS (8883).');
+  const zoomLbl = isJa ? 'マテコンを拡大' : 'Soi cận cảnh 2 máy';
+  const switchLbl = isJa
+    ? (isAcr ? '右のCTU機を見る' : '左のACR機を見る')
+    : (isAcr ? 'Xem máy CTU (phải)' : 'Xem máy ACR (trái)');
+  const otherId = isAcr ? 'matecon_ctu' : 'matecon_acr';
+  pop.innerHTML = `
+    <div class="matecon-pop-hdr">
+      <div class="matecon-pop-title">
+        <span class="matecon-pill" style="background:${accent}">${fleet}</span>
+        <span>${escapeHtml(title)}</span>
+      </div>
+      <button type="button" class="matecon-close" id="btn-mc-close" aria-label="Close">×</button>
+    </div>
+    <div style="font-size:10.5px;color:var(--muted)">
+      ${isJa ? 'ソフト' : 'Phần mềm'}: <b style="color:var(--ink)">${swVer}</b> · ${isJa ? '管理台数' : 'Đang quản lý'}: <b style="color:var(--ink)">${totalF} ${fleet}</b> · <span style="color:#15803d;font-weight:700">AUTO</span>
+    </div>
+    <div class="matecon-grid">
+      ${counts.map((cnt, i) => `<div class="matecon-stat"><b><span class="swatch" style="display:inline-block;background:${STATE_COLORS[i]};margin-inline-end:4px"></span>${cnt}</b>${escapeHtml(stateLabel(i))}</div>`).join('')}
+    </div>
+    <p class="matecon-meta">${escapeHtml(roleDesc)}</p>
+    <div class="matecon-foot">
+      <button type="button" class="chip-btn" id="btn-mc-switch">${escapeHtml(switchLbl)}</button>
+      <button type="button" class="chip-btn" id="btn-mc-zoom">${escapeHtml(zoomLbl)}</button>
+    </div>`;
+  pop.hidden = false;
+  const bClose = document.getElementById('btn-mc-close');
+  if (bClose) bClose.addEventListener('click', closeMateconInspector);
+  const bSw = document.getElementById('btn-mc-switch');
+  if (bSw) bSw.addEventListener('click', () => openMateconInspector(otherId));
+  const bZm = document.getElementById('btn-mc-zoom');
+  if (bZm) bZm.addEventListener('click', () => {
+    if (activeView === '3d') focusCameraOn(-63.20, 21.55, 4.6, 5.8);
+  });
+}
+
+function openMateconInspector(id) {
+  activeMateconId = id === 'matecon_ctu' ? 'matecon_ctu' : 'matecon_acr';
+  renderMateconPop(lastEvalMap);
+}
+
 function updateTelemetryLive(evalMap, invSnap, forceDom = false) {
+  lastEvalMap = evalMap;
   const ui = tUI();
   const sc = DES_TRACES.scenarios[currentKey];
   const fc = sc.fleet_counts;
@@ -7944,6 +9922,10 @@ function updateTelemetryLive(evalMap, invSnap, forceDom = false) {
     lastStdDomMs = nowMs;
     renderStdInspector(sc);
   }
+  if (stationPopOpen && (forceDom || nowMs - lastPopDomMs >= 450)) {
+    lastPopDomMs = nowMs;
+    renderStationPop(sc);
+  }
 
   const insp = document.getElementById('inspector-box');
   const sv = sc.vehicles.find(v => v.id === selectedVehicleId);
@@ -7957,6 +9939,7 @@ function updateTelemetryLive(evalMap, invSnap, forceDom = false) {
   } else {
     insp.textContent = ui.inspectorEmpty;
   }
+  if (activeMateconId) renderMateconPop(evalMap);
 }
 
 function renderBlockingBreakdown(sc) {
@@ -8127,12 +10110,19 @@ function populateScenarioSelect() {
   selEl.value = currentKey;
 }
 
+function syncAuxRackVisibility(policy) {
+  if (!instAuxRack) return;
+  const show = (policy || 'flexible') === 'flexible';
+  instAuxRack.commit(show ? auxRackBaseCount : 0);
+}
+
 async function loadScenario(key) {
   const mySeq = ++scenarioLoadSeq;
   const sc = await ensureScenarioLoaded(key);
   if (!sc || mySeq !== scenarioLoadSeq) return;
   currentKey = key;
   if (selEl.value !== key) selEl.value = key;
+  syncAuxRackVisibility(sc.rack_policy || 'flexible');
   currentInvIdx = buildInvIndex(sc);
   currentVisIdx = buildVisualIndex(sc);
   lastInvSnapKey = '';
@@ -8245,8 +10235,10 @@ if (measPresetSel) {
   });
 }
 document.addEventListener('keydown', ev => {
-  if (ev.key === 'Escape' && measureMode !== 'off') {
-    setMeasureMode('off');
+  if (ev.key === 'Escape') {
+    if (measureMode !== 'off') setMeasureMode('off');
+    else if (stationPopOpen) closeStationPop();
+    else if (activeMateconId) closeMateconInspector();
   }
 });
 document.querySelectorAll('[data-fleet]').forEach(btn => {
@@ -8270,12 +10262,15 @@ document.getElementById('btn-saw-scope').addEventListener('click', e => {
   sawtoothAllShifts = !sawtoothAllShifts;
   e.target.setAttribute('aria-pressed', sawtoothAllShifts ? 'true' : 'false');
   e.target.textContent = sawtoothAllShifts ? tUI().btnSawAll : tUI().btnSawShift;
-  if (DES_TRACES) renderStdInspector(DES_TRACES.scenarios[currentKey]);
+  if (DES_TRACES) {
+    renderStdInspector(DES_TRACES.scenarios[currentKey]);
+    if (stationPopOpen) renderStationPop(DES_TRACES.scenarios[currentKey]);
+  }
 });
 document.getElementById('watchlist-box').addEventListener('click', e => {
   const row = e.target.closest('[data-wl-st]');
   if (!row) return;
-  selectStation(row.dataset.wlSt, true, Number(row.dataset.wlSku), row.dataset.wlVeh || null);
+  selectStation(row.dataset.wlSt, true, Number(row.dataset.wlSku), row.dataset.wlVeh || null, true);
 });
 document.getElementById('std-insp-box').addEventListener('click', e => {
   const row = e.target.closest('[data-pick-sku]');
@@ -8449,6 +10444,16 @@ function populateAnalytics() {
     ['stab-init', 'spanel-init',
       buildScenarioTable('s-init', ui.caps.q5Init, sn.q5_init_stock || [], 'CTU', 'q5_init_steady')
       + '<br>' + buildStartupTable(sn.q5_init_stock || [])
+      + (Array.isArray(sn.q7_hanazaki_pull) && sn.q7_hanazaki_pull.length
+        ? '<br>' + buildScenarioTable(
+            's-q7-pull',
+            currentLang === 'ja'
+              ? '作業台への箱配置トリガー検証（ORI-CON・非ORI-CON・CELL-CON 全3種統一）'
+              : 'Đối chiếu cơ chế gọi hàng khi đặt thùng lên bàn thao tác (áp dụng cả 3 loại ORI-CON / 非ORI-CON / CELL-CON)',
+            sn.q7_hanazaki_pull,
+            'CTU'
+          )
+        : '')
       + `<p class="table-note">${ui.caps.q5Note}</p>`],
   ];
   const spWrap = document.getElementById('sens-panels');
@@ -8825,6 +10830,8 @@ function runBrowserDES(cfg) {
   const convTotalS = Math.max(50, Math.min(400, Number(cfg.conv_s ?? 194)));
   const convOutCap = 20;
   const initStockMode = cfg.init_stock_mode || 'steady';
+  const rackPolicy = cfg.rack_policy || 'flexible';
+  const pullTriggerMode = cfg.pull_trigger_mode || 'box_place';
 
   const baseSPerM = 60.0 / 25.0;
   const acrCycleS = 340.0;
@@ -9082,26 +11089,108 @@ function runBrowserDES(cfg) {
     let rop = qtyBox, maxB = 3, initH = qtyBox;
     if (modeIdx === 0) {
       const baseLt = acrCycleS + convTotalS + ctuPickS + goS + ctuSwapS;
-      const availPad = ctuAvail < 0.999 ? 450.0 : 0.0;
-      const designLt = baseLt + 3.0 * acrCycleS + 450.0 + availPad;
-      const ropLt = baseLt + 2.0 * acrCycleS + 450.0 + availPad;
-      rop = Math.ceil(ropLt / taktS) * usage;
-      maxB = Math.max(3, Math.ceil(designLt / secPerBox) + 1);
-      if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
-      initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+      if (pullTriggerMode === 'box_place_1box') {
+        maxB = 2;
+        rop = qtyBox;
+        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+      } else if (pullTriggerMode === 'box_place') {
+        let ropB = 1;
+        if (rackPolicy === 'rigid_3_2') {
+          maxB = 3;
+          ropB = Math.min(maxB - 1, Math.max(1, Math.ceil(baseLt / secPerBox)));
+        } else {
+          const availPad = ctuAvail < 0.999 ? 450.0 : 0.0;
+          const ropLt = baseLt + 2.0 * acrCycleS + 450.0 + availPad;
+          ropB = Math.max(1, Math.ceil(ropLt / secPerBox));
+          maxB = Math.max(2, ropB + 1);
+          if (rackPolicy === 'three_tier_only' && maxB > 6) {
+            maxB = 6;
+            ropB = Math.min(maxB - 1, ropB);
+          }
+        }
+        rop = ropB * qtyBox;
+        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+      } else if (rackPolicy === 'rigid_3_2') {
+        maxB = 3;
+        rop = Math.min(maxB * qtyBox - usage, Math.max(qtyBox, Math.ceil(baseLt / taktS) * usage));
+        const hi = Math.min(maxB * qtyBox, rop + qtyBox);
+        const lo = Math.max(usage, Math.min(rop, hi - usage));
+        initH = rngUniform(lo, hi);
+      } else {
+        const availPad = ctuAvail < 0.999 ? 450.0 : 0.0;
+        const designLt = baseLt + 3.0 * acrCycleS + 450.0 + availPad;
+        const ropLt = baseLt + 2.0 * acrCycleS + 450.0 + availPad;
+        rop = Math.ceil(ropLt / taktS) * usage;
+        maxB = Math.max(3, Math.ceil(designLt / secPerBox) + 1);
+        if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
+        if (rackPolicy === 'three_tier_only' && maxB > 6) {
+          maxB = 6;
+          rop = Math.min(maxB * qtyBox - usage, rop);
+          const hi = Math.min(maxB * qtyBox, rop + qtyBox);
+          const lo = Math.max(usage, Math.min(rop, hi - usage));
+          initH = rngUniform(lo, hi);
+        } else {
+          initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+        }
+      }
     } else if (modeIdx === 1) {
       const baseLt = agvBatchWinS + goS + agvXyzDwellS + 120.0;
-      const designLt = baseLt + agvBatchWinS + 550.0 + 350.0;
-      const ropLt = baseLt + 420.0 + 350.0;
-      rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
-      maxB = Math.max(2, Math.ceil(designLt / secPerBox) + 1);
-      if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
-      initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+      if (pullTriggerMode === 'box_place_1box') {
+        maxB = 2;
+        rop = qtyBox;
+        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+      } else if (pullTriggerMode === 'box_place') {
+        let ropB = 1;
+        if (rackPolicy === 'rigid_3_2') {
+          maxB = 2;
+          ropB = 1;
+        } else {
+          const ropLt = baseLt + 420.0 + 450.0;
+          ropB = Math.max(1, Math.ceil(ropLt / secPerBox));
+          maxB = Math.max(2, ropB + 1);
+          if (rackPolicy === 'three_tier_only' && maxB > 5) {
+            maxB = 5;
+            ropB = Math.min(maxB - 1, ropB);
+          }
+        }
+        rop = ropB * qtyBox;
+        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+      } else if (rackPolicy === 'rigid_3_2') {
+        maxB = 2;
+        rop = Math.min(maxB * qtyBox - usage, Math.max(qtyBox, Math.ceil(baseLt / taktS) * usage));
+        const hi = Math.min(maxB * qtyBox, rop + qtyBox);
+        const lo = Math.max(usage, Math.min(rop, hi - usage));
+        initH = rngUniform(lo, hi);
+      } else {
+        const designLt = baseLt + agvBatchWinS + 550.0 + 350.0;
+        const ropLt = baseLt + 420.0 + 350.0;
+        rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
+        maxB = Math.max(2, Math.ceil(designLt / secPerBox) + 1);
+        if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
+        if (rackPolicy === 'three_tier_only' && maxB > 5) {
+          maxB = 5;
+          rop = Math.min(maxB * qtyBox - usage, rop);
+          const hi = Math.min(maxB * qtyBox, rop + qtyBox);
+          const lo = Math.max(usage, Math.min(rop, hi - usage));
+          initH = rngUniform(lo, hi);
+        } else {
+          initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+        }
+      }
     } else {
       const tripHandle = ammMaxBatch * (ammWhLoadS + ammWhDropS + ammOpenLidS + ammCollectS + ammSupplyS);
       const ropLt = goS + tripHandle + ammSafetyS + 1200.0;
-      rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
-      maxB = Math.max(2, Math.ceil((rop + qtyBox) / qtyBox));
+      if (pullTriggerMode === 'box_place_1box') {
+        maxB = 2;
+        rop = qtyBox;
+      } else if (pullTriggerMode === 'box_place') {
+        const ropB = Math.max(1, Math.ceil(ropLt / secPerBox));
+        rop = ropB * qtyBox;
+        maxB = Math.max(2, ropB + 1);
+      } else {
+        rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
+        maxB = Math.max(2, Math.ceil((rop + qtyBox) / qtyBox));
+      }
       initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
     }
     if (initStockMode === 'zero') initH = 0.0;
@@ -10013,6 +12102,8 @@ function runBrowserDES(cfg) {
     machines_per_shift: machinesPerShift,
     takt_s: taktS,
     init_stock_mode: initStockMode,
+    rack_policy: rackPolicy,
+    pull_trigger_mode: pullTriggerMode,
     startup: { line_ready_s: lineReadyS, all_lines_ready_s: Number(allReadyS.toFixed(1)), day1_missed_machines: day1Missed, day1_stops: day1Stops, day2to5_stops: day2to5Stops, short_skus_cnt: shortSkusCnt },
     pre_dispatches_per_day: 0,
     fleet_counts: { ACR: nAcr, CTU: nCtu, AGV: nAgv, AMM: nAmm },
@@ -10058,14 +12149,14 @@ const WHATIF_BOUNDS = {
 };
 
 const WHATIF_PRESETS = {
-  A: { key: '4line_lean', n_acr: 9, n_ctu: 25, n_agv: 15, n_amm: 2, inbound: 0, ctu_avail: 1.0, init_stock_mode: 'steady', amm_max_batch: 6, conv_s: 194 },
-  B: { key: '4line_recommended', n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2, inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', amm_max_batch: 6, conv_s: 194 },
-  C: { key: '4line_robust', n_acr: 18, n_ctu: 30, n_agv: 17, n_amm: 2, inbound: 516, ctu_avail: 0.90, init_stock_mode: 'steady', amm_max_batch: 5, conv_s: 194 },
+  A: { key: '4line_lean', n_acr: 9, n_ctu: 25, n_agv: 15, n_amm: 2, inbound: 0, ctu_avail: 1.0, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 6, conv_s: 194 },
+  B: { key: '4line_recommended', n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2, inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 6, conv_s: 194 },
+  C: { key: '4line_robust', n_acr: 18, n_ctu: 30, n_agv: 17, n_amm: 2, inbound: 516, ctu_avail: 0.90, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194 },
 };
 
 const whatIfState = {
   n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2,
-  inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', amm_max_batch: 6, conv_s: 194,
+  inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 6, conv_s: 194,
   n_shifts: 1,
 };
 
@@ -10078,7 +12169,7 @@ let whatIfShellLang = '';
 function whatIfSignature(st) {
   return [
     st.n_acr, st.n_ctu, st.n_agv, st.n_amm,
-    st.inbound, st.ctu_avail, st.init_stock_mode,
+    st.inbound, st.ctu_avail, st.init_stock_mode, st.rack_policy || 'flexible', st.pull_trigger_mode || 'box_place',
     st.amm_max_batch, st.conv_s, st.n_shifts,
   ].join('|');
 }
@@ -10088,8 +12179,9 @@ function activeWhatIfPreset(st) {
     if (
       st.n_acr === p.n_acr && st.n_ctu === p.n_ctu && st.n_agv === p.n_agv && st.n_amm === p.n_amm &&
       st.inbound === p.inbound && Math.abs(st.ctu_avail - p.ctu_avail) < 0.001 &&
-      st.init_stock_mode === p.init_stock_mode && st.amm_max_batch === p.amm_max_batch &&
-      Math.abs(st.conv_s - p.conv_s) < 0.5
+      st.init_stock_mode === p.init_stock_mode && (st.rack_policy || 'flexible') === p.rack_policy &&
+      (st.pull_trigger_mode || 'box_place') === p.pull_trigger_mode &&
+      st.amm_max_batch === p.amm_max_batch && Math.abs(st.conv_s - p.conv_s) < 0.5
     ) return k;
   }
   return '';
@@ -10118,13 +12210,17 @@ function findExactDesRecord(st) {
     const inb = Number(p.inbound_boxes_shift || 0);
     const ctuA = Number(p.ctu_availability ?? 1.0);
     const initM = p.init_stock_mode || 'steady';
+    const rackP = p.rack_policy || (p.rigid_buffers ? 'rigid_3_2' : 'flexible');
+    const stRackP = st.rack_policy || 'flexible';
+    const pullM = p.pull_trigger_mode || 'box_place';
+    const stPullM = st.pull_trigger_mode || 'box_place';
     const ammB = Number(p.amm_max_batch ?? 6);
     const convS = Number(p.conv_total_s ?? 194);
     const convCap = Number(p.conv_out_capacity ?? 20);
     if (
       Math.abs(inb - st.inbound) <= 1.0 && Math.abs(ctuA - st.ctu_avail) <= 0.005 &&
-      initM === st.init_stock_mode && ammB === st.amm_max_batch && Math.abs(convS - st.conv_s) <= 1.0 &&
-      convCap === 20 && !p.rigid_buffers && !p.acr_block_split &&
+      initM === st.init_stock_mode && rackP === stRackP && pullM === stPullM && ammB === st.amm_max_batch && Math.abs(convS - st.conv_s) <= 1.0 &&
+      convCap === 20 && !p.acr_block_split &&
       Math.abs(Number(p.agv_xyz_dwell_s ?? 43) - 43) < 0.5 && Math.abs(Number(p.agv_rt_delta_m ?? 0)) < 0.5 &&
       Math.abs(Number(p.ctu_charge_s ?? 20) - 20) < 0.5 && p.ctu_use_excel_speed !== false &&
       Math.abs(Number(p.amm_wh_load_per_box_s ?? 35) - 35) < 0.5 && !p.amm_lid_per_stop && p.include_hancon_supply !== false
@@ -10178,10 +12274,16 @@ async function applyWhatIfToCurrentSim() {
     await loadScenario(WHATIF_PRESETS[presetKey].key);
     return;
   }
-  // Exact match for Day-1 init0/init1 on Phương án B (59 xe)
+  // Exact match for Day-1 init0/init1, Fast-11 rack policies, or Hanazaki pull trigger variants on Phương án B (59 xe)
+  const rp = whatIfState.rack_policy || 'flexible';
+  const pm = whatIfState.pull_trigger_mode || 'box_place';
   if (whatIfState.n_acr === 14 && whatIfState.n_ctu === 27 && whatIfState.n_agv === 16 && whatIfState.n_amm === 2 && whatIfState.inbound === 300 && Math.abs(whatIfState.ctu_avail - 0.95) < 0.001 && whatIfState.amm_max_batch === 6 && whatIfState.conv_s === 194) {
-    if (whatIfState.init_stock_mode === 'zero' && ('4line_rec_init0' in DES_SCENARIO_GZ_B64)) { await loadScenario('4line_rec_init0'); return; }
-    if (whatIfState.init_stock_mode === 'one_box' && ('4line_rec_init1' in DES_SCENARIO_GZ_B64)) { await loadScenario('4line_rec_init1'); return; }
+    if (pm === 'box_place' && rp === 'flexible' && whatIfState.init_stock_mode === 'zero' && ('4line_rec_init0' in DES_SCENARIO_GZ_B64)) { await loadScenario('4line_rec_init0'); return; }
+    if (pm === 'box_place' && rp === 'flexible' && whatIfState.init_stock_mode === 'one_box' && ('4line_rec_init1' in DES_SCENARIO_GZ_B64)) { await loadScenario('4line_rec_init1'); return; }
+    if (pm === 'box_place' && whatIfState.init_stock_mode === 'steady' && rp === 'three_tier_only' && whatIfState.n_shifts === 1) { await loadScenario('fast11_three_tier'); return; }
+    if (pm === 'box_place' && whatIfState.init_stock_mode === 'steady' && rp === 'rigid_3_2' && whatIfState.n_shifts === 1) { await loadScenario('fast11_rigid'); return; }
+    if (pm === 'box_place_1box' && whatIfState.init_stock_mode === 'steady' && rp === 'flexible' && whatIfState.n_shifts === 1) { await loadScenario('pull_box_place_1box'); return; }
+    if (pm === 'legacy_piece' && whatIfState.init_stock_mode === 'steady' && rp === 'flexible' && whatIfState.n_shifts === 1) { await loadScenario('pull_legacy_piece'); return; }
   }
   executeInBrowserSimNow();
   if (DES_TRACES.scenarios.custom_live) {
@@ -10266,6 +12368,7 @@ function evaluateWhatIf(st) {
   let estStop = 0, severity = 'ok';
   if (st.init_stock_mode === 'zero') { estStop = 50000; severity = 'crit'; }
   else if (st.init_stock_mode === 'one_box') { estStop = 3200; severity = 'crit'; }
+  else if ((st.rack_policy || 'flexible') === 'rigid_3_2') { estStop = 396; severity = 'crit'; }
   else if (avail < 0.5 || uAcr >= 92 || uCtu >= 91 || ctuEff < 22.0 || uAgv >= 92) {
     estStop = Math.max(1, Math.round((Math.max(uAcr, uCtu, uAgv) - 88) * 3)); severity = 'crit';
   } else if (uAcr > 80.5 || uCtu > 80.5 || uAgv > 80.5 || st.n_amm < 2) { severity = 'warn'; }
@@ -10454,6 +12557,22 @@ function buildWhatIfShell() {
               </select>
             </div>
             <div class="whatif-field">
+              <label for="wi-rack-policy">${isJa ? 'ライン棚配置（11品番）' : 'Bố trí giá tại line (11 mã nhanh)'}</label>
+              <select id="wi-rack-policy">
+                <option value="flexible">${isJa ? '直別実態に柔軟配置（1〜3段＋補助棚）' : 'Linh hoạt theo ca (1–3 tầng + giá phụ)'}</option>
+                <option value="three_tier_only">${isJa ? '後方3段棚のみ（CTU最大6箱・AGV最大5箱）' : 'Chỉ 1 giá 3 tầng (≤6 CTU / ≤5 AGV)'}</option>
+                <option value="rigid_3_2">${isJa ? '旧固定仮定（CTU 3箱・AGV 2箱）' : 'Giả định cứng cũ (≤3 CTU / ≤2 AGV)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
+              <label for="wi-pull-mode">${isJa ? '工程払出トリガー方式（全3種）' : 'Cơ chế gọi hàng tại công đoạn (cả 3 loại)'}</label>
+              <select id="wi-pull-mode">
+                <option value="box_place">${isJa ? '作業台配置トリガー＋高消費バッファ（確定仕様）' : 'Đặt thùng lên bàn = gọi hàng (+ đệm mã nhanh · chuẩn)'}</option>
+                <option value="box_place_1box">${isJa ? '作業台配置トリガー・全品番1箱固定（バッファなし）' : 'Đặt thùng lên bàn — Ép chỉ 1 thùng/mã (không đệm)'}</option>
+                <option value="legacy_piece">${isJa ? '旧方式（CTU端数個数トリガー）' : 'Cách cũ (CTU gọi theo chiếc lẻ)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
               <label for="wi-amm-batch">${isJa ? 'AMM 1回最大積載数' : 'Số hộp Cellcon / chuyến AMM'}</label>
               <select id="wi-amm-batch">
                 <option value="6">${isJa ? '最大6個（推奨・案A/B）' : 'Tối đa 6 hộp (PA A/B)'}</option>
@@ -10504,6 +12623,8 @@ function buildWhatIfShell() {
       whatIfState.inbound = p.inbound;
       whatIfState.ctu_avail = p.ctu_avail;
       whatIfState.init_stock_mode = p.init_stock_mode;
+      whatIfState.rack_policy = p.rack_policy || 'flexible';
+      whatIfState.pull_trigger_mode = p.pull_trigger_mode || 'box_place';
       whatIfState.amm_max_batch = p.amm_max_batch;
       whatIfState.conv_s = p.conv_s;
       onParamChanged(false);
@@ -10542,6 +12663,8 @@ function buildWhatIfShell() {
   bindSel('wi-inbound', 'inbound', Number);
   bindSel('wi-ctu-avail', 'ctu_avail', Number);
   bindSel('wi-init-stock', 'init_stock_mode', String);
+  bindSel('wi-rack-policy', 'rack_policy', String);
+  bindSel('wi-pull-mode', 'pull_trigger_mode', String);
   bindSel('wi-amm-batch', 'amm_max_batch', Number);
   bindSel('wi-conv-s', 'conv_s', Number);
   bindSel('wi-nshifts', 'n_shifts', Number);
@@ -10579,6 +12702,8 @@ function updateWhatIfView() {
   syncSel('wi-inbound', whatIfState.inbound);
   syncSel('wi-ctu-avail', whatIfState.ctu_avail);
   syncSel('wi-init-stock', whatIfState.init_stock_mode);
+  syncSel('wi-rack-policy', whatIfState.rack_policy || 'flexible');
+  syncSel('wi-pull-mode', whatIfState.pull_trigger_mode || 'box_place');
   syncSel('wi-amm-batch', whatIfState.amm_max_batch);
   syncSel('wi-conv-s', whatIfState.conv_s);
   syncSel('wi-nshifts', whatIfState.n_shifts);
@@ -10829,9 +12954,9 @@ function renderIssues() {
         <span class="fast-sub">${isJa ? `基本 ${fmt1(p.baseLt / 60)}分 · 安全込 ${fmt1(p.threshLt / 60)}分` : `Cơ sở ${fmt1(p.baseLt / 60)} ph · Kèm chờ ${fmt1(p.threshLt / 60)} ph`}</span>
       </td>
       <td>
-        <b>${isJa ? `必要 ${p.maxB}箱` : `Cần ${p.maxB} thùng`}</b>
-        <span class="badge-over ${overCls}">+${p.overBy} ${isJa ? '箱' : 'th'}</span>
-        <span class="fast-sub">${isJa ? `標準 ${p.stdCap}箱 · 発注点 ≤ ${fmtInt(p.threshPcs)}個 (${p.threshBoxes}箱)` : `Giá chuẩn ${p.stdCap} th · Gọi khi ≤ ${fmtInt(p.threshPcs)} chiếc (${p.threshBoxes} th)`}</span>
+        <b>${isJa ? `推奨 ${p.maxB}箱` : `Cần ${p.maxB} thùng`}</b>
+        <span class="badge-over ${p.maxB <= 4 ? 'is-ok' : (overCls || '')}">${p.maxB <= 4 ? (isJa ? '3段棚で可' : 'Vừa giá 3T') : (isJa ? '3段＋補助棚' : '3T + giá phụ')}</span>
+        <span class="fast-sub">${isJa ? `参考目安 ${p.stdCap}箱比 +${p.overBy} · 発注点 ≤ ${fmtInt(p.threshPcs)}個 (${p.threshBoxes}箱)` : `Mốc cũ ${p.stdCap} th (+${p.overBy}) · Gọi khi ≤ ${fmtInt(p.threshPcs)} chiếc (${p.threshBoxes} th)`}</span>
       </td>
       <td>${condHtml}</td>
       <td><button type="button" class="btn-jump-3d" data-jump-st="${escapeHtml(p.stKey)}" data-jump-sku="${p.idx}">${isJa ? '3Dで確認' : 'Soi 3D'}</button></td>
@@ -10841,10 +12966,10 @@ function renderIssues() {
   const issueCards = isJa ? [
     {
       id: 'A1', group: 'A', sev: 'crit', sevTxt: '最優先',
-      title: 'A1. 高消費11品番のSTD棚容量不足（最大10箱/品番）',
-      fact: '上の11品番（CTU 4品番・AGV 7品番）は、標準棚上限（CTU 3箱・AGV 2箱）では足りず、最大10箱（3V2L700140）や7箱（3V2XC29011・3V2ND29010）が必要です。標準容量のままにすると52台でも5直で 199.2回（全5試行で発生）ライン停止します。',
-      issue: '現行STD棚の実寸上に同一品番を5～10箱置けるか、同じ棚の他品番と干渉しないかがまだ確認できていません。',
-      ask: '決定事項：11品番について①補助棚を増やす、②入数を変更する、③別ルートで供給する、のどれで対応するか決める。',
+      title: 'A1. 高消費11品番のライン棚配置（後方3段棚での実運用検証）',
+      fact: '現場では CTU 3箱・AGV 2箱の固定上限はなく、直別の実消費に応じて後方最大3段棚（＋必要時の補助棚）で柔軟に配置します。5日間×5試行の再検証では、案B（59台）で後方3段棚のみ（CTU最大6箱・AGV最大5箱）でも 0回停止 を確認済みです。一方、旧仮定の固定3箱/2箱に制限すると 396.2回/5直（初回11.5分） 停止します。',
+      issue: '7品番（3〜4箱）は後方3段棚に収まりますが、最上位4品番（3V2L700140：10箱目安、3V2XC29011・3V2ND29010：7箱、3V2L712010：5箱）は同一STD内の他品番と枠を分け合うため、3段棚＋補助棚の配置余地を現物確認する必要があります。',
+      ask: '決定事項：上記4工程（CONV STD6・STD18・STD11、DLP STD15）について後方3段棚と補助棚の実配置を確認し、必要なら入数見直しも併用する。',
     },
     {
       id: 'A2', group: 'A', sev: 'crit', sevTxt: '最優先',
@@ -10936,10 +13061,10 @@ function renderIssues() {
   ] : [
     {
       id: 'A1', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
-      title: 'A1. Giá STD tiêu chuẩn không chứa đủ 11 mã tiêu thụ nhanh (tối đa 10 thùng/mã)',
-      fact: '11 mã trong bảng trên (4 mã CTU, 7 mã AGV) đều vượt mức chứa của giá STD chuẩn (CTU 3 thùng, AGV 2 thùng), cao nhất tới 10 thùng (3V2L700140) và 7 thùng (3V2XC29011, 3V2ND29010). Nếu giữ nguyên sức chứa chuẩn thì chạy 52 xe vẫn dừng line 199,2 lần trong 5 ca (cả 5 lần chạy thử đều dừng).',
-      issue: 'Chưa đo thực tế xem giá STD hiện tại có xếp vừa 5 đến 10 thùng cho 1 mã mà không chiếm chỗ các mã khác để chung giá hay không.',
-      ask: 'Cần chốt: Với 11 mã này, chọn lắp thêm giá phụ, tăng số chiếc đóng gói trong thùng (入数), hay tách cách cấp riêng?',
+      title: 'A1. Bố trí giá linh hoạt 1–3 tầng cho 11 mã tiêu thụ nhanh (đặc biệt 4 mã cực nóng)',
+      fact: 'Theo thực tế xưởng, không có quy định cứng giá CTU = 3 thùng / AGV = 2 thùng mà bố trí linh hoạt theo ca với giá phía sau tối đa 3 tầng (tầng trên STD cấp hỗn hợp ORI + 非ORI, gầm STD phẳng đẩy thẳng vỏ 空ORI). Chạy thử 5 ngày × 5 lượt trên Phương án B (59 xe): chỉ riêng 1 giá sau 3 tầng (tối đa 6 th CTU / 5 th AGV) đã đạt 0 lần dừng line; còn nếu bó cứng 3/2 theo giả định cũ sẽ dừng 396,2 lần/5 ca (dừng ngay từ phút 11,5).',
+      issue: '7/11 mã (cần 3–4 thùng) xếp gọn trên giá sau 3 tầng; riêng 4 trạm nóng nhất (CONV STD6: 3V2L700140, CONV STD18: 3V2XC29011, CONV STD11: 3V2ND29010, DLP STD15: 3V2L712010) còn chứa chung nhiều mã khác nên cần kiểm tra thực địa chỗ kê giá phụ mở rộng để giữ dự phòng an toàn khi CTU/AGV gặp đỉnh chờ.',
+      ask: 'Cần chốt: Xác nhận cách bố trí giá 3 tầng + giá phụ sau lưng công nhân tại 4 trạm CONV STD6, STD18, STD11 và DLP STD15 (kèm cân nhắc tăng số chiếc/thùng nếu có thể).',
     },
     {
       id: 'A2', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
@@ -11031,13 +13156,13 @@ function renderIssues() {
   ];
 
   const checklistItems = isJa ? [
-    { id: 'c1', txt: '<b>高消費11品番（特に 3V2L700140: 10箱・3V2XC29011: 7箱・3V2ND29010: 7箱・3V2L712010: 5箱）</b>：STD棚に載るか確認し、対策（補助棚・入数見直し・別供給）を決める。' },
+    { id: 'c1', txt: '<b>高消費11品番の実配置確認（特に CONV STD6・STD18・STD11、DLP STD15 の4工程）</b>：後方3段棚（7品番は単独で対応可）＋最上位4工程の補助棚配置を現物確認する。' },
     { id: 'c2', txt: '<b>非オリコン倉庫（原点A）</b>：AGV 544箱/直に対する作業者数（最低2～3名相当）と並列積込バース数を決める。' },
     { id: 'c3', txt: '<b>ACR共用入庫量</b>：0 / 300 / 516箱/直のどれを前提とするか決め、ACR台数（9～18台）を確定する。' },
     { id: 'c4', txt: '<b>20秒充電の電力収支とCTU稼働率</b>：設備メーカーと電力収支を確認し、量産前CTU稼働率95%以上の改善計画を確定する。' },
     { id: 'c5', txt: '<b>シャッター230回/時・EV交差・昼休憩運用</b>：シャッター開放の可否、完成品AGVとの交差ルール、昼休み中の補充・充電可否を決める。' },
   ] : [
-    { id: 'c1', txt: '<b>11 mã tiêu thụ nhanh (3V2L700140: 10 th, 3V2XC29011: 7 th, 3V2ND29010: 7 th, 3V2L712010: 5 th...)</b>: kiểm tra sức chứa giá STD thực tế và chọn phương án xử lý (thêm giá phụ, đổi đóng gói hay tách cấp riêng).' },
+    { id: 'c1', txt: '<b>11 mã tiêu thụ nhanh (đặc biệt 4 trạm nóng CONV STD6, STD18, STD11, DLP STD15)</b>: rà soát bố trí giá sau 3 tầng (7 mã xếp gọn) cùng giá phụ mở rộng tại 4 trạm tiêu thụ cao nhất.' },
     { id: 'c2', txt: '<b>Kho ngoài Oricon (gốc A)</b>: chốt số công nhân cấp/dỡ liên tục (cần ít nhất 2 đến 3 người) và số chỗ đậu AGV song song cho 544 thùng/ca.' },
     { id: 'c3', txt: '<b>Lượng nhập kho dùng chung ACR</b>: chốt mốc 0, 300 hay 516 thùng/ca để khóa số lượng ACR (9 đến 18 xe).' },
     { id: 'c4', txt: '<b>Sạc 20 s và độ ổn định CTU</b>: xác nhận cân bằng pin 20 s/chuyến với nhà cung cấp xe và kế hoạch nâng độ ổn định CTU từ 27,3% lên tối thiểu 95%.' },
@@ -11078,30 +13203,105 @@ function renderIssues() {
 
   const checkedCount = checklistItems.filter(it => issuesCheckedSet.has(it.id)).length;
 
+  const q6List = (DES_REPORT && DES_REPORT.sensitivity && DES_REPORT.sensitivity.q6_fast11_racks) || [];
+  const q6Flex = q6List.find(r => r.key === 'fast11_flexible');
+  const q6Three = q6List.find(r => r.key === 'fast11_three_tier');
+  const q6Rigid = q6List.find(r => r.key === 'fast11_rigid');
+  const sFlex = q6Flex && q6Flex.stops ? q6Flex.stops.mean_total : 0;
+  const sThree = q6Three && q6Three.stops ? q6Three.stops.mean_total : 0;
+  const sRigid = q6Rigid && q6Rigid.stops ? q6Rigid.stops.mean_total : 775.4;
+  const earlyRigidMin = q6Rigid && q6Rigid.stops && q6Rigid.stops.earliest_stop_s > 0 ? (q6Rigid.stops.earliest_stop_s / 60).toFixed(1) : '11.5';
+
+  const q7List = (DES_REPORT && DES_REPORT.sensitivity && DES_REPORT.sensitivity.q7_hanazaki_pull) || [];
+  const q7RowsHtml = q7List.map(r => {
+    const fl = r.fleet || {};
+    const u = r.util_pct || {};
+    const lt = r.lead_time_s || {};
+    const st = r.stops || {};
+    const stopCnt = Number(st.mean_total || 0);
+    const earlyMin = st.earliest_stop_s > 0 ? `${(st.earliest_stop_s / 60).toFixed(1)} ${isJa ? '分' : 'ph'}` : '—';
+    const maxU = Math.max(u.ACR || 0, u.CTU || 0, u.AGV || 0, u.AMM || 0);
+    const badgeHtml = stopCnt > 0.05
+      ? `<span class="fast-badge is-crit">${isJa ? `停止 ${fmt1(stopCnt)}回（最短 ${earlyMin}）` : `Dừng ${fmt1(stopCnt)} lần (sớm nhất ${earlyMin})`}</span>`
+      : (maxU > 80.5
+        ? `<span class="fast-badge is-warn">${isJa ? `0停止（負荷高 ${maxU.toFixed(1)}%）` : `0 dừng (tải cao ${maxU.toFixed(1)}%)`}</span>`
+        : `<span class="fast-badge" style="background:#dcfce7;color:#166534">${isJa ? '0停止・安全運用' : '0 dừng · An toàn'}</span>`);
+    const rowLbl = isJa
+      ? (r.key === 'pull_box_place' ? '確定方式：作業台配置トリガー＋高消費バッファ（案B 59台）'
+        : r.key === 'pull_legacy_piece' ? '旧方式対照：CTU端数個数トリガー（案B 59台）'
+        : r.key === 'pull_box_place_1box' ? '検証：全品番1箱固定（高消費バッファなし・59台）'
+        : r.key === 'pull_bp_56' ? '台数検証：56台（ACR 14・CTU 25・AGV 15・AMM 2）'
+        : r.key === 'pull_bp_54' ? '台数検証：54台（ACR 13・CTU 24・AGV 15・AMM 2）'
+        : r.label)
+      : r.label;
+    return `<tr>
+      <td><b>${escapeHtml(rowLbl)}</b></td>
+      <td class="num-col">${r.total_vehicles} (${fl.ACR}/${fl.CTU}/${fl.AGV}/${fl.AMM})</td>
+      <td class="num-col">${fmt1(u.ACR)} / ${fmt1(u.CTU)} / ${fmt1(u.AGV)} / ${fmt1(u.AMM)}%</td>
+      <td class="num-col">${Math.round(lt.CTU_avg || 0)}s / ${Math.round(lt.CTU_p95 || 0)}s</td>
+      <td class="num-col">${Math.round(lt.AGV_p95 || 0)}s</td>
+      <td>${badgeHtml}</td>
+    </tr>`;
+  }).join('');
+  const q7CardHtml = q7List.length ? `
+    <div class="card">
+      <h2>${isJa
+        ? '0. 確定した払い出し方式の検証（作業台に箱を置いたことをトリガーに次箱を払出・全3種統一）'
+        : '0. Đối chiếu quy tắc gọi hàng mới (Đặt thùng lên bàn thao tác = gọi thùng tiếp · cả 3 loại ORI-CON / 非ORI-CON / CELL-CON)'}</h2>
+      <p class="lead">${isJa
+        ? 'ORI-CON（CTU）・非ORI-CON（AGV）・CELL-CON（AMM）の全488品番を「作業台に新しい箱を置いた瞬間（箱境界）に＋1箱を自動呼出」へ統一して5日間×5試行を再計算しました。通常471品番は1箱消費時間＞搬送時間のため1箱単位で余裕をもって間に合いますが、高消費8〜17品番（特に K6 3V2L700140：5.8分/箱、K11 3V2ND29010：9.6分/箱、K18 3V2XC29011：5.8分/箱、DLP K15 3V2L712010：9.6分/箱）は同じ箱トリガーのまま初期バッファ箱を棚に維持することで停止0を実現します。'
+        : 'Toàn bộ 488 mã (ORI-CON, 非ORI-CON, CELL-CON) đã chuyển sang đúng cơ chế: vừa đặt thùng mới lên bàn thao tác là phát ngay lệnh gọi bù +1 thùng (bội số nguyên của 1 thùng). Với 471 mã thường, 1 thùng đủ chờ xe về kịp; còn nhóm 8–17 mã tiêu thụ siêu nhanh (dẫn đầu: K6 3V2L700140 5,8 ph/th, K11 3V2ND29010 9,6 ph/th, K18 3V2XC29011 5,8 ph/th, DLP K15 3V2L712010 9,6 ph/th) giữ nguyên cơ chế đặt thùng gọi bù nhưng bắt buộc có cụm thùng đệm ban đầu trên giá (như tại K6) mới đạt 0 lần dừng.'}</p>
+      <div tabindex="0" role="region" aria-labelledby="q7-pull-cap" class="table-wrapper">
+        <table class="q7-table" id="q7-pull-table">
+          <caption id="q7-pull-cap">${isJa
+            ? '払い出し方式・バッファ有無・台数差の5日間×5試行比較（入庫300箱/日・CTU稼働率95%）'
+            : 'So sánh 5 ngày × 5 lượt giữa quy tắc mới, cách cũ, ép chỉ 1 thùng/mã và chênh lệch số xe (nhập 300 th/ngày, CTU 95%)'}</caption>
+          <thead>
+            <tr>
+              <th>${isJa ? '条件・方式' : 'Kịch bản đối chiếu'}</th>
+              <th class="num-col">${isJa ? '台数 (ACR/CTU/AGV/AMM)' : 'Số xe (ACR/CTU/AGV/AMM)'}</th>
+              <th class="num-col">${isJa ? '稼働率 (%)' : 'Hiệu suất (%)'}</th>
+              <th class="num-col">${isJa ? 'CTU 供給時間 (平均/P95)' : 'Chờ cấp CTU (TB / P95)'}</th>
+              <th class="num-col">${isJa ? 'AGV P95' : 'Chờ cấp AGV (P95)'}</th>
+              <th>${isJa ? 'ライン停止判定' : 'Kết quả dừng line'}</th>
+            </tr>
+          </thead>
+          <tbody>${q7RowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="fast11-sim-bar" style="margin-block-start:8px;">
+        <button type="button" class="fast11-sim-btn is-ok" data-run-fast11="4line_recommended">${isJa ? '3D再生：確定方式＋高消費バッファ（59台・0停止）' : 'Chạy 3D: Quy tắc mới + đệm mã nhanh (59 xe · 0 dừng)'}</button>
+        <button type="button" class="fast11-sim-btn is-crit" data-run-fast11="pull_box_place_1box">${isJa ? '3D再生：全品番1箱固定（バッファなし・7.7分で停止）' : 'Chạy 3D: Ép chỉ 1 thùng/mã (không đệm · dừng ở 7,7 ph)'}</button>
+        <button type="button" class="fast11-sim-btn" data-run-fast11="pull_legacy_piece">${isJa ? '3D再生：旧方式対照（CTU端数個数）' : 'Chạy 3D: Đối chiếu cách cũ (CTU gọi theo chiếc)'}</button>
+      </div>
+    </div>` : '';
+
   el.innerHTML = `
     <div class="issues-hero">
       <div class="issues-hero-top">
         <div>
           <h2>${isJa ? '検討課題・未確定事項一覧（会議用）' : 'Danh sách điểm vấn đề cần giải quyết'}</h2>
           <p>${isJa
-            ? '要求条件表（Dữ liệu mô phỏng 4 line 1 (2).xlsx）、レイアウト図（Total layout.2）、5日間シミュレーション（案B 59台）を突き合わせて抽出した12課題と、標準STD棚を超える高消費11品番の一覧です。'
-            : '12 điểm vấn đề cần giải quyết và danh sách 11 mã tiêu thụ nhanh vượt sức chứa giá STD, đối chiếu giữa bảng yêu cầu (Dữ liệu mô phỏng 4 line 1 (2).xlsx), mặt bằng Total layout.2 và kết quả chạy mô phỏng 5 ngày (Phương án B: 59 xe).'}</p>
+            ? '要求条件表（Dữ liệu mô phỏng 4 line 1 (2).xlsx）、レイアウト図（Total layout.2・Detail layout）、5日間シミュレーション（案B 59台）を突き合わせて抽出した12課題と、柔軟な後方1〜3段棚での高消費11品番の実運用検証です。'
+            : '12 điểm vấn đề cần giải quyết và kiểm chứng thực tế 11 mã tiêu thụ nhanh theo cấu hình giá linh hoạt 1–3 tầng (đối chiếu bảng yêu cầu Dữ liệu mô phỏng 4 line 1 (2).xlsx, Detail layout, Total layout.2 và mô phỏng 5 ngày Phương án B: 59 xe).'}</p>
         </div>
         <div class="issues-kpis">
-          <span class="issues-kpi-pill is-crit">${isJa ? '棚容量超過：11品番（CTU 4・AGV 7）' : 'Vượt giá STD: 11 mã (4 CTU · 7 AGV)'}</span>
+          <span class="issues-kpi-pill is-crit">${isJa ? '高消費注目：11品番（CTU 4・AGV 7）' : '11 mã nhanh (4 CTU · 7 AGV)'}</span>
           <span class="issues-kpi-pill is-warn">${isJa ? '要検討課題：12件（A4 / B4 / C4）' : 'Vấn đề cần bàn: 12 mục (A4 · B4 · C4)'}</span>
           <span class="issues-kpi-pill is-info">${isJa ? `確認済：${checkedCount}/${checklistItems.length}` : `Đã chốt họp: ${checkedCount}/${checklistItems.length}`}</span>
         </div>
       </div>
     </div>
 
+    ${q7CardHtml}
+
     <div class="card">
       <h2>${isJa
-        ? `1. 標準STD棚容量を超える全11品番一覧（CTU > 3箱：${ctuFastCnt}品番 / AGV > 2箱：${agvFastCnt}品番）`
-        : `1. Danh sách đủ 11 mã linh kiện vượt sức chứa giá STD chuẩn (CTU > 3 thùng: ${ctuFastCnt} mã · AGV > 2 thùng: ${agvFastCnt} mã)`}</h2>
+        ? `1. 高消費11品番と柔軟な後方1〜3段棚の実態シミュレーション（参考目安 CTU > 3箱：${ctuFastCnt}品番 / AGV > 2箱：${agvFastCnt}品番）`
+        : `1. Danh sách đủ 11 mã tiêu thụ nhanh & Mô phỏng thực tế giá linh hoạt 1–3 tầng (CTU > 3 th: ${ctuFastCnt} mã · AGV > 2 th: ${agvFastCnt} mã)`}</h2>
       <p class="lead">${isJa
-        ? '全488品番から抽出しました（AMM 75品番はすべて2箱以下で超過なし）。品番・品名・工程・STD棚・入数・消費ピッチ・距離・発注点・必要箱数をまとめています。「3Dで確認」を押すと該当STD棚へ移動します。'
-        : 'Trích từ đủ 488 mã linh kiện trong bảng yêu cầu (75 mã AMM đều từ 2 hộp trở xuống nên không vượt). Bảng liệt kê đủ mã linh kiện, tên, công đoạn, giá STD, đóng gói, tốc độ hết 1 thùng, quãng đường, ngưỡng gọi hàng và số thùng cần bố trí. Bấm "Soi 3D" để mở ngay giá STD đó trên mô hình.'}</p>
+        ? '現場では CTU 3箱・AGV 2箱の固定規定はなく、直別の消費量に応じて後方1〜3段棚（最大3段・上段傾斜）を柔軟に組みます（全488品番中 AMM 75品番は2箱以下）。7品番は3段棚単体で収まり、最上位4品番は3段棚＋補助棚で余裕を確保します。下のボタンから3条件をそのまま3Dで再生比較できます。'
+        : 'Thực tế xưởng không ép cứng 3 thùng CTU / 2 thùng AGV mà bố trí giá sau tối đa 3 tầng linh hoạt theo số linh kiện thực tế của ca (75 mã AMM đều ≤ 2 hộp). Trong 11 mã này, 7 mã vừa gọn giá 3 tầng và 4 mã siêu nhanh dùng giá 3 tầng + giá phụ dự phòng. Bấm các nút bên dưới để chạy trực tiếp 3 tình huống trên 3D/2D.'}</p>
       <div class="issues-toolbar">
         <div class="issues-filter-group" role="group" aria-label="${isJa ? '車種で絞り込み' : 'Lọc theo loại xe'}">
           <button type="button" class="chip-btn" data-fast-mode="all" aria-pressed="${issuesFastModeFilter === 'all'}">${isJa ? `すべて (${allFast.length})` : `Tất cả (${allFast.length} mã)`}</button>
@@ -11117,7 +13317,7 @@ function renderIssues() {
         <table class="fast-table">
           <caption id="fast-parts-cap">${isJa
             ? `対象 ${visibleFast.length} 品番（Takt 115s・238台/直・速度 25 m/分・${issuesFastPlanMode === 'A' ? '案A 稼働率100%' : '案B/C 稼働率95～90%'}）`
-            : `Hiển thị ${visibleFast.length}/${allFast.length} mã vượt chuẩn (Takt 115 s · 238 máy/ca · 25 m/phút · ${issuesFastPlanMode === 'A' ? 'Phương án A: CTU 100%' : 'Phương án B/C: CTU 95–90%'})`}</caption>
+            : `Hiển thị ${visibleFast.length}/${allFast.length} mã tiêu thụ nhanh (Takt 115 s · 238 máy/ca · 25 m/phút · ${issuesFastPlanMode === 'A' ? 'Phương án A: CTU 100%' : 'Phương án B/C: CTU 95–90%'})`}</caption>
           <thead>
             <tr>
               <th class="num-col">#</th>
@@ -11126,8 +13326,8 @@ function renderIssues() {
               <th>${isJa ? 'ライン・工程・STD' : 'Line · Công đoạn · Giá STD'}</th>
               <th>${isJa ? '入数・消費速度' : 'Đóng gói & Tiêu thụ'}</th>
               <th>${isJa ? '距離・供給所要時間' : 'Quãng đường & Thời gian cấp'}</th>
-              <th>${isJa ? '必要箱数・発注点' : 'Sức chứa cần & Ngưỡng gọi'}</th>
-              <th>${isJa ? '超過要因・条件' : 'Điều kiện gây vượt'}</th>
+              <th>${isJa ? '推奨箱数・配置案' : 'Sức chứa & Bố trí giá'}</th>
+              <th>${isJa ? '超過要因・条件' : 'Điều kiện vận hành'}</th>
               <th>${isJa ? '確認' : 'Xem'}</th>
             </tr>
           </thead>
@@ -11136,8 +13336,17 @@ function renderIssues() {
       </div>
       <div class="issues-proof-callout">
         ${isJa
-          ? '<b>固定棚テストの結果：</b>STD棚を標準上限（CTU 3箱・AGV 2箱）に固定した場合、52台投入しても <b>5直で 199.2回（5/5試行すべて）ライン停止</b> します。停止ゼロで動かすには、上記11品番の棚容量・荷姿・供給方式を先に決める必要があります。'
-          : '<b>Kết quả chạy thử khi giữ nguyên giá STD chuẩn:</b> Nếu giới hạn cứng CTU tối đa 3 thùng và AGV tối đa 2 thùng, dù chạy 52 xe vẫn bị <b>dừng line 199,2 lần trong 5 ca (cả 5 lượt chạy đều dừng)</b>. Cần xử lý xong 11 mã trên mới tránh được dừng line.'}
+          ? `<b>案B（59台）5日間×5試行の3条件比較：</b><br>
+            ① <b>柔軟配置（1〜3段棚＋上位4工程補助棚）</b>：停止 <b>${fmt1(sFlex)}回</b>（0/5試行） · ② <b>後方3段棚のみ（CTU最大6箱・AGV最大5箱・補助棚なし）</b>：停止 <b>${fmt1(sThree)}回</b>（0/5試行・実レイアウトの3段棚で全11品番を吸収可能） · ③ <b>旧固定仮定（CTU 3箱・AGV 2箱）</b>：停止 <b>${fmt1(sRigid)}回</b>（5/5試行・開始 ${earlyRigidMin}分で初回停止）。`
+          : `<b>Kết quả mô phỏng thực tế 5 ngày × 5 lượt cho 11 mã trên Phương án B (59 xe):</b><br>
+            ① <b>Linh hoạt theo ca (1–3 tầng + giá phụ 4 trạm nóng)</b>: dừng <b>${fmt1(sFlex)} lần</b> (0/5 lượt) ·
+            ② <b>Chỉ 1 giá sau 3 tầng (≤6 CTU / ≤5 AGV · chưa kê giá phụ)</b>: dừng <b>${fmt1(sThree)} lần</b> (0/5 lượt — chứng minh giá 3 tầng thực tế tại xưởng đã đủ gánh trọn 11 mã) ·
+            ③ <b>Giả định cứng cũ (≤3 CTU / ≤2 AGV)</b>: dừng <b>${fmt1(sRigid)} lần</b> (5/5 lượt, dừng sớm nhất ở phút <b>${earlyRigidMin.replace('.', ',')}</b>).`}
+        <div class="fast11-sim-bar">
+          <button type="button" class="fast11-sim-btn is-ok" data-run-fast11="4line_recommended">${isJa ? '3D再生：柔軟配置（1〜3段＋補助棚・0停止）' : 'Chạy 3D: Linh hoạt theo ca (1–3T + giá phụ · 0 dừng)'}</button>
+          <button type="button" class="fast11-sim-btn" data-run-fast11="fast11_three_tier">${isJa ? '3D再生：後方3段棚のみ（補助棚なし・0停止）' : 'Chạy 3D: Chỉ 1 giá 3 tầng (chưa kê giá phụ · 0 dừng)'}</button>
+          <button type="button" class="fast11-sim-btn is-crit" data-run-fast11="fast11_rigid">${isJa ? '3D再生：旧固定上限 3/2箱（11品番停止を再現）' : 'Chạy 3D: Ép cứng 3/2 cũ (xem 11 mã dừng line)'}</button>
+        </div>
       </div>
     </div>
 
@@ -11211,7 +13420,22 @@ function renderIssues() {
       const stKey = btn.dataset.jumpSt;
       const skuIdx = Number(btn.dataset.jumpSku);
       activateMainTab(document.getElementById('tab-3d'), false);
-      selectStation(stKey, true, Number.isFinite(skuIdx) ? skuIdx : null, null);
+      selectStation(stKey, true, Number.isFinite(skuIdx) ? skuIdx : null, null, true);
+    });
+  });
+  el.querySelectorAll('[data-run-fast11]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const scKey = btn.dataset.runFast11;
+      whatIfDirty = false;
+      activateMainTab(document.getElementById('tab-3d'), false);
+      await loadScenario(scKey);
+      if (scKey === 'fast11_rigid' || scKey === 'pull_box_place_1box') {
+        const sc = DES_TRACES && DES_TRACES.scenarios[scKey];
+        if (sc && sc.first_stop_s !== null) {
+          simTime = Math.min(sc.horizon_s, sc.first_stop_s + 10);
+        }
+      }
+      selectStation('CONVEYING ASSY|STD6', true, null, null, scKey === 'pull_box_place_1box');
     });
   });
 }
@@ -11392,6 +13616,8 @@ function applyLanguage(lang, rerender = true) {
   if (fsBtn) fsBtn.textContent = isFs ? ui.btnExitFullscreen : ui.btnFullscreen;
   document.getElementById('hdr-watchlist').textContent = ui.hdrWatchlist;
   document.getElementById('hdr-std-insp').textContent = ui.hdrStdInsp;
+  if (activeMateconId) renderMateconPop(lastEvalMap);
+  if (stationPopOpen && DES_TRACES) renderStationPop(DES_TRACES.scenarios[currentKey]);
   document.getElementById('btn-saw-scope').textContent = sawtoothAllShifts ? ui.btnSawAll : ui.btnSawShift;
   document.getElementById('lbl-kpi-total').textContent = ui.lblKpiTotal;
   document.getElementById('lbl-kpi-stop').textContent = ui.lblKpiStop;
@@ -11467,17 +13693,20 @@ document.getElementById('btn-state-all').addEventListener('click', () => {
 });
 
 async function bootApp() {
-  const [rep, meta] = await Promise.all([
+  const glbNames = Object.keys(GLB_B64);
+  const [rep, meta, glbArr] = await Promise.all([
     decodeGzJson(DES_REPORT_GZ_B64),
     decodeGzJson(DES_TRACES_META_GZ_B64),
+    Promise.all(glbNames.map(k => decodeGzBytes(GLB_B64[k]))),
   ]);
+  for (let i = 0; i < glbNames.length; i++) glbBytesMap[glbNames[i]] = glbArr[i];
   DES_REPORT = rep;
   DES_TRACES = { ...meta, scenarios: {} };
   NOTE_POOL = DES_TRACES.note_pool || [];
   STATES = DES_TRACES.states;
   STATE_COLORS = STATES.map(s => DES_TRACES.colors[s]);
-  const allKeys = Object.keys(DES_SCENARIO_GZ_B64);
-  SCENARIO_KEYS = SCENARIO_ORDER.filter(k => k in DES_SCENARIO_GZ_B64)
+  const allKeys = Object.keys(DES_SCENARIO_GZ_B64).concat(Object.keys(VIRTUAL_SCENARIO_CFGS));
+  SCENARIO_KEYS = SCENARIO_ORDER.filter(k => (k in DES_SCENARIO_GZ_B64) || (k in VIRTUAL_SCENARIO_CFGS))
     .concat(allKeys.filter(k => !SCENARIO_ORDER.includes(k)));
   currentKey = SCENARIO_KEYS.includes('4line_recommended') ? '4line_recommended' : SCENARIO_KEYS[0];
 
@@ -11553,6 +13782,13 @@ def build_replay() -> Path:
     ]
     assert len(sku_sim) == len(traces.get("skus", [])), "sku_sim length mismatch with traces['skus']"
 
+    fresh_geo = de.build_geometry_payload(_stations, skus_bom)
+    geo_payload = dict(traces["geometry"])
+    geo_payload["stations"] = fresh_geo["stations"]
+    wh_payload = dict(geo_payload.get("warehouse", {}))
+    wh_payload["matecon_pcs"] = fresh_geo["warehouse"]["matecon_pcs"]
+    geo_payload["warehouse"] = wh_payload
+
     traces_meta = {
         "trace_encoding": traces.get("trace_encoding", "raw"),
         "states": traces["states"],
@@ -11561,7 +13797,7 @@ def build_replay() -> Path:
         "skus": traces.get("skus", []),
         "sku_sim": sku_sim,
         "sim_net": sim_net,
-        "geometry": traces["geometry"],
+        "geometry": geo_payload,
         "scenario_labels": {k: sc.get("label", k) for k, sc in scenarios.items()},
     }
     traces_meta_gz_b64 = _gzip_b64_json(traces_meta)

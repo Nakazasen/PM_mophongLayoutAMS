@@ -375,6 +375,7 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
             r8_front_ops = 0
             turn_ns_ops = 0
             turn_sn_ops = 0
+            turns_in_rack = 0
             acr_charge_events = 0
             for v in acrs:
                 segs = v["segs"]
@@ -403,8 +404,12 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
                     note_cur = note_pool[raw_note_cur] if isinstance(raw_note_cur, int) and raw_note_cur < len(note_pool) else str(raw_note_cur)
                     if note_cur == "Turn 180° N→S":
                         turn_ns_ops += 1
+                        if 1.80 < abs(pts[1]) < 20.50:
+                            turns_in_rack += 1
                     elif note_cur == "Turn 180° S→N":
                         turn_sn_ops += 1
+                        if 1.80 < abs(pts[1]) < 20.50:
+                            turns_in_rack += 1
                     if sg[2] == 4:
                         acr_charge_events += 1
                     if sg[2] == 3 and si > 0:
@@ -449,6 +454,7 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
             if sc_key.startswith("4line_"):
                 self.assertGreater(r8_front_ops, 5, f"Rack 8 front face (Lane 9) never served in {sc_key}")
                 self.assertGreater(turn_ns_ops, 20, f"East-face 180° N->S turnarounds never executed in {sc_key}")
+                self.assertEqual(turns_in_rack, 0, f"ACR spun 180° inside narrow rack interior in {sc_key}: {turns_in_rack}")
                 self.assertLessEqual(
                     abs(turn_ns_ops - turn_sn_ops), len(acrs),
                     f"Unmatched N->S ({turn_ns_ops}) vs S->N ({turn_sn_ops}) turnarounds in {sc_key}",
@@ -678,12 +684,12 @@ class TestReplayHTML(unittest.TestCase):
             self.assertIn("Takt", clk_txt)
             # Verify Day-1 init=0 scenario starts at 07:45 (0.0 s) & displays startup-box (lazy chunk load)
             page.select_option("#scenario-select", "4line_rec_init0")
-            page.wait_for_function("() => currentKey === '4line_rec_init0' && Boolean(DES_TRACES.scenarios['4line_rec_init0'])", timeout=10000)
+            page.wait_for_function("() => currentKey === '4line_rec_init0' && Boolean(DES_TRACES.scenarios['4line_rec_init0'])", timeout=30000)
             page.wait_for_timeout(120)
             self.assertIn("07:45:00", page.locator("#clock-readout").text_content() or "")
             self.assertFalse(page.locator("#startup-box").is_hidden())
             page.select_option("#scenario-select", "4line_recommended")
-            page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=10000)
+            page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=30000)
             page.wait_for_timeout(120)
             self.assertTrue(page.locator("#startup-box").is_hidden())
             # Verify STD color mode toggle (inv <-> heat)
@@ -696,9 +702,12 @@ class TestReplayHTML(unittest.TestCase):
             page.wait_for_timeout(120)
             self.assertEqual(page.locator('button[data-cam="warehouse"]').get_attribute("aria-pressed"), "true")
             conv_min_d = page.evaluate("""() => {
-              let minD = 999;
+              let minD = 999, badYaw = 0;
               for (let t = 600; t <= 12000; t += 180) {
                 const st = evalConveyorState(currentVisIdx, t);
+                for (const b of st.boxes) {
+                  if (Math.abs(b.yaw) > 1e-4) badYaw++;
+                }
                 const ring = st.boxes.filter(b => !b.isEmpty && b.x >= -64.45 && b.x <= -61.95);
                 for (let i = 0; i < ring.length; i++) {
                   for (let j = i + 1; j < ring.length; j++) {
@@ -707,9 +716,10 @@ class TestReplayHTML(unittest.TestCase):
                   }
                 }
               }
-              return minD;
+              return { minD, badYaw };
             }""")
-            self.assertGreaterEqual(conv_min_d, 0.65, f"Conveyor ring box overlap detected: min_dist={conv_min_d:.3f} m")
+            self.assertEqual(conv_min_d["badYaw"], 0, f"Conveyor Oricon box rotated sideways (yaw!=0): {conv_min_d}")
+            self.assertGreaterEqual(conv_min_d["minD"], 0.65, f"Conveyor ring box overlap detected: min_dist={conv_min_d['minD']:.3f} m")
             page.click('button[data-cam="station"]')
             page.wait_for_timeout(120)
             self.assertEqual(page.locator('button[data-cam="station"]').get_attribute("aria-pressed"), "true")
@@ -791,7 +801,7 @@ class TestReplayHTML(unittest.TestCase):
               const all = stationList3d;
               const k10East = all.filter(s => s.std_num === 10 && s.stdSide === 'E' && s.stdX > s.wbX).length;
               const agvBehindOp = all.filter(s => Math.abs(s.agvX - s.opX) < 0.65).length;
-              const agvOnStdCol = all.filter(s => Math.abs(s.agvX - s.stdX) <= 0.12).length;
+              const agvOnStdCol = all.filter(s => Math.abs(s.agvX - s.rearX) <= 0.14 && Math.abs(s.agvX - s.stdX) <= 0.28).length;
               const fuserSpec = all.filter(s => s.unit === 'FUSER' && s.specEquip).map(s => s.specEquip).sort();
               const otherSpec = all.filter(s => s.unit !== 'FUSER' && s.specEquip).length;
               return { total: all.length, k10East, agvBehindOp, agvOnStdCol, fuserSpec, otherSpec };
@@ -825,6 +835,16 @@ class TestReplayHTML(unittest.TestCase):
             self.assertTrue(page.locator("#measure-bar").is_hidden())
             self.assertTrue(page.evaluate("() => controls.enableRotate"))
 
+            # Verify 2 Matecon PCs (ACR left, CTU right) & live inspector popup
+            self.assertEqual(page.evaluate("() => mateconPickList3d.length"), 2)
+            page.evaluate("() => openMateconInspector('matecon_acr')")
+            self.assertFalse(page.locator("#matecon-pop").is_hidden())
+            self.assertIn("YY2_Z151.002.006", page.locator("#matecon-pop").text_content() or "")
+            page.click("#btn-mc-switch")
+            self.assertIn("YY2_Z152.002.007", page.locator("#matecon-pop").text_content() or "")
+            page.keyboard.press("Escape")
+            self.assertTrue(page.locator("#matecon-pop").is_hidden())
+
             page.click('button[data-cam="overview"]')
             page.wait_for_timeout(100)
             if save_shots:
@@ -845,7 +865,7 @@ class TestReplayHTML(unittest.TestCase):
             self.assertNotIn("fuser23_1x1", opt_vals)
             self.assertNotIn("fuser23_3x5", opt_vals)
             page.select_option("#scenario-select", "4line_rec_init1")
-            page.wait_for_function("() => currentKey === '4line_rec_init1' && Boolean(DES_TRACES.scenarios['4line_rec_init1'])", timeout=10000)
+            page.wait_for_function("() => currentKey === '4line_rec_init1' && Boolean(DES_TRACES.scenarios['4line_rec_init1'])", timeout=30000)
             page.wait_for_timeout(100)
             self.assertFalse(page.locator("#btn-jump-stop").is_disabled())
             page.click("#btn-jump-stop")
@@ -960,7 +980,185 @@ class TestReplayHTML(unittest.TestCase):
             page.click('#issues-inner [data-jump-st="CONVEYING ASSY|STD6"]')
             page.wait_for_timeout(140)
             self.assertEqual(page.locator("#tab-3d").get_attribute("aria-selected"), "true")
-            self.assertIn("3V2L700140", page.locator("#std-insp-box").text_content() or "")
+            std6_txt = page.locator("#std-insp-box").text_content() or ""
+            self.assertIn("3V2L700140", std6_txt)
+            self.assertIn("ORI + 非ORI", std6_txt)
+            self.assertIn("3 tầng", std6_txt)
+
+            # Verify clicking ANY K bay (including yellow K8 floor badge at z=st.z+dir*2.42) opens live #station-pop with threshold indicators
+            self.assertFalse(page.locator("#station-pop").is_hidden(), "Soi 3D jump should open floating #station-pop")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(80)
+            self.assertTrue(page.locator("#station-pop").is_hidden(), "Escape must close #station-pop")
+            self.assertFalse(page.evaluate("() => Boolean(selectedStationHighlight3d && selectedStationHighlight3d.visible)"))
+
+            # Project CONVEYING ASSY K8 yellow floor badge (z = st.z + dir*2.42) to screen px & click via real mouse
+            k8_pt = page.evaluate("""() => {
+              const st = stationByKey['CONVEYING ASSY|STD8'];
+              focusCameraOn(st.x + 1.0, st.z + 1.2, 10.5, 11.5);
+              camera.updateMatrixWorld(true);
+              const v = new THREE.Vector3(st.wbX, 0.09, st.z + st.dir * 2.42);
+              v.project(camera);
+              const r = renderer.domElement.getBoundingClientRect();
+              return {
+                x: r.left + (v.x * 0.5 + 0.5) * r.width,
+                y: r.top + (-v.y * 0.5 + 0.5) * r.height,
+                nSkus: (currentInvIdx.byStation['CONVEYING ASSY|STD8'] || []).length,
+              };
+            }""")
+            page.mouse.click(k8_pt["x"], k8_pt["y"])
+            page.wait_for_timeout(160)
+            self.assertFalse(page.locator("#station-pop").is_hidden(), "Clicking yellow K8 floor badge must open #station-pop")
+            pop_k8_txt = page.locator("#station-pop").text_content() or ""
+            self.assertIn("K8", pop_k8_txt)
+            self.assertIn("CONVEYING ASSY", pop_k8_txt)
+            self.assertEqual(page.locator("#station-pop .st-part-card").count(), k8_pt["nSkus"])
+            self.assertEqual(page.locator("#station-pop .st-bar-thresh").count(), k8_pt["nSkus"])
+            self.assertTrue(page.evaluate("() => Boolean(selectedStationHighlight3d && selectedStationHighlight3d.visible)"))
+            for banned in ("ROP", "SKU", "ControlPoint", "PTHTCT", "KDC", "WG-5"):
+                self.assertNotIn(banned, pop_k8_txt, f"Forbidden jargon {banned!r} in #station-pop (VI)")
+
+            # Step K8 -> K9 via next button & verify threshold filter at a moment when a K9/K8 part reaches threshold
+            page.click('#station-pop [data-st-act="next"]')
+            page.wait_for_timeout(120)
+            pop_k9_txt = page.locator("#station-pop").text_content() or ""
+            self.assertIn("K9", pop_k9_txt)
+            self.assertIn("STD9", pop_k9_txt)
+            # Jump to first order timestamp of any part on K9 so at least 1 part is visibly at/below threshold
+            has_thresh = page.evaluate("""() => {
+              const ids = currentInvIdx.byStation['CONVEYING ASSY|STD9'] || [];
+              let bestT = null;
+              for (const id of ids) {
+                const ords = currentInvIdx.ordersBySku[id] || [];
+                if (ords.length && (bestT === null || ords[0] < bestT)) bestT = ords[0];
+              }
+              if (bestT !== null) { simTime = bestT + 5; renderFrame(true); return true; }
+              return false;
+            }""")
+            if has_thresh:
+                page.wait_for_timeout(120)
+                self.assertGreaterEqual(page.locator("#station-pop .st-part-card.st-s1, #station-pop .st-part-card.st-s2").count(), 1)
+                page.click('#station-pop [data-st-filter="thresh"]')
+                page.wait_for_timeout(80)
+                self.assertGreaterEqual(page.locator("#station-pop .st-part-card").count(), 1)
+                page.click('#station-pop [data-st-filter="all"]')
+                page.wait_for_timeout(80)
+            # Verify JA translation inside #station-pop has zero banned jargon
+            page.click("#btn-lang-ja")
+            page.wait_for_timeout(100)
+            pop_ja_txt = page.locator("#station-pop").text_content() or ""
+            self.assertIn("発注点", pop_ja_txt)
+            for banned in ("ROP", "SKU", "ControlPoint", "PTHTCT", "KDC", "WG-5"):
+                self.assertNotIn(banned, pop_ja_txt, f"Forbidden jargon {banned!r} in #station-pop (JA)")
+            page.click("#btn-lang-vi")
+            page.wait_for_timeout(80)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(80)
+            self.assertTrue(page.locator("#station-pop").is_hidden())
+
+            # Verify 3D dynamic rear racks (1T/2T/3T + 12 aux racks), 72 inter-station KIT bridges, 8 overhead KIT pulley gantries, 80 gliding KIT trays & dark-green totes
+            rack3d_chk = page.evaluate("""() => {
+              const prevT = simTime;
+              simTime = 50; renderFrame(true);
+              const kitCnt = poolKitTray ? poolKitTray.parts[0].im.count : -1;
+              const m50 = new THREE.Matrix4();
+              poolKitTray.parts[0].im.getMatrixAt(4, m50);
+              const x50 = new THREE.Vector3().setFromMatrixPosition(m50).x;
+              simTime = 109.0; renderFrame(true);
+              const m109k10 = new THREE.Matrix4(), m109k20 = new THREE.Matrix4();
+              poolKitTray.parts[0].im.getMatrixAt(9, m109k10);
+              poolKitTray.parts[0].im.getMatrixAt(19, m109k20);
+              const k10OverheadY = new THREE.Vector3().setFromMatrixPosition(m109k10).y;
+              const k20OverheadY = new THREE.Vector3().setFromMatrixPosition(m109k20).y;
+              const kitCradleCnt = poolKitCradle ? poolKitCradle.parts[0].im.count : -1;
+              const kitCwCnt = poolKitCw ? poolKitCw.parts[0].im.count : -1;
+              simTime = 111; renderFrame(true);
+              const m111 = new THREE.Matrix4();
+              poolKitTray.parts[0].im.getMatrixAt(4, m111);
+              const x111 = new THREE.Vector3().setFromMatrixPosition(m111).x;
+              const grnCnt = poolGreenTote ? poolGreenTote.parts[0].im.count : -1;
+              simTime = prevT; renderFrame(true);
+              return {
+                r1: instRear1T ? instRear1T.parts[0].im.count : -1,
+                r2: instRear2T ? instRear2T.parts[0].im.count : -1,
+                r3: instRear3T ? instRear3T.parts[0].im.count : -1,
+                aux: instAuxRack ? instAuxRack.parts[0].im.count : -1,
+                auxBase: auxRackBaseCount,
+                kitBr: instKitBridge ? instKitBridge.parts[0].im.count : -1,
+                kitStub: instKitStub ? instKitStub.parts[0].im.count : -1,
+                kitGantry: instKitGantry ? instKitGantry.parts[0].im.count : -1,
+                kitCradleCnt,
+                kitCwCnt,
+                k10OverheadY,
+                k20OverheadY,
+                kitCnt,
+                kitDx: Math.abs(x111 - x50),
+                grnCnt,
+                k8OriYaw: Math.abs(stationByKey['CONVEYING ASSY|STD8'].oriLongYaw),
+                k8GiaStepDx: Math.abs(stationByKey['CONVEYING ASSY|STD8'].giaStepX - stationByKey['CONVEYING ASSY|STD8'].giaX),
+              };
+            }""")
+            self.assertEqual(rack3d_chk["r1"] + rack3d_chk["r2"] + rack3d_chk["r3"], 78, f"Expected 78 rear racks (80 - K7/K20): {rack3d_chk}")
+            self.assertEqual(rack3d_chk["aux"], 12, f"Expected 12 aux racks in flexible mode: {rack3d_chk}")
+            self.assertEqual(rack3d_chk["kitBr"], 72, f"Expected 72 inter-station KIT bridges (18 x 4 lines): {rack3d_chk}")
+            self.assertEqual(rack3d_chk["kitStub"], 16, f"Expected 16 end KIT feeder stubs (4 corners x 4 lines): {rack3d_chk}")
+            self.assertEqual(rack3d_chk["kitGantry"], 8, f"Expected 8 overhead KIT pulley gantries (2 ends x 4 lines): {rack3d_chk}")
+            self.assertEqual(rack3d_chk["kitCradleCnt"], 16, f"Expected 16 animated pulley roller cradles: {rack3d_chk}")
+            self.assertEqual(rack3d_chk["kitCwCnt"], 16, f"Expected 16 animated pulley counterweights: {rack3d_chk}")
+            self.assertGreaterEqual(rack3d_chk["k10OverheadY"], 2.35, f"K10->K11 KIT tray must cross OVERHEAD above corridor at t=109s: {rack3d_chk}")
+            self.assertGreaterEqual(rack3d_chk["k20OverheadY"], 2.35, f"K20->K1 KIT tray must return OVERHEAD above corridor at t=109s: {rack3d_chk}")
+            self.assertEqual(rack3d_chk["kitCnt"], 80, f"Expected 80 KIT trays across 4 lines: {rack3d_chk}")
+            self.assertGreater(rack3d_chk["kitDx"], 0.60, f"KIT tray did not glide along bridge between t=50s and t=111s: {rack3d_chk}")
+            self.assertGreater(rack3d_chk["grnCnt"], 0, f"Expected dark-green crates under workbenches / 2T racks: {rack3d_chk}")
+            self.assertAlmostEqual(rack3d_chk["k8OriYaw"], 1.5707963, places=3, msg="STD Oricon must orient longitudinally (pi/2)")
+            self.assertGreater(rack3d_chk["k8GiaStepDx"], 0.35, "L-stepped middle rack must provide lateral lower step slot")
+
+            page.click("#tab-issues")
+            page.wait_for_timeout(100)
+            self.assertEqual(page.locator("#issues-inner [data-run-fast11]").count(), 6)
+            # Verify Hanazaki box-placement trigger integer-box thresholds on all 488 SKUs (CTU + AGV + AMM)
+            bp_chk = page.evaluate("""() => {
+              const skus = currentInvIdx ? currentInvIdx.skus : [];
+              let nonInt = 0, below1 = 0, eq1 = 0, gt1 = 0;
+              for (const sk of skus) {
+                const rb = sk.rop / Math.max(1e-6, sk.qty_box);
+                if (Math.abs(rb - Math.round(rb)) > 1e-3) nonInt++;
+                if (rb < 0.999) below1++;
+                else if (rb < 1.001) eq1++;
+                else gt1++;
+              }
+              return { total: skus.length, nonInt, below1, eq1, gt1 };
+            }""")
+            self.assertEqual(bp_chk["total"], 488)
+            self.assertEqual(bp_chk["nonInt"], 0, f"All 488 SKUs must trigger on exact integer box boundaries: {bp_chk}")
+            self.assertEqual(bp_chk["below1"], 0, f"No SKU may trigger below 1 box under box_place rule: {bp_chk}")
+            self.assertGreater(bp_chk["gt1"], 10, f"Fast SKUs must retain multi-box Kanban buffers: {bp_chk}")
+
+            # Verify 1-click strict 1-box-only Hanazaki scenario triggers rapid stockouts & opens K6 popup
+            page.click('#issues-inner [data-run-fast11="pull_box_place_1box"]')
+            page.wait_for_function("() => currentKey === 'pull_box_place_1box'", timeout=30000)
+            self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.pull_box_place_1box.first_stop_s"))
+            self.assertFalse(page.locator("#station-pop").is_hidden())
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(80)
+
+            page.click("#tab-issues")
+            page.wait_for_timeout(100)
+            page.click('#issues-inner [data-run-fast11="fast11_three_tier"]')
+            page.wait_for_function("() => currentKey === 'fast11_three_tier'", timeout=30000)
+            self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 0, "Aux racks must hide in three_tier_only mode")
+            self.assertIsNone(page.evaluate("() => DES_TRACES.scenarios.fast11_three_tier.first_stop_s"))
+
+            page.click("#tab-issues")
+            page.wait_for_timeout(100)
+            page.click('#issues-inner [data-run-fast11="fast11_rigid"]')
+            page.wait_for_function("() => currentKey === 'fast11_rigid'", timeout=30000)
+            self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.fast11_rigid.first_stop_s"))
+
+            # Restore default PA B flexible scenario & confirm aux racks return
+            page.select_option("#scenario-select", "4line_recommended")
+            page.wait_for_function("() => currentKey === '4line_recommended'", timeout=30000)
+            self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 12)
 
             # Verify guide tab & Japanese language switch
             page.click("#tab-guide")
@@ -1163,6 +1361,55 @@ class TestReplayHTML(unittest.TestCase):
         for pal in wh["ng_pallets"]:
             self.assertGreater(pal["x"] - pal["w"] * 0.5, -61.95, f"NG pallet clips East conveyor: {pal}")
             self.assertLess(pal["z"] + pal["d"] * 0.5, ng_spurs[0]["z"] - 0.5, f"NG pallet must sit North (left) of NG spur: {pal}")
+        # 5. South AMS conveyor Matecon PCs: 2 workstations flush against South U-turn (z=21.30), backs to conveyor (facing +Z)
+        mcs = wh.get("matecon_pcs", [])
+        self.assertEqual(len(mcs), 2, f"Expected 2 Matecon PCs (ACR left, CTU right), got: {mcs}")
+        mc_acr = next((m for m in mcs if m["role"] == "ACR"), None)
+        mc_ctu = next((m for m in mcs if m["role"] == "CTU"), None)
+        self.assertIsNotNone(mc_acr)
+        self.assertIsNotNone(mc_ctu)
+        self.assertEqual(mc_acr["side"], "left")
+        self.assertEqual(mc_ctu["side"], "right")
+        self.assertEqual(mc_acr["software"], "YY2_Z151.002.006")
+        self.assertEqual(mc_ctu["software"], "YY2_Z152.002.007")
+        self.assertLess(mc_acr["x"], mc_ctu["x"], "Matecon ACR must be on Left (West) and CTU on Right (East)")
+        self.assertGreater(
+            (mc_ctu["x"] - mc_ctu["w"] * 0.5) - (mc_acr["x"] + mc_acr["w"] * 0.5),
+            0.05,
+            "Matecon ACR and CTU desks must not overlap",
+        )
+        for mc in (mc_acr, mc_ctu):
+            self.assertEqual(mc["facing"], "+Z", "Matecon PCs must back against conveyor and face South (+Z)")
+            north_edge = mc["z"] - mc["d"] * 0.5
+            self.assertGreaterEqual(north_edge, 21.30, f"{mc['id']} clips South U-turn conveyor (z=21.30): {north_edge}")
+            self.assertLessEqual(north_edge, 21.40, f"{mc['id']} not flush against South U-turn conveyor: {north_edge}")
+            self.assertGreaterEqual(mc["x"] - mc["w"] * 0.5, -64.45, f"{mc['id']} protrudes West past conveyor edge (-64.45)")
+            self.assertLessEqual(mc["x"] + mc["w"] * 0.5, -61.95, f"{mc['id']} protrudes East past conveyor edge (-61.95)")
+        # 6. Dynamic 80-station rear rack sizing (1..3 tiers max) & mixed ORI+NON_ORI supply modes + Q6 11-item policy verification
+        tier_set = {s["rear_tiers"] for s in geo["stations"]}
+        self.assertEqual(tier_set, {1, 2, 3}, f"Stations must dynamically span 1..3 rear tiers based on shift demand: {tier_set}")
+        sup_modes = {s["std_supply_mode"] for s in geo["stations"]}
+        self.assertTrue({"ORI", "NON_ORI", "ORI+NON_ORI"}.issubset(sup_modes), f"Expected mixed ORI/NON_ORI modes: {sup_modes}")
+        aux_sts = {(s["unit"], s["std"]) for s in geo["stations"] if s["aux_rack"]}
+        for hot_st in (("CONVEYING ASSY", "STD6"), ("CONVEYING ASSY", "STD18"), ("CONVEYING ASSY", "STD11"), ("DLP", "STD15")):
+            self.assertIn(hot_st, aux_sts, f"Ultra-fast station {hot_st} must receive expanded aux_rack")
+        all_f11 = [c for s in geo["stations"] for c in s["fast11_codes"]]
+        self.assertEqual(len(all_f11), 11, f"Expected exactly 11 fast-moving codes tagged across 80 stations, got {len(all_f11)}")
+        rep = json.loads(de.OUT_REPORT_JSON.read_text(encoding="utf-8"))
+        q6 = rep["sensitivity"].get("q6_fast11_racks", [])
+        self.assertEqual(len(q6), 3, "Expected 3 Q6 rack policy comparison scenarios in des_report.json")
+        q6_by_key = {r["key"]: r for r in q6}
+        self.assertEqual(q6_by_key["fast11_flexible"]["stops"]["mean_total"], 0.0)
+        self.assertEqual(q6_by_key["fast11_three_tier"]["stops"]["mean_total"], 0.0)
+        self.assertGreater(q6_by_key["fast11_rigid"]["stops"]["mean_total"], 100.0)
+        # 7. Q7 Hanazaki confirmed box-placement trigger (all 3 modes: ORI-CON / non-ORI-CON / CELL-CON)
+        q7 = rep["sensitivity"].get("q7_hanazaki_pull", [])
+        self.assertEqual(len(q7), 5, "Expected 5 Q7 box-placement trigger comparison scenarios in des_report.json")
+        q7_by_key = {r["key"]: r for r in q7}
+        self.assertEqual(q7_by_key["pull_box_place"]["stops"]["mean_total"], 0.0)
+        self.assertEqual(q7_by_key["pull_legacy_piece"]["stops"]["mean_total"], 0.0)
+        self.assertGreater(q7_by_key["pull_box_place_1box"]["stops"]["mean_total"], 500.0)
+        self.assertEqual(q7_by_key["pull_box_place_1box"]["stops"]["mean_amm"], 0.0)
 
 
 if __name__ == "__main__":

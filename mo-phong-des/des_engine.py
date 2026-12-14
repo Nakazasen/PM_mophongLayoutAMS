@@ -196,7 +196,7 @@ AMS_PORT_Z_IDX: dict[int, dict[str, int]] = {
 ACR_CHARGE_B3_XY = (-65.05, -19.40)  # On-line ACR Charger Block 3 (just North of VirtualExitBlock3 beside West Conveyor)
 ACR_CHARGE_B2_XY = (-65.05, 1.05)    # On-line ACR Charger Block 2 (just North of VirtualExitBlock2 beside West Conveyor)
 ACR_OPP_CHARGE_S = 20.0              # Periodic ACR opportunity charge dwell (20 s matching Excel v2, every 3rd trip inside 340 s cycle)
-ACR_TURN_180_S = 3.0                 # Smooth 180-deg in-aisle spin-turn duration (s) when serving East rack face (1-way right-hand fork)
+ACR_TURN_180_S = 6.0                 # Real KDTVN Atlas TR 180 spin-turn duration (6 s, at open aisle ends N_l / S_l per Atlas_Course_A02_02)
 ACR_SPEED_M_S = 1.50           # Real HaiPick/KDTVN ACR travel speed (1.5 m/s loaded, 1.8 m/s empty)
 ACR_PORT_DWELL_S = 20.0        # Conveyor spur roller handover dwell (s)
 
@@ -1094,26 +1094,37 @@ class ControlPointNetwork:
                 append_cells([cid_a(up_l, k) for k in range(9, 0, -1)])
                 append_cells([cid_n(l_i) for l_i in range(up_l, l_home + 1)] + [home_cid])
 
-        def traverse_rack_lane() -> tuple[int, int, int | None]:
-            """Traverse target lane from S_lane -> rack bay -> N_lane; returns (bay_idx, aisle_exit_idx, turn1_idx)."""
+        def traverse_rack_lane() -> tuple[int, int, int | None, int | None]:
+            """Traverse target lane matching real KDTVN Matecon Atlas_Course_A02_01/02/03:
+              - West face (face=1, Rack 01/03): single NORTH pass S_l -> A_9..A_bay (RIGHT +X) -> A_1 -> N_l.
+              - East/back face (face=0, Rack 02): authentic 3-pass maneuver with 180° turns ONLY at open aisle ends
+                (NEVER spinning inside the narrow rack aisle!):
+                  Pass 1: S_l -> A_9..A_1 -> N_l (skip rack, exit to open North end) -> Turn 180° N->S (6 s)
+                  Pass 2: N_l -> A_1..A_bay (pick/put RIGHT -X) .. A_9 -> S_l (exit to open South end) -> Turn 180° S->N (6 s)
+                  Pass 3: S_l -> A_9..A_1 -> N_l (return through aisle to North perimeter -> conveyor).
+            Returns (bay_idx, aisle_exit_idx, turn1_idx, turn2_idx).
+            """
             if not needs_turnaround:
                 # West face (face=1): heading NORTH puts target rack directly on RIGHT (+X East)
                 append_cells([cid_a(lane, k) for k in range(9, bay_z_idx - 1, -1)])
                 b_idx = len(seq) - 1
                 append_cells([cid_a(lane, k) for k in range(bay_z_idx - 1, 0, -1)] + [cid_n(lane)])
-                return b_idx, len(seq) - 1, None
-            # East face (face=0): drive NORTH to end of lane (A_1) -> spin 180° (N->S) -> drive SOUTH to bay
-            # (RIGHT = -X West onto rack) -> pick/put -> spin 180° (S->N) -> return NORTH out to N_lane!
-            append_cells([cid_a(lane, k) for k in range(9, 0, -1)])
+                return b_idx, len(seq) - 1, None, None
+            # Pass 1: drive straight NORTH through entire aisle to open North perimeter N_l -> spin 180° (N->S)
+            append_cells([cid_a(lane, k) for k in range(9, 0, -1)] + [cid_n(lane)])
             t1_idx = len(seq) - 1
-            if bay_z_idx > 1:
-                append_cells([cid_a(lane, k) for k in range(2, bay_z_idx + 1)])
+            # Pass 2: drive SOUTH down aisle -> pick/put on RIGHT (-X West) at bay -> continue out to open South end S_l -> spin 180° (S->N)
+            append_cells([cid_a(lane, k) for k in range(1, bay_z_idx + 1)])
             b_idx = len(seq) - 1
-            append_cells([cid_a(lane, k) for k in range(bay_z_idx - 1, 0, -1)] + [cid_n(lane)])
-            return b_idx, len(seq) - 1, t1_idx
+            append_cells([cid_a(lane, k) for k in range(bay_z_idx + 1, 10)] + [cid_s(lane)])
+            t2_idx = len(seq) - 1
+            # Pass 3: drive straight NORTH back through aisle to N_l to exit toward conveyor (matching A107 TR180 -> A40..A71 TR90)
+            append_cells([cid_a(lane, k) for k in range(9, 0, -1)] + [cid_n(lane)])
+            return b_idx, len(seq) - 1, t1_idx, t2_idx
 
         charge_idx: int | None = None
         turn1_idx: int | None = None
+        turn2_idx: int | None = None
         if is_inbound:
             # Home -> E_0 -> E ↓ (optional charge @ E(chg_k)) -> E(enter_k) [pick Inbound] -> E_10 -> S ← -> Lane ↑ -> N → -> Home
             go_home_to_e0()
@@ -1126,7 +1137,7 @@ class ControlPointNetwork:
             port_idx = len(seq) - 1
             go_e_down(enter_k + 1, 10)
             go_e10_to_s(lane)
-            bay_idx, aisle_exit_idx, turn1_idx = traverse_rack_lane()
+            bay_idx, aisle_exit_idx, turn1_idx, turn2_idx = traverse_rack_lane()
             if not use_overflow_west and blk == 1 and l_home >= lane:
                 append_cells([cid_n(l_i) for l_i in range(lane + 1, l_home + 1)] + [home_cid])
             else:
@@ -1134,14 +1145,14 @@ class ControlPointNetwork:
                 go_e_down(0, 10)
                 go_e10_to_home()
         else:
-            # Outbound: Home -> S_lane -> Lane ↑ (optional 180° turnaround) -> N → -> E_0 -> E(exit_k) [drop] -> E_10 -> (optional charge ring) -> Home
+            # Outbound: Home -> S_lane -> Lane ↑ (optional 3-pass back-face turnaround) -> N → -> E_0 -> E(exit_k) [drop] -> E_10 -> (optional charge ring) -> Home
             if not use_overflow_west and blk == 0 and l_home >= lane:
                 append_cells([cid_s(l_i) for l_i in range(l_home, lane - 1, -1)])
             else:
                 go_home_to_e0()
                 go_e_down(0, 10)
                 go_e10_to_s(lane)
-            bay_idx, aisle_exit_idx, turn1_idx = traverse_rack_lane()
+            bay_idx, aisle_exit_idx, turn1_idx, turn2_idx = traverse_rack_lane()
             go_n_to_e0(lane)
             go_e_down(0, exit_k)
             port_idx = len(seq) - 1
@@ -1165,6 +1176,7 @@ class ControlPointNetwork:
             "needed_dir": "S" if needs_turnaround else "N",
             "aisle_exit_idx": aisle_exit_idx,
             "turn1_idx": turn1_idx,
+            "turn2_idx": turn2_idx,
             "needs_turnaround": needs_turnaround,
         }
 
@@ -1641,7 +1653,9 @@ class SimConfig:
     hancon_rack_capacity: int = 96
     # Shared 2.0 m ControlPoint blocking & buffer policy
     enable_blocking: bool = True
-    rigid_buffers: bool = False  # True -> fixed 3-box CTU / 2-box AGV stress check
+    rigid_buffers: bool = False  # True -> legacy alias for rack_policy="rigid_3_2"
+    rack_policy: str = "flexible"  # "flexible" (dynamic per-shift) | "three_tier_only" (max 6 CTU / 5 AGV) | "rigid_3_2" (legacy 3 CTU / 2 AGV)
+    pull_trigger_mode: str = "box_place"  # "box_place" (Hanazaki: trigger on box placement + fast-SKU buffer) | "box_place_1box" (strict 1 box/SKU) | "legacy_piece" (piece-level ROP)
     init_stock_mode: str = "steady"  # "steady" (PULL ROP), "one_box" (1*qty_box), or "zero" (empty start)
     # 3-Layer Production Calendar (all 4 assembly lines share 1 synced schedule: 10:00, 11:30-12:30, 15:00 paused)
     enable_calendar: bool = False
@@ -1916,13 +1930,38 @@ def run_integrated_scenario(
         }
 
         # Initialize all 488 SKUs in steady-state (s, Q) renewal phase
+        eff_policy = "rigid_3_2" if cfg.rigid_buffers else cfg.rack_policy
+        trig_mode = cfg.pull_trigger_mode  # "box_place" (Hanazaki rule) | "box_place_1box" | "legacy_piece"
         live_skus: list[LiveSku] = []
         for b in skus_bom:
             if b.mode == "CTU":
                 go_s = leg_time(b.ctu_go_m, 9.0)
                 back_s = leg_time(b.ctu_back_m, 11.0)
                 base_lt = cfg.acr_cycle_s + cfg.conv_total_s + cfg.ctu_pick_s + go_s + cfg.ctu_swap_s
-                if cfg.rigid_buffers:
+                if trig_mode == "box_place_1box":
+                    max_b = 2
+                    rop = float(b.qty_box)
+                    rop_lt_use = b.sec_per_box
+                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                elif trig_mode == "box_place":
+                    # Hanazaki confirmed rule (all 3 modes): placing a box on workbench triggers +1 replenishment box
+                    # before that box empties. Normal SKUs -> rop_boxes=1 (exact 1.0 box); fast SKUs -> N-box Kanban buffer.
+                    if eff_policy == "rigid_3_2":
+                        max_b = 3
+                        rop_b = min(max_b - 1, max(1, math.ceil(base_lt / b.sec_per_box)))
+                    else:
+                        track_pad = 450.0 if cfg.enable_blocking else 0.0
+                        avail_pad = 450.0 if cfg.ctu_availability < 0.999 else 0.0
+                        rop_lt = base_lt + 2.0 * cfg.acr_cycle_s + track_pad + avail_pad
+                        rop_b = max(1, math.ceil(rop_lt / b.sec_per_box))
+                        max_b = max(2, rop_b + 1)
+                        if eff_policy == "three_tier_only" and max_b > 6:
+                            max_b = 6
+                            rop_b = min(max_b - 1, rop_b)
+                    rop = rop_b * b.qty_box
+                    rop_lt_use = rop_b * b.sec_per_box
+                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                elif eff_policy == "rigid_3_2":
                     max_b = 3
                     rop_lt_use = base_lt
                     rop = min(max_b * b.qty_box - b.usage, max(b.qty_box, math.ceil(base_lt / cfg.takt_s) * b.usage))
@@ -1940,7 +1979,14 @@ def run_integrated_scenario(
                     max_b = max(3, math.ceil(design_lt / b.sec_per_box) + 1)
                     if rop + b.qty_box > max_b * b.qty_box:
                         max_b = math.ceil((rop + b.qty_box) / b.qty_box)
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                    if eff_policy == "three_tier_only" and max_b > 6:
+                        max_b = 6
+                        rop = min(max_b * b.qty_box - b.usage, rop)
+                        hi = min(max_b * b.qty_box, rop + b.qty_box)
+                        lo = max(b.usage, min(rop, hi - b.usage))
+                        init_h = rng.uniform(lo, hi)
+                    else:
+                        init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
             elif b.mode == "AGV":
                 go_m = max(40.0, b.agv_go_m - cfg.agv_rt_delta_m / 2.0)
                 bk_m = max(40.0, b.agv_back_m - cfg.agv_rt_delta_m / 2.0)
@@ -1948,7 +1994,27 @@ def run_integrated_scenario(
                 back_s = leg_time(bk_m, 9.0)
                 prep_est = cfg.agv_batch_window_s if cfg.agv_max_batch > 1 else cfg.agv_load_per_box_s
                 base_lt = prep_est + go_s + cfg.agv_xyz_dwell_s + 120.0
-                if cfg.rigid_buffers:
+                if trig_mode == "box_place_1box":
+                    max_b = 2
+                    rop = float(b.qty_box)
+                    rop_lt_use = b.sec_per_box
+                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                elif trig_mode == "box_place":
+                    if eff_policy == "rigid_3_2":
+                        max_b = 2
+                        rop_b = 1
+                    else:
+                        track_pad_g = 450.0 if cfg.enable_blocking else 0.0
+                        rop_lt = base_lt + 420.0 + track_pad_g
+                        rop_b = max(1, math.ceil(rop_lt / b.sec_per_box))
+                        max_b = max(2, rop_b + 1)
+                        if eff_policy == "three_tier_only" and max_b > 5:
+                            max_b = 5
+                            rop_b = min(max_b - 1, rop_b)
+                    rop = rop_b * b.qty_box
+                    rop_lt_use = rop_b * b.sec_per_box
+                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                elif eff_policy == "rigid_3_2":
                     max_b = 2
                     rop_lt_use = base_lt
                     rop = min(max_b * b.qty_box - b.usage, max(b.qty_box, math.ceil(base_lt / cfg.takt_s) * b.usage))
@@ -1964,7 +2030,14 @@ def run_integrated_scenario(
                     max_b = max(2, math.ceil(design_lt / b.sec_per_box) + 1)
                     if rop + b.qty_box > max_b * b.qty_box:
                         max_b = math.ceil((rop + b.qty_box) / b.qty_box)
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                    if eff_policy == "three_tier_only" and max_b > 5:
+                        max_b = 5
+                        rop = min(max_b * b.qty_box - b.usage, rop)
+                        hi = min(max_b * b.qty_box, rop + b.qty_box)
+                        lo = max(b.usage, min(rop, hi - b.usage))
+                        init_h = rng.uniform(lo, hi)
+                    else:
+                        init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
             else:  # AMM
                 go_s = leg_time(b.amm_go_m, 9.0)
                 back_s = leg_time(b.amm_back_m, 9.0)
@@ -1976,10 +2049,23 @@ def run_integrated_scenario(
                     + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
                 )
                 base_lt = go_s + trip_handle_est + cfg.amm_safety_margin_s
-                rop_lt_use = base_lt + 1200.0
-                rop = max(b.qty_box, math.ceil(rop_lt_use / cfg.takt_s) * b.usage)
-                max_b = max(2, math.ceil((rop + b.qty_box) / b.qty_box))
-                init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                if trig_mode == "box_place_1box":
+                    max_b = 2
+                    rop = float(b.qty_box)
+                    rop_lt_use = b.sec_per_box
+                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                elif trig_mode == "box_place":
+                    rop_lt = base_lt + 1200.0
+                    rop_b = max(1, math.ceil(rop_lt / b.sec_per_box))
+                    rop = rop_b * b.qty_box
+                    max_b = max(2, rop_b + 1)
+                    rop_lt_use = rop_b * b.sec_per_box
+                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                else:
+                    rop_lt_use = base_lt + 1200.0
+                    rop = max(b.qty_box, math.ceil(rop_lt_use / cfg.takt_s) * b.usage)
+                    max_b = max(2, math.ceil((rop + b.qty_box) / b.qty_box))
+                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
 
             if cfg.init_stock_mode == "zero":
                 init_h = 0.0
@@ -2406,6 +2492,7 @@ def run_integrated_scenario(
                     charge_idx = meta["charge_idx"]
                     aisle_exit_idx = meta["aisle_exit_idx"]
                     turn1_idx = meta["turn1_idx"]
+                    turn2_idx = meta["turn2_idx"]
                     needs_turn = bool(meta["needs_turnaround"])
 
                     n_seq = len(seq)
@@ -2428,18 +2515,14 @@ def run_integrated_scenario(
 
                     if is_inb:
                         tag = f"IN#{sidx}"
-                        bay_dwells: list[tuple[Any, ...]] = []
-                        if needs_turn and turn1_idx == bay_idx:
-                            bay_dwells.append((ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° N→S", None, "", 0.0))
-                        bay_dwells.append((shelf_dwell, "LoadUnload", 1, 0, f"{tag} put R{rack_idx + 1}", None, "", 0.0))
-                        if needs_turn:
-                            bay_dwells.append((ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° S→N", None, "", 0.0))
                         dwells_map: dict[int, list[tuple[Any, ...]]] = {
                             port_idx: [(port_dwell, "LoadUnload", 1, 0, f"{tag} pick @Enter", None, "", 0.0)],
-                            bay_idx: bay_dwells,
+                            bay_idx: [(shelf_dwell, "LoadUnload", 1, 0, f"{tag} put R{rack_idx + 1}", None, "", 0.0)],
                         }
-                        if needs_turn and turn1_idx is not None and turn1_idx != bay_idx:
+                        if needs_turn and turn1_idx is not None:
                             dwells_map[turn1_idx] = [(ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° N→S", None, "", 0.0)]
+                        if needs_turn and turn2_idx is not None:
+                            dwells_map[turn2_idx] = [(ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° S→N", None, "", 0.0)]
                         if charge_idx is not None:
                             dwells_map[charge_idx] = [(charge_dwell, "Charging", 0, 0, f"Charge {charge_dwell:.0f}s @ACR {b_lbl}", None, "", 0.0)]
                         if home_sync_dwell > 0.5:
@@ -2473,18 +2556,14 @@ def run_integrated_scenario(
                         if rec_h > 0.0 and job_type == "OUTBOUND" and now <= rec_h:
                             inv_dispatches.append([round(now, 1), sidx, veh_offset["ACR"] + vid, 0])
                         tag = f"HANC#{sidx}" if job_type == "HANCON" else live_skus[sidx].bom.part_no
-                        bay_dwells = []
-                        if needs_turn and turn1_idx == bay_idx:
-                            bay_dwells.append((ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° N→S", None, "", 0.0))
-                        bay_dwells.append((shelf_dwell, "LoadUnload", 1, 0, f"{tag} lift R{rack_idx + 1}", None, "", 0.0))
-                        if needs_turn:
-                            bay_dwells.append((ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° S→N", None, "", 0.0))
                         dwells_map = {
-                            bay_idx: bay_dwells,
+                            bay_idx: [(shelf_dwell, "LoadUnload", 1, 0, f"{tag} lift R{rack_idx + 1}", None, "", 0.0)],
                             port_idx: [(port_dwell, "LoadUnload", 1, 0, f"{tag} drop @Exit", ("ACR_CONV_DROP", (blk, req_t, job_type, sidx)), "CONV_OUT_GATE", 0.0)],
                         }
-                        if needs_turn and turn1_idx is not None and turn1_idx != bay_idx:
+                        if needs_turn and turn1_idx is not None:
                             dwells_map[turn1_idx] = [(ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° N→S", None, "", 0.0)]
+                        if needs_turn and turn2_idx is not None:
+                            dwells_map[turn2_idx] = [(ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° S→N", None, "", 0.0)]
                         if charge_idx is not None:
                             dwells_map[charge_idx] = [(charge_dwell, "Charging", 0, 0, f"Charge {charge_dwell:.0f}s @ACR {b_lbl}", None, "", 0.0)]
                         if home_sync_dwell > 0.5:
@@ -3379,6 +3458,8 @@ def run_integrated_scenario(
                 "takt_s": cfg.takt_s,
                 "calendar": cal.to_payload(),
                 "init_stock_mode": cfg.init_stock_mode,
+                "rack_policy": "rigid_3_2" if cfg.rigid_buffers else cfg.rack_policy,
+                "pull_trigger_mode": cfg.pull_trigger_mode,
                 "startup": {
                     "line_ready_s": line_ready_s,
                     "all_lines_ready_s": round(all_lines_ready_s, 1),
@@ -3470,7 +3551,9 @@ def run_integrated_scenario(
             "amm_open_lid_s": cfg.amm_open_lid_s,
             "amm_wh_load_per_box_s": cfg.amm_wh_load_per_box_s,
             "enable_blocking": cfg.enable_blocking,
-            "rigid_buffers": cfg.rigid_buffers,
+            "rigid_buffers": cfg.rigid_buffers or cfg.rack_policy == "rigid_3_2",
+            "rack_policy": "rigid_3_2" if cfg.rigid_buffers else cfg.rack_policy,
+            "pull_trigger_mode": cfg.pull_trigger_mode,
             "init_stock_mode": cfg.init_stock_mode,
             "enable_calendar": cfg.enable_calendar,
             "lunch_mode": cfg.lunch_mode if cfg.enable_calendar else "none",
@@ -4078,9 +4161,84 @@ def run_fuser23_calibration(
 # ---------------------------------------------------------------------------
 # Full Sweep Orchestrator
 # ---------------------------------------------------------------------------
-def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
+def _compute_station_rack_configs(
+    stations: list[StationMeta],
+    skus: list[BomSku] | None = None,
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """Compute realistic per-shift rear rack sizing (1..3 tiers + aux rack) and ORI/non-ORI supply mode for all 80 STDs."""
+    if skus is None:
+        _, skus, _ = load_inputs()
+    by_std: dict[tuple[str, str], list[BomSku]] = {}
+    for b in skus:
+        if b.mode in ("CTU", "AGV"):
+            by_std.setdefault((b.unit, b.std), []).append(b)
+    takt = 115.0
+    spd = 25.0 / 60.0
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for st in stations:
+        lst = by_std.get((st.unit, st.std), [])
+        total_phys = 0
+        peak_need = 0
+        fast11_codes: list[str] = []
+        for b in lst:
+            if b.mode == "CTU":
+                go_s = b.ctu_go_m / spd
+                base_lt = 340.0 + 194.0 + 13.0 + go_s + 13.0
+                design_lt = base_lt + 3.0 * 340.0 + 450.0 + 450.0
+                thresh_lt = base_lt + 2.0 * 340.0 + 450.0 + 450.0
+                thresh_pcs = math.ceil(thresh_lt / takt) * b.usage
+                phys_b = max(1, math.ceil(thresh_pcs / b.qty_box) + (1 if b.boxes_day >= 1.0 else 0))
+                des_b = max(3, math.ceil(design_lt / b.sec_per_box) + 1)
+                if thresh_pcs + b.qty_box > des_b * b.qty_box:
+                    des_b = math.ceil((thresh_pcs + b.qty_box) / b.qty_box)
+                if des_b > 3:
+                    fast11_codes.append(b.part_no)
+            else:
+                go_s = max(40.0, b.agv_go_m) / spd
+                base_lt = 300.0 + go_s + 43.0 + 120.0
+                design_lt = base_lt + 300.0 + 550.0 + 350.0
+                thresh_lt = base_lt + 420.0 + 350.0
+                thresh_pcs = max(b.qty_box, math.ceil(thresh_lt / takt) * b.usage)
+                phys_b = max(1, math.ceil(thresh_pcs / b.qty_box) + (1 if b.boxes_day >= 1.0 else 0))
+                des_b = max(2, math.ceil(design_lt / b.sec_per_box) + 1)
+                if thresh_pcs + b.qty_box > des_b * b.qty_box:
+                    des_b = math.ceil((thresh_pcs + b.qty_box) / b.qty_box)
+                if des_b > 2:
+                    fast11_codes.append(b.part_no)
+            total_phys += phys_b
+            if des_b > peak_need:
+                peak_need = des_b
+        tot_bx = st.ctu_boxes + st.agv_boxes
+        aux_rack = peak_need >= 5 or total_phys >= 11
+        if aux_rack or peak_need >= 4 or total_phys >= 7 or tot_bx >= 15.0:
+            rear_tiers = 3
+        elif total_phys >= 4 or tot_bx >= 3.0:
+            rear_tiers = 2
+        else:
+            rear_tiers = 1
+        if st.ctu_cnt > 0 and st.agv_cnt > 0:
+            sup_mode = "ORI+NON_ORI"
+        elif st.ctu_cnt > 0:
+            sup_mode = "ORI"
+        elif st.agv_cnt > 0:
+            sup_mode = "NON_ORI"
+        else:
+            sup_mode = "NONE"
+        out[(st.unit, st.std)] = {
+            "rear_tiers": rear_tiers,
+            "aux_rack": aux_rack,
+            "phys_boxes": total_phys,
+            "peak_need": peak_need,
+            "std_supply_mode": sup_mode,
+            "fast11_codes": fast11_codes,
+        }
+    return out
+
+
+def build_geometry_payload(stations: list[StationMeta], skus: list[BomSku] | None = None) -> dict[str, Any]:
     """Export exact 1:1 Total layout.2 & PTHTCT warehouse/workshop layout for 2D Canvas and 3D Three.js."""
     net = ControlPointNetwork(enable_blocking=True)
+    rack_cfg_map = _compute_station_rack_configs(stations, skus)
     # 8 continuous double-sided North-South 5-tier rack columns per AMS Block (4 + 4 around center pillar aisle)
     # Exact 1:1 Total layout.2: Block 2 Rack 3 (X=-84.15) & Rack 7 (X=-71.60) split around concrete pillars at Z=+10.30
     ams_racks = []
@@ -4149,6 +4307,7 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
                 "rack_z": station_rack_z(s.unit, s.std_num),
                 "h": s.heading_rad,
                 "src": s.dist_source,
+                **rack_cfg_map[(s.unit, s.std)],
             }
             for s in stations
         ],
@@ -4182,6 +4341,34 @@ def build_geometry_payload(stations: list[StationMeta]) -> dict[str, Any]:
             "oricon_gate": {"x": -59.6, "z": -5.5},
             "plc_cabinet": {"x": -63.20, "z": -22.15, "w": 0.96, "d": 0.56, "h": 1.68, "label": "Tủ PLC băng tải"},
             "qr_opcenter_gate": {"x": -62.40, "z": -20.05, "w": 1.06, "d": 0.42, "h": 1.48, "label": "Đầu đọc QR (Opcenter)"},
+            "matecon_pcs": [
+                {
+                    "id": "matecon_acr",
+                    "role": "ACR",
+                    "side": "left",
+                    "software": "YY2_Z151.002.006",
+                    "x": -63.82,
+                    "z": 21.68,
+                    "w": 1.12,
+                    "d": 0.72,
+                    "h": 1.48,
+                    "facing": "+Z",
+                    "label": "Matecon ACR",
+                },
+                {
+                    "id": "matecon_ctu",
+                    "role": "CTU",
+                    "side": "right",
+                    "software": "YY2_Z152.002.007",
+                    "x": -62.58,
+                    "z": 21.68,
+                    "w": 1.12,
+                    "d": 0.72,
+                    "h": 1.48,
+                    "facing": "+Z",
+                    "label": "Matecon CTU",
+                },
+            ],
             "ng_pallets": [
                 {"x": -60.50, "z": -17.35, "w": 1.10, "d": 1.10, "boxes": 2},
                 {"x": -59.15, "z": -17.35, "w": 1.10, "d": 1.10, "boxes": 0},
@@ -4404,6 +4591,22 @@ def run_all() -> dict[str, Any]:
         ("q5_init_stock", None, SimConfig("Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="steady")),
     ])
 
+    # 3c. Realistic Line-Side Rack Policy Sensitivity for the 11 Fast-Moving SKUs (PA B: 59 xe)
+    batch_items.extend([
+        ("q6_fast11_racks", "fast11_flexible", SimConfig("Linh hoạt theo ca (giá 1–3 tầng + giá phụ 4 mã nóng) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="flexible")),
+        ("q6_fast11_racks", "fast11_three_tier", SimConfig("Chỉ 1 giá 3 tầng (tối đa 6 th CTU / 5 th AGV · chưa kê giá phụ) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="three_tier_only")),
+        ("q6_fast11_racks", "fast11_rigid", SimConfig("Đối chiếu giả định cũ (ép cứng 3 th CTU / 2 th AGV) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="rigid_3_2")),
+    ])
+
+    # 3d. Hanazaki Confirmed Box-Placement Trigger Sensitivity (all 3 modes: ORI-CON / non-ORI-CON / CELL-CON)
+    batch_items.extend([
+        ("q7_hanazaki_pull", "pull_box_place", SimConfig("Quy tắc đặt thùng lên bàn + đệm mã nhanh · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place")),
+        ("q7_hanazaki_pull", "pull_legacy_piece", SimConfig("Đối chiếu cách cũ (CTU gọi theo chiếc lẻ) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="legacy_piece")),
+        ("q7_hanazaki_pull", "pull_box_place_1box", SimConfig("Ép cứng chỉ 1 thùng/mã (không đệm nhóm mã nhanh) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place_1box")),
+        ("q7_hanazaki_pull", "pull_bp_56", SimConfig("Thử giảm xuống 56 xe (14 ACR, 25 CTU, 15 AGV, 2 AMM) · Đặt thùng lên bàn", n_acr=14, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place")),
+        ("q7_hanazaki_pull", "pull_bp_54", SimConfig("Thử giảm xuống 54 xe (13 ACR, 24 CTU, 15 AGV, 2 AMM) · Đặt thùng lên bàn", n_acr=13, n_ctu=24, n_agv=15, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place")),
+    ])
+
     # 4. Integrated Recommended End-to-End Packages (+ 5-day zero-overlap replay traces!)
     batch_items.extend([
         ("packages", "4line_flexsim_old", SimConfig("Đối chiếu: Cấu hình FlexSim cũ (3 ACR, 5 CTU, 10 AGV, 1 AMM)", n_acr=3, n_ctu=5, n_agv=10, n_amm=1)),
@@ -4430,7 +4633,7 @@ def run_all() -> dict[str, Any]:
     buckets: dict[str, list[dict[str, Any]]] = {
         "acr_grid": [], "ctu_grid": [], "agv_grid": [], "amm_grid": [],
         "q1_inbound": [], "q2_conveyor": [], "q3_agv": [], "q4_ctu": [],
-        "amm_sens": [], "q5_init_stock": [], "packages": [],
+        "amm_sens": [], "q5_init_stock": [], "q6_fast11_racks": [], "q7_hanazaki_pull": [], "packages": [],
     }
     traces: dict[str, Any] = {
         "fuser23_1x1": tr_cal_1x1,
@@ -4455,6 +4658,8 @@ def run_all() -> dict[str, Any]:
     q4_ctu = buckets["q4_ctu"]
     amm_sens = buckets["amm_sens"]
     q5_init_stock = buckets["q5_init_stock"]
+    q6_fast11_racks = buckets["q6_fast11_racks"]
+    q7_hanazaki_pull = buckets["q7_hanazaki_pull"]
     packages = buckets["packages"]
 
     elapsed_s = round(time.perf_counter() - t0, 2)
@@ -4489,6 +4694,8 @@ def run_all() -> dict[str, Any]:
             "q4_ctu_availability": q4_ctu,
             "amm_details": amm_sens,
             "q5_init_stock": q5_init_stock,
+            "q6_fast11_racks": q6_fast11_racks,
+            "q7_hanazaki_pull": q7_hanazaki_pull,
         },
         "packages": packages,
     }
@@ -4593,6 +4800,26 @@ def run_all() -> dict[str, Any]:
             f"day1_missed_machines=[{miss_str}] | day1_stops={st['day1_stops']} | day2to5_stops={st['day2to5_stops']} | short_skus={st['short_skus_cnt']}"
         )
 
+    _fmt_table("12. Q6 SENSITIVITY — 11 FAST SKUS RACK POLICY (PA B 59 XE):", q6_fast11_racks, "CTU")
+    for r in q6_fast11_racks:
+        st = r["stops"]
+        lines.append(
+            f"     * {r['label']}: policy={r['params'].get('rack_policy')} | "
+            f"stops={st['mean_total']} (CTU={st['mean_ctu']}, AGV={st['mean_agv']}, earliest={st['earliest_stop_s']}s) | "
+            f"top_skus={st['top_skus']}"
+        )
+
+    _fmt_table("13. Q7 SENSITIVITY — BOX-PLACEMENT PULL TRIGGER (ALL 3 MODES: ORI-CON / NON-ORI-CON / CELL-CON):", q7_hanazaki_pull, "CTU")
+    for r in q7_hanazaki_pull:
+        st = r["stops"]
+        lt = r["lead_time_s"]
+        lines.append(
+            f"     * {r['label']}: trigger={r['params'].get('pull_trigger_mode')} | "
+            f"LT CTU={lt['CTU_avg']}/{lt['CTU_p95']}s AGV_p95={lt['AGV_p95']}s AMM_p95={lt['AMM_p95']}s | "
+            f"stops={st['mean_total']} ({st['seeds_with_stop']}/{st['n_seeds']}, earliest={st['earliest_stop_s']}s) | "
+            f"top_skus={st['top_skus']}"
+        )
+
     OUT_SUMMARY_TXT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return report
 
@@ -4680,7 +4907,7 @@ def _write_traces_gz(skus: list[BomSku], stations: list[StationMeta], traces: di
         "colors": json.loads((ASSETS_DIR / "manifest.json").read_text(encoding="utf-8"))["flexsim_state_colors"],
         "note_pool": note_pool,
         "skus": skus_compact,
-        "geometry": build_geometry_payload(stations),
+        "geometry": build_geometry_payload(stations, skus),
         "scenarios": encoded_scenarios,
     }
     raw_bytes = json.dumps(traces_payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
