@@ -375,48 +375,171 @@ body.is-clean-view .stage-card #measure-labels-3d {
 .clean-restore-btn .sw-thumb {
   transform: translateX(11px);
 }
-.clean-restore-btn {
+.clean-view-bar {
   display: none;
   position: absolute;
   inset-block-start: 12px;
   inset-inline-end: 12px;
   z-index: 30;
   align-items: center;
-  gap: 7px;
-  padding: 6px 12px 6px 9px;
+  gap: 6px;
+  padding: 4px;
   border-radius: 999px;
   border: 1px solid rgba(148, 163, 184, 0.55);
-  background: rgba(15, 23, 42, 0.74);
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.30);
+  opacity: 0.86;
+  user-select: none;
+}
+body.is-clean-view .stage-card .clean-view-bar:not([hidden]) {
+  display: inline-flex;
+}
+.clean-view-bar:focus-within {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.92);
+  border-color: rgba(147, 197, 253, 0.8);
+}
+.clean-cam-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.clean-cam-group[hidden],
+.clean-bar-sep[hidden],
+.clean-restore-btn[hidden] {
+  display: none !important;
+}
+.clean-bar-sep {
+  display: inline-block;
+  inline-size: 0;
+  block-size: 16px;
+  border-inline-start: 1px solid rgba(148, 163, 184, 0.45);
+  margin-inline: 1px;
+  flex-shrink: 0;
+}
+.clean-cam-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.clean-cam-btn[aria-pressed="true"] {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #bae6fd;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.clean-cam-ic {
+  inline-size: 13px;
+  block-size: 13px;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+.clean-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 15px;
+  block-size: 15px;
+  padding: 0 3px;
+  border-radius: 4px;
+  border: 1px solid rgba(226, 232, 240, 0.35);
+  background: rgba(15, 23, 42, 0.36);
+  color: inherit;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.clean-restore-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 4px 10px 4px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
   color: #f8fafc;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(8px);
-  opacity: 0.78;
   user-select: none;
 }
-.clean-restore-btn:hover,
-.clean-restore-btn:focus-visible {
-  opacity: 1;
-  background: rgba(15, 23, 42, 0.94);
-  border-color: #93c5fd;
-}
+.clean-cam-btn:focus-visible,
 .clean-restore-btn:focus-visible {
   outline: 2px solid #93c5fd;
   outline-offset: 2px;
 }
-body.is-clean-view .stage-card .clean-restore-btn:not([hidden]) {
-  display: inline-flex;
+@media (hover: hover) {
+  .clean-view-bar:hover {
+    opacity: 1;
+    background: rgba(15, 23, 42, 0.92);
+    border-color: rgba(147, 197, 253, 0.8);
+  }
+  .clean-cam-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+  }
+  .clean-cam-btn[aria-pressed="true"]:hover {
+    background: #0369a1;
+  }
+  .clean-restore-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(147, 197, 253, 0.5);
+  }
+}
+@media (pointer: coarse) {
+  .clean-cam-btn,
+  .clean-restore-btn {
+    min-inline-size: 36px;
+    min-block-size: 36px;
+    padding-inline: 12px;
+  }
+}
+@media (forced-colors: active) {
+  .clean-view-bar {
+    border: 1px solid ButtonText;
+    background: Canvas;
+    color: ButtonText;
+  }
+  .clean-cam-btn,
+  .clean-restore-btn {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+  }
+  .clean-cam-btn[aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  .clean-bar-sep {
+    border-inline-start-color: ButtonText;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .clean-toggle-btn .sw-track,
   .clean-restore-btn .sw-track { transition: background 0.16s ease; }
   .clean-toggle-btn .sw-thumb,
   .clean-restore-btn .sw-thumb { transition: transform 0.16s ease; }
-  .clean-restore-btn { transition: opacity 0.16s ease, background 0.16s ease, border-color 0.16s ease; }
+  .clean-view-bar { transition: opacity 0.16s ease; }
 }
 #view-3d, #view-2d {
   position: absolute;
@@ -3077,8 +3200,9 @@ details.tech-details[open] summary { margin-block-end: 10px; }
             <button type="button" class="play-btn secondary seek-btn" id="fs-btn-fwd" title="Tua tiến 5 giây mô phỏng (phím → · giữ Shift: +60 s)">+5s</button>
             <div class="fs-speed-group" aria-label="Tốc độ tua toàn màn hình">
               <button type="button" class="chip-btn" data-speed="1" aria-pressed="false">1x</button>
+              <button type="button" class="chip-btn" data-speed="5" aria-pressed="true">5x</button>
               <button type="button" class="chip-btn" data-speed="10" aria-pressed="false">10x</button>
-              <button type="button" class="chip-btn" data-speed="30" aria-pressed="true">30x</button>
+              <button type="button" class="chip-btn" data-speed="30" aria-pressed="false">30x</button>
               <button type="button" class="chip-btn" data-speed="60" aria-pressed="false">60x</button>
               <button type="button" class="chip-btn" data-speed="180" aria-pressed="false">180x</button>
               <button type="button" class="chip-btn" data-speed="600" aria-pressed="false">600x</button>
@@ -3090,7 +3214,14 @@ details.tech-details[open] summary { margin-block-end: 10px; }
             <div class="fs-clock-readout" id="fs-clock-readout">07:45:00 [0.0 s]</div>
             <span class="fs-kbd-hint" id="fs-kbd-hint">Space Chạy/Dừng · ←/→ ±5s · Shift ±60s</span>
           </div>
-          <button type="button" class="clean-restore-btn" id="btn-clean-restore" role="switch" aria-checked="true" hidden title="Bật lại toàn bộ giao diện, bảng thông số, nhãn chữ và trạng thái gọi xe (phím H hoặc Esc)"><span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span><span class="btn-lbl">Hiện giao diện</span></button>
+          <div class="clean-view-bar" id="clean-view-bar" role="toolbar" focusgroup="toolbar wrap" aria-label="Chuyển góc máy và hiện giao diện" aria-controls="view-3d" hidden>
+            <div class="clean-cam-group" id="clean-cam-group" role="group" aria-label="Chuyển nhanh 2 góc máy trình chiếu">
+              <button type="button" class="clean-cam-btn" id="btn-clean-cam-kho" data-clean-cam="clean_kho" aria-pressed="false" title="Di chuyển mượt sang góc Kho AMS &amp; băng tải (phím 1)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.6 1.5 5v9.4h13V5L8 1.6zm0 1.4 4.8 2.5H3.2L8 3zM3 6.8h10v6.2h-2.2V9.2H5.2V13H3V6.8zm3.6 3.7h2.8V13H6.6v-2.5z"/></svg><span class="btn-lbl">Góc kho AMS</span><kbd class="clean-kbd" aria-hidden="true">1</kbd></button>
+              <button type="button" class="clean-cam-btn" id="btn-clean-cam-line" data-clean-cam="clean_line" aria-pressed="false" title="Di chuyển mượt sang góc Line lắp ráp (phím 2)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1.5 3.2h5.2v3.6H1.5V3.2zm7.8 0h5.2v3.6H9.3V3.2zM1.5 9.2h5.2v3.6H1.5V9.2zm7.8 0h5.2v3.6H9.3V9.2zM6.7 4.4h2.6v1.2H6.7V4.4zm0 6h2.6v1.2H6.7v-1.2z"/></svg><span class="btn-lbl">Góc line</span><kbd class="clean-kbd" aria-hidden="true">2</kbd></button>
+            </div>
+            <span class="clean-bar-sep" id="clean-bar-sep" role="separator" aria-orientation="vertical"></span>
+            <button type="button" class="clean-restore-btn" id="btn-clean-restore" role="switch" aria-checked="true" hidden title="Bật lại toàn bộ giao diện, bảng thông số, nhãn chữ và trạng thái gọi xe (phím H hoặc Esc)"><span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span><span class="btn-lbl">Hiện giao diện</span></button>
+          </div>
         </div>
 
         <aside class="side-panel" aria-label="Thông số xe và tình trạng line">
@@ -3178,8 +3309,9 @@ details.tech-details[open] summary { margin-block-end: 10px; }
         <button type="button" class="play-btn danger" id="btn-jump-stop" disabled title="Chỉ bật ở phương án có xảy ra dừng line">Đến lúc dừng line</button>
         <div class="speed-group" aria-label="Tốc độ tua">
           <button type="button" class="chip-btn" data-speed="1" aria-pressed="false">1x</button>
+          <button type="button" class="chip-btn" data-speed="5" aria-pressed="true">5x</button>
           <button type="button" class="chip-btn" data-speed="10" aria-pressed="false">10x</button>
-          <button type="button" class="chip-btn" data-speed="30" aria-pressed="true">30x</button>
+          <button type="button" class="chip-btn" data-speed="30" aria-pressed="false">30x</button>
           <button type="button" class="chip-btn" data-speed="60" aria-pressed="false">60x</button>
           <button type="button" class="chip-btn" data-speed="180" aria-pressed="false">180x</button>
           <button type="button" class="chip-btn" data-speed="600" aria-pressed="false">600x</button>
@@ -3423,6 +3555,12 @@ const UI_TEXT = {
     btnCleanViewTitle: 'Tắt toàn bộ nút, bảng thông số, thẻ, nhãn chữ và dây gọi xe để chỉ xem vật thể di chuyển (phím H)',
     btnCleanRestore: 'Hiện giao diện',
     btnCleanRestoreTitle: 'Bật lại toàn bộ giao diện, bảng thông số, nhãn chữ và trạng thái gọi xe (phím H hoặc Esc)',
+    cleanBarLabel: 'Chuyển góc máy và hiện giao diện',
+    cleanCamGroupLabel: 'Chuyển nhanh 2 góc máy trình chiếu',
+    btnCleanCamKho: 'Góc kho AMS',
+    btnCleanCamKhoTitle: 'Di chuyển mượt sang góc Kho AMS & băng tải (phím 1)',
+    btnCleanCamLine: 'Góc line',
+    btnCleanCamLineTitle: 'Di chuyển mượt sang góc Line lắp ráp (phím 2)',
     shiftLbl: i => ['Ngày 1 (T2)', 'Ngày 2 (T3)', 'Ngày 3 (T4)', 'Ngày 4 (T5)', 'Ngày 5 (T6)'][i] || `Ngày ${i + 1}`,
     shiftShort: i => `Ngày ${i + 1}`,
     clockFmt: (sh, m, maxM, rem, hms, sec) => `${['N1(T2)', 'N2(T3)', 'N3(T4)', 'N4(T5)', 'N5(T6)'][sh] || ('N' + (sh + 1))} · Máy ${m}/${maxM} · Takt 115s (còn ${rem}s) · ${hms} [${sec.toFixed(1)} s]`,
@@ -3640,6 +3778,12 @@ const UI_TEXT = {
     btnCleanViewTitle: 'ボタン・ダッシュボード・ラベル・配車ラインを全て隠し、車両の動きだけを表示（Hキー）',
     btnCleanRestore: 'UIを再表示',
     btnCleanRestoreTitle: '操作パネル・ダッシュボード・ラベル・配車表示を元に戻す（Hキー / Esc）',
+    cleanBarLabel: '視点切替とUI再表示',
+    cleanCamGroupLabel: 'プレゼン用2視点クイック移動',
+    btnCleanCamKho: 'AMS倉庫',
+    btnCleanCamKhoTitle: 'AMS倉庫・コンベア視点へ滑らかに移動（1キー）',
+    btnCleanCamLine: '組立ライン',
+    btnCleanCamLineTitle: '組立ライン視点へ滑らかに移動（2キー）',
     shiftLbl: i => ['1日目(月)', '2日目(火)', '3日目(水)', '4日目(木)', '5日目(金)'][i] || `${i + 1}日目`,
     shiftShort: i => `${i + 1}日目`,
     clockFmt: (sh, m, maxM, rem, hms, sec) => `${['1日目(月)', '2日目(火)', '3日目(水)', '4日目(木)', '5日目(金)'][sh] || ((sh + 1) + '日目')} · ${m}/${maxM}台 · タクト115s (残${rem}s) · ${hms} [${sec.toFixed(1)} s]`,
@@ -3937,7 +4081,7 @@ let stdColorMode = 'inv'; // 'inv' (real-time inventory) | 'heat' (boxes/shift)
 let sawtoothAllShifts = false;
 let simTime = 900.0;
 let playing = false;
-let speed = 30;
+let speed = 5;
 let donutCumMode = false;
 let visibleFleets = new Set(FLEETS);
 let selectedStates = new Set(); // empty = show all states; non-empty = highlight checked state indices
@@ -4727,6 +4871,7 @@ const activateMainTab = wireTablist(document.getElementById('main-tablist'), id 
     camPresetsEl.style.display = activeView === '3d' ? 'flex' : 'none';
     const alertToggleBtn = document.getElementById('btn-toggle-alerts');
     if (alertToggleBtn) alertToggleBtn.style.display = activeView === '3d' ? '' : 'none';
+    if (typeof syncCleanViewBar === 'function') syncCleanViewBar();
     stageTipEl.textContent = activeView === '3d' ? tUI().tip3d : tUI().tip2d;
     if (whatIfDirty) {
       applyWhatIfToCurrentSim().then(() => {
@@ -5314,6 +5459,12 @@ const labels3dLayer = document.getElementById('labels-3d');
 let labels3dLeadersSvg = null;
 let showAlertLabels3d = true;
 let cleanViewMode = false;
+let activeCleanCam = null;
+let camAnim = null;
+const CLEAN_CAM_PRESETS = {
+  clean_kho:  { pos: [-52.6, 20.2, 40.0], target: [-70.8, 1.0, 6.5] },
+  clean_line: { pos: [58.2, 9.8, 2.2],    target: [45.8, 0.9, -9.2] },
+};
 const _projVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 const _raycaster = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
 const _ptrNdc = typeof THREE !== 'undefined' ? new THREE.Vector2() : null;
@@ -6012,6 +6163,13 @@ function init3D() {
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI * 0.485;
     controls.addEventListener('change', () => { need3dRender = true; update3DLabelsOverlay(); });
+    controls.addEventListener('start', () => {
+      if (camAnim) cancelCamAnim();
+      if (activeCleanCam !== null) {
+        activeCleanCam = null;
+        syncCleanCamButtons();
+      }
+    });
 
     scene.add(new THREE.HemisphereLight(0xf8fafc, 0x475569, 0.72));
     const sun = new THREE.DirectionalLight(0xffffff, 0.90);
@@ -7958,8 +8116,77 @@ function init3D() {
   }
 }
 
+function cancelCamAnim() {
+  camAnim = null;
+}
+
+function syncCleanCamButtons() {
+  document.querySelectorAll('#clean-cam-group [data-clean-cam]').forEach(btn => {
+    btn.setAttribute('aria-pressed', btn.dataset.cleanCam === activeCleanCam ? 'true' : 'false');
+  });
+}
+
+function stepCamAnim(nowMs) {
+  if (!camAnim || !threeOk || !controls || !camera) return false;
+  if (camAnim.startMs === null) camAnim.startMs = nowMs;
+  const elapsed = Math.max(0, nowMs - camAnim.startMs);
+  const u = Math.min(1, elapsed / Math.max(1, camAnim.durationMs));
+  const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, ease);
+  controls.target.lerpVectors(camAnim.fromTgt, camAnim.toTgt, ease);
+  const prevDamp = controls.enableDamping;
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = prevDamp;
+  camera.updateMatrixWorld(true);
+  need3dRender = true;
+  if (u >= 1) {
+    camera.position.copy(camAnim.toPos);
+    controls.target.copy(camAnim.toTgt);
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = prevDamp;
+    camAnim = null;
+  }
+  return true;
+}
+
+function flyToCleanCam(camKey, instant = false) {
+  const p = CLEAN_CAM_PRESETS[camKey];
+  if (!p || !threeOk || !controls || !camera) return;
+  activeCleanCam = camKey;
+  syncCleanCamButtons();
+  document.querySelectorAll('#cam-presets [data-cam]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  const reduceMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (instant || reduceMotion) {
+    cancelCamAnim();
+    camera.position.set(...p.pos);
+    controls.target.set(...p.target);
+    const prevDamp = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = prevDamp;
+    camera.updateMatrixWorld(true);
+    need3dRender = true;
+    if (renderer && scene) renderer.render(scene, camera);
+    update3DLabelsOverlay();
+    return;
+  }
+  camAnim = {
+    fromPos: camera.position.clone(),
+    toPos: new THREE.Vector3(...p.pos),
+    fromTgt: controls.target.clone(),
+    toTgt: new THREE.Vector3(...p.target),
+    startMs: null,
+    durationMs: 750,
+  };
+  need3dRender = true;
+}
+
 function focusCameraOn(tx, tz, dy = 16, dz = 18) {
   if (!threeOk || !controls || !camera) return;
+  cancelCamAnim();
+  if (activeCleanCam !== null) { activeCleanCam = null; syncCleanCamButtons(); }
   camera.position.set(tx, dy, tz + dz);
   controls.target.set(tx, 0.5, tz);
   controls.update();
@@ -7970,6 +8197,8 @@ function focusCameraOn(tx, tz, dy = 16, dz = 18) {
 
 function setCameraPreset(name) {
   if (!controls || !camera) return;
+  cancelCamAnim();
+  if (activeCleanCam !== null) { activeCleanCam = null; syncCleanCamButtons(); }
   if (name === 'station') {
     const st = stationByKey[selectedStationKey] || stationByKey['CONVEYING ASSY|STD6'] || stationList3d[0];
     if (st) {
@@ -8880,7 +9109,7 @@ function update3D(evalMap, invSnap) {
     const lf = animCellconLifts[li];
     lf.node.position.y = Math.max(0.45, Math.min(2.30, lf.baseY + Math.sin(simTime * 0.30 + lf.phase) * 0.48));
   }
-  controls.update();
+  if (!camAnim) controls.update();
   renderer.render(scene, camera);
   update3DLabelsOverlay();
   need3dRender = false;
@@ -11351,6 +11580,7 @@ function renderFrame(forceDom = false) {
 function tick(nowMs) {
   const dt = Math.min(0.1, (nowMs - lastFrameMs) / 1000);
   lastFrameMs = nowMs;
+  const camAnimating = activeView === '3d' ? stepCamAnim(nowMs) : false;
   if (DES_TRACES && playing && (activeView === '3d' || activeView === '2d')) {
     const sc = DES_TRACES.scenarios[currentKey];
     if (!sc) { requestAnimationFrame(tick); return; }
@@ -11362,7 +11592,7 @@ function tick(nowMs) {
     }
     renderFrame(false);
   } else if (threeOk && activeView === '3d') {
-    const moved = controls.update();
+    const moved = camAnimating ? true : controls.update();
     if (moved || need3dRender) {
       renderer.render(scene, camera);
       update3DLabelsOverlay();
@@ -11671,22 +11901,35 @@ document.getElementById('std-insp-box').addEventListener('click', e => {
   renderFrame(true);
 });
 
-// Clean View mode (hide all textboxes, buttons, dashboards, cards, status overlays & dispatch beams; keep only 1 restore toggle)
+// Clean View mode (hide all textboxes, buttons, dashboards, cards, status overlays & dispatch beams; keep compact top-right camera switcher + restore toggle)
+function syncCleanViewBar() {
+  const bar = document.getElementById('clean-view-bar');
+  const camGrp = document.getElementById('clean-cam-group');
+  const sep = document.getElementById('clean-bar-sep');
+  const btnOff = document.getElementById('btn-clean-restore');
+  const showCam = Boolean(cleanViewMode && activeView === '3d' && threeOk);
+  if (bar) bar.hidden = !cleanViewMode;
+  if (camGrp) camGrp.hidden = !showCam;
+  if (sep) sep.hidden = !showCam;
+  if (btnOff) {
+    btnOff.hidden = !cleanViewMode;
+    btnOff.setAttribute('aria-checked', cleanViewMode ? 'true' : 'false');
+  }
+  if (!showCam) cancelCamAnim();
+  syncCleanCamButtons();
+}
+
 function setCleanViewMode(on) {
   const next = Boolean(on);
   if (next && activeView !== '3d' && activeView !== '2d') return;
   cleanViewMode = next;
   document.body.classList.toggle('is-clean-view', cleanViewMode);
   const btnOn = document.getElementById('btn-clean-view');
-  const btnOff = document.getElementById('btn-clean-restore');
   if (btnOn) {
     btnOn.setAttribute('aria-pressed', cleanViewMode ? 'true' : 'false');
     btnOn.setAttribute('aria-checked', cleanViewMode ? 'true' : 'false');
   }
-  if (btnOff) {
-    btnOff.hidden = !cleanViewMode;
-    btnOff.setAttribute('aria-checked', cleanViewMode ? 'true' : 'false');
-  }
+  syncCleanViewBar();
   if (cleanViewMode) {
     if (measureMode !== 'off') setMeasureMode('off');
     if (stationPopOpen) closeStationPop();
@@ -11699,6 +11942,7 @@ function setCleanViewMode(on) {
     if (!playing && DES_TRACES) togglePlayback(false);
     if (stageCardEl) stageCardEl.focus({ preventScroll: true });
   } else {
+    cancelCamAnim();
     if (measureGroup3d) measureGroup3d.visible = true;
     ganttDirty = true;
   }
@@ -11719,6 +11963,44 @@ if (btnCleanRestore) {
   btnCleanRestore.addEventListener('click', e => {
     setCleanViewMode(false);
     releaseBtnFocusOnPointer(e);
+  });
+}
+document.querySelectorAll('#clean-cam-group [data-clean-cam]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    flyToCleanCam(btn.dataset.cleanCam, false);
+    releaseBtnFocusOnPointer(e);
+  });
+});
+// Toolbar roving-tabindex fallback when native focusgroup is unsupported
+const cleanViewBarEl = document.getElementById('clean-view-bar');
+if (cleanViewBarEl && !('focusGroup' in HTMLElement.prototype)) {
+  const getCleanBarItems = () => Array.from(cleanViewBarEl.querySelectorAll('button')).filter(b => !b.hidden && !b.closest('[hidden]'));
+  const syncCleanBarTabIndex = activeEl => {
+    const items = getCleanBarItems();
+    const target = items.includes(activeEl) ? activeEl : items[0];
+    items.forEach(b => { b.tabIndex = (b === target) ? 0 : -1; });
+  };
+  syncCleanBarTabIndex(null);
+  cleanViewBarEl.addEventListener('focusin', ev => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+    if (btn) syncCleanBarTabIndex(btn);
+  });
+  cleanViewBarEl.addEventListener('keydown', ev => {
+    const items = getCleanBarItems();
+    if (items.length < 2) return;
+    const idx = items.indexOf(document.activeElement);
+    if (idx < 0) return;
+    const rtl = getComputedStyle(cleanViewBarEl).direction === 'rtl';
+    let nextIdx = -1;
+    if (ev.key === 'ArrowRight') nextIdx = (idx + (rtl ? -1 : 1) + items.length) % items.length;
+    else if (ev.key === 'ArrowLeft') nextIdx = (idx + (rtl ? 1 : -1) + items.length) % items.length;
+    else if (ev.key === 'Home') nextIdx = 0;
+    else if (ev.key === 'End') nextIdx = items.length - 1;
+    if (nextIdx >= 0) {
+      ev.preventDefault();
+      syncCleanBarTabIndex(items[nextIdx]);
+      items[nextIdx].focus();
+    }
   });
 }
 
@@ -11769,12 +12051,18 @@ window.addEventListener('keydown', e => {
     (tag === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox' && el.type !== 'button')
   );
   const inTablist = Boolean(el && el.closest && el.closest('[role="tablist"]'));
+  const inToolbar = Boolean(el && el.closest && el.closest('[role="toolbar"]'));
   if ((e.key === 'h' || e.key === 'H') && !inTextField) {
     e.preventDefault();
     setCleanViewMode(!cleanViewMode);
     return;
   }
-  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inTextField && !inTablist) {
+  if (cleanViewMode && activeView === '3d' && !inTextField && (e.key === '1' || e.key === '2')) {
+    e.preventDefault();
+    flyToCleanCam(e.key === '1' ? 'clean_kho' : 'clean_line', false);
+    return;
+  }
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inTextField && !inTablist && !inToolbar) {
     e.preventDefault();
     const step = e.shiftKey ? 60 : 5;
     seekBy(e.key === 'ArrowLeft' ? -step : step);
@@ -15295,7 +15583,7 @@ function renderGuide() {
         <ol class="guide-steps">
           <li>上部の <b>案の選択</b> から確認したい構成を選びます（初期表示は <b>案B（推奨）：59台</b>）。</li>
           <li><b>3D表示</b>（1:1実寸の工場立体表示・AMS縦8列ラック＋縦主コンベア2本＋各ライン中央通路直進）または <b>2D平面図</b>（動作が軽く、車両クリックが容易）を選びます。</li>
-          <li>下部の青い <b>再生</b> ボタン（または <b>Space</b> キー）を押します。再生倍率は <b>30x ～ 180x</b> が見やすい目安です。通常画面でも全画面でも <b>← / →</b> キーで <b>±5秒</b>（<b>Shift + ← / →</b> で <b>±60秒</b>）のコマ戻し・早送りができます。</li>
+          <li>下部の青い <b>再生</b> ボタン（または <b>Space</b> キー）を押します。初期倍率はプレゼン見やすい <b>5x</b>（<b>1x～600x</b> 切替可）です。通常画面でも全画面でも <b>← / →</b> キーで <b>±5秒</b>（<b>Shift + ← / →</b> で <b>±60秒</b>）のコマ戻し・早送りができます。</li>
           <li>右欄の <b>状態カラー（チェックで抽出）</b> で <b>待機・渋滞</b> にチェックを入れると、1車線追越不可・2 m間隔保持の上で連なり待機する車両とタイムチャート上の待機区間だけを強調し、下の <b>待機・渋滞の内訳</b> で車種別％と主な渋滞箇所を確認できます。</li>
         </ol>
       </div>
@@ -15307,7 +15595,7 @@ function renderGuide() {
           <li><span class="guide-key">1日目(月)～5日目(金)・STD棚在庫</span><span>再生バーで <b>1日目(月)～5日目(金)</b> の全5日間（136,850秒・実稼働7.6h/日）を切替可能。工場時刻 <b>07:45～17:15</b> の休憩（10:00–10:10、昼 11:30–12:30、15:00–15:10）はライン・車両とも同時停止します。<b>リアルタイム在庫</b> では80箇所のSTD棚が在庫状態（緑＝安全、黄＝発注点以下で搬送待ち＋車両への信号線、緑点滅＝供給直後、赤＝欠品）で変化し、棚クリックで品番別在庫と棚在庫の推移グラフを表示します。</span></li>
           <li><span class="guide-key">1日目初期在庫 3パターン</span><span>上部 <b>案の選択</b> および集計表の <b>1日目初期在庫</b> タブで <b>初期在庫=0（488品番空）</b>・<b>各1箱</b>・<b>安定在庫</b> の3パターンを比較できます。</span></li>
           <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>画面の右上：車種ごとの表示 / 非表示を切り替え、特定車種だけを追跡できます。</span></li>
-          <li><span class="guide-key">UI非表示 / UIを再表示</span><span>画面の右上スイッチ（または <b>H</b> キー）：文字ラベル・ボタン・ダッシュボード・配車ラインを全て隠し、車両や箱の動きだけを全画面で観賞できます。右上に残る1つのスイッチ（または <b>H / Esc</b>）で元に戻せます。</span></li>
+          <li><span class="guide-key">UI非表示 / UIを再表示</span><span>画面の右上スイッチ（または <b>H</b> キー）：文字ラベル・ボタン・ダッシュボード・配車ラインを全て隠し、車両や箱の動きだけを全画面で観賞できます。右上のコンパクトバーから <b>AMS倉庫（1キー）</b>・<b>組立ライン（2キー）</b> の2視点へ滑らかに移動でき、<b>UIを再表示</b>（または <b>H / Esc</b>）で元に戻せます。</span></li>
           <li><span class="guide-key">2D平面図</span><span>車両アイコンをクリックすると、右欄の <b>選択中の車両</b> に座標・積載箱数・現在の作業を表示します。</span></li>
           <li><span class="guide-key">1直平均 / 累計</span><span>円グラフ横のボタン：1直全体の平均稼働率と、07:45から現在時刻までの累計稼働率を切り替えます。</span></li>
           <li><span class="guide-key">停止時点へ</span><span>赤いボタンは欠品停止がある案（例：ACR 1 + CTU 1）のみ有効です。押すと初回停止時刻へ移動します。</span></li>
@@ -15369,7 +15657,7 @@ function renderGuide() {
       <ol class="guide-steps">
         <li>Ở ô <b>Phương án</b> trên thanh đầu trang, chọn phương án muốn xem (mặc định đang mở sẵn <b>Phương án B đề xuất: 59 xe</b>).</li>
         <li>Chọn chế độ <b>Xem 3D</b> (đúng tỷ lệ 1:1 <code>Total layout.2</code>: kho AMS 8 dãy dọc + vòng băng tải thuận chiều kim đồng hồ ↻, thùng xuất nắp xanh dương / thùng nhập nắp xanh lá, 2 trạm sạc ACR + 3 điểm sạc CTU/AMM/AGV và 4 line chạy xuyên giữa) hoặc <b>Sơ đồ 2D</b> (nhẹ máy, dễ soi vị trí xe).</li>
-        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe nối đuôi trên đường 1 làn không vượt (giữ khoảng cách 2 m, tuyệt đối không xuyên nhau). Dùng phím <b>← / →</b> để tua lùi/tiến <b>5 giây</b> mô phỏng (giữ <b>Shift + ← / →</b> để tua <b>±60 giây</b>) ở cả màn hình thường lẫn toàn màn hình.</li>
+        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Mặc định đang đặt tốc độ <b>5x</b> (phù hợp trình chiếu thực tế; có thể đổi <b>1x–600x</b>) để thấy xe nối đuôi trên đường 1 làn không vượt (giữ khoảng cách 2 m, tuyệt đối không xuyên nhau). Dùng phím <b>← / →</b> để tua lùi/tiến <b>5 giây</b> mô phỏng (giữ <b>Shift + ← / →</b> để tua <b>±60 giây</b>) ở cả màn hình thường lẫn toàn màn hình.</li>
         <li>Tích vào ô <b>Chờ đường / kẹt</b> ở khung <b>Ý nghĩa màu sắc</b> bên phải để làm nổi bật riêng các xe đang bị chờ trên bản đồ 2D/3D và lịch trình xe, đồng thời xem chi tiết <b>% kẹt đường, chờ gom 300 s, lỗi nhỏ CTU</b> và Top đoạn đường tắc nặng nhất ở khung ngay bên dưới.</li>
       </ol>
     </div>
@@ -15381,7 +15669,7 @@ function renderGuide() {
         <li><span class="guide-key">Chọn Ngày 1 (T2)–Ngày 5 (T6) &amp; Tồn kho STD</span><span>Chọn <b>Ngày 1 (T2)</b> đến <b>Ngày 5 (T6)</b> ngay trên thanh phát (đủ 5 ngày = 136.850 s, đồng hồ khớp lịch xưởng <b>07:45–17:15</b>; các khung nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10 dây chuyền và xe cùng tạm dừng). Chế độ <b>Tồn kho trực tiếp</b> tô màu 80 giá STD theo tồn thực tế (xanh an toàn, vàng chờ cấp kèm tia nối tới đúng xe đang chạy tới, chớp xanh vừa giao +1 thùng, đỏ cạn tồn); bấm vào bất kỳ giá STD nào để xem từng mã linh kiện và biểu đồ tồn kho trên giá.</span></li>
         <li><span class="guide-key">3 kịch bản tồn đầu Ngày 1</span><span>Chọn ngay ở ô <b>Phương án</b> hoặc tab <b>Tồn đầu Ngày 1</b> trong Bảng số liệu để so sánh <b>Đầu Ngày 1 = 0</b> (trống 488 mã, đo thời gian chờ khởi động), <b>Sẵn 1 thùng/mã</b> và <b>Đủ tồn kho ban đầu</b>.</span></li>
         <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>Nằm góc trên bên phải: bấm để ẩn hoặc hiện từng loại xe khi muốn soi riêng một đội.</span></li>
-        <li><span class="guide-key">Ẩn giao diện / Hiện giao diện</span><span>Công tắc góc trên bên phải (hoặc phím <b>H</b>): tắt toàn bộ chữ, nút, bảng thông số, thẻ và dây gọi xe để chỉ nhìn vật thể di chuyển toàn màn hình; giữ lại đúng 1 công tắc nổi ở góc trên bên phải (hoặc bấm <b>H / Esc</b>) để bật lại giao diện.</span></li>
+        <li><span class="guide-key">Ẩn giao diện / Hiện giao diện</span><span>Công tắc góc trên bên phải (hoặc phím <b>H</b>): tắt toàn bộ chữ, nút, bảng thông số, thẻ và dây gọi xe để chỉ nhìn vật thể di chuyển toàn màn hình; giữ lại thanh gọn ở góc trên bên phải để chuyển mượt giữa 2 góc trình chiếu <b>Góc kho AMS (phím 1)</b> · <b>Góc line (phím 2)</b> và nút <b>Hiện giao diện</b> (hoặc bấm <b>H / Esc</b>) để bật lại giao diện.</span></li>
         <li><span class="guide-key">Sơ đồ 2D</span><span>Bấm trực tiếp vào một hình tròn xe bất kỳ để xem tọa độ, số thùng đầy/rỗng và việc xe đang làm ở khung <b>Xe đang chọn</b>.</span></li>
         <li><span class="guide-key">Cả ngày / Từ đầu ngày</span><span>Nút cạnh 4 biểu đồ tròn: chuyển đổi giữa tỷ lệ chạy tính cho cả ngày 7,6 giờ và tỷ lệ tính dồn từ 07:45 đến đúng giờ hiện tại.</span></li>
         <li><span class="guide-key">Đến lúc dừng line</span><span>Nút màu đỏ chỉ sáng ở phương án có xảy ra thiếu hàng (ví dụ: thử giảm số CTU trong <b>Thử chỉnh số xe</b> hoặc chọn <b>Đầu Ngày 1 = sẵn 1 thùng/mã</b>). Bấm vào sẽ nhảy thẳng tới đúng giây dây chuyền dừng đầu tiên.</span></li>
@@ -15498,6 +15786,22 @@ function applyLanguage(lang, rerender = true) {
     const lbl = restoreBtn.querySelector('.btn-lbl');
     if (lbl) lbl.textContent = ui.btnCleanRestore;
     restoreBtn.title = ui.btnCleanRestoreTitle;
+  }
+  const cleanBar = document.getElementById('clean-view-bar');
+  if (cleanBar) cleanBar.setAttribute('aria-label', ui.cleanBarLabel);
+  const cleanCamGrp = document.getElementById('clean-cam-group');
+  if (cleanCamGrp) cleanCamGrp.setAttribute('aria-label', ui.cleanCamGroupLabel);
+  const btnKho = document.getElementById('btn-clean-cam-kho');
+  if (btnKho) {
+    const lbl = btnKho.querySelector('.btn-lbl');
+    if (lbl) lbl.textContent = ui.btnCleanCamKho;
+    btnKho.title = ui.btnCleanCamKhoTitle;
+  }
+  const btnLine = document.getElementById('btn-clean-cam-line');
+  if (btnLine) {
+    const lbl = btnLine.querySelector('.btn-lbl');
+    if (lbl) lbl.textContent = ui.btnCleanCamLine;
+    btnLine.title = ui.btnCleanCamLineTitle;
   }
   const fsBtn = document.getElementById('btn-fullscreen');
   const isFs = Boolean(document.fullscreenElement === stageCardEl || stageCardEl.classList.contains('is-fullscreen'));

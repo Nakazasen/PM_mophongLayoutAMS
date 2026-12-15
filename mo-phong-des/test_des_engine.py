@@ -662,6 +662,12 @@ class TestReplayHTML(unittest.TestCase):
             page.wait_for_selector("#donut-grid svg", timeout=15000)
             page.wait_for_timeout(300)
 
+            # Verify 5x speed button exists and is selected by default on both playback bars
+            self.assertEqual(page.evaluate("() => speed"), 5, "Default playback speed must be 5x")
+            self.assertEqual(page.locator('.playback-bar button[data-speed="5"]').get_attribute("aria-pressed"), "true")
+            self.assertEqual(page.locator('#fs-playback-bar button[data-speed="5"]').get_attribute("aria-pressed"), "true")
+            self.assertEqual(page.locator('.playback-bar button[data-speed="30"]').get_attribute("aria-pressed"), "false")
+
             # Zero horizontal overflow across 375, 768, 1024, 1440px (also exercises ResizeObserver!)
             for vw, vh in ((375, 812), (768, 1024), (1024, 768), (1440, 900)):
                 page.set_viewport_size({"width": vw, "height": vh})
@@ -1545,10 +1551,11 @@ class TestReplayHTML(unittest.TestCase):
             page.wait_for_timeout(80)
             self.assertTrue(page.locator("#measure-bar").is_hidden())
 
-            # Verify Clean View toggle switch (hides all textboxes, buttons, dashboard, cards, status pads/halos & dispatch beams; keeps 1 restore toggle)
+            # Verify Clean View toggle switch (hides all textboxes, buttons, dashboard, cards, status pads/halos & dispatch beams; keeps compact camera switcher + restore toggle)
             page.evaluate("() => { playing = false; syncPlayButtons(); simTime = 3600; setCameraPreset('overview'); renderFrame(true); }")
             page.wait_for_timeout(120)
             self.assertFalse(page.locator("#btn-clean-view").is_hidden())
+            self.assertTrue(page.locator("#clean-view-bar").is_hidden())
             self.assertTrue(page.locator("#btn-clean-restore").is_hidden())
             self.assertIn("Ẩn giao diện", page.locator("#btn-clean-view").text_content() or "")
             page.click("#btn-clean-view")
@@ -1572,7 +1579,10 @@ class TestReplayHTML(unittest.TestCase):
                     page.locator(hidden_sel).is_hidden(),
                     f"Element {hidden_sel!r} must be hidden in Clean View",
                 )
-            self.assertFalse(page.locator("#btn-clean-restore").is_hidden(), "Single restore switch must stay visible in Clean View")
+            self.assertFalse(page.locator("#clean-view-bar").is_hidden(), "Compact Clean View toolbar must stay visible")
+            self.assertFalse(page.locator("#btn-clean-cam-kho").is_hidden(), "Warehouse camera button must stay visible in Clean View 3D")
+            self.assertFalse(page.locator("#btn-clean-cam-line").is_hidden(), "Line camera button must stay visible in Clean View 3D")
+            self.assertFalse(page.locator("#btn-clean-restore").is_hidden(), "Restore switch must stay visible in Clean View")
             self.assertIn("Hiện giao diện", page.locator("#btn-clean-restore").text_content() or "")
             clean_3d_chk = page.evaluate("""() => {
               const stageR = document.getElementById('stage-card').getBoundingClientRect();
@@ -1599,13 +1609,37 @@ class TestReplayHTML(unittest.TestCase):
             self.assertEqual(clean_3d_chk["visBeams"], 0, f"Dispatch beams must be hidden in Clean View: {clean_3d_chk}")
             self.assertEqual(clean_3d_chk["visPads"], 0, f"STD status pads must be hidden in Clean View: {clean_3d_chk}")
             self.assertEqual(clean_3d_chk["visHalos"], 0, f"Vehicle status halos must be hidden in Clean View: {clean_3d_chk}")
-            self.assertEqual(clean_3d_chk["visBtns"], ["btn-clean-restore"], f"Only #btn-clean-restore may remain visible: {clean_3d_chk}")
+            self.assertEqual(
+                clean_3d_chk["visBtns"],
+                ["btn-clean-cam-kho", "btn-clean-cam-line", "btn-clean-restore"],
+                f"Only Clean View 2-camera switcher + restore may remain visible in 3D: {clean_3d_chk}",
+            )
+            # Clicking Góc kho AMS & Góc line + pressing keys 1/2 smoothly glides camera to exact calibrated targets
+            page.click("#btn-clean-cam-kho")
+            page.wait_for_function("() => !camAnim", timeout=15000)
+            self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "true")
+            self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "false")
+            kho_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
+            self.assertFalse(kho_pos["anim"])
+            self.assertAlmostEqual(kho_pos["p"][0], -52.6, places=1)
+            self.assertAlmostEqual(kho_pos["t"][0], -70.8, places=1)
+            if save_shots:
+                page.screenshot(path=str(Path(save_shots) / "09_clean_view_3d_kho.png"), full_page=False)
+            page.keyboard.press("2")
+            page.wait_for_function("() => !camAnim", timeout=15000)
+            self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "true")
+            self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "false")
+            line_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
+            self.assertFalse(line_pos["anim"])
+            self.assertAlmostEqual(line_pos["p"][0], 58.2, places=1)
+            self.assertAlmostEqual(line_pos["t"][0], 45.8, places=1)
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "09_clean_view_3d.png"), full_page=False)
             # Clicking #btn-clean-restore brings back all UI, labels & overlays cleanly
             page.click("#btn-clean-restore")
             page.wait_for_timeout(160)
             self.assertFalse(page.evaluate("() => cleanViewMode || document.body.classList.contains('is-clean-view')"))
+            self.assertTrue(page.locator("#clean-view-bar").is_hidden())
             self.assertTrue(page.locator("#btn-clean-restore").is_hidden())
             self.assertFalse(page.locator("header.topbar").is_hidden())
             self.assertFalse(page.locator("aside.side-panel").is_hidden())
@@ -1613,13 +1647,15 @@ class TestReplayHTML(unittest.TestCase):
             self.assertFalse(page.locator("#labels-3d").is_hidden())
             self.assertGreater(page.evaluate("() => Object.values(stationMeshes3d).filter(r => r.mesh && r.mesh.visible).length"), 0)
             self.assertGreater(page.evaluate("() => Object.values(vehicleMeshes).filter(v => v.halo && v.halo.visible).length"), 0)
-            # Also verify Clean View works cleanly in 2D mode & toggles via H / Escape + JA labels
+            # Also verify Clean View works cleanly in 2D mode (hides 3D camera buttons) & toggles via H / Escape + JA labels
             page.click("#tab-2d")
             page.wait_for_timeout(120)
             page.keyboard.press("h")
             page.wait_for_timeout(140)
             self.assertTrue(page.evaluate("() => cleanViewMode"))
             self.assertFalse(page.locator("#btn-clean-restore").is_hidden())
+            self.assertTrue(page.locator("#btn-clean-cam-kho").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
+            self.assertTrue(page.locator("#btn-clean-cam-line").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
             self.assertTrue(page.locator("header.topbar").is_hidden())
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "10_clean_view_2d.png"), full_page=False)
@@ -1641,6 +1677,8 @@ class TestReplayHTML(unittest.TestCase):
             self.assertIn("59台", page.locator("#guide-inner").text_content() or "")
             self.assertIn("UI非表示", page.locator("#btn-clean-view").text_content() or "")
             self.assertIn("UIを再表示", page.locator("#btn-clean-restore").text_content() or "")
+            self.assertIn("AMS倉庫", page.locator("#btn-clean-cam-kho").text_content() or "")
+            self.assertIn("組立ライン", page.locator("#btn-clean-cam-line").text_content() or "")
             self.assertIn("タクト115s", page.locator("#clock-readout").text_content() or "")
             page.click("#btn-lang-vi")
             page.wait_for_timeout(80)
