@@ -240,6 +240,37 @@ AGV_CHARGE_XY = (-19.0, -6.0)  # Yellow circle A (CH107): AGV charging point (20
 EMPTY_BAY_XY = (-16.5, 4.0)    # Green bay visual beside Point 32 (空オリコン 引き取り口)
 POINT33_XY = (-13.0, 2.0)      # Point 33 junction: AGV turns North to yellow A; CTU/AMM continue West across EV
 
+# Sequential 1-way FIFO depots (Entry Spine -> parallel FIFO bays -> Exit Spine; all cells >= 1.76 m clear)
+# CTU Depot: 9 East->West lanes x 4 bays = 36 slots (clear of amm_home -47.40 by 1.85 m & yellow EV -36.0 by 0.75 m)
+CTU_DEPOT_ROWS = 9
+CTU_DEPOT_COLS = 4
+CTU_DEPOT_EX_X = -45.55
+CTU_DEPOT_BAY_XS: tuple[float, ...] = (-43.79, -42.03, -40.27, -38.51)  # col 0 = Front (West), col 3 = Back (East)
+CTU_DEPOT_EN_X = -36.75
+CTU_DEPOT_ZS: tuple[float, ...] = tuple(round(6.40 + r * 1.80, 2) for r in range(CTU_DEPOT_ROWS))
+# AMS conveyor photo-sensor upstream of Point 1 pre-calls front CTU out of depot while Oricon rides the final conveyor segment
+CTU_CONVEYOR_PRECALL_S = 55.0
+# Safe in-depot maneuvering speed (20 m/min = 0.333 m/s) for 90-deg turns & precise bay docking inside CTU/AGV depots
+DEPOT_STEP_S_PER_M = 3.0
+
+# AGV Depot: 6 West->East lanes x 5 bays = 30 slots (Entry straight North from Yellow A -19.0; Exit straight South at -8.0)
+AGV_DEPOT_ROWS = 6
+AGV_DEPOT_COLS = 5
+AGV_DEPOT_EN_X = -19.00
+AGV_DEPOT_BAY_XS: tuple[float, ...] = (-9.83, -11.67, -13.50, -15.33, -17.17)  # col 0 = Front (East), col 4 = Back (West)
+AGV_DEPOT_EX_X = -8.00
+AGV_DEPOT_ZS: tuple[float, ...] = tuple(round(-8.00 - r * 1.90, 2) for r in range(AGV_DEPOT_ROWS))
+
+
+def _ctu_init_slot(idx: int, _n_ctu: int) -> tuple[int, int]:
+    """Pack initial CTU fleet front-lanes-first so each lane starts as a nose-to-tail FIFO queue."""
+    return (idx // CTU_DEPOT_COLS) % CTU_DEPOT_ROWS, idx % CTU_DEPOT_COLS
+
+
+def _agv_init_slot(idx: int, _n_agv: int) -> tuple[int, int]:
+    """Distribute initial AGVs across all 6 front staging lanes so up to 6 AGVs can batch in parallel with FIFO queuing behind."""
+    return idx % AGV_DEPOT_ROWS, (idx // AGV_DEPOT_ROWS) % AGV_DEPOT_COLS
+
 
 def station_xy(unit: str, std_num: int) -> tuple[float, float, float]:
     """Return (x_m, z_m, heading_rad) of vehicle docking point on the CENTRAL through-line aisle (+X West->East).
@@ -686,6 +717,7 @@ class ActiveMover:
         "blocked_empty",
         "waiting_on_cid",
         "is_return_priority",
+        "keep_last_cell",
     )
 
     def __init__(
@@ -693,6 +725,7 @@ class ActiveMover:
         tracker: VehicleTracker,
         steps: list[dict[str, Any]],
         done_event: tuple[str, Any],
+        keep_last_cell: bool = False,
     ) -> None:
         self.vid = tracker.vid
         self.tracker = tracker
@@ -708,6 +741,7 @@ class ActiveMover:
         self.blocked_empty: int = 0
         self.waiting_on_cid: int | None = None
         self.is_return_priority: bool = False
+        self.keep_last_cell: bool = keep_last_cell
 
 
 class ControlPointNetwork:
@@ -798,7 +832,7 @@ class ControlPointNetwork:
 
         agv_out_seq = self._add_seq(
             "AGV_OUT",
-            [(-16.5, -6.0), (-13.6, -6.0), (-10.8, -6.0), (-8.0, -5.8), (-8.0, -3.3)],
+            [(-8.0, -5.8), (-8.0, -3.3)],
             "WH_OUT",
         )
 
@@ -900,8 +934,12 @@ class ControlPointNetwork:
         agv_charge = self._add("AGV_CHARGE_A", AGV_CHARGE_XY[0], AGV_CHARGE_XY[1], "CTU_CHARGE_Q")
 
         # 7b. CTU & AMM Return West across EV (34 -> 35 -> EV -> -49.50 split)
-        wh_ret_ev_pts = [(-15.5, 2.0), (-18.0, 2.0), (-20.5, 2.0), (-22.8, 3.2), (-25.0, 4.5)]
-        wh_ret_ev_pts.extend([(float(x), 4.5) for x in range(-27, -49, -2)])
+        # Align WH_RET_EV_10 (-36.75) with CTU_DEPOT_EN_X and WH_RET_EV_14 (-45.55) with CTU_DEPOT_EX_X for 100% orthogonal 90-deg turns
+        wh_ret_ev_pts = [
+            (-15.5, 2.0), (-18.0, 2.0), (-20.5, 2.0), (-22.8, 3.2), (-25.0, 4.5),
+            (-27.0, 4.5), (-29.0, 4.5), (-31.0, 4.5), (-33.0, 4.5), (-34.95, 4.5),
+            (CTU_DEPOT_EN_X, 4.5), (-38.95, 4.5), (-41.15, 4.5), (-43.35, 4.5), (CTU_DEPOT_EX_X, 4.5), (-47.55, 4.5),
+        ]
         wh_ret_ev = self._add_seq("WH_RET_EV", wh_ret_ev_pts, "WH_RET")
         amm_ret_split = self._add("AMM_RET_SPLIT", -49.50, 4.5, "WH_RET")
         wh_ret_post_split = self._add_seq("WH_RET_W", [(-51.60, 4.5), (-51.60, 7.2)], "WH_RET")
@@ -922,6 +960,20 @@ class ControlPointNetwork:
         # 7d. CTU straight WEST across XING_AMM (-55.50, 7.2) directly into Blue Charge C (-57.70, 7.2) per Total layout.2
         ctu_ret_post = self._add("CTU_RET_POST", -53.55, 7.2, "CTU_CHARGE_Q")
         ctu_charge = self._add("CTU_CHARGE_C", CTU_CHARGE_XY[0], CTU_CHARGE_XY[1], "CTU_CHARGE_Q")
+
+        # 7e. Sequential 1-way FIFO Depots for CTU (9x4=36 bays) and AGV (6x5=30 bays)
+        self.ctu_en_cids = [self._add(f"CTU_EN_{r}", CTU_DEPOT_EN_X, CTU_DEPOT_ZS[r], "CTU_CHARGE_Q") for r in range(CTU_DEPOT_ROWS)]
+        self.ctu_ex_cids = [self._add(f"CTU_EX_{r}", CTU_DEPOT_EX_X, CTU_DEPOT_ZS[r], "CTU_CHARGE_Q") for r in range(CTU_DEPOT_ROWS)]
+        self.ctu_bay_cids = [
+            [self._add(f"CTU_B_{r}_{p}", CTU_DEPOT_BAY_XS[p], CTU_DEPOT_ZS[r], "CTU_CHARGE_Q") for p in range(CTU_DEPOT_COLS)]
+            for r in range(CTU_DEPOT_ROWS)
+        ]
+        self.agv_en_cids = [self._add(f"AGV_EN_{r}", AGV_DEPOT_EN_X, AGV_DEPOT_ZS[r], "WH_RET") for r in range(AGV_DEPOT_ROWS)]
+        self.agv_ex_cids = [self._add(f"AGV_EX_{r}", AGV_DEPOT_EX_X, AGV_DEPOT_ZS[r], "WH_OUT") for r in range(AGV_DEPOT_ROWS)]
+        self.agv_bay_cids = [
+            [self._add(f"AGV_B_{r}_{p}", AGV_DEPOT_BAY_XS[p], AGV_DEPOT_ZS[r], "WH_OUT") for p in range(AGV_DEPOT_COLS)]
+            for r in range(AGV_DEPOT_ROWS)
+        ]
 
         # 8. HAN-CON replenishment flows directly down AMS vertical East conveyor into CELL-入庫 (grey robot)
         #    and purple cross-transfer spur -> HAN_C棚 (no CTU track crosses the 4 CELL-CON RACK zone Z=12.1..16.0).
@@ -969,6 +1021,9 @@ class ControlPointNetwork:
         # Store named reusable chain slices for route assembly & 2D/3D track export
         self.chains = {
             "ctu_out_prefix": [ctu_pt36, pt1, *ctu_out_mid, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
+            "ctu_depot_to_pt1": [wh_ret_ev[14], wh_ret_ev[15], amm_ret_split, *wh_ret_post_split, ctu_ret_post, xing_amm, ctu_charge, ctu_pt36, pt1],
+            "ctu_main_out": [*ctu_out_mid, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
+            "ctu_ret_to_depot": list(wh_ret_ev[:11]),
             "amm_out_prefix": [hanc, *amm_out_pre, xing_amm, *amm_out_post, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
             "agv_out_prefix": [*agv_out_seq, out_merge_agv],
             "shutter_ws_out": [sh_out_pre, sh_out_0, sh_out_1, sh_out_door, sh_out_2, *ws_trunk_out, ws_split],
@@ -1223,12 +1278,26 @@ class ControlPointNetwork:
         self,
         fleet: str,
         corridors_stops: list[tuple[str, list[tuple[str, int]]]],
+        depot_lane: int | None = None,
     ) -> tuple[list[int], dict[tuple[int, str, int], int]]:
         """Build full directed cell sequence for one trip & map each (corr_idx, unit, std_num) to its index in the route."""
         if fleet == "CTU":
-            seq = list(self.chains["ctu_out_prefix"]) + list(self.chains["shutter_ws_out"])
+            if depot_lane is not None:
+                ex_spine = [self.ctu_ex_cids[k] for k in range(depot_lane, -1, -1)]
+                seq = (
+                    [self.ctu_bay_cids[depot_lane][0], *ex_spine]
+                    + list(self.chains["ctu_depot_to_pt1"])
+                    + list(self.chains["ctu_main_out"])
+                    + list(self.chains["shutter_ws_out"])
+                )
+            else:
+                seq = list(self.chains["ctu_out_prefix"]) + list(self.chains["shutter_ws_out"])
         elif fleet == "AGV":
-            seq = list(self.chains["agv_out_prefix"]) + list(self.chains["shutter_ws_out"])
+            if depot_lane is not None:
+                ex_spine = [self.agv_ex_cids[k] for k in range(depot_lane, -1, -1)]
+                seq = [self.agv_bay_cids[depot_lane][0], *ex_spine] + list(self.chains["agv_out_prefix"]) + list(self.chains["shutter_ws_out"])
+            else:
+                seq = list(self.chains["agv_out_prefix"]) + list(self.chains["shutter_ws_out"])
         else:
             seq = list(self.chains["amm_out_prefix"]) + list(self.chains["shutter_ws_out"])
 
@@ -1254,7 +1323,10 @@ class ControlPointNetwork:
         seq.extend(self.chains["east_to_cross"])
         seq.extend(self.chains["cross_to_pt33"])
         if fleet == "CTU":
-            seq.extend(self.chains["ctu_ret_suffix"])
+            if depot_lane is not None:
+                seq.extend(self.chains["ctu_ret_to_depot"])
+            else:
+                seq.extend(self.chains["ctu_ret_suffix"])
         elif fleet == "AGV":
             seq.extend(self.chains["agv_ret_suffix"])
         else:
@@ -1317,11 +1389,19 @@ class ControlPointNetwork:
             "upper_through_out": pts_of([self.by_name["WS_SPLIT"]] + self.chains["upper_entry"] + self.chains["upper_fuser"] + self.chains["upper_conveying"] + self.chains["upper_east"]),
             "lower_through_out": pts_of([self.by_name["WS_SPLIT"]] + self.chains["lower_entry"] + self.chains["lower_dlp"] + self.chains["lower_image"] + self.chains["lower_east"]),
             "shared_trunk_ret": pts_of([self.by_name["EAST_MERGE"]] + self.chains["east_to_cross"] + self.chains["cross_to_pt33"] + self.chains["ctu_ret_suffix"]),
-            "agv_branch_out": pts_of([self.by_name["AGV_CHARGE_A"]] + self.chains["agv_out_prefix"]),
+            "agv_branch_out": pts_of([self.agv_ex_cids[0]] + self.chains["agv_out_prefix"]),
             "agv_branch_ret": pts_of([self.by_name["PT33_SPLIT"]] + self.chains["agv_ret_suffix"]),
             "amm_branch_out": pts_of(self.chains["amm_out_prefix"][:amm_out_end]),
             "amm_branch_ret": pts_of(self.chains["amm_ret_suffix"][amm_ret_start:]),
+            "ctu_depot_en": pts_of([self.by_name["WH_RET_EV_10"]] + self.ctu_en_cids),
+            "ctu_depot_ex": pts_of(list(reversed(self.ctu_ex_cids)) + [self.by_name["WH_RET_EV_14"]]),
+            "agv_depot_en": pts_of([self.by_name["AGV_CHARGE_A"]] + self.agv_en_cids),
+            "agv_depot_ex": pts_of(list(reversed(self.agv_ex_cids)) + [self.chains["agv_out_prefix"][0]]),
         }
+        for r in range(CTU_DEPOT_ROWS):
+            tracks[f"ctu_depot_r{r}"] = pts_of([self.ctu_en_cids[r]] + list(reversed(self.ctu_bay_cids[r])) + [self.ctu_ex_cids[r]])
+        for r in range(AGV_DEPOT_ROWS):
+            tracks[f"agv_depot_r{r}"] = pts_of([self.agv_en_cids[r]] + list(reversed(self.agv_bay_cids[r])) + [self.agv_ex_cids[r]])
         # Export exact 1:1 Total layout.2 ACR circular tracks (10 vertical NORTH rack lanes L0..L9 + 1 SOUTH conveyor lane E)
         for btag, bkey in (("B3", "b3"), ("B2", "b2")):
             bn = self.by_name
@@ -1343,6 +1423,227 @@ class ControlPointNetwork:
                     + [bn[f"ACR_{btag}_N_{l_i}"]]
                 )
         return tracks
+
+
+class DepotQueueManager:
+    """Strict 1-way FIFO multi-lane depot manager (Entry Spine -> FIFO lanes -> Exit Spine).
+
+    Guarantees:
+      - Zero teleporting: every vehicle enters from the depot entry gate onto the Entry Spine,
+        rolls sequentially forward to the front-most empty bay in its lane, shifts forward slot-by-slot
+        whenever the vehicle ahead departs, and exits strictly from Front bay (col 0) onto the Exit Spine.
+      - Zero overlaps & zero deadlocks: every parked/staging vehicle locks its bay's ControlPoint cell;
+        lane capacity conservation (lane_count[r] <= n_cols) guarantees every returning vehicle has a free bay.
+    """
+
+    def __init__(
+        self,
+        net: ControlPointNetwork,
+        fleet: str,
+        vehicles: list[VehicleTracker],
+        en_cids: list[int],
+        bay_cids: list[list[int]],
+        ex_cids: list[int],
+        entry_gate_cid: int,
+        init_slot_fn: Any,
+        min_active_lanes: int,
+        step_s_per_m: float,
+    ) -> None:
+        self.net = net
+        self.fleet = fleet
+        self.vehicles = vehicles
+        self.en_cids = en_cids
+        self.bay_cids = bay_cids
+        self.ex_cids = ex_cids
+        self.entry_gate_cid = entry_gate_cid
+        self.n_lanes = len(bay_cids)
+        self.n_cols = len(bay_cids[0]) if bay_cids else 0
+        self.min_active_lanes = min(min_active_lanes, self.n_lanes)
+        self.step_s_per_m = step_s_per_m
+
+        self.lane_slots: list[list[int | None]] = [[None] * self.n_cols for _ in range(self.n_lanes)]
+        self.lane_count: list[int] = [0] * self.n_lanes
+        self._rr_lane = 0
+        n_v = len(vehicles)
+        self.veh_mode: list[str] = ["PARKED"] * n_v
+        self.veh_lane: list[int] = [0] * n_v
+        self.veh_pos: list[int] = [0] * n_v
+        self.veh_parked_since: list[float] = [0.0] * n_v
+        self.parked_tokens: list[object] = [object() for _ in range(n_v)]
+        self.vid_by_name: dict[str, int] = {v.vid: i for i, v in enumerate(vehicles)}
+        self.bay_to_rc: dict[int, tuple[int, int]] = {}
+        for r in range(self.n_lanes):
+            for p in range(self.n_cols):
+                self.bay_to_rc[bay_cids[r][p]] = (r, p)
+
+        for i in range(n_v):
+            r, p = init_slot_fn(i, n_v)
+            assert self.lane_slots[r][p] is None, f"Duplicate initial {fleet} depot slot ({r}, {p})"
+            self.lane_slots[r][p] = i
+            self.lane_count[r] += 1
+            self.veh_mode[i] = "PARKED"
+            self.veh_lane[i] = r
+            self.veh_pos[i] = p
+            self.veh_parked_since[i] = i * 1e-4
+            cid = bay_cids[r][p]
+            if net.enable_blocking:
+                net.cells[cid].occupant = self.parked_tokens[i]  # type: ignore[assignment]
+            vehicles[i].available_at = 0.0 if p == 0 else float("inf")
+
+    def _build_steps(self, cids: list[int], note: str) -> list[dict[str, Any]]:
+        steps: list[dict[str, Any]] = []
+        for k, cid in enumerate(cids):
+            ts = 0.0 if k == 0 else self.net.dist(cids[k - 1], cid) * self.step_s_per_m
+            steps.append({
+                "cid": cid,
+                "travel_s": ts,
+                "state": "EmptyTravel",
+                "full": 0,
+                "empty": 0,
+                "note": note,
+                "dwells": (),
+                "ret_prio": False,
+            })
+        return steps
+
+    def pick_head_vehicle(self, now: float) -> tuple[int, int] | None:
+        """Select oldest parked vehicle currently at Front bay (col 0) across all lanes (strict FIFO)."""
+        best_key: tuple[float, int, int] | None = None
+        best_res: tuple[int, int] | None = None
+        for r in range(self.n_lanes):
+            vid = self.lane_slots[r][0]
+            if vid is None or self.veh_mode[vid] != "PARKED":
+                continue
+            if self.vehicles[vid].available_at > now + 1e-9:
+                continue
+            key = (self.veh_parked_since[vid], r, vid)
+            if best_key is None or key < best_key:
+                best_key = key
+                best_res = (vid, r)
+        return best_res
+
+    def mark_staging(self, vid: int) -> tuple[int, tuple[float, float]]:
+        """Lock front-bay AGV in STAGING mode while loading/batching right at its front bay."""
+        r = self.veh_lane[vid]
+        self.veh_mode[vid] = "STAGING"
+        self.vehicles[vid].available_at = float("inf")
+        c = self.net.cells[self.bay_cids[r][0]]
+        return r, (c.x, c.z)
+
+    def mark_departing(self, vid: int) -> int:
+        """Transition front-bay vehicle to ACTIVE as it launches onto Exit Spine."""
+        r = self.veh_lane[vid]
+        self.veh_mode[vid] = "ACTIVE"
+        self.vehicles[vid].available_at = float("inf")
+        return r
+
+    def _choose_return_lane(self) -> int:
+        """Balance returning vehicles across active lanes (shortest-lane round-robin) for clear multi-lane queuing."""
+        for pool_n in (self.min_active_lanes, self.n_lanes):
+            avail = [r for r in range(pool_n) if self.lane_count[r] < self.n_cols]
+            if avail:
+                best_r = min(avail, key=lambda r: (self.lane_count[r], (r - self._rr_lane) % pool_n))
+                self._rr_lane = (best_r + 1) % pool_n
+                return best_r
+        return min(range(self.n_lanes), key=lambda r: self.lane_count[r])
+
+    def begin_return_entry(self, vid: int, now: float, start_mover_fn: Any, done_event_name: str) -> None:
+        """Route returning vehicle from depot entry gate down Entry Spine into tail bay of chosen lane."""
+        r = self._choose_return_lane()
+        tail_p = self.n_cols - 1
+        self.lane_count[r] += 1
+        self.veh_mode[vid] = "ENTERING"
+        self.veh_lane[vid] = r
+        self.veh_pos[vid] = tail_p
+        self.veh_parked_since[vid] = now
+        self.vehicles[vid].available_at = float("inf")
+        cids = [self.entry_gate_cid, *self.en_cids[: r + 1], self.bay_cids[r][tail_p]]
+        steps = self._build_steps(cids, f"{self.fleet}→Bãi chờ")
+        start_mover_fn(
+            self.vehicles[vid],
+            steps,
+            now,
+            (done_event_name, (vid, r, tail_p)),
+            already_at_first_cell=True,
+            keep_last_cell=True,
+        )
+
+    def on_depot_step_arrived(
+        self,
+        vid: int,
+        r: int,
+        p: int,
+        now: float,
+        start_mover_fn: Any,
+        done_event_name: str,
+        on_head_ready_fn: Any,
+    ) -> None:
+        """Vehicle arrived at bay (r, p): roll forward sequentially if (r, p-1) is free, else park."""
+        self.lane_slots[r][p] = vid
+        self.veh_lane[vid] = r
+        self.veh_pos[vid] = p
+        front_free = (
+            p > 0
+            and self.lane_slots[r][p - 1] is None
+            and (not self.net.enable_blocking or self.net.cells[self.bay_cids[r][p - 1]].occupant is None)
+        )
+        if front_free:
+            self.veh_mode[vid] = "SHIFTING"
+            cids = [self.bay_cids[r][p], self.bay_cids[r][p - 1]]
+            steps = self._build_steps(cids, f"{self.fleet} dồn hàng bãi")
+            start_mover_fn(
+                self.vehicles[vid],
+                steps,
+                now,
+                (done_event_name, (vid, r, p - 1)),
+                already_at_first_cell=True,
+                keep_last_cell=True,
+            )
+            return
+        self.veh_mode[vid] = "PARKED"
+        if self.net.enable_blocking:
+            self.net.cells[self.bay_cids[r][p]].occupant = self.parked_tokens[vid]  # type: ignore[assignment]
+        if p == 0:
+            self.vehicles[vid].available_at = now
+            on_head_ready_fn(now)
+
+    def on_bay_released(
+        self,
+        cid: int,
+        mover_vid_name: str,
+        now: float,
+        start_mover_fn: Any,
+        done_event_name: str,
+    ) -> None:
+        """Triggered when a mover vacates bay cell `cid`; domino-advances trailing parked vehicle."""
+        rc = self.bay_to_rc.get(cid)
+        if rc is None:
+            return
+        r, p = rc
+        mover_idx = self.vid_by_name.get(mover_vid_name)
+        if mover_idx is not None and self.lane_slots[r][p] == mover_idx:
+            self.lane_slots[r][p] = None
+        if p == 0:
+            self.lane_count[r] = max(0, self.lane_count[r] - 1)
+        if p + 1 < self.n_cols:
+            behind = self.lane_slots[r][p + 1]
+            if (
+                behind is not None
+                and self.veh_mode[behind] == "PARKED"
+                and self.veh_pos[behind] == p + 1
+                and (not self.net.enable_blocking or self.net.cells[cid].occupant is None)
+            ):
+                self.veh_mode[behind] = "SHIFTING"
+                cids = [self.bay_cids[r][p + 1], cid]
+                steps = self._build_steps(cids, f"{self.fleet} dồn hàng bãi")
+                start_mover_fn(
+                    self.vehicles[behind],
+                    steps,
+                    now,
+                    (done_event_name, (behind, r, p)),
+                    already_at_first_cell=True,
+                    keep_last_cell=True,
+                )
 
 
 # ---------------------------------------------------------------------------
@@ -1879,14 +2180,14 @@ def _make_home_positions(
         n_b2 = (n_acr + 1) // 2
         acr_block_of_idx = [0] * n_b2 + [1] * (n_acr - n_b2)
     acr_pos, _ = _acr_home_coords_and_slots(acr_block_of_idx)
-    # CTU off-track staging South of return lane (Z=+4.5), East of AMM staging bay (-47.4), West of EV3 (-36.1)
+    # CTU sequential FIFO depot bays (9 East->West lanes x 4 bays = 36 slots, clear of amm_home -47.4 & yellow EV -36.0)
     ctu_pos = [
-        (round(-45.0 + (i % 5) * 1.95, 2), round(7.2 + (i // 5) * 2.0, 2))
+        (CTU_DEPOT_BAY_XS[_ctu_init_slot(i, n_ctu)[1]], CTU_DEPOT_ZS[_ctu_init_slot(i, n_ctu)[0]])
         for i in range(n_ctu)
     ]
-    # AGV off-track staging & picking North of yellow A (Z=-6), East of EV (X=-33), West of shutter (X=0)
+    # AGV sequential FIFO staging & parking depot bays (6 West->East lanes x 5 bays = 30 slots, North of Yellow A)
     agv_pos = [
-        (round(-26.0 + (i % 8) * 2.2, 2), round(-9.2 - (i // 8) * 2.2, 2))
+        (AGV_DEPOT_BAY_XS[_agv_init_slot(i, n_agv)[1]], AGV_DEPOT_ZS[_agv_init_slot(i, n_agv)[0]])
         for i in range(n_agv)
     ]
     # AMM off-track staging strictly NORTH of green charging circle A (-49.5, 17.6), matching Total layout.2 (AY123..BB131)
@@ -2138,11 +2439,20 @@ def run_integrated_scenario(
 
         # Queues & instrumentation
         acr_queues: list[list[tuple[float, str, int, int | None]]] = [[], []]
-        ctu_ready: list[tuple[float, float, str, int, int | None]] = []
+        ctu_ready: list[tuple[float, float, str, int, int | None, float]] = []
         agv_pending: dict[str, list[tuple[float, int]]] = {"UPPER": [], "LOWER": []}
         agv_staging: list[dict[str, Any]] = []
-        agv_idle_ids: list[int] = list(range(cfg.n_agv))
         amm_pending: list[tuple[float, float, int]] = []
+
+        depot_s_per_m = max(base_s_per_m, DEPOT_STEP_S_PER_M)
+        ctu_depot = DepotQueueManager(
+            net, "CTU", ctus, net.ctu_en_cids, net.ctu_bay_cids, net.ctu_ex_cids,
+            net.by_name["WH_RET_EV_10"], _ctu_init_slot, min_active_lanes=3, step_s_per_m=depot_s_per_m,
+        )
+        agv_depot = DepotQueueManager(
+            net, "AGV", agvs, net.agv_en_cids, net.agv_bay_cids, net.agv_ex_cids,
+            net.by_name["AGV_CHARGE_A"], _agv_init_slot, min_active_lanes=AGV_DEPOT_ROWS, step_s_per_m=depot_s_per_m,
+        )
 
         # WCS narrow-aisle lock: enforces max 1 active ACR per isolated rack lane (Lanes 0..8)
         # Prevents both opposite-direction deadlocks AND same-direction trailing waits behind a lifting ACR
@@ -2290,6 +2600,15 @@ def run_integrated_scenario(
                     if conv_out_count > conv_out_peak:
                         conv_out_peak = conv_out_count
                     dcause = ""
+                elif dcause.startswith("CONV_AT:"):
+                    arr_t = float(dcause[8:])
+                    if now < arr_t - 1e-6:
+                        assert mover.curr_cell is not None
+                        c_wait = net.cells[mover.curr_cell]
+                        mover.tracker.add_interval(now, arr_t, "LoadUnload", horizon_s, rec_h, [(c_wait.x, c_wait.z)], 0, 0, "Wait Oricon @1")
+                        push(arr_t, "MOVER_DWELL_NEXT", mover)
+                        return
+                    dcause = ""
                 mover.dwell_idx += 1
                 assert mover.curr_cell is not None
                 c = net.cells[mover.curr_cell]
@@ -2305,9 +2624,10 @@ def run_integrated_scenario(
                 last_cid = mover.curr_cell
                 mover.curr_cell = None
                 net.active_movers.discard(mover)
-                mover.tracker.available_at = now
-                if last_cid is not None:
-                    release_cell(last_cid, mover, now)
+                if not mover.keep_last_cell:
+                    mover.tracker.available_at = now
+                    if last_cid is not None:
+                        release_cell(last_cid, mover, now)
                 push(now, mover.done_event[0], mover.done_event[1])
                 return
             attempt_enter(mover, next_idx, now)
@@ -2365,11 +2685,27 @@ def run_integrated_scenario(
                     mover.waiting_on_cid = target_cid
                     target_cell.waiters.append(mover)
 
-        def start_mover(v: VehicleTracker, steps: list[dict[str, Any]], now: float, done_event: tuple[str, Any]) -> None:
+        def start_mover(
+            v: VehicleTracker,
+            steps: list[dict[str, Any]],
+            now: float,
+            done_event: tuple[str, Any],
+            already_at_first_cell: bool = False,
+            keep_last_cell: bool = False,
+        ) -> None:
             v.available_at = float("inf")
-            m = ActiveMover(v, steps, done_event)
+            m = ActiveMover(v, steps, done_event, keep_last_cell=keep_last_cell)
             net.active_movers.add(m)
-            attempt_enter(m, 0, now)
+            if already_at_first_cell:
+                first_cid = steps[0]["cid"]
+                if net.enable_blocking:
+                    net.cells[first_cid].occupant = m
+                m.curr_cell = first_cid
+                m.step_idx = 0
+                m.dwell_idx = 0
+                run_dwell_or_advance(m, now)
+            else:
+                attempt_enter(m, 0, now)
 
         def build_scaled_steps(
             seq: list[int],
@@ -2380,8 +2716,9 @@ def run_integrated_scenario(
             dwells_by_idx: dict[int, list[tuple[Any, ...]]],
             cargo_by_idx: list[tuple[str, int, int, str]],
             ret_prio_indices: set[int] | None = None,
+            go_start_idx: int = 0,
         ) -> list[dict[str, Any]]:
-            """Build cell-by-cell steps preserving exact 25 m/min inside lines and matching Excel v2 go_s/back_s."""
+            """Build cell-by-cell steps preserving exact 25 m/min inside lines/depots and matching Excel v2 go_s/back_s."""
             n_seq = len(seq)
             dist_fn = net.dist
             is_line = net.cell_is_line
@@ -2393,7 +2730,7 @@ def run_integrated_scenario(
             for k in range(1, n_seq):
                 bt = dist_fn(seq[k - 1], seq[k]) * base_s_per_m
                 base_ts[k] = bt
-                if k <= first_stop_idx:
+                if go_start_idx < k <= first_stop_idx:
                     if is_line[seq[k]]:
                         line_go += bt
                     else:
@@ -2416,6 +2753,8 @@ def run_integrated_scenario(
                 st_str, fc, ec, note_str = cargo_by_idx[k]
                 if k == 0:
                     ts = 0.0
+                elif k <= go_start_idx:
+                    ts = base_ts[k]
                 elif k <= first_stop_idx:
                     ts = base_ts[k] if is_line[cid] else base_ts[k] * go_scale
                 elif k <= last_stop_idx:
@@ -2634,21 +2973,23 @@ def run_integrated_scenario(
                             })
                         start_mover(v, steps, now, ("ACR_RETURNED", vid))
 
-        # ---- CTU Dispatch (Strict 1-to-1 on 2.0 m ControlPoint Network) ----
+        # ---- CTU Dispatch (Strict 1-to-1 + Sequential FIFO Depot on 2.0 m ControlPoint Network) ----
         def try_dispatch_ctu(now: float) -> None:
             while ctu_ready:
-                vid = find_free_vehicle(ctus, now)
-                if vid is None:
+                picked = ctu_depot.pick_head_vehicle(now)
+                if picked is None:
                     break
+                vid, depot_lane = picked
 
-                def _urgency(item: tuple[float, float, str, int, int | None]) -> float:
-                    _, _rq, _jt, si, _ci = item
+                def _urgency(item: tuple[float, float, str, int, int | None, float]) -> float:
+                    _, _rq, _jt, si, _ci, _rt = item
                     sk = live_skus[si]
                     eff_parts = sk.on_hand + sk.in_transit_deliv * sk.bom.qty_box
                     return (eff_parts / sk.bom.usage) * cfg.takt_s - sk.go_s
 
                 best_pos = min(range(len(ctu_ready)), key=lambda i: _urgency(ctu_ready[i]))
-                _, req_t, job_type, sidx, out_cidx = ctu_ready.pop(best_pos)
+                _, req_t, job_type, sidx, out_cidx, conv_ready_t = ctu_ready.pop(best_pos)
+                ctu_depot.mark_departing(vid)
                 v = ctus[vid]
                 v.trips += 1
                 v.boxes += 1
@@ -2660,7 +3001,8 @@ def run_integrated_scenario(
                 if rec_h > 0.0 and now <= rec_h:
                     inv_dispatches.append([round(now, 1), sidx, ctu_gv, 1])
                 u, sn = sk.bom.unit, sk.bom.std_num
-                seq, stop_pos = net.build_route_cells("CTU", [(sk.bom.corridor, [(u, sn)])])
+                seq, stop_pos = net.build_route_cells("CTU", [(sk.bom.corridor, [(u, sn)])], depot_lane=depot_lane)
+                chg_idx = seq.index(net.by_name["CTU_CHARGE_C"])
                 pt1_idx = seq.index(net.by_name["PT1_PICKUP"])
                 st_idx = stop_pos[(0, u, sn)]
                 pt32_idx = seq.index(net.by_name["PT32_EMPTY"])
@@ -2675,38 +3017,41 @@ def run_integrated_scenario(
                     # 55% occur at warehouse staging / RFID / battery reset off-track before entering the main loop.
                     down_on_line = rng.random() < 0.45
 
-                dwells_map = {
-                    pt1_idx: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, f"{sk.bom.part_no} pick", ("CONV_PICKED", out_cidx), "", 0.0)],
+                dwells_map: dict[int, list[tuple[Any, ...]]] = {
+                    pt1_idx: [(cfg.ctu_pick_s, "LoadUnload", 1, 0, f"{sk.bom.part_no} pick", ("CONV_PICKED", out_cidx), f"CONV_AT:{conv_ready_t:.3f}", 0.0)],
                     st_idx: [],
                     pt32_idx: [(cfg.ctu_empty_drop_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", ("PT32_EMPTY_DROP", sidx), "", 0.0)],
                 }
+                if cfg.ctu_charge_s > 0.0:
+                    dwells_map[chg_idx] = [(cfg.ctu_charge_s, "Charging", 0, 0, f"Charge {cfg.ctu_charge_s:.0f}s @C", None, "", 0.0)]
+                if down_s > 0.0 and not down_on_line:
+                    # Off-track warehouse/staging minor fault recovery right at the CTU's current front depot bay
+                    dwells_map[0] = [(down_s, "Blocked", 0, 0, f"CTU staging reset {down_s:.0f}s", None, "CTU_MINOR_STOP", 0.0)]
                 if down_s > 0.0 and down_on_line:
                     dwells_map[st_idx].append((down_s, "Blocked", 1, 0, f"CTU minor stop {down_s:.0f}s", None, "CTU_MINOR_STOP", 0.0))
                 dwells_map[st_idx].append((cfg.ctu_swap_s, "LoadUnload", 1, 1, f"Swap 1-1 @ {u} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "CTU", ctu_gv)), "", 0.0))
-                if cfg.ctu_charge_s > 0.0:
-                    dwells_map[len(seq) - 1] = [(cfg.ctu_charge_s, "Charging", 0, 0, f"Charge {cfg.ctu_charge_s:.0f}s @C", None, "", 0.0)]
 
                 cargo_list = []
                 for k in range(len(seq)):
                     if k < pt1_idx:
-                        cargo_list.append(("EmptyTravel", 0, 0, "C→36→1"))
+                        cargo_list.append(("EmptyTravel", 0, 0, "Bãi→C→1"))
                     elif k <= st_idx:
                         cargo_list.append(("LoadedTravel", 1, 0, f"→{u} {sk.bom.std}"))
                     elif k <= pt32_idx:
                         cargo_list.append(("EmptyTravel", 0, 1, f"Ret {u}→32"))
                     else:
-                        cargo_list.append(("EmptyTravel", 0, 0, "→CTU Charge C"))
+                        cargo_list.append(("EmptyTravel", 0, 0, "→Bãi chờ CTU"))
+                # Full Depot->C->Pt1->STD matches Excel go_s (no double-count of warehouse loop);
+                # STD->Pt32->DepotEntry subtracts ~42 s in-depot maneuvering/shift travel so total round-trip matches Excel back_s.
+                target_bk_s = max(60.0, sk.back_s - 42.0)
                 steps = build_scaled_steps(
-                    seq, st_idx, st_idx, sk.go_s, sk.back_s,
-                    dwells_map, cargo_list, ret_prio_indices={xing_amm_idx},
+                    seq, st_idx, st_idx, sk.go_s, target_bk_s,
+                    dwells_map, cargo_list, ret_prio_indices={xing_amm_idx}, go_start_idx=0,
                 )
-                if down_s > 0.0 and not down_on_line:
-                    # Off-track warehouse/staging minor fault recovery before claiming PT1_PICKUP
-                    v.available_at = float("inf")
-                    v.add_interval(now, now + down_s, "Blocked", horizon_s, rec_h, [v.home_xy], 0, 0, f"CTU staging reset {down_s:.0f}s", blk_cause="CTU_MINOR_STOP")
-                    push(now + down_s, "START_MOVER_DELAYED", (v, steps, ("CTU_FREE", vid)))
-                else:
-                    start_mover(v, steps, now, ("CTU_FREE", vid))
+                start_mover(
+                    v, steps, now, ("CTU_DEPOT_ENTER", vid),
+                    already_at_first_cell=True, keep_last_cell=True,
+                )
 
         # ---- AGV Staging & Dispatch (Max 3 Distinct Processes, 100 s/box Line Dwell on 2.0 m Track) ----
         def _agv_urgency(sidx: int) -> float:
@@ -2736,9 +3081,10 @@ def run_integrated_scenario(
                     q.pop(i)
                     live_skus[sidx].in_transit_deliv += 1
                     v = agvs[st["vid"]]
+                    bay_xy = st["bay_xy"]
                     if cand_start > st["loader_free"] + 1e-9:
-                        v.add_interval(st["loader_free"], cand_start, "Blocked", horizon_s, rec_h, [v.home_xy], len(st["items"]), 0, "Wait batch window", blk_cause="AGV_BATCH_WAIT")
-                    v.add_interval(cand_start, cand_done, "LoadUnload", horizon_s, rec_h, [v.home_xy], len(st["items"]) + 1, 0, f"Pick+Scan {live_skus[sidx].bom.part_no}")
+                        v.add_interval(st["loader_free"], cand_start, "Blocked", horizon_s, rec_h, [bay_xy], len(st["items"]), 0, "Wait batch window", blk_cause="AGV_BATCH_WAIT")
+                    v.add_interval(cand_start, cand_done, "LoadUnload", horizon_s, rec_h, [bay_xy], len(st["items"]) + 1, 0, f"Pick+Scan {live_skus[sidx].bom.part_no}")
                     if rec_h > 0.0 and cand_start <= rec_h:
                         inv_dispatches.append([round(cand_start, 1), sidx, veh_offset["AGV"] + st["vid"], 1])
                     st["items"].append((req_t, sidx))
@@ -2751,7 +3097,10 @@ def run_integrated_scenario(
                         st["depart_t"] = cand_done
                         push(cand_done, "AGV_DEPART", st["id"])
 
-            while agv_idle_ids:
+            while True:
+                picked = agv_depot.pick_head_vehicle(now)
+                if picked is None:
+                    break
                 candidates = []
                 for corr in ("UPPER", "LOWER"):
                     if agv_pending[corr]:
@@ -2760,13 +3109,14 @@ def run_integrated_scenario(
                     break
                 candidates.sort()
                 _, _, corr = candidates[0]
-                vid = agv_idle_ids.pop(0)
+                vid, depot_lane = picked
+                _, bay_xy = agv_depot.mark_staging(vid)
                 v = agvs[vid]
                 req_t, sidx = agv_pending[corr].pop(0)
                 live_skus[sidx].in_transit_deliv += 1
                 proc_key = (live_skus[sidx].bom.unit, live_skus[sidx].bom.process_k)
                 load_end = now + cfg.agv_load_per_box_s
-                v.add_interval(now, load_end, "LoadUnload", horizon_s, rec_h, [v.home_xy], 1, 0, f"Pick+Scan {live_skus[sidx].bom.part_no}")
+                v.add_interval(now, load_end, "LoadUnload", horizon_s, rec_h, [bay_xy], 1, 0, f"Pick+Scan {live_skus[sidx].bom.part_no}")
                 if rec_h > 0.0 and now <= rec_h:
                     inv_dispatches.append([round(now, 1), sidx, veh_offset["AGV"] + vid, 1])
                 st_id = ev_seq + 1
@@ -2774,6 +3124,8 @@ def run_integrated_scenario(
                 st_rec = {
                     "id": st_id,
                     "vid": vid,
+                    "depot_lane": depot_lane,
+                    "bay_xy": bay_xy,
                     "corr": corr,
                     "start_t": now,
                     "loader_free": load_end,
@@ -2796,7 +3148,7 @@ def run_integrated_scenario(
                         break
                     q.pop(i)
                     live_skus[s2].in_transit_deliv += 1
-                    v.add_interval(c_start, c_done, "LoadUnload", horizon_s, rec_h, [v.home_xy], len(st_rec["items"]) + 1, 0, f"Pick+Scan {live_skus[s2].bom.part_no}")
+                    v.add_interval(c_start, c_done, "LoadUnload", horizon_s, rec_h, [bay_xy], len(st_rec["items"]) + 1, 0, f"Pick+Scan {live_skus[s2].bom.part_no}")
                     if rec_h > 0.0 and c_start <= rec_h:
                         inv_dispatches.append([round(c_start, 1), s2, veh_offset["AGV"] + vid, 1])
                     st_rec["items"].append((rq2, s2))
@@ -2817,9 +3169,12 @@ def run_integrated_scenario(
             agv_staging.pop(match_idx)
 
             vid = st["vid"]
+            depot_lane = st["depot_lane"]
+            bay_xy = st["bay_xy"]
+            agv_depot.mark_departing(vid)
             v = agvs[vid]
             if now > st["loader_free"] + 1e-9:
-                v.add_interval(st["loader_free"], now, "Blocked", horizon_s, rec_h, [v.home_xy], len(st["items"]), 0, "Wait batch cutoff", blk_cause="AGV_BATCH_WAIT")
+                v.add_interval(st["loader_free"], now, "Blocked", horizon_s, rec_h, [bay_xy], len(st["items"]), 0, "Wait batch cutoff", blk_cause="AGV_BATCH_WAIT")
             items = sorted(st["items"], key=lambda x: station_route_order(live_skus[x[1]].bom.unit, live_skus[x[1]].bom.std_num))
             nb = len(items)
             v.trips += 1
@@ -2834,7 +3189,7 @@ def run_integrated_scenario(
             last_sk = live_skus[items[-1][1]]
             corr = first_sk.bom.corridor
             stop_pairs = [(live_skus[si].bom.unit, live_skus[si].bom.std_num) for _, si in items]
-            seq, stop_pos = net.build_route_cells("AGV", [(corr, stop_pairs)])
+            seq, stop_pos = net.build_route_cells("AGV", [(corr, stop_pairs)], depot_lane=depot_lane)
             stop_indices = [stop_pos[(0, live_skus[si].bom.unit, live_skus[si].bom.std_num)] for _, si in items]
             first_st_idx = stop_indices[0]
             last_st_idx = stop_indices[-1]
@@ -2879,11 +3234,16 @@ def run_integrated_scenario(
                 if k in cargo_after_step:
                     cur_f, cur_e = cargo_after_step[k]
 
+            # Subtract ~40 s AGV in-depot maneuvering + domino shift travel so total round-trip matches Excel back_s.
+            agv_target_bk_s = max(60.0, last_sk.back_s - 40.0)
             steps = build_scaled_steps(
-                seq, first_st_idx, last_st_idx, first_sk.go_s, last_sk.back_s,
+                seq, first_st_idx, last_st_idx, first_sk.go_s, agv_target_bk_s,
                 dwells_map, cargo_list, ret_prio_indices={xing_ret_idx},
             )
-            start_mover(v, steps, now, ("AGV_FREE", vid))
+            start_mover(
+                v, steps, now, ("AGV_DEPOT_ENTER", vid),
+                already_at_first_cell=True, keep_last_cell=True,
+            )
 
         # ---- AMM Dispatch (Upper HAN-CON <= 6 Cellcon, 127 s/cellcon on 2.0 m Track) ----
         def try_dispatch_amm(now: float) -> None:
@@ -3152,6 +3512,10 @@ def run_integrated_scenario(
                 m_obj.step_idx = s_idx
                 m_obj.dwell_idx = 0
                 release_cell(p_cid, m_obj, now)
+                if p_cid in ctu_depot.bay_to_rc:
+                    ctu_depot.on_bay_released(p_cid, m_obj.vid, now, start_mover, "CTU_DEPOT_ARRIVED")
+                elif p_cid in agv_depot.bay_to_rc:
+                    agv_depot.on_bay_released(p_cid, m_obj.vid, now, start_mover, "AGV_DEPOT_ARRIVED")
                 ev_arr = m_obj.steps[s_idx].get("on_arrive")
                 if ev_arr is not None:
                     push(now, ev_arr[0], ev_arr[1])
@@ -3260,13 +3624,18 @@ def run_integrated_scenario(
                         int(round((horizon_s + 60.0) * 10.0)),
                         sidx,
                     ])
-                push(now + cfg.conv_total_s, "CONV_READY", (req_t, job_type, sidx, out_cidx))
+                ready_t = now + cfg.conv_total_s
+                if job_type == "HANCON":
+                    push(ready_t, "CONV_READY", (req_t, job_type, sidx, out_cidx, ready_t))
+                else:
+                    pre_lead = min(cfg.conv_total_s, CTU_CONVEYOR_PRECALL_S)
+                    push(ready_t - pre_lead, "CONV_READY", (req_t, job_type, sidx, out_cidx, ready_t))
 
             elif kind == "ACR_RETURNED":
                 try_dispatch_acr(now)
 
             elif kind == "CONV_READY":
-                req_t, job_type, sidx, out_cidx = payload
+                req_t, job_type, sidx, out_cidx, ready_t = payload
                 if job_type == "HANCON":
                     # Per Total layout.2 & 11.18 Slide 3: HAN-CON flows directly down AMS East conveyor
                     # to grey CELL-入庫 robot & purple cross-transfer spur -> HAN_C棚 (no CTU diversion)
@@ -3277,7 +3646,7 @@ def run_integrated_scenario(
                     wake_conv_out_waiter(now)
                     push(now, "HANCON_DELIVERED", None)
                 else:
-                    ctu_ready.append((now, req_t, job_type, sidx, out_cidx))
+                    ctu_ready.append((now, req_t, job_type, sidx, out_cidx, ready_t))
                     if len(ctu_ready) > conv_pt1_peak:
                         conv_pt1_peak = len(ctu_ready)
                     try_dispatch_ctu(now)
@@ -3300,6 +3669,13 @@ def run_integrated_scenario(
                         payload,
                     ])
 
+            elif kind == "CTU_DEPOT_ENTER":
+                ctu_depot.begin_return_entry(payload, now, start_mover, "CTU_DEPOT_ARRIVED")
+
+            elif kind == "CTU_DEPOT_ARRIVED":
+                d_vid, d_r, d_p = payload
+                ctu_depot.on_depot_step_arrived(d_vid, d_r, d_p, now, start_mover, "CTU_DEPOT_ARRIVED", try_dispatch_ctu)
+
             elif kind == "CTU_FREE":
                 try_dispatch_ctu(now)
 
@@ -3310,8 +3686,14 @@ def run_integrated_scenario(
             elif kind == "AGV_DEPART":
                 execute_agv_trip(now, payload)
 
+            elif kind == "AGV_DEPOT_ENTER":
+                agv_depot.begin_return_entry(payload, now, start_mover, "AGV_DEPOT_ARRIVED")
+
+            elif kind == "AGV_DEPOT_ARRIVED":
+                d_vid, d_r, d_p = payload
+                agv_depot.on_depot_step_arrived(d_vid, d_r, d_p, now, start_mover, "AGV_DEPOT_ARRIVED", assign_agv_pending)
+
             elif kind == "AGV_FREE":
-                agv_idle_ids.append(payload)
                 assign_agv_pending(now)
 
             elif kind == "AMM_DEADLINE":
@@ -3386,7 +3768,7 @@ def run_integrated_scenario(
                 v = agvs[st["vid"]]
                 v.add_interval(
                     st["loader_free"], horizon_s, "Blocked", horizon_s, rec_h,
-                    [v.home_xy], len(st["items"]), 0, "Wait batch cutoff", blk_cause="AGV_BATCH_WAIT",
+                    [st["bay_xy"]], len(st["items"]), 0, "Wait batch cutoff", blk_cause="AGV_BATCH_WAIT",
                 )
 
         # Finalize exact Idle state & validate state conservation for every vehicle
@@ -3770,7 +4152,6 @@ def run_fuser23_calibration(
     line_causes = frozenset(("UPPER_FUSER", "UPPER_CONVEYING", "LOWER_DLP", "LOWER_IMAGE"))
 
     acr_rr = 0
-    ctu_rr = 0
     trips_completed = 0
     stop_time_s: float | None = None
     stop_part: str = ""
@@ -3832,9 +4213,10 @@ def run_fuser23_calibration(
             last_cid = mover.curr_cell
             mover.curr_cell = None
             net.active_movers.discard(mover)
-            mover.tracker.available_at = now
-            if last_cid is not None:
-                release_cell(last_cid, mover, now)
+            if not mover.keep_last_cell:
+                mover.tracker.available_at = now
+                if last_cid is not None:
+                    release_cell(last_cid, mover, now)
             push(now, mover.done_event[0], mover.done_event[1])
             return
         attempt_enter(mover, next_idx, now)
@@ -3886,6 +4268,31 @@ def run_fuser23_calibration(
     cal_acr_aisle_lock: dict[tuple[int, int], list[Any]] = {
         (blk, ln): ["", 0] for blk in (0, 1) for ln in range(10)
     }
+    cal_ctu_depot = DepotQueueManager(
+        net, "CTU", ctus, net.ctu_en_cids, net.ctu_bay_cids, net.ctu_ex_cids,
+        net.by_name["WH_RET_EV_10"], _ctu_init_slot, min_active_lanes=1, step_s_per_m=2.0,
+    )
+
+    def start_cal_mover(
+        v: VehicleTracker,
+        steps: list[dict[str, Any]],
+        now: float,
+        done_event: tuple[str, Any],
+        already_at_first_cell: bool = False,
+        keep_last_cell: bool = False,
+    ) -> None:
+        v.available_at = float("inf")
+        m = ActiveMover(v, steps, done_event, keep_last_cell=keep_last_cell)
+        net.active_movers.add(m)
+        if already_at_first_cell:
+            first_cid = steps[0]["cid"]
+            net.cells[first_cid].occupant = m
+            m.curr_cell = first_cid
+            m.step_idx = 0
+            m.dwell_idx = 0
+            run_dwell_or_advance(m, now)
+        else:
+            attempt_enter(m, 0, now)
 
     def try_acr(now: float) -> None:
         nonlocal acr_rr
@@ -3954,18 +4361,13 @@ def run_fuser23_calibration(
             attempt_enter(m, 0, now)
 
     def try_ctu(now: float) -> None:
-        nonlocal ctu_rr
         while ctu_q:
-            chosen = None
-            for off in range(n_ctu):
-                cand = (ctu_rr + off) % n_ctu
-                if ctus[cand].available_at <= now + 1e-9:
-                    chosen = cand
-                    ctu_rr = (cand + 1) % n_ctu
-                    break
-            if chosen is None:
+            picked = cal_ctu_depot.pick_head_vehicle(now)
+            if picked is None:
                 break
+            chosen, depot_lane = picked
             _, req_t, pidx, out_cidx = ctu_q.pop(0)
+            cal_ctu_depot.mark_departing(chosen)
             ps = parts_state[pidx]
             v = ctus[chosen]
             ctu_gv = n_acr + chosen
@@ -3973,42 +4375,47 @@ def run_fuser23_calibration(
                 inv_dispatches.append([round(now, 1), pidx, ctu_gv, 1])
             v.trips += 1
             v.boxes += 1
-            seq, stop_pos = net.build_route_cells("CTU", [("UPPER", [("FUSER", ps["std_num"])])])
+            seq, stop_pos = net.build_route_cells("CTU", [("UPPER", [("FUSER", ps["std_num"])])], depot_lane=depot_lane)
+            chg_idx = seq.index(net.by_name["CTU_CHARGE_C"])
+            pt1_idx = seq.index(net.by_name["PT1_PICKUP"])
             st_idx = stop_pos[(0, "FUSER", ps["std_num"])]
             pt32_idx = seq.index(net.by_name["PT32_EMPTY"])
             n_seq = len(seq)
             base_ts = [0.0] + [net.dist(seq[k - 1], seq[k]) * 2.0 for k in range(1, n_seq)]
-            line_go = sum(base_ts[k] for k in range(1, st_idx + 1) if net.cells[seq[k]].cause in line_causes)
-            ext_go = sum(base_ts[k] for k in range(1, st_idx + 1) if net.cells[seq[k]].cause not in line_causes)
+            depot_to_pt1_s = sum(base_ts[1 : pt1_idx + 1])
+            line_go = sum(base_ts[k] for k in range(pt1_idx + 1, st_idx + 1) if net.cells[seq[k]].cause in line_causes)
+            ext_go = sum(base_ts[k] for k in range(pt1_idx + 1, st_idx + 1) if net.cells[seq[k]].cause not in line_causes)
             go_sc = min(1.8, max(0.55, (ps["go_s"] - line_go) / max(1e-6, ext_go)))
             line_bk = sum(base_ts[k] for k in range(st_idx + 1, n_seq) if net.cells[seq[k]].cause in line_causes)
             ext_bk = sum(base_ts[k] for k in range(st_idx + 1, n_seq) if net.cells[seq[k]].cause not in line_causes)
-            bk_sc = min(1.8, max(0.55, (ps["back_s"] - line_bk) / max(1e-6, ext_bk)))
+            target_bk = max(50.0, ps["back_s"] - depot_to_pt1_s - 15.0)
+            bk_sc = min(1.8, max(0.55, (target_bk - line_bk) / max(1e-6, ext_bk)))
             dwells_map = {
-                0: [(ctu_pick_s, "LoadUnload", 1, 0, f"{ps['code']} pick", ("CAL_CONV_PICKED", out_cidx), "")],
+                chg_idx: [(ctu_charge_s, "Charging", 0, 0, "Charge 30s @C", None, "")],
+                pt1_idx: [(ctu_pick_s, "LoadUnload", 1, 0, f"{ps['code']} pick", ("CAL_CONV_PICKED", out_cidx), "")],
                 st_idx: [(ctu_swap_s, "LoadUnload", 1, 1, f"Swap @ STD{ps['std_num']}", ("DELIVER", (pidx, ctu_gv)), "")],
                 pt32_idx: [(ctu_empty_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", ("CAL_PT32_DROP", pidx), "")],
-                n_seq - 1: [(ctu_charge_s, "Charging", 0, 0, "Charge 30s @C", None, "")],
             }
             steps = []
             for k in range(n_seq):
                 if k == 0:
                     ts = 0.0
+                elif k <= pt1_idx:
+                    ts = base_ts[k]
                 elif k <= st_idx:
                     ts = base_ts[k] if net.cells[seq[k]].cause in line_causes else base_ts[k] * go_sc
                 else:
                     ts = base_ts[k] if net.cells[seq[k]].cause in line_causes else base_ts[k] * bk_sc
-                if k <= st_idx:
+                if k < pt1_idx:
+                    st_str, fc, ec, note_s = "EmptyTravel", 0, 0, "Bãi→C→1"
+                elif k <= st_idx:
                     st_str, fc, ec, note_s = "LoadedTravel", 1, 0, f"→FUSER STD{ps['std_num']}"
                 elif k <= pt32_idx:
                     st_str, fc, ec, note_s = "EmptyTravel", 0, 1, "→EmptyBoxReturn (32)"
                 else:
-                    st_str, fc, ec, note_s = "EmptyTravel", 0, 0, "→CTU Charge C"
+                    st_str, fc, ec, note_s = "EmptyTravel", 0, 0, "→Bãi chờ CTU"
                 steps.append({"cid": seq[k], "travel_s": ts, "state": st_str, "full": fc, "empty": ec, "note": note_s, "dwells": dwells_map.get(k, [])})
-            v.available_at = float("inf")
-            m = ActiveMover(v, steps, ("CTU_DONE", None))
-            net.active_movers.add(m)
-            attempt_enter(m, 0, now)
+            start_cal_mover(v, steps, now, ("CAL_CTU_DEPOT_ENTER", chosen), already_at_first_cell=True, keep_last_cell=True)
 
     push(takt_s, "TICK", 1)
     sim_end_s = active_horizon_s
@@ -4022,6 +4429,8 @@ def run_fuser23_calibration(
             m_obj.step_idx = s_idx
             m_obj.dwell_idx = 0
             release_cell(p_cid, m_obj, now)
+            if p_cid in cal_ctu_depot.bay_to_rc:
+                cal_ctu_depot.on_bay_released(p_cid, m_obj.vid, now, start_cal_mover, "CAL_CTU_DEPOT_ARRIVED")
             ev_arr = m_obj.steps[s_idx].get("on_arrive")
             if ev_arr is not None:
                 push(now, ev_arr[0], ev_arr[1])
@@ -4095,6 +4504,11 @@ def run_fuser23_calibration(
             if rec_h > 0.0 and now <= rec_h:
                 inv_deliveries.append([round(now, 1), pidx, g_vidx, round(parts_state[pidx]["on_hand"], 2)])
                 cal_v_swaps.append([0, int(round(max(0.0, now - ctu_swap_s) * 10.0)), int(round(now * 10.0)), parts_state[pidx]["std_num"] - 1, g_vidx])
+        elif kind == "CAL_CTU_DEPOT_ENTER":
+            cal_ctu_depot.begin_return_entry(payload, now, start_cal_mover, "CAL_CTU_DEPOT_ARRIVED")
+        elif kind == "CAL_CTU_DEPOT_ARRIVED":
+            d_vid, d_r, d_p = payload
+            cal_ctu_depot.on_depot_step_arrived(d_vid, d_r, d_p, now, start_cal_mover, "CAL_CTU_DEPOT_ARRIVED", try_ctu)
         elif kind == "CTU_DONE":
             try_ctu(now)
 
@@ -4538,12 +4952,12 @@ def build_geometry_payload(stations: list[StationMeta], skus: list[BomSku] | Non
             "ams_block2": {"x": -79.65, "z": 11.15, "w": 24.4, "d": 20.8, "label": "AMS Block 2 (8 dãy · 5 tầng)"},
             "conveyor_out": {"x": -63.2, "z": 0.0, "w": 2.8, "d": 43.0, "label": "Băng tải dọc AMS"},
             "empty_bay": {"x": EMPTY_BAY_XY[0], "z": EMPTY_BAY_XY[1], "w": 3.6, "d": 3.0, "label": "Trả vỏ Oricon (32)"},
-            "ctu_home": {"x": -41.1, "z": 11.8, "w": 9.4, "d": 10.6, "label": "Bãi chờ CTU"},
+            "ctu_home": {"x": -41.15, "z": 13.60, "w": 10.2, "d": 15.8, "label": "Bãi chờ CTU"},
             "han_c_rack": {"x": HANC_RACK_XY[0], "z": HANC_RACK_XY[1], "w": 7.0, "d": 0.96, "label": "Giá HAN_C棚 (7 m · 96 vỏ)"},
             "cellcon_racks": {"x": CELLCON_RACK_X, "z": 14.00, "w": 3.2, "d": 4.0, "label": "4 giá CELL-CON (12 tầng)"},
             "cellcon_sorter": {"x": CELLCON_SORTER_XY[0], "z": CELLCON_SORTER_XY[1], "w": 2.1, "d": 1.6, "label": "Phân loại vỏ P/S + Baffa"},
             "amm_home": {"x": -47.4, "z": 11.6, "w": 2.6, "d": 6.0, "label": "Bãi chờ AMM"},
-            "agv_staging": {"x": -18.2, "z": -12.5, "w": 17.6, "d": 8.8, "label": "Bãi chờ & soạn AGV"},
+            "agv_staging": {"x": -13.50, "z": -12.75, "w": 12.6, "d": 11.0, "label": "Bãi chờ & soạn AGV"},
         },
         "tracks": net.export_track_polylines(),
     }

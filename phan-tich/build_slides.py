@@ -441,10 +441,10 @@ def make_stockout_race_chart(path: Path, w_in: float, h_in: float, lang: str) ->
         ]
         if is_jp
         else [
-            "3V2L712010 (AGV)\nDLP STD15, 20 cái/th",
-            "3V2ND29010 (CTU)\nCONV STD11, 5 cái/th",
-            "3V2XC29011 (AGV)\nCONV STD18, 3 cái/th",
-            "3V2L700140 (CTU)\nCONV STD6, 3 cái/th",
+            "3V2L712010 (AGV)\nDLP STD15, 20pcs/th",
+            "3V2ND29010 (CTU)\nCONV STD11, 5pcs/th",
+            "3V2XC29011 (AGV)\nCONV STD18, 3pcs/th",
+            "3V2L700140 (CTU)\nCONV STD6, 3pcs/th",
         ]
     )
     # Exact Excel v2 (25 m/min, AGV V/W origin A + 100 s line, CTU P + 194 s conv + 340 s ACR)
@@ -1383,7 +1383,7 @@ def build_deck(lang: str = "vi") -> Path:
                 size_pt=10.8, color_hex=HEX_NAVY, bold=True, margin_lr=0.0, font_name=fn)
     add_styled_table(
         s5, 8.04, 1.66, 4.69, 2.34,
-        ["品番 / 棚", "車種", "個/箱", "箱/直", "1箱消費", "必要数"] if is_jp else ["Mã hàng / Trạm", "Xe", "Cái/th", "Th/ca", "Hết 1 th", "Cần để"],
+        ["品番 / 棚", "車種", "個/箱", "箱/直", "1箱消費", "必要数"] if is_jp else ["Mã hàng / Trạm", "Xe", "pcs/th", "Th/ngày", "Hết 1 th", "Cần để"],
         [
             ["3V2L700140\nCONV STD6", "CTU", "3", fmt_num(79.3, 1, lang), f"{fmt_num(5.8, 1, lang)}{'分' if is_jp else ' ph'}", f"{kb_a.get('3V2L700140',8)}〜{kb_b.get('3V2L700140',9)}箱" if is_jp else f"{kb_a.get('3V2L700140',8)} đến {kb_b.get('3V2L700140',9)} th"],
             ["3V2XC29011\nCONV STD18", "AGV", "3", fmt_num(79.3, 1, lang), f"{fmt_num(5.8, 1, lang)}{'分' if is_jp else ' ph'}", f"{kb_b.get('3V2XC29011',7)}箱" if is_jp else f"{kb_b.get('3V2XC29011',7)} th"],
@@ -1399,7 +1399,7 @@ def build_deck(lang: str = "vi") -> Path:
     )
     add_textbox(
         s5, 8.04, 4.05, 4.69, 0.24,
-        "*3V2L712010は1台当たり4個使用（1箱＝製品5台分）。" if is_jp else "*3V2L712010 dùng 4 cái/máy, tương đương 5 máy hết 1 thùng.",
+        "*3V2L712010は1台当たり4個使用（1箱＝製品5台分）。" if is_jp else "*3V2L712010 dùng 4pcs/máy, tương đương 5 máy hết 1 thùng.",
         size_pt=7.7, color_hex=HEX_MUTED, margin_lr=0.0, font_name=fn,
     )
 
@@ -1426,7 +1426,7 @@ def build_deck(lang: str = "vi") -> Path:
         s5,
         "3V2L700140（BASE CONVEYING H ASSY）と3V2XC29011（GUIDE DU RIGHT）は1箱3個入りのため5.8分で1箱消費します。AGVは原点Aにより距離が短くなりましたが、集約待ち300秒＋走行＋100秒荷役で1便滞留時は15.8分かかり、既存2箱（11.5分）を超えます。上記4品番に加え、AGVの5品番（3V2L714020、3V2L711100、302L714010、3V2ND25330、302L711010）を2箱から3箱へ増やせば、残り479品番は既存棚で安定します。"
         if is_jp
-        else "Hai mã 3V2L700140 (BASE CONVEYING H ASSY) và 3V2XC29011 (GUIDE DU RIGHT) chỉ đóng 3 cái/thùng nên 5,8 phút hết 1 thùng. Dù quãng đường AGV từ gốc A đã ngắn đi nhiều, thời gian chờ của 3V2XC29011 khi kẹt 1 lượt gom vẫn lên 15,8 phút, vượt sức chứa 2 thùng (11,5 phút). Ngoài 4 mã cần 4 đến 8 thùng, 5 mã AGV khác cần tăng từ 2 lên 3 thùng (3V2L714020, 3V2L711100, 302L714010, 3V2ND25330, 302L711010). 479 mã còn lại giữ mức cũ vẫn đủ.",
+        else "Hai mã 3V2L700140 (BASE CONVEYING H ASSY) và 3V2XC29011 (GUIDE DU RIGHT) chỉ đóng 3pcs/thùng nên 5,8 phút hết 1 thùng. Dù quãng đường AGV từ gốc A đã ngắn đi nhiều, thời gian chờ của 3V2XC29011 khi kẹt 1 lượt gom vẫn lên 15,8 phút, vượt sức chứa 2 thùng (11,5 phút). Ngoài 4 mã cần 4 đến 8 thùng, 5 mã AGV khác cần tăng từ 2 lên 3 thùng (3V2L714020, 3V2L711100, 302L714010, 3V2ND25330, 302L711010). 479 mã còn lại giữ mức cũ vẫn đủ.",
     )
 
     # ======================================================================
