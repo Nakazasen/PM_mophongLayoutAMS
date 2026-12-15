@@ -20,8 +20,9 @@ Dự án phân tích dữ liệu cấp linh kiện, dựng bộ tài sản 3D t�
 >    - Xây dựng/hiển thị công thức tính **lượng tồn kho kích hoạt & tồn kho công đoạn tăng dần theo khoảng cách** từ kho đến từng line/công đoạn.
 >    - **Xuất bảng số lượng thùng cần đặt trên line theo từng công đoạn `K1–K20`** tách riêng 3 loại (`Cellcon`, `Oricon`, `ngoài Oricon` — **ưu tiên gửi trước line `FUSER`**) để điền vào cột `L` (`Số lượng thùng trên line`) trong file Excel.
 >    - **Chuẩn bị trình chiếu ngày mai:** giữ hiển thị rõ các đường di chuyển khi thuyết trình (nút `Ẩn giao diện` / phím `H` hiện ẩn toàn bộ dashboard/thẻ/nhãn và vẫn giữ các đường chạy).
-> 3. **Đồng bộ phát hành lên Google Drive (chưa upload bản mới của ngày 15/12):** Cần tải bản mới `bao-cao/replay_des_4lines.html` (`13,28 MB`), 2 file slide PPTX VI/JP đã cập nhật và (nếu cần xem từ xa) file `AMS_FUSERライン動画.zip` (`626,52 MB`, bị `.gitignore` chặn `*.zip` không lên GitHub) lên thư mục Drive dự án.
-> 4. *(Tùy chọn)* Hiện bãi đỗ tuần tự 1 chiều FIFO + vạch đường/mũi tên đã áp dụng đầy đủ cho `CTU` và `AGV`; riêng `AMM` vẫn giữ đường ra từ `Bãi chờ AMM` cũ — chỉ cần nâng cấp thêm nếu muốn đồng bộ tuyệt đối cả 3 đội xe.
+> 3. *(Tùy chọn)* Hiện bãi đỗ tuần tự 1 chiều FIFO + vạch đường/mũi tên đã áp dụng đầy đủ cho `CTU` và `AGV`; riêng `AMM` vẫn giữ đường ra từ `Bãi chờ AMM` cũ — chỉ cần nâng cấp thêm nếu muốn đồng bộ tuyệt đối cả 3 đội xe.
+>
+> *(Đã hoàn tất đồng bộ Google Drive ngày `2026-12-15`: `replay_des_4lines.html`, 2 file slide PPTX VI/JP và `AMS_FUSERライン動画.zip` `626,52 MB` đều đã lên Drive — xem mục Google Drive & kho NAS PTHTCT bên dưới.)*
 
 ---
 
@@ -222,18 +223,30 @@ Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngà
 
 ---
 
-## Tài liệu gốc nội bộ & bản báo cáo đóng gói lưu trên Google Drive riêng tư
+## Tài liệu gốc nội bộ, bản báo cáo trên Google Drive & Kho tài liệu NAS PTHTCT
 
 Thư mục dự án trên Google Drive: https://drive.google.com/drive/folders/1_vLT_N-QY_rYSoR1lzLm-dhhGhZuIXhn
 
-Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, các tài liệu nội bộ công ty, video họp nặng và bản sao thành phẩm phát hành được lưu đồng bộ trên Google Drive riêng tư:
-- **Thư mục `bao-cao/` (4 file thành phẩm — lưu ý: bản ngày `15/12` gồm `replay_des_4lines.html` `13,28 MB` và 2 file PPTX đã cập nhật trên GitHub, chưa tải đè lên Drive):** https://drive.google.com/drive/folders/1XVbC0kmEEA7rk8_Fw_ZY17iSblFGLIpZ
-  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (trên GitHub hiện `13,28 MB` · `13.283.991 B`)
+Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, các tài liệu nội bộ công ty, video nặng và bản sao thành phẩm phát hành được lưu đồng bộ trên Google Drive riêng tư (đã đối chiếu khớp 100% dung lượng byte ngày `2026-12-15`):
+- **Thư mục `bao-cao/` (4 file thành phẩm mới nhất):** https://drive.google.com/drive/folders/1XVbC0kmEEA7rk8_Fw_ZY17iSblFGLIpZ
+  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (`13,28 MB` · `13.283.991 B`)
   - [`ban-do-lien-ket-v2.html`](https://drive.google.com/file/d/12ow-ucN4LRJyQBEQtal1NAcI3G2hVd3_/view) (`2,14 MB` · `2.141.904 B`)
-  - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx`](https://drive.google.com/file/d/1nZM8en5MFE6ZssQQJWiCzMwCNCbv5Ngw/view) (trên GitHub hiện `2,97 MB` · `2.971.312 B`)
-  - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx`](https://drive.google.com/file/d/1o6s1qbLZ8ek5OxAV2ib1145nyy-QTK9D/view) (trên GitHub hiện `3,17 MB` · `3.168.696 B`)
+  - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx`](https://drive.google.com/file/d/1nZM8en5MFE6ZssQQJWiCzMwCNCbv5Ngw/view) (`2,97 MB` · `2.971.312 B`)
+  - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx`](https://drive.google.com/file/d/1o6s1qbLZ8ek5OxAV2ib1145nyy-QTK9D/view) (`3,17 MB` · `3.168.696 B`)
 - **Gói 29 tài liệu gốc PTHTCT + PULL (`44,30 MB`, chặn trong `.gitignore`):** [`tai-lieu-mo-phong-full_2026-12-12.zip`](https://drive.google.com/file/d/1vhdP81D2Fh3MEUMqwkF3M3Zdw3uNNGAo/view) — tải về giải nén thẳng vào thư mục gốc dự án để có đủ `tai-lieu-mo-phong/01-*`..`04-*` (xem mục lục trong `tai-lieu-mo-phong/README-DOC-HIEU.md`).
-- **Video nặng lưu cục bộ (chặn trong `.gitignore` `*.mp4` / `*.zip`):** `Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4` (`103,7 MB`) và `AMS_FUSERライン動画.zip` (`626,52 MB`, mới thêm `15/12`, chứa `AMS_FUSERライン動画.mp4` — chưa tải lên Drive).
+- **Video nặng (chặn trong `.gitignore` `*.mp4` / `*.zip`, đã lưu đủ trên Google Drive):**
+  - [`AMS_FUSERライン動画.zip`](https://drive.google.com/file/d/1SaCUQP6bQ-729T9qYw12KqIWp8oU9cRc/view) (`626,52 MB` · `656.953.459 B`, chứa video quay line thực tế `AMS_FUSERライン動画.mp4` — thêm ngày `2026-12-15`)
+  - [`Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4`](https://drive.google.com/file/d/1G6_9Accszy1u2cuYC447JY-M8CUNbzUA/view) (`103,70 MB` · `108.737.405 B`, video họp đối chuẩn FlexSim)
+
+### Kho tài liệu gốc phòng PTHTCT trên NAS nội bộ công ty
+
+> **Đường dẫn NAS (chỉ truy cập được trong mạng nội bộ công ty):**
+> `\\fstvn01\Data\10_Production Engineering Department(製造技術部)\02.製造技術課\PE Dept\13. TRAINNING-教育\5. Tài liệu đào tạo phòng PTHTCT`
+
+Đây là kho tài liệu tham chiếu gốc rất đầy đủ (`21` thư mục con, gần `800` file kỹ thuật, bản vẽ, video hiện trường và báo cáo thực nghiệm) dùng để tra cứu sâu khi cập nhật mô phỏng hoặc đối chiếu hiện trường:
+- **Layout & Mô phỏng:** `Layout\` (`71` file — chứa bản gốc cập nhật `Dữ liệu mô phỏng 4 line 1 (2).xlsx`, `Layout tổng`, `hình thái layout cơ bản`, `Mô phỏng`), `FlexSim\` (`32` file — thư viện, dự án mô phỏng, hướng dẫn FlexSim bản quyền), `Báo cáo thực nghiệm\` (`3` báo cáo so sánh hình thái layout line Fuser AMS & Spica), `Tài liệu Layout Spica\` (`16` file), `xem xét đề án cải tiến line Iris\` (`4` file).
+- **Thiết bị tự động, Thùng & Kho AMS:** `Thiết lập AGV (CTU)\` (`17` file — Matecon, map CTU), `Tài liệu AMM\` (`15` file — bản vẽ bàn tích hợp AMM, phương án Cell Ori), `Quản lý nhập xuất kho AMS\` (`16` file — luồng nhập xuất & hướng dẫn quản lý LK), `Tài liệu hệ thống AMS\` (`10` file — tổng quan nhà máy thông minh & thay đổi thiết kế AMS), `Tài liệu về Oricon, Hancon, Cellcon\` (`15` file), `Nghiệp vụ đối với ORICON\` (`1` slide lưu trình tại KDTVN), `File tổng hợp báo giá bộ nâng hạ chuyển Kit\` (`6` file báo giá vật tư khung/ray).
+- **Hệ thống CNTT, Vận hành & Tư liệu hiện trường:** `Tài liệu về Opcenter\` (`16` file — APS, check thực tích, đóng ô kệ InterStock), `Hệ thống BOP\` (`41` file — PLM-TC24, tài liệu BOP), `OSS\` (`17` file — tổng quan & Q&A hệ thống OSS), `Đào tạo Smartphone\` (`17` file — PLC, đổi Takt/ID công đoạn, lý lịch SX), `Cải tiến phần mềm Program\` (`6` file — tem/phiếu EDI), `Hoạt động WG\`, `Lịch sử công đoạn điều chỉnh\`, `Ollo Factory\` (`14` video công đoạn), `Anh_PTHTCT\` (`474` ảnh/video thực tế hiện trường, gồm cả `Video gửi Hanazaki-san`).
 
 ---
 
