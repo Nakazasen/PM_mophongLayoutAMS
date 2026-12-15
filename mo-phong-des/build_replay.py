@@ -962,6 +962,21 @@ body {
   margin-inline-start: 4px;
   font-family: var(--font-mono);
 }
+.measure-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #065f46;
+  color: #ffffff;
+  border: 1px solid #34d399;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.measure-total[hidden] { display: none !important; }
 .lbl-3d.is-meas-len {
   background: rgba(234, 88, 12, 0.96);
   color: #ffffff;
@@ -970,6 +985,17 @@ body {
   font-size: 11px;
   padding: 2px 7px;
   z-index: 9;
+}
+.lbl-3d.is-meas-total {
+  background: rgba(6, 95, 70, 0.96);
+  color: #ffffff;
+  border-color: #6ee7b7;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 9px;
+  box-shadow: 0 3px 10px rgba(6, 95, 70, 0.35);
+  z-index: 10;
 }
 .lbl-3d.is-meas-area {
   background: rgba(2, 132, 199, 0.96);
@@ -2815,7 +2841,9 @@ details.tech-details[open] summary { margin-block-end: 10px; }
               <button type="button" class="chip-btn" id="btn-meas-len" data-meas="len" aria-pressed="true">Đo dài (m)</button>
               <button type="button" class="chip-btn" id="btn-meas-area" data-meas="area" aria-pressed="false">Đo diện tích (m²)</button>
               <select id="measure-preset" class="measure-select" aria-label="Xem nhanh diện tích khu vực"></select>
+              <button type="button" class="chip-btn" id="btn-meas-undo" title="Xóa đoạn đo gần nhất (Ctrl+Z)" disabled>↩ Xóa cuối</button>
               <button type="button" class="chip-btn" id="btn-meas-clear">Xóa hết</button>
+              <span class="measure-total" id="measure-total" hidden role="status" aria-live="polite"></span>
               <span class="measure-hint" id="measure-hint">Giữ chuột trái kéo trên sàn để đo (1:1 m) · Esc thoát</span>
             </div>
           </div>
@@ -3148,12 +3176,17 @@ const UI_TEXT = {
     btnMeasureTitle: 'Kéo đo chiều dài (m) và diện tích (m²) tỷ lệ thật 1:1 trên cả 3D và 2D',
     btnMeasLen: 'Đo dài (m)',
     btnMeasArea: 'Đo diện tích (m²)',
+    btnMeasUndo: '↩ Xóa cuối',
+    btnMeasUndoTitle: 'Xóa đoạn đo gần nhất (Ctrl+Z)',
     btnMeasClear: 'Xóa hết',
     measPresetPlaceholder: 'Xem nhanh kích thước khu vực...',
-    measHintLen: 'Giữ chuột trái kéo trên sàn để đo dài (1:1 m) · Chuột phải dịch chuyển · Esc thoát',
+    measHintLen: 'Kéo nối tiếp từng đoạn để tự cộng tổng (bắt dính đầu mút ≤1m) · Esc thoát',
     measHintArea: 'Giữ chuột trái kéo khung chữ nhật để đo diện tích (m²) · Esc thoát',
-    measLiveLen: (d, dx, dz) => `Đang đo dài: ${d} m (ΔX ${dx} · ΔZ ${dz})`,
+    measLiveLen: (d, dx, dz, cum) => cum ? `Đang đo: ${d} m (ΔX ${dx} · ΔZ ${dz}) → Tổng: ${cum} m` : `Đang đo dài: ${d} m (ΔX ${dx} · ΔZ ${dz})`,
     measLiveArea: (w, h, a) => `Đang đo diện tích: ${w} × ${h} m = ${a} m²`,
+    measTotalLen: (n, mStr, sStr, minStr) => `Tổng ${n} đoạn: ${mStr} m (~${sStr} s · ${minStr} ph @ 25 m/ph)`,
+    measTotalArea: (n, aStr) => `Tổng DT (${n}): ${aStr} m²`,
+    measFloorTotal: (n, mStr, sStr) => `Tổng ${n} đoạn: ${mStr} m (~${sStr} s)`,
     measPresets: [
       { id: 'ams_b2', kind: 'area', name: 'Kho AMS Block 2', x1: -92.5, z1: 0.95, x2: -65.0, z2: 21.45 },
       { id: 'ams_b3', kind: 'area', name: 'Kho AMS Block 3', x1: -92.5, z1: -21.45, x2: -65.0, z2: -0.95 },
@@ -3356,12 +3389,17 @@ const UI_TEXT = {
     btnMeasureTitle: '3D・2D上で実寸1:1の長さ(m)と面積(m²)をドラッグ計測',
     btnMeasLen: '長さ (m)',
     btnMeasArea: '面積 (m²)',
+    btnMeasUndo: '↩ 1つ戻す',
+    btnMeasUndoTitle: '直前の計測区間を取り消す (Ctrl+Z)',
     btnMeasClear: '全消去',
     measPresetPlaceholder: '主要エリア寸法を即表示...',
-    measHintLen: '左ドラッグで長さ計測 (実寸1:1 m) · 右ドラッグで移動 · Escで終了',
+    measHintLen: '左ドラッグで連続計測・自動合算 (端点1m内スナップ) · Escで終了',
     measHintArea: '左ドラッグで矩形面積計測 (m²) · Escで終了',
-    measLiveLen: (d, dx, dz) => `計測中: ${d} m (ΔX ${dx} · ΔZ ${dz})`,
+    measLiveLen: (d, dx, dz, cum) => cum ? `計測中: ${d} m (ΔX ${dx} · ΔZ ${dz}) → 合計: ${cum} m` : `計測中: ${d} m (ΔX ${dx} · ΔZ ${dz})`,
     measLiveArea: (w, h, a) => `面積計測中: ${w} × ${h} m = ${a} m²`,
+    measTotalLen: (n, mStr, sStr, minStr) => `合計 ${n}区間: ${mStr} m (約${sStr}秒 · ${minStr}分 @ 25m/分)`,
+    measTotalArea: (n, aStr) => `合計面積 (${n}): ${aStr} m²`,
+    measFloorTotal: (n, mStr, sStr) => `合計 ${n}区間: ${mStr} m (約${sStr}秒)`,
     measPresets: [
       { id: 'ams_b2', kind: 'area', name: 'AMS倉庫 Block 2', x1: -92.5, z1: 0.95, x2: -65.0, z2: 21.45 },
       { id: 'ams_b3', kind: 'area', name: 'AMS倉庫 Block 3', x1: -92.5, z1: -21.45, x2: -65.0, z2: -0.95 },
@@ -5330,15 +5368,76 @@ function measureLabelText(m) {
   return `${prefix}${fmtMeasNum(dx)} × ${fmtMeasNum(dz)} m = ${fmtMeasNum(area)} m²`;
 }
 
+function snapToLastLenEndpoint(wx, wz) {
+  for (let i = measureItems.length - 1; i >= 0; i--) {
+    const prev = measureItems[i];
+    if (prev.kind === 'len') {
+      if (Math.hypot(wx - prev.x2, wz - prev.z2) <= 1.0) return [prev.x2, prev.z2];
+      if (Math.hypot(wx - prev.x1, wz - prev.z1) <= 1.0) return [prev.x1, prev.z1];
+      break;
+    }
+  }
+  return [wx, wz];
+}
+
+function computeMeasureTotals() {
+  const all = measureDraft ? measureItems.concat([measureDraft]) : measureItems;
+  let lenCount = 0, totalLenM = 0, lastLenItem = null;
+  let areaCount = 0, totalAreaM2 = 0;
+  for (const m of all) {
+    const dx = Math.abs(m.x2 - m.x1);
+    const dz = Math.abs(m.z2 - m.z1);
+    if (m.kind === 'len') {
+      const d = Math.hypot(dx, dz);
+      if (d >= 0.05) {
+        lenCount += 1;
+        totalLenM += d;
+        lastLenItem = m;
+      }
+    } else if (dx >= 0.1 && dz >= 0.1) {
+      areaCount += 1;
+      totalAreaM2 += dx * dz;
+    }
+  }
+  return { lenCount, totalLenM, lastLenItem, areaCount, totalAreaM2 };
+}
+
 function updateMeasureHint() {
   const hint = document.getElementById('measure-hint');
-  if (!hint) return;
+  const totEl = document.getElementById('measure-total');
+  const undoBtn = document.getElementById('btn-meas-undo');
   const ui = tUI();
+  const tots = computeMeasureTotals();
+  if (undoBtn) undoBtn.disabled = measureItems.length === 0;
+  if (totEl) {
+    const parts = [];
+    if (tots.lenCount > 0) {
+      const sec = tots.totalLenM * (60.0 / 25.0);
+      parts.push(ui.measTotalLen(
+        tots.lenCount,
+        fmtMeasNum(tots.totalLenM),
+        Math.round(sec).toLocaleString(currentLang === 'vi' ? 'vi-VN' : 'ja-JP'),
+        fmtMeasNum(sec / 60.0),
+      ));
+    }
+    if (tots.areaCount > 0) {
+      parts.push(ui.measTotalArea(tots.areaCount, fmtMeasNum(tots.totalAreaM2)));
+    }
+    if (parts.length) {
+      totEl.textContent = parts.join(' | ');
+      totEl.hidden = false;
+    } else {
+      totEl.textContent = '';
+      totEl.hidden = true;
+    }
+  }
+  if (!hint) return;
   if (measureDraft) {
     const dx = Math.abs(measureDraft.x2 - measureDraft.x1);
     const dz = Math.abs(measureDraft.z2 - measureDraft.z1);
     if (measureDraft.kind === 'len') {
-      hint.textContent = ui.measLiveLen(fmtMeasNum(Math.hypot(dx, dz)), fmtMeasNum(dx), fmtMeasNum(dz));
+      const cumStr = tots.lenCount >= 2 ? fmtMeasNum(tots.totalLenM) : '';
+      hint.textContent = ui.measLiveLen(fmtMeasNum(Math.hypot(dx, dz)), fmtMeasNum(dx), fmtMeasNum(dz), cumStr);
     } else {
       hint.textContent = ui.measLiveArea(fmtMeasNum(dx), fmtMeasNum(dz), fmtMeasNum(dx * dz));
     }
@@ -5451,6 +5550,16 @@ function rebuildMeasure3D() {
       }
     }
   }
+  const tots3d = computeMeasureTotals();
+  if (tots3d.lenCount >= 2 && tots3d.lastLenItem) {
+    const ui3d = tUI();
+    const sec3d = Math.round(tots3d.totalLenM * (60.0 / 25.0));
+    measureLabelAnchors3d.push({
+      pos: new THREE.Vector3(tots3d.lastLenItem.x2, 1.55, tots3d.lastLenItem.z2),
+      cls: 'lbl-3d is-meas-total',
+      text: ui3d.measFloorTotal(tots3d.lenCount, fmtMeasNum(tots3d.totalLenM), sec3d),
+    });
+  }
   pinGeo.dispose();
   stalkGeo.dispose();
   lenLineMat.dispose();
@@ -5531,6 +5640,15 @@ function setMeasureMode(mode) {
   }
 }
 
+function undoLastMeasurement() {
+  if (!measureItems.length) return;
+  measureItems.pop();
+  updateMeasureHint();
+  rebuildMeasure3D();
+  if (threeOk && activeView === '3d') renderer.render(scene, camera);
+  else if (activeView === '2d') renderFrame(true);
+}
+
 function clearMeasurements() {
   measureItems.length = 0;
   measureDraft = null;
@@ -5573,6 +5691,7 @@ function applyMeasurePreset(presetId) {
   const existsIdx = measureItems.findIndex(m => m.presetId === presetId);
   if (existsIdx >= 0) measureItems.splice(existsIdx, 1);
   measureItems.push({ id: Date.now(), kind: p.kind, x1: p.x1, z1: p.z1, x2: p.x2, z2: p.z2, presetId: p.id });
+  updateMeasureHint();
   rebuildMeasure3D();
   if (threeOk && activeView === '3d') {
     const cx = (p.x1 + p.x2) * 0.5, cz = (p.z1 + p.z2) * 0.5;
@@ -7416,8 +7535,9 @@ function init3D() {
       if (measureMode !== 'off' && ev.button === 0) {
         const pt = raycastFloor3D(ev.clientX, ev.clientY);
         if (pt) {
+          const startPt = measureMode === 'len' ? snapToLastLenEndpoint(pt[0], pt[1]) : pt;
           measureDragging3d = true;
-          measureDraft = { id: Date.now(), kind: measureMode, x1: pt[0], z1: pt[1], x2: pt[0], z2: pt[1] };
+          measureDraft = { id: Date.now(), kind: measureMode, x1: startPt[0], z1: startPt[1], x2: pt[0], z2: pt[1] };
           updateMeasureHint();
           rebuildMeasure3D();
           renderer.render(scene, camera);
@@ -8507,6 +8627,13 @@ function drawMeasurements2D(cw, ch) {
       drawPill(rx + rw * 0.5, ry + rh * 0.5, measureLabelText(m), 'rgba(2,132,199,0.95)', '#ffffff', '#e0f2fe');
     }
   }
+  const tots2d = computeMeasureTotals();
+  if (tots2d.lenCount >= 2 && tots2d.lastLenItem) {
+    const ui2d = tUI();
+    const [tx, ty] = worldTo2d(tots2d.lastLenItem.x2, tots2d.lastLenItem.z2, cw, ch);
+    const sec2d = Math.round(tots2d.totalLenM * (60.0 / 25.0));
+    drawPill(tx, ty - 24, ui2d.measFloorTotal(tots2d.lenCount, fmtMeasNum(tots2d.totalLenM), sec2d), 'rgba(6,95,70,0.96)', '#ffffff', '#6ee7b7');
+  }
   ctx2d.restore();
 }
 
@@ -9157,8 +9284,9 @@ canvas2d.addEventListener('pointerdown', e => {
   if (measureMode === 'off' || e.button !== 0) return;
   const r = canvas2d.getBoundingClientRect();
   const [wx, wz] = canvas2dToWorld(e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+  const startPt = measureMode === 'len' ? snapToLastLenEndpoint(wx, wz) : [wx, wz];
   measureDragging2d = true;
-  measureDraft = { id: Date.now(), kind: measureMode, x1: wx, z1: wz, x2: wx, z2: wz };
+  measureDraft = { id: Date.now(), kind: measureMode, x1: startPt[0], z1: startPt[1], x2: wx, z2: wz };
   updateMeasureHint();
   renderFrame(true);
 });
@@ -10909,6 +11037,8 @@ const btnMeasLen = document.getElementById('btn-meas-len');
 if (btnMeasLen) btnMeasLen.addEventListener('click', e => { setMeasureMode('len'); releaseBtnFocusOnPointer(e); });
 const btnMeasArea = document.getElementById('btn-meas-area');
 if (btnMeasArea) btnMeasArea.addEventListener('click', e => { setMeasureMode('area'); releaseBtnFocusOnPointer(e); });
+const btnMeasUndo = document.getElementById('btn-meas-undo');
+if (btnMeasUndo) btnMeasUndo.addEventListener('click', e => { undoLastMeasurement(); releaseBtnFocusOnPointer(e); });
 const btnMeasClear = document.getElementById('btn-meas-clear');
 if (btnMeasClear) btnMeasClear.addEventListener('click', e => { clearMeasurements(); releaseBtnFocusOnPointer(e); });
 const measPresetSel = document.getElementById('measure-preset');
@@ -10923,6 +11053,9 @@ document.addEventListener('keydown', ev => {
     if (measureMode !== 'off') { setMeasureMode('off'); ev._popupHandled = true; }
     else if (stationPopOpen) { closeStationPop(); ev._popupHandled = true; }
     else if (activeMateconId) { closeMateconInspector(); ev._popupHandled = true; }
+  } else if (measureMode !== 'off' && ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z')) {
+    ev.preventDefault();
+    undoLastMeasurement();
   }
 });
 document.querySelectorAll('[data-fleet]').forEach(btn => {
@@ -14383,6 +14516,8 @@ function applyLanguage(lang, rerender = true) {
   if (bMLen) bMLen.textContent = ui.btnMeasLen;
   const bMArea = document.getElementById('btn-meas-area');
   if (bMArea) bMArea.textContent = ui.btnMeasArea;
+  const bMUndo = document.getElementById('btn-meas-undo');
+  if (bMUndo) { bMUndo.textContent = ui.btnMeasUndo; bMUndo.title = ui.btnMeasUndoTitle; }
   const bMClr = document.getElementById('btn-meas-clear');
   if (bMClr) bMClr.textContent = ui.btnMeasClear;
   populateMeasurePresets();

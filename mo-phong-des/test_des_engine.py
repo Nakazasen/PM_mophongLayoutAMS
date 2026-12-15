@@ -1371,6 +1371,42 @@ class TestReplayHTML(unittest.TestCase):
             self.assertFalse(page.evaluate("() => isStageFullscreen()"), "Clicking #btn-fullscreen again must exit fullscreen")
             self.assertTrue(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen bar must hide after exiting fullscreen")
 
+            # Verify cumulative multi-segment measurement auto-sum, 3D floor total badge & undo button
+            page.click("#btn-measure")
+            page.wait_for_timeout(80)
+            self.assertFalse(page.locator("#measure-bar").is_hidden())
+            page.evaluate("""() => {
+              measureItems.push(
+                { id: 1, kind: 'len', x1: -20.0, z1: -6.0, x2: -10.0, z2: -6.0 },
+                { id: 2, kind: 'len', x1: -10.0, z1: -6.0, x2: -10.0, z2: 0.0 },
+                { id: 3, kind: 'len', x1: -10.0, z1: 0.0, x2: 14.0, z2: 0.0 },
+              );
+              focusCameraOn(-2.0, -3.0, 26.0, 26.0);
+              updateMeasureHint();
+              rebuildMeasure3D();
+              renderer.render(scene, camera);
+            }""")
+            page.wait_for_timeout(120)
+            meas_tot_txt = page.locator("#measure-total").text_content() or ""
+            self.assertFalse(page.locator("#measure-total").is_hidden())
+            self.assertIn("Tổng 3 đoạn: 40,00 m", meas_tot_txt)
+            self.assertIn("96 s", meas_tot_txt)
+            floor_tot_txt = page.locator("#measure-labels-3d .lbl-3d.is-meas-total").text_content() or ""
+            self.assertIn("Tổng 3 đoạn: 40,00 m", floor_tot_txt)
+            if save_shots:
+                page.evaluate("() => window.scrollTo(0, 0)")
+                page.wait_for_timeout(80)
+                page.screenshot(path=str(Path(save_shots) / "08_measure_cumulative_sum.png"), full_page=False)
+            page.click("#btn-meas-undo")
+            page.wait_for_timeout(80)
+            self.assertIn("Tổng 2 đoạn: 16,00 m", page.locator("#measure-total").text_content() or "")
+            page.click("#btn-meas-clear")
+            page.wait_for_timeout(60)
+            self.assertTrue(page.locator("#measure-total").is_hidden())
+            page.click("#btn-measure")
+            page.wait_for_timeout(80)
+            self.assertTrue(page.locator("#measure-bar").is_hidden())
+
             # Verify guide tab & Japanese language switch
             page.click("#tab-guide")
             page.wait_for_timeout(100)
