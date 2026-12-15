@@ -268,10 +268,10 @@ def make_layout_diagram(path: Path, w_in: float, h_in: float, m: dict[str, Any],
         leg1, leg2 = "ライン中央貫通ルート（西→東一方通行）", "空箱帰還ルートおよび高負荷2ライン"
     else:
         lines_data = [
-            (41.2, 35.6, "FUSER", "127 mã, 196,77 th/ca", "CTU 104,4 | AGV 85,5 | AMM 6,9", HEX_CTU),
-            (69.5, 35.6, "CONVEYING ASSY", "139 mã, 353,23 th/ca", "CTU 217,3 | AGV 128,7 | AMM 7,2", HEX_RED),
-            (41.2, 16.0, "DLP", "125 mã, 418,36 th/ca", "AGV 261,2 | CTU 140,2 | AMM 16,9", HEX_RED),
-            (69.5, 16.0, "IMAGE", "97 mã, 126,71 th/ca", "AGV 68,4 | CTU 54,3 | AMM 4,0", HEX_CTU),
+            (41.2, 35.6, "FUSER", "127 mã, 196,77 th/ngày", "CTU 104,4 | AGV 85,5 | AMM 6,9", HEX_CTU),
+            (69.5, 35.6, "CONVEYING ASSY", "139 mã, 353,23 th/ngày", "CTU 217,3 | AGV 128,7 | AMM 7,2", HEX_RED),
+            (41.2, 16.0, "DLP", "125 mã, 418,36 th/ngày", "AGV 261,2 | CTU 140,2 | AMM 16,9", HEX_RED),
+            (69.5, 16.0, "IMAGE", "97 mã, 126,71 th/ngày", "AGV 68,4 | CTU 54,3 | AMM 4,0", HEX_CTU),
         ]
         dim_lbl = "19,5 x 5,2 m, 20 người, 20 giá STD"
         top_lbl = "Công nhân Bắc · STD20→STD11 (quay vào giữa)"
@@ -376,7 +376,7 @@ def make_demand_by_line_chart(path: Path, w_in: float, h_in: float, lang: str) -
     ax.set_yticks(y)
     ax.set_yticklabels(lines, fontsize=8.8, fontweight="bold", color=HEX_INK)
     ax.set_xlim(0, 505)
-    ax.set_xlabel("1シフトの必要供給箱数（238台）" if is_jp else "Số thùng cần cấp trong 1 ca (238 máy)",
+    ax.set_xlabel("1シフトの必要供給箱数（238台）" if is_jp else "Số thùng cần cấp trong 1 ngày (238 máy)",
                   fontsize=8.4, color=HEX_MUTED, labelpad=6)
     ax.set_title("ライン別の必要供給箱数" if is_jp else "Số thùng cần cấp theo từng dây chuyền",
                  fontsize=10.3, fontweight="bold", color=HEX_NAVY, loc="left", pad=10)
@@ -419,7 +419,7 @@ def make_fleet_share_donut(path: Path, w_in: float, h_in: float, lang: str) -> P
         textprops={"fontsize": 8.4, "fontweight": "bold", "color": HEX_INK},
     )
     ax.text(0, 0.08, fmt_num(1095.07, 2, lang), ha="center", va="center", fontsize=12.6, fontweight="bold", color=HEX_NAVY)
-    ax.text(0, -0.17, "箱/シフト\n(144.1箱/時)" if is_jp else "thùng/ca\n(144,1 th/giờ)",
+    ax.text(0, -0.17, "箱/シフト\n(144.1箱/時)" if is_jp else "thùng/ngày\n(144,1 th/giờ)",
             ha="center", va="center", fontsize=7.3, color=HEX_MUTED)
     ax.set_title("車種別の搬送箱数構成比" if is_jp else "Tỷ trọng thùng theo loại xe",
                  fontsize=10.0, fontweight="bold", color=HEX_NAVY, pad=12)
@@ -606,7 +606,7 @@ def make_cycle_timeline_diagram(path: Path, w_in: float, h_in: float, m: dict[st
     y3 = 0.78
     ax.text(0, y3 + 1.44,
             "3. Cellcon小箱：AMMは原点A・HAN-C棚から最大6個を集約（35.01箱/シフト）" if is_jp
-            else "3. Hộp nhỏ Cellcon: AMM từ gốc A và kệ HAN-C gom tối đa 6 hộp (35,01 hộp/ca)",
+            else "3. Hộp nhỏ Cellcon: AMM từ gốc A và kệ HAN-C gom tối đa 6 hộp (35,01 hộp/ngày)",
             fontsize=8.7, fontweight="bold", color=HEX_NAVY)
     segs3 = (
         [
@@ -704,7 +704,7 @@ def make_sensitivity_dual_chart(path: Path, w_in: float, h_in: float, m: dict[st
     inb_lbl = (
         ["0箱/直\n（別シフト）", "150箱/直\n（均等）", "300箱/直\n（均等）", "516箱/直\n（均等）", "516箱/直\n（2ピーク）"]
         if is_jp
-        else ["0 th/ca\n(lệch ca)", "150 th/ca\n(rải đều)", "300 th/ca\n(rải đều)", "516 th/ca\n(rải đều)", "516 th/ca\n(2 đợt)"]
+        else ["0 th/ngày\n(ngoài giờ SX)", "150 th/ngày\n(rải đều)", "300 th/ngày\n(rải đều)", "516 th/ngày\n(rải đều)", "516 th/ngày\n(2 đợt)"]
     )
     acr_req = [r["fleet"]["ACR"] for r in q1_pick]
     acr_u = [f"{fmt_num(r['util_pct']['ACR'], 1, lang)}%" for r in q1_pick]
@@ -716,7 +716,7 @@ def make_sensitivity_dual_chart(path: Path, w_in: float, h_in: float, m: dict[st
         ax1.text(b.get_x() + b.get_width() / 2, hv + 0.45, f"{hv}{u_veh}\n({ut})",
                  ha="center", va="bottom", fontsize=6.6, fontweight="bold", color=HEX_INK)
     ax1.set_ylim(0, 23.4)
-    ax1.set_title("1. シフト当たりの入庫箱数とACR必要台数" if is_jp else "1. Số ACR theo lượng thùng nhập kho mỗi ca",
+    ax1.set_title("1. シフト当たりの入庫箱数とACR必要台数" if is_jp else "1. Số ACR theo lượng thùng nhập kho mỗi ngày",
                   fontsize=8.7, fontweight="bold", color=HEX_NAVY, loc="left", pad=6)
     ax1.tick_params(axis="x", labelsize=6.9, colors=HEX_INK)
     ax1.tick_params(axis="y", labelsize=6.9, colors=HEX_MUTED)
@@ -1112,7 +1112,7 @@ def build_deck(lang: str = "vi") -> Path:
         (
             "タクト115秒（238台/シフト）の条件で、FUSER、CONVEYING ASSY、DLP、IMAGEの4ラインに必要なACR・CTU・AGV・AMMの台数を算定。"
             if is_jp
-            else "Dự tính số lượng xe ACR, CTU, AGV và AMM cho 4 line FUSER, CONVEYING ASSY, DLP và IMAGE theo Takt 115 giây (238 máy/ca)."
+            else "Dự tính số lượng xe ACR, CTU, AGV và AMM cho 4 line FUSER, CONVEYING ASSY, DLP và IMAGE theo Takt 115 giây (238 máy/ngày)."
         ),
         size_pt=12.0 if is_jp else 12.5, color_hex=HEX_LIGHT_TXT, line_spacing=1.35, margin_lr=0.0, font_name=fn,
     )
@@ -1120,7 +1120,7 @@ def build_deck(lang: str = "vi") -> Path:
     cover_stats = (
         [("4ライン", "STD棚80台"), ("488品番", "対象部品"), ("1,095.07", "箱/シフト"), ("4車種", "ACR・CTU・AGV・AMM")]
         if is_jp
-        else [("4 line", "80 giá STD"), ("488 mã", "Linh kiện sản xuất"), ("1.095,07", "Thùng mỗi ca"), ("4 loại xe", "ACR, CTU, AGV, AMM")]
+        else [("4 line", "80 giá STD"), ("488 mã", "Linh kiện sản xuất"), ("1.095,07", "Thùng mỗi ngày"), ("4 loại xe", "ACR, CTU, AGV, AMM")]
     )
     for i, (big, cap) in enumerate(cover_stats):
         cx = 0.80 + (i % 2) * 2.86
@@ -1149,7 +1149,7 @@ def build_deck(lang: str = "vi") -> Path:
         s1,
         "本日は、タクト115秒（238台/シフト）でAMS 4ラインを稼働させるために必要なACR・CTU・AGV・AMMの台数算定結果を報告します。顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）の速度25 m/分、充電20秒、AGV専用距離（原点A）、AGV 100+100秒/箱、AMM 127秒/個をすべて反映しています。"
         if is_jp
-        else "Hôm nay trình bày kết quả tính toán số lượng xe ACR, CTU, AGV và AMM cần cho 4 line AMS chạy ở Takt 115 giây (238 máy/ca), áp dụng đầy đủ bộ điều kiện mới nhất trong Dữ liệu mô phỏng 4 line 1 (2).xlsx (tốc độ 25 m/phút, sạc 20 giây, quãng đường riêng cho từng loại xe theo Total layout.2, AGV 100+100 giây/thùng và AMM 127 giây/hộp).",
+        else "Hôm nay trình bày kết quả tính toán số lượng xe ACR, CTU, AGV và AMM cần cho 4 line AMS chạy ở Takt 115 giây (238 máy/ngày), áp dụng đầy đủ bộ điều kiện mới nhất trong Dữ liệu mô phỏng 4 line 1 (2).xlsx (tốc độ 25 m/phút, sạc 20 giây, quãng đường riêng cho từng loại xe theo Total layout.2, AGV 100+100 giây/thùng và AMM 127 giây/hộp).",
     )
 
     # ======================================================================
@@ -1172,7 +1172,7 @@ def build_deck(lang: str = "vi") -> Path:
         ]
         if is_jp
         else [
-            ("1.095,07", "thùng/ca (238 máy)", "488 mã, tương đương 144,1 th/giờ", HEX_CTU),
+            ("1.095,07", "thùng/ngày (238 máy)", "488 mã, tương đương 144,1 th/giờ", HEX_CTU),
             (f"{tot_b} xe", "Phương án đề xuất", f"{fb['ACR']} ACR, {fb['CTU']} CTU, {fb['AGV']} AGV, {fb['AMM']} AMM", HEX_NAVY),
             ("4 mã hàng", "Cần tăng số thùng tại line", f"Từ 2 hoặc 3 thùng lên {min_buf_b} đến {max_buf_b} thùng", HEX_RED),
             (cost_b, "Chi phí AGV tham khảo", f"{fb['AGV']} x 8.857 USD (5.218 thân + 3.639 khung)\nChưa gồm ACR, CTU, AMM", HEX_AGV),
@@ -1202,9 +1202,9 @@ def build_deck(lang: str = "vi") -> Path:
             ]
             if is_jp
             else [
-                f"Phương án A ({tot_a} xe) là mức thấp nhất. Chỉ tính việc xuất hàng ra line, giả định nhập kho dời sang ca khác và CTU không phát sinh lỗi.",
-                f"Phương án B ({tot_b} xe, đề xuất) tính thêm 300 thùng nhập kho trong ca và CTU chạy không lỗi 95%. Xe hoạt động {ub_min}% đến {ub_max}% thời gian ca.",
-                f"Phương án C ({tot_c} xe) dùng khi nhập 516 thùng/ca (bằng lượng xuất, dồn vào 2 khung giờ đông) và CTU chạy không lỗi 90%.",
+                f"Phương án A ({tot_a} xe) là mức thấp nhất. Chỉ tính việc xuất hàng ra line, giả định nhập kho dời sang khung giờ ngoài SX và CTU không phát sinh lỗi.",
+                f"Phương án B ({tot_b} xe, đề xuất) tính thêm 300 thùng nhập kho trong ngày và CTU chạy không lỗi 95%. Xe hoạt động {ub_min}% đến {ub_max}% thời gian ca.",
+                f"Phương án C ({tot_c} xe) dùng khi nhập 516 thùng/ngày (bằng lượng xuất, dồn vào 2 khung giờ đông) và CTU chạy không lỗi 90%.",
             ]
         ),
         size_pt=10.0 if is_jp else 10.4, space_after_pt=11.0, font_name=fn,
@@ -1243,7 +1243,7 @@ def build_deck(lang: str = "vi") -> Path:
         s2,
         f"要点は4つです。4ライン合計は1,095.07箱/シフトで、従来のFlexSim試算（FUSERの23品番、37.7箱/シフト）の29倍です。必要台数は{tot_a}〜{tot_c}台で、推奨案Bは{tot_b}台です。シャッター横の原点A（V/W 235〜263 m）を反映したことで、AGVは従来より1〜2台削減されました。AGV参考単価はPTHTCT資料（2026年11月、Slide 6）より8,857 USD/台（本体5,218＋3段自動枠3,639）で、{fb['AGV']}台で{cost_b}となります（既存AGV本体を流用する場合は枠のみ3,639 USD/台）。ACR・CTU・AMMの単価は別途見積りが必要です。"
         if is_jp
-        else f"Tóm nhanh có 4 điểm. Tổng lượng hàng cho 4 line là 1.095,07 thùng/ca, gấp 29 lần bản FlexSim thử trước đây (23 mã FUSER, 37,7 thùng/ca). Với file điều kiện mới (2).xlsx (AGV xuất phát từ gốc A sát cửa cuốn, vòng 235 đến 263 m; thao tác cấp và thu vỏ 100 s/thùng; AMM 127 s/hộp; tốc độ 25 m/phút; sạc 20 s), tổng số xe cần từ {tot_a} đến {tot_c} xe, đề xuất chọn Phương án B ({tot_b} xe), giảm 1 đến 2 xe AGV so với lúc chưa đo đường AGV riêng. Riêng tiền AGV mới tham khảo (8.857 USD/xe = 5.218 thân + 3.639 khung): {fb['AGV']} xe là {cost_b} (chưa gồm ACR, CTU, AMM).",
+        else f"Tóm nhanh có 4 điểm. Tổng lượng hàng cho 4 line là 1.095,07 thùng/ngày, gấp 29 lần bản FlexSim thử trước đây (23 mã FUSER, 37,7 thùng/ngày). Với file điều kiện mới (2).xlsx (AGV xuất phát từ gốc A sát cửa cuốn, vòng 235 đến 263 m; thao tác cấp và thu vỏ 100 s/thùng; AMM 127 s/hộp; tốc độ 25 m/phút; sạc 20 s), tổng số xe cần từ {tot_a} đến {tot_c} xe, đề xuất chọn Phương án B ({tot_b} xe), giảm 1 đến 2 xe AGV so với lúc chưa đo đường AGV riêng. Riêng tiền AGV mới tham khảo (8.857 USD/xe = 5.218 thân + 3.639 khung): {fb['AGV']} xe là {cost_b} (chưa gồm ACR, CTU, AMM).",
     )
 
     # ======================================================================
@@ -1288,7 +1288,7 @@ def build_deck(lang: str = "vi") -> Path:
     add_textbox(
         s3, 9.02, 6.19, 3.52, 0.48,
         "20人 x 4ライン = 80人、STD棚80台。\n238台/シフト x タクト115秒 = 27,370秒（約7.6時間）。" if is_jp
-        else "20 người x 4 line = 80 người, 80 giá STD riêng.\n238 máy/ca x Takt 115 s = 27.370 s (khoảng 7,6 giờ).",
+        else "20 người x 4 line = 80 người, 80 giá STD riêng.\n238 máy/ngày x Takt 115 s = 27.370 s (khoảng 7,6 giờ).",
         size_pt=8.4 if is_jp else 8.7, color_hex=HEX_WHITE, line_spacing=1.28, margin_lr=0.0, font_name=fn,
     )
     set_notes(
@@ -1313,7 +1313,7 @@ def build_deck(lang: str = "vi") -> Path:
     add_textbox(
         s4, 0.80, 1.34, 11.73, 0.34,
         "箱数/シフト = 238 x 使用個数/台 ÷ 入数/箱       |       1箱消費時間（秒） = 115 x 入数/箱 ÷ 使用個数/台" if is_jp
-        else "Thùng/ca = 238 x số cái mỗi máy / số cái mỗi thùng       |       Hết 1 thùng (giây) = 115 x số cái mỗi thùng / số cái mỗi máy",
+        else "Thùng/ngày = 238 x số cái mỗi máy / số cái mỗi thùng       |       Hết 1 thùng (giây) = 115 x số cái mỗi thùng / số cái mỗi máy",
         size_pt=9.6 if is_jp else 9.9, color_hex=HEX_NAVY, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE, margin_lr=0.0, font_name=fn,
     )
 
@@ -1322,7 +1322,7 @@ def build_deck(lang: str = "vi") -> Path:
     add_textbox(
         s4, 0.84, 6.36, 6.66, 0.28,
         "供給量が多い上位3棚：CONVEYING STD18（80.34箱/直）、CONVEYING STD6（80.05箱/直）、DLP STD15（73.39箱/直）。" if is_jp
-        else "3 giá STD nhiều hàng nhất: CONVEYING STD18 (80,34 th/ca), CONVEYING STD6 (80,05 th/ca), DLP STD15 (73,39 th/ca).",
+        else "3 giá STD nhiều hàng nhất: CONVEYING STD18 (80,34 th/ngày), CONVEYING STD6 (80,05 th/ngày), DLP STD15 (73,39 th/ngày).",
         size_pt=7.2 if is_jp else 7.5, color_hex=HEX_RED, bold=True, margin_lr=0.0, font_name=fn,
     )
 
@@ -1331,7 +1331,7 @@ def build_deck(lang: str = "vi") -> Path:
 
     add_styled_table(
         s4, 7.94, 4.82, 4.79, 1.48,
-        ["車種", "品番数", "箱/直", "箱/時", "調達区分"] if is_jp else ["Loại xe", "Số mã", "Thùng/ca", "Th/giờ", "Xuất xứ"],
+        ["車種", "品番数", "箱/直", "箱/時", "調達区分"] if is_jp else ["Loại xe", "Số mã", "Thùng/ngày", "Th/giờ", "Xuất xứ"],
         [
             ["AGV", "224", fmt_num(543.79, 2, lang), fmt_num(71.55, 2, lang), "112 VN, 100 HK, 12 JP"],
             ["CTU", "189", fmt_num(516.27, 2, lang), fmt_num(67.93, 2, lang), "189 VN"],
@@ -1349,14 +1349,14 @@ def build_deck(lang: str = "vi") -> Path:
     add_textbox(
         s4, 7.94, 6.38, 4.79, 0.36,
         "前回のFlexSim試行（FUSER 23品番、37.7箱/直）に比べ、4ライン合計は29倍。" if is_jp
-        else "So với bản FlexSim chạy thử trước đây (23 mã FUSER, 37,7 th/ca), tổng 4 line lớn gấp 29 lần.",
+        else "So với bản FlexSim chạy thử trước đây (23 mã FUSER, 37,7 th/ngày), tổng 4 line lớn gấp 29 lần.",
         size_pt=7.9, color_hex=HEX_MUTED, line_spacing=1.18, margin_lr=0.0, font_name=fn,
     )
     set_notes(
         s4,
         "搬送負荷はDLP（418.36箱/直）とCONVEYING ASSY（353.23箱/直）の2ラインで全体の70.5%を占めます。車種別ではAGVとCTUで96.8%を担い、AMMは35.01箱/直（3.2%）です。"
         if is_jp
-        else "Về tải vận chuyển, hai line DLP (418,36 thùng/ca) và CONVEYING ASSY (353,23 thùng/ca) chiếm 70,5% toàn xưởng. Xét theo đội xe, AGV và CTU gánh 96,8% tổng thùng; AMM chỉ chở 35,01 hộp nhỏ mỗi ca.",
+        else "Về tải vận chuyển, hai line DLP (418,36 thùng/ngày) và CONVEYING ASSY (353,23 thùng/ngày) chiếm 70,5% toàn xưởng. Xét theo đội xe, AGV và CTU gánh 96,8% tổng thùng; AMM chỉ chở 35,01 hộp nhỏ mỗi ngày.",
     )
 
     # ======================================================================
@@ -1409,7 +1409,7 @@ def build_deck(lang: str = "vi") -> Path:
     add_textbox(
         s5, 8.24, 4.84, 4.29, 0.62,
         f"{rigid_tot}台を配置しても、CTU 3箱・AGV 2箱の制限のままでは5シフト平均{rigid_stops}回（約{rigid_per_sh}回/直）のライン停止が発生。" if is_jp
-        else f"Dùng {rigid_tot} xe nhưng chỉ để tối đa 3 thùng CTU và 2 thùng AGV, line vẫn dừng trung bình {rigid_stops} lần trong 5 ca (khoảng {rigid_per_sh} lần/ca).",
+        else f"Dùng {rigid_tot} xe nhưng chỉ để tối đa 3 thùng CTU và 2 thùng AGV, line vẫn dừng trung bình {rigid_stops} lần trong 5 ngày (khoảng {rigid_per_sh} lần/ngày).",
         size_pt=8.5 if is_jp else 8.8, color_hex=HEX_INK, line_spacing=1.20, margin_lr=0.0, font_name=fn,
     )
 
@@ -1491,7 +1491,7 @@ def build_deck(lang: str = "vi") -> Path:
     add_textbox(
         s7, 0.72, 1.34, 11.89, 0.38,
         "最小台数 = （便数/シフト x 1周秒数） ÷ 27,370秒   |   稼働率80%上限なら0.80で割り、待ち・渋滞用に20%を確保" if is_jp
-        else "Số xe tối thiểu = (Số chuyến/ca x Giây 1 vòng) / 27.370 giây   |   Chia 0,80 để xe chạy tối đa 80%, chừa 20% chờ và tránh tắc",
+        else "Số xe tối thiểu = (Số chuyến/ngày x Giây 1 vòng) / 27.370 giây   |   Chia 0,80 để xe chạy tối đa 80%, chừa 20% chờ và tránh tắc",
         size_pt=9.2 if is_jp else 9.4, color_hex=HEX_WHITE, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE, margin_lr=0.0, font_name=fn,
     )
 
@@ -1519,7 +1519,7 @@ def build_deck(lang: str = "vi") -> Path:
             ]
             if is_jp
             else [
-                f"ACR: 6,4 xe (nhẩm tay) lên {fa['ACR']} xe (mô phỏng xuất hàng) lên {fb['ACR']} xe (cộng 300 thùng nhập kho/ca).",
+                f"ACR: 6,4 xe (nhẩm tay) lên {fa['ACR']} xe (mô phỏng xuất hàng) lên {fb['ACR']} xe (cộng 300 thùng nhập kho/ngày).",
                 f"CTU: 15,3 xe (nhẩm tay) lên {fa['CTU']} xe do hành lang 1 làn chờ sau AGV ({ctu_blk_a}%) lên {fb['CTU']} xe (CTU không lỗi 95%).",
                 f"AGV: 9,2 xe (nhẩm tay) lên {fa['AGV']} rồi {fb['AGV']} xe do khác công đoạn (TB {q3_avgb} th/chuyến) và cấp thu 100 s/thùng. Đi lẻ cần {q3_single_n} xe.",
                 f"AMM: 0,3 xe lên 1 xe (chỉ chạy {amm1_u}% ca ở mức 127 s/hộp) lên {fb['AMM']} xe để có 1 xe dự phòng bảo trì.",
@@ -1564,7 +1564,7 @@ def build_deck(lang: str = "vi") -> Path:
         ]
         if is_jp
         else [
-            ["Nhập kho Oricon\ndùng chung ACR", "Dùng chung ACR Block 2 và 3, chưa chốt số thùng mỗi ca.", "0 thùng: 9 xe.\n300 thùng: 14 xe.\n516 thùng: 17 đến 18 xe.", "Rất\ncao"],
+            ["Nhập kho Oricon\ndùng chung ACR", "Dùng chung ACR Block 2 và 3, chưa chốt số thùng mỗi ngày.", "0 thùng: 9 xe.\n300 thùng: 14 xe.\n516 thùng: 17 đến 18 xe.", "Rất\ncao"],
             ["Tỷ lệ lỗi CTU\nvà kẹt 1 làn", f"1 đổi 1, hành lang 1 làn chờ sau AGV {ctu_trk_b}%. Chạy thử mới đạt 3/11 OK (27,3%).", f"100%: {fa['CTU']} xe.\n95%: {fb['CTU']} xe. 90%: {fc['CTU']} xe.\n85%: {q4_85_n} xe.", "Rất\ncao"],
             ["Gốc A và thao tác\ncủa AGV", "File (2) đã chốt gốc A (235 đến 263 m) và 100 s/thùng.", f"Trung bình {q3_avgb} th/chuyến, cần {fa['AGV']} đến {fb['AGV']} xe.\nBãi xa cũ (+86 m) cần {q3_far_n} xe. Đi lẻ cần {q3_single_n} xe.", "Cao"],
             ["Tốc độ chạy và\nsạc xe CTU", "Excel (2): 25 m/phút, sạc 20 s (thực tế 0,50 m/s, sạc 30 s).", f"Tăng sạc 10 s lên 30 s chỉ tăng tải {q4_chg_diff}%.\nChạy theo tốc độ đo thực tế nhẹ hơn khoảng 3%.", "Thấp"],
@@ -1586,7 +1586,7 @@ def build_deck(lang: str = "vi") -> Path:
     add_textbox(
         s8, 0.78, 6.24, 6.10, 0.46,
         f"HAN-CON補充（5.6回/直）によるACR負荷増は0.8%。AMMも127秒/個で1台{amm1_u}%のため台数増の要因にならない。" if is_jp
-        else f"Việc cấp thùng HAN-CON sang kệ HAN-C (5,6 chuyến/ca) chỉ làm ACR bận thêm 0,8%. AMM ở mức 127 s/hộp chỉ bận {amm1_u}% cho 1 xe.",
+        else f"Việc cấp thùng HAN-CON sang kệ HAN-C (5,6 chuyến/ngày) chỉ làm ACR bận thêm 0,8%. AMM ở mức 127 s/hộp chỉ bận {amm1_u}% cho 1 xe.",
         size_pt=8.0 if is_jp else 8.2, color_hex=HEX_NAVY, valign=MSO_ANCHOR.MIDDLE, margin_lr=0.0, font_name=fn,
     )
 
@@ -1596,7 +1596,7 @@ def build_deck(lang: str = "vi") -> Path:
         s8,
         f"投資額に最も響くのはACR入庫量とCTUの無故障稼働率です。シフト中に150〜170箱入庫が増えるごとにACRが2〜3台増えます。AGVについてはExcel(2)でシャッター横の原点Aと100秒/箱が反映され、遠方待機（{q3_far_n}台）と比べて15台まで絞れました。速度25 m/分と実測速度、充電20秒と30秒の差は小さく、必要台数は変わりません。"
         if is_jp
-        else f"Hai yếu tố ảnh hưởng chi phí lớn nhất vẫn là lượng nhập kho dùng chung ACR và tỷ lệ chạy không lỗi của CTU. Cứ tăng 150 đến 170 thùng nhập kho trong ca sẽ cần thêm 2 đến 3 ACR. Về AGV, file Excel (2) đã chốt gốc A sát cửa cuốn và thao tác 100 s/thùng nên số xe giảm từ {q3_far_n} xe (nếu để bãi xa) xuống còn 14 đến 15 xe. Chênh lệch giữa tốc độ 25 m/phút hay sạc 20 s với số đo thực tế không làm thay đổi số xe.",
+        else f"Hai yếu tố ảnh hưởng chi phí lớn nhất vẫn là lượng nhập kho dùng chung ACR và tỷ lệ chạy không lỗi của CTU. Cứ tăng 150 đến 170 thùng nhập kho trong ngày sẽ cần thêm 2 đến 3 ACR. Về AGV, file Excel (2) đã chốt gốc A sát cửa cuốn và thao tác 100 s/thùng nên số xe giảm từ {q3_far_n} xe (nếu để bãi xa) xuống còn 14 đến 15 xe. Chênh lệch giữa tốc độ 25 m/phút hay sạc 20 s với số đo thực tế không làm thay đổi số xe.",
     )
 
     # ======================================================================
@@ -1609,7 +1609,7 @@ def build_deck(lang: str = "vi") -> Path:
         "ライン停止を防ぐ3つの車両構成案" if is_jp else "Ba phương án xe đảm bảo không dừng line",
         subtitle=(
             f"顧客条件Excel(2)で4ライン連続5シフトを検証（25 m/分、充電20秒、共用シャッター平均{door_h}回/時）。" if is_jp
-            else f"Chạy mô phỏng 5 ca liên tục cho 4 line theo Excel (2) (25 m/phút, sạc 20 s, cửa cuốn chung {door_h} lượt/giờ)."
+            else f"Chạy mô phỏng 5 ngày liên tục cho 4 line theo Excel (2) (25 m/phút, sạc 20 s, cửa cuốn chung {door_h} lượt/giờ)."
         ),
         accent_hex=HEX_NAVY, lang=lang,
     )
@@ -1665,18 +1665,18 @@ def build_deck(lang: str = "vi") -> Path:
         if is_jp
         else [
             (
-                "Phương án A: Chỉ xuất", "Mốc thấp nhất khi nhập kho lệch ca", f"{tot_a} xe",
+                "Phương án A: Chỉ xuất", "Mốc thấp nhất khi nhập kho ngoài giờ SX", f"{tot_a} xe",
                 [("ACR", str(fa["ACR"]), f"{fmt_num(ua['ACR'],1,lang)}%"), ("CTU", str(fa["CTU"]), f"{fmt_num(ua['CTU'],1,lang)}%"),
                  ("AGV", str(fa["AGV"]), f"{fmt_num(ua['AGV'],1,lang)}%"), ("AMM", str(fa["AMM"]), f"{fmt_num(ua['AMM'],1,lang)}%")],
                 cost_a,
                 [
-                    "Nhập kho tách khỏi ca lắp ráp (0 thùng/ca).",
+                    "Nhập kho tách khỏi giờ lắp ráp (0 thùng/ngày).",
                     "CTU chạy không lỗi 100%, tốc độ 25 m/phút, sạc 20 s.",
                     "AGV xuất phát gốc A, gom tối đa 3 thùng, cấp thu 100 s.",
                     "AMM 127 s/hộp (1 xe chạy chính + 1 xe dự phòng).",
                     f"Để tại line: 3V2L700140 cần {kb_a.get('3V2L700140',8)} thùng, 3V2XC29011 cần {kb_a.get('3V2XC29011',7)} thùng.",
                 ],
-                "Mức tối thiểu nếu nhập kho làm ở ca khác.",
+                "Mức tối thiểu nếu nhập kho làm ở khung giờ ngoài SX.",
                 HEX_BORDER, 1.0, HEX_CTU, False,
             ),
             (
@@ -1685,7 +1685,7 @@ def build_deck(lang: str = "vi") -> Path:
                  ("AGV", str(fb["AGV"]), f"{fmt_num(ub['AGV'],1,lang)}%"), ("AMM", str(fb["AMM"]), f"{fmt_num(ub['AMM'],1,lang)}%")],
                 cost_b,
                 [
-                    "Nhập kho song song 300 thùng/ca.",
+                    "Nhập kho song song 300 thùng/ngày.",
                     "CTU chạy không lỗi 95%, tốc độ 25 m/phút, sạc 20 s.",
                     "AGV xuất phát gốc A, gom tối đa 3 thùng, cấp thu 100 s.",
                     "AMM 127 s/hộp (1 xe chạy chính + 1 xe dự phòng).",
@@ -1695,12 +1695,12 @@ def build_deck(lang: str = "vi") -> Path:
                 HEX_NAVY, 2.2, HEX_NAVY, True,
             ),
             (
-                "Phương án C: Dự phòng", "Khi nhập kho bằng xuất kho trong ca", f"{tot_c} xe",
+                "Phương án C: Dự phòng", "Khi nhập kho bằng xuất kho trong ngày", f"{tot_c} xe",
                 [("ACR", str(fc["ACR"]), f"{fmt_num(uc['ACR'],1,lang)}%"), ("CTU", str(fc["CTU"]), f"{fmt_num(uc['CTU'],1,lang)}%"),
                  ("AGV", str(fc["AGV"]), f"{fmt_num(uc['AGV'],1,lang)}%"), ("AMM", str(fc["AMM"]), f"{fmt_num(uc['AMM'],1,lang)}%")],
                 cost_c,
                 [
-                    "Nhập 516 thùng/ca (bằng xuất), dồn 2 khung giờ đông.",
+                    "Nhập 516 thùng/ngày (bằng xuất), dồn 2 khung giờ đông.",
                     "CTU chạy không lỗi 90%, tốc độ 25 m/phút, sạc 20 s.",
                     f"AGV bố trí dư {fc['AGV']} xe (chỉ bận {fmt_num(uc['AGV'],1,lang)}%, dự phòng kẹt đường).",
                     "AMM chở tối đa 5 hộp (chừa 1 ô trống để đổi vỏ).",
@@ -1785,7 +1785,7 @@ def build_deck(lang: str = "vi") -> Path:
         s9,
         f"倉庫の入庫方針に合わせて3案を用意しました。案A（{tot_a}台）は入庫別シフト・CTU無故障の最小構成、案B（{tot_b}台）は入庫300箱・CTU 95%の推奨案、案C（{tot_c}台）は入出庫同量516箱・CTU 90%の余裕構成です。ACR・CTU・AMMの見積り単価がそろい次第、総投資額と回収年数を追記できます。"
         if is_jp
-        else f"Ba phương án theo kế hoạch vận hành kho: Phương án A ({tot_a} xe) khi tách nhập kho sang ca khác và CTU không lỗi; Phương án B ({tot_b} xe, đề xuất) dự trù 300 thùng nhập kho trong ca và CTU chạy không lỗi 95%; Phương án C ({tot_c} xe) khi nhập kho bằng xuất kho (516 thùng/ca, dồn 2 đợt) và CTU đạt 90%. Khi có đơn giá ACR, CTU và AMM sẽ ghép ngay tổng mức đầu tư.",
+        else f"Ba phương án theo kế hoạch vận hành kho: Phương án A ({tot_a} xe) khi tách nhập kho sang khung giờ ngoài SX và CTU không lỗi; Phương án B ({tot_b} xe, đề xuất) dự trù 300 thùng nhập kho trong ngày và CTU chạy không lỗi 95%; Phương án C ({tot_c} xe) khi nhập kho bằng xuất kho (516 thùng/ngày, dồn 2 đợt) và CTU đạt 90%. Khi có đơn giá ACR, CTU và AMM sẽ ghép ngay tổng mức đầu tư.",
     )
 
     # ======================================================================
@@ -1817,7 +1817,7 @@ def build_deck(lang: str = "vi") -> Path:
         if is_jp
         else [
             ("1", "Sản lượng và giờ nhập kho Oricon",
-             "Chốt nhập trong ca (300 hay 516 thùng/ca) hay lệch ca. Việc này đổi số ACR từ 9 lên 18 xe."),
+             "Chốt nhập trong ngày (300 hay 516 thùng/ngày) hay ngoài giờ SX. Việc này đổi số ACR từ 9 lên 18 xe."),
             ("2", "Kế hoạch sửa lỗi xe CTU",
              "Khắc phục lỗi QR và kẹt tay gắp từ mức chạy thử 27,3% (3/11 lần OK) lên 90% hoặc 95% trước khi mua thêm."),
             ("3", "Thời gian băng tải và quy tắc gom 300 s của AGV",

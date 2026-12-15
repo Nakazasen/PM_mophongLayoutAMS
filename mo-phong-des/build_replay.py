@@ -2800,7 +2800,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
             </div>
             <div class="hud-group" id="std-mode-group" aria-label="Chế độ màu 80 giá STD">
               <button type="button" class="chip-btn" id="btn-std-inv" data-std-mode="inv" aria-pressed="true">Tồn kho trực tiếp</button>
-              <button type="button" class="chip-btn" id="btn-std-heat" data-std-mode="heat" aria-pressed="false">Tải thùng/ca</button>
+              <button type="button" class="chip-btn" id="btn-std-heat" data-std-mode="heat" aria-pressed="false">Tải thùng/ngày</button>
               <button type="button" class="chip-btn" id="btn-toggle-alerts" aria-pressed="true" title="Bật hoặc tắt các hộp báo gọi xe trên mô hình 3D">Nhãn gọi xe</button>
               <button type="button" class="chip-btn" id="btn-measure" aria-pressed="false" title="Kéo đo chiều dài (m) và diện tích (m²) tỷ lệ thật 1:1 trên 3D và 2D">Đo kích thước</button>
             </div>
@@ -2839,7 +2839,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
               <button type="button" class="chip-btn" data-speed="600" aria-pressed="false">600x</button>
             </div>
             <div class="fs-scrubber-wrap">
-              <input type="range" id="fs-time-scrubber" min="0" max="27370" step="1" value="0" aria-label="Thanh kéo chọn giờ trong ca toàn màn hình">
+              <input type="range" id="fs-time-scrubber" min="0" max="27370" step="1" value="0" aria-label="Thanh kéo chọn giờ trong ngày toàn màn hình">
               <div class="stop-marker" id="fs-stop-marker" hidden></div>
             </div>
             <div class="fs-clock-readout" id="fs-clock-readout">07:45:00 [0.0 s]</div>
@@ -2875,7 +2875,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
 
           <div class="section-hdr">
             <h2 id="hdr-util">Tỷ lệ xe hoạt động</h2>
-            <button type="button" class="chip-btn" id="btn-donut-mode" aria-pressed="false" title="Đổi giữa trung bình cả ca và tính từ đầu ca đến giờ hiện tại">Cả ca</button>
+            <button type="button" class="chip-btn" id="btn-donut-mode" aria-pressed="false" title="Đổi giữa trung bình cả ngày và tính từ đầu ngày đến giờ hiện tại">Cả ngày</button>
           </div>
           <div class="donut-grid" id="donut-grid"></div>
           <div class="donut-hint" id="donut-hint">Chạm từng màu trên vòng tròn để xem % · Tích trạng thái bên dưới để hiện cố định</div>
@@ -2907,7 +2907,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
             Bấm vào 1 giá STD trên 3D/2D hoặc 1 mã ở danh sách trên để xem tồn kho từng chiếc &amp; biểu đồ tồn kho trên giá.
           </div>
 
-          <div class="section-hdr"><h2 id="hdr-blocking">Chi tiết chờ đường / kẹt (TB 5 ca)</h2></div>
+          <div class="section-hdr"><h2 id="hdr-blocking">Chi tiết chờ đường / kẹt (TB 5 ngày)</h2></div>
           <div class="blk-box" id="blocking-box"></div>
 
           <div class="section-hdr"><h2 id="hdr-inspector">Xe đang chọn</h2></div>
@@ -2939,15 +2939,15 @@ details.tech-details[open] summary { margin-block-end: 10px; }
           <button type="button" class="chip-btn" data-speed="600" aria-pressed="false">600x</button>
         </div>
         <div class="scrubber-wrap">
-          <input type="range" id="time-scrubber" min="0" max="27370" step="1" value="0" aria-label="Thanh kéo chọn giờ trong ca">
+          <input type="range" id="time-scrubber" min="0" max="27370" step="1" value="0" aria-label="Thanh kéo chọn giờ trong ngày">
           <div class="stop-marker" id="stop-marker" hidden></div>
         </div>
         <div class="clock-readout" id="clock-readout">07:45:00 [0.0 s]</div>
       </div>
 
-      <section class="gantt-card" aria-label="Lịch trình hoạt động từng xe trong ca 1">
+      <section class="gantt-card" aria-label="Lịch trình hoạt động từng xe trong ngày 1">
         <div class="section-hdr">
-          <h2 id="hdr-gantt">Lịch trình từng xe trong ca 1 (bấm hoặc kéo để tua giờ, rê chuột xem chi tiết)</h2>
+          <h2 id="hdr-gantt">Lịch trình từng xe trong ngày 1 (bấm hoặc kéo để tua giờ, rê chuột xem chi tiết)</h2>
           <span class="stage-tip" id="stage-tip">3D: kéo trái xoay, kéo phải dịch, cuộn chuột phóng to.</span>
           <span class="mono-note" id="gantt-meta">-</span>
         </div>
@@ -2967,7 +2967,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
       <div class="card" id="card-packages"></div>
       <div class="card">
         <h2 id="hdr-sens">2. Thử thay đổi từng điều kiện để xem số xe đổi ra sao</h2>
-        <p class="lead" id="lead-sens">Chọn từng thẻ bên dưới. Mỗi dòng là kết quả máy chạy thử 5 lượt độc lập (mỗi lượt 5 ca liên tiếp = 136.850 giây) cho cả 4 line đi chung 1 cửa cuốn.</p>
+        <p class="lead" id="lead-sens">Chọn từng thẻ bên dưới. Mỗi dòng là kết quả máy chạy thử 5 lượt độc lập (mỗi lượt 5 ngày liên tiếp = 136.850 giây) cho cả 4 line đi chung 1 cửa cuốn.</p>
         <div class="tablist" role="tablist" aria-label="Chọn nhóm điều kiện so sánh" id="sens-tablist">
           <button type="button" role="tab" id="stab-grids" aria-selected="true" tabindex="0">Tăng giảm từng loại xe</button>
           <button type="button" role="tab" id="stab-q1" aria-selected="false" tabindex="-1">Nhập kho ACR</button>
@@ -3141,7 +3141,7 @@ const UI_TEXT = {
     btnSwitch2d: 'Mở Sơ đồ 2D',
     cams: { overview: 'Toàn xưởng', warehouse: 'Kho & băng tải', upper: 'FUSER và CONV', lower: 'DLP và IMAGE', hanc: 'Kệ Cellcon', station: 'Cận cảnh trạm K' },
     btnStdInv: 'Tồn kho trực tiếp',
-    btnStdHeat: 'Tải thùng/ca',
+    btnStdHeat: 'Tải thùng/ngày',
     btnToggleAlerts: 'Nhãn gọi xe',
     btnToggleAlertsTitle: 'Bật hoặc tắt các hộp báo gọi xe trên mô hình 3D',
     btnMeasure: 'Đo kích thước',
@@ -3229,7 +3229,7 @@ const UI_TEXT = {
     blkBatch: 'Chờ gom 300s',
     blkMinor: 'Lỗi nhỏ',
     blkUnitMin: 'ph',
-    blkTopHdr: 'Top điểm kẹt nặng nhất (phút/ca · % tổng chờ):',
+    blkTopHdr: 'Top điểm kẹt nặng nhất (phút/ngày · % tổng chờ):',
     blkNone: 'Không có dữ liệu chờ đường.',
     legendItems: ['Đang chở hàng', 'Chạy không tải', 'Chờ đường / kẹt', 'Lấy / giao thùng', 'Đang sạc (20 s)', 'Nghỉ tại bãi'],
     legendShort: ['Chở hàng', 'Không tải', 'Chờ đường', 'Giao thùng', 'Sạc', 'Nghỉ'],
@@ -3250,9 +3250,9 @@ const UI_TEXT = {
     hdrGantt: 'Lịch trình từng xe trong ngày đang chọn (giờ nghỉ 10:00, 11:30, 15:00 dừng đồng bộ · bấm/kéo để tua)',
     tip3d: '3D: kéo trái xoay, phải dịch, cuộn phóng to; bấm vào giá STD để xem tồn kho.',
     tip2d: '2D: bấm vào xe hoặc giá STD để xem chi tiết tồn kho bên phải.',
-    heat2d: 'Tải STD (th/ca):',
+    heat2d: 'Tải STD (th/ngày):',
     hdrSens: '2. Thử thay đổi từng điều kiện để xem số xe đổi ra sao',
-    leadSens: 'Chọn từng thẻ bên dưới. Mỗi dòng là kết quả máy chạy thử 5 lượt độc lập (mỗi lượt 5 ca liên tiếp = 136.850 giây) cho cả 4 line đi chung 1 cửa cuốn.',
+    leadSens: 'Chọn từng thẻ bên dưới. Mỗi dòng là kết quả máy chạy thử 5 lượt độc lập (mỗi lượt 5 ngày liên tiếp = 136.850 giây) cho cả 4 line đi chung 1 cửa cuốn.',
     stabs: {
       'stab-grids': 'Tăng giảm từng loại xe',
       'stab-q1': 'Nhập kho ACR',
@@ -3285,16 +3285,16 @@ const UI_TEXT = {
       `<strong>${id}</strong>: ${st}<br>Từ ${t0} s đến ${t1} s (${dur} s)<br>Thùng đầy: ${full} | Vỏ rỗng: ${empty}<br>${note}`,
     tipIdle: (id, t) => `<strong>${id}</strong>: Nghỉ tại bãi (${t} s)`,
     inspHtml: (id, fleet, col, st, x, z, full, empty, note, util, blk, chg) =>
-      `<strong>${id}</strong> (${fleet}): <span class="swatch" style="display:inline-block;background:${col}"></span> <b>${st}</b><br>Vị trí: (${x} m, ${z} m) | Đầy: ${full} | Rỗng: ${empty}<br>Việc hiện tại: ${note}<br>Cả ca chạy: <b>${util}%</b> (chờ đường ${blk}%, sạc ${chg}%)`,
+      `<strong>${id}</strong> (${fleet}): <span class="swatch" style="display:inline-block;background:${col}"></span> <b>${st}</b><br>Vị trí: (${x} m, ${z} m) | Đầy: ${full} | Rỗng: ${empty}<br>Việc hiện tại: ${note}<br>Cả ngày chạy: <b>${util}%</b> (chờ đường ${blk}%, sạc ${chg}%)`,
     barTitle: o => `Chở hàng ${o.LoadedTravel}% | Không tải ${o.EmptyTravel}% | Chờ đường ${o.Blocked}% | Giao nhận ${o.LoadUnload}% | Sạc ${o.Charging}%`,
     tblNoStop: 'Không dừng',
     tblStop: (m, k, n) => `${m} lần (${k}/${n} lượt)`,
     tblDoor: (a, p) => `${a}/h (đông ${p})`,
-    tblCols: f => ['Phương án', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f} (chờ)`, 'AGV (th/ch)', 'AMM (hộp/ch)', 'Chờ CTU (95%)', 'Cửa cuốn (2 chiều)', 'Dừng line (5 ca)'],
+    tblCols: f => ['Phương án', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f} (chờ)`, 'AGV (th/ch)', 'AMM (hộp/ch)', 'Chờ CTU (95%)', 'Cửa cuốn (2 chiều)', 'Dừng line (5 ngày)'],
     p95Title: '95% số lần gọi CTU nhận được hàng trong thời gian này',
-    pkgTitle: '1. So sánh các phương án xe cho cả 4 line (488 mã, 1.095,07 thùng/ca)',
+    pkgTitle: '1. So sánh các phương án xe cho cả 4 line (488 mã, 1.095,07 thùng/ngày)',
     pkgLead: 'Áp đúng điều kiện khách hàng trong Dữ liệu mô phỏng 4 line 1 (2).xlsx trên đường 1 làn không vượt (giữ khoảng cách an toàn 2 m, không xuyên nhau): tốc độ 25 m/phút, sạc 20 s, ACR và CTU chạy 1 đổi 1 (từ gốc C, trả vỏ điểm 32 mất 13 s), AGV xuất phát từ gốc A sát cửa cuốn (V/W 235–263 m, nhận 100 s + cấp và thu vỏ 100 s/thùng khóa làn giữa, qua 32 không dừng), AMM trọn gói 127 s/cellcon. Dòng tô xanh là phương án đề xuất.',
-    pkgCap: 'Kết quả trung bình qua 5 lượt chạy thử (mỗi lượt 5 ca liên tiếp, 0 va chạm)',
+    pkgCap: 'Kết quả trung bình qua 5 lượt chạy thử (mỗi lượt 5 ngày liên tiếp, 0 va chạm)',
     pkgNote: 'Ghi chú: 95% số lần gọi CTU nhận được hàng trong cột <b>Chờ CTU (95%)</b>. Riêng chi phí AGV mới tham khảo (8.857 USD/xe = 5.218 thân + 3.639 khung tự động): 15 xe là <b>132.855 USD</b>, 16 xe là <b>141.712 USD</b>, 17 xe là <b>150.569 USD</b> (chưa gồm ACR, CTU, AMM).',
     caps: {
       acr: 'Thử tăng số ACR (chỉ xuất hàng + cấp Hancon, chưa tính nhập kho)',
@@ -3313,13 +3313,13 @@ const UI_TEXT = {
       q5StartupCols: ['Kịch bản tồn đầu Ngày 1', 'Đủ cả 4 line', 'Chờ từng line (FUSER / CONV / DLP / IMAGE)', 'Máy hụt Ngày 1 (4 line)', 'Thiếu Ngày 1', 'Thiếu Ngày 2–5', 'Số mã bị thiếu'],
       q5Note: 'Quy tắc bố trí tồn kho ban đầu (PULL): cần đặt sẵn đủ tồn kho trên ngưỡng gọi hàng tại dây chuyền trước giờ chạy 07:45. Giờ nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10: dây chuyền và xe cùng tạm dừng. Khi tồn đầu = 0, dù phát lệnh gọi đợt 1 đồng loạt cho cả 488 mã, đội xe vẫn mất nhiều giờ mới cấp đủ thùng đầu tiên; khi sẵn 1 thùng/mã, dây chuyền chạy ngay 07:45 nhưng các mã tiêu thụ nhanh vẫn cạn trước khi thùng thứ 2 kịp về; chỉ khi bố trí đủ tồn kho ban đầu trước 07:45 mới đạt 0 lần dừng cả tuần.',
     },
-    calTitle: '3. Đối chiếu với bản chạy thử FlexSim cũ (23 mã riêng line FUSER, 5 ca)',
+    calTitle: '3. Đối chiếu với bản chạy thử FlexSim cũ (23 mã riêng line FUSER, 5 ngày)',
     calLead: 'Tách riêng phần xe thực sự chạy việc và phần bị chờ xếp hàng nối đuôi ở bãi đỗ (do không có nhánh rẽ tránh nhau như trong ảnh chụp FlexSim).',
     calCap: 'So sánh mô phỏng này với ảnh chụp FlexSim trước đây',
-    calCols: ['Bài thử', 'Số xe', 'Dừng line đầu tiên', 'Số chuyến (5 ca)', 'Xe chạy thực tế', 'Nếu cộng chờ xếp hàng ở bãi', 'Kết quả FlexSim cũ'],
+    calCols: ['Bài thử', 'Số xe', 'Dừng line đầu tiên', 'Số chuyến (5 ngày)', 'Xe chạy thực tế', 'Nếu cộng chờ xếp hàng ở bãi', 'Kết quả FlexSim cũ'],
     calStop: (s, part) => `Dừng lúc ${s} s (${part})`,
     calNoStop: 'Không dừng line',
-    calTrips: (t, ps) => `${t} (${ps}/ca)`,
+    calTrips: (t, ps) => `${t} (${ps}/ngày)`,
     calNa: 'Không áp dụng (chỉ có 1 xe)',
     calEquiv: (ctu, blk, acr) => `CTU ${ctu}% (riêng chờ xếp hàng ${blk}%), ACR ${acr}%`,
     calRefStop: (s, ctu, acr) => `Dừng lúc ${s} s (CTU ${ctu}%, ACR ${acr}%)`,
@@ -3566,7 +3566,7 @@ const SCENARIO_LABELS = {
     '4line_recommended': 'Phương án B (Đề xuất · Đủ tồn ban đầu): 59 xe — nhập 300 th/ngày, CTU 95%',
     '4line_rec_init0': 'Phương án B · Đầu Ngày 1 = 0 (trống 488 mã): đo thời gian chờ khởi động',
     '4line_rec_init1': 'Phương án B · Đầu Ngày 1 = sẵn 1 thùng/mã: kiểm tra mã nhanh bị hụt',
-    '4line_lean': 'Phương án A (Chỉ xuất hàng): 51 xe — nhập kho ca khác, CTU 100%',
+    '4line_lean': 'Phương án A (Chỉ xuất hàng): 51 xe — nhập kho ngoài giờ SX, CTU 100%',
     '4line_robust': 'Phương án C (Dự phòng cao): 67 xe — nhập 516 th/ngày, CTU 90%',
     '4line_flexsim_old': 'Cấu hình thử cũ: 19 xe (3 ACR, 5 CTU, 10 AGV, 1 AMM)',
     '4line_rigid_fail': 'Thử giữ kệ cũ (3 th CTU / 2 th AGV): 52 xe',
@@ -3870,7 +3870,8 @@ function friendlyRowLabel(label, key) {
       .replace('chia Block ', 'Block分割 ')
       .replace('(đều)', '（均等）')
       .replaceAll('Inbound ', '入庫 ')
-      .replaceAll('th/ca', '箱/直')
+      .replaceAll('th/ngày', '箱/日')
+      .replaceAll('th/ca', '箱/日')
       .replace('Băng tải 97 s (1 chiều · đệm 20 thùng)', 'コンベア 97秒（片道・上限20箱）')
       .replace('Băng tải 194 s (97+97 s · đệm 20 thùng)', 'コンベア 194秒（97+97秒・上限20箱）')
       .replace('Băng tải 194 s · đệm ra hẹp 8 thùng (chặn ngược ACR)', 'コンベア 194秒・上限8箱（ACR逆流ブロック検証）')
@@ -10152,10 +10153,15 @@ function renderStationPop(sc) {
     const slInfo = skuSlotMap[ev.sidx];
     const cardCls = ev.status === 2 ? ' st-s2' : ev.status === 1 ? ' st-s1' : ev.status === 3 ? ' st-s3' : '';
     const modeCls = sk.mode === 'AGV' ? 'm-agv' : sk.mode === 'AMM' ? 'm-amm' : 'm-ctu';
-    const trigCls = ev.isLeanSlow ? 'is-lean' : 'is-box';
-    const trigTxt = ev.isLeanSlow
-      ? (isJa ? 'PULL 1箱' : 'PULL 1 thùng')
-      : (isJa ? `高速バッファ (${sk.max_boxes}箱)` : `Đệm nhanh (${sk.max_boxes} th)`);
+    const pModeCard = (sc && sc.pull_trigger_mode) || 'box_place';
+    const trigCls = (pModeCard === 'box_place_1box' || sk.max_boxes <= 1) ? 'is-lean' : 'is-box';
+    const trigTxt = pModeCard === 'box_place_1box'
+      ? (isJa ? '1箱固定' : 'Ép 1 thùng')
+      : pModeCard === 'legacy_piece'
+        ? (isJa ? `旧方式 (${sk.max_boxes}箱)` : `Cách cũ (${sk.max_boxes} th)`)
+        : sk.max_boxes <= 1
+          ? (isJa ? 'PULL 1箱' : 'PULL 1 thùng')
+          : (isJa ? `高速バッファ (${sk.max_boxes}箱)` : `Đệm nhanh (${sk.max_boxes} th)`);
     const stBadgeCls = ev.status === 2 ? 'b-crit' : ev.status === 1 ? 'b-warn' : ev.status === 3 ? 'b-deliv' : 'b-ok';
     const stBadgeTxt = ev.status === 2
       ? (isJa ? '欠品' : 'Cạn tồn')
@@ -10263,9 +10269,20 @@ function renderStationPop(sc) {
       : curSk.mode === 'AGV'
         ? (isJa ? 'LT = 混載待ち(≤300s) + 倉庫積込(100s) + 走行(距離/0.417) + 供給回収(100s) + 渋滞' : 'LT AGV = Chờ gom(≤300s) + Nhận kho(100s) + Chạy(d/0,417) + Cấp&thu(100s) + chờ 1 làn')
         : (isJa ? 'LT = 期限集約(最大6個) + 倉庫積込/走行 + 供給回収(127s/個)' : 'LT AMM = Chờ gom hạn chót(≤6 hộp) + Lấy Cellcon + Chạy + Thu&cấp(127s/hộp)');
+    const pModeForm = (sc && sc.pull_trigger_mode) || 'box_place';
+    const formNoteJa = pModeForm === 'box_place_1box'
+      ? '全488品番を1箱上限へ固定・高速バッファなし'
+      : pModeForm === 'legacy_piece'
+        ? '旧方式対照・CTU端数個数トリガー'
+        : '作業台配置→Takt 115s減算・1.15×P95基準';
+    const formNoteVi = pModeForm === 'box_place_1box'
+      ? 'ép cứng ≤1 thùng cho cả 488 mã · không đệm mã nhanh'
+      : pModeForm === 'legacy_piece'
+        ? 'đối chiếu cách cũ · CTU gọi theo chiếc lẻ'
+        : 'đặt thùng lên bàn → đếm ngược Takt 115s · mốc 1,15 × P95';
     const callFormulaHtml = isJa
-      ? `<div class="st-formula-box"><b>呼出時刻の計算式（作業台配置→Takt 115s減算・1.15×P95基準）：</b> <code>⌈(現在 ${Math.round(curEv.hand)} − 発注点 ${Math.round(curSk.rop)}) ÷ ${curSk.usage}個/台⌉ × 115s = ${curEv.machinesToCall}台 (${curEv.minToCall.toFixed(1)}分)</code><br><b>到着目安（${escapeHtml(curSk.mode)}）：</b> ${escapeHtml(modeLtFormula)}</div>`
-      : `<div class="st-formula-box"><b>Công thức thời gian gọi xe (đặt thùng lên bàn → đếm ngược Takt 115s · mốc 1,15 × P95):</b> <code>⌈(Tồn ${Math.round(curEv.hand)} − Ngưỡng ${Math.round(curSk.rop)}) ÷ ${curSk.usage}/máy⌉ × 115s = ${curEv.machinesToCall} máy (${curEv.minToCall.toFixed(1)} ph)</code><br><b>Thời gian xe giao (${escapeHtml(curSk.mode)}):</b> ${escapeHtml(modeLtFormula)}</div>`;
+      ? `<div class="st-formula-box"><b>呼出時刻の計算式（${formNoteJa}）：</b> <code>⌈(現在 ${Math.round(curEv.hand)} − 発注点 ${Math.round(curSk.rop)}) ÷ ${curSk.usage}個/台⌉ × 115s = ${curEv.machinesToCall}台 (${curEv.minToCall.toFixed(1)}分)</code><br><b>到着目安（${escapeHtml(curSk.mode)}）：</b> ${escapeHtml(modeLtFormula)}</div>`
+      : `<div class="st-formula-box"><b>Công thức thời gian gọi xe (${formNoteVi}):</b> <code>⌈(Tồn ${Math.round(curEv.hand)} − Ngưỡng ${Math.round(curSk.rop)}) ÷ ${curSk.usage}/máy⌉ × 115s = ${curEv.machinesToCall} máy (${curEv.minToCall.toFixed(1)} ph)</code><br><b>Thời gian xe giao (${escapeHtml(curSk.mode)}):</b> ${escapeHtml(modeLtFormula)}</div>`;
     chartHtml = `<div class="st-pop-chart">
       ${callFormulaHtml}
       <div class="st-pop-chart-hdr">
@@ -11824,34 +11841,23 @@ function runBrowserDES(cfg) {
     let rop = qtyBox, maxB = 3, initH = qtyBox;
     if (modeIdx === 0) {
       const baseLt = acrCycleS + convTotalS + ctuPickS + goS + ctuSwapS;
-      if (pullTriggerMode === 'box_place_1box') {
-        maxB = 2;
-        rop = qtyBox;
-        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-      } else if (pullTriggerMode === 'box_place') {
+      if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
         const blkP95 = 520.0;
         const availP95 = Math.max(0.0, 1.0 - ctuAvail) * 6800.0;
         const acrQP95 = Math.max(0, 14 - nAcr) * 95.0;
         const trigLt = 1.15 * (baseLt + blkP95 + availP95 + acrQP95);
-        if (rackPolicy === 'rigid_3_2') {
-          maxB = 3;
-          rop = Math.min(maxB * qtyBox - usage, Math.max(usage, Math.ceil(trigLt / taktS) * usage));
+        const ropRaw = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
+        if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
+          maxB = 1;
+          rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
+          initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
+        } else {
+          const capB = rackPolicy === 'rigid_3_2' ? 3 : (rackPolicy === 'three_tier_only' ? 6 : 99);
+          maxB = Math.min(capB, Math.ceil(ropRaw / qtyBox) + 1);
+          rop = Math.min(maxB * qtyBox - usage, ropRaw);
           const hi = Math.min(maxB * qtyBox, rop + qtyBox);
           const lo = Math.max(usage, Math.min(rop, hi - usage));
           initH = rngUniform(lo, hi);
-        } else {
-          rop = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
-          if (rop < qtyBox) {
-            maxB = 1;
-            initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
-          } else {
-            maxB = Math.ceil(rop / qtyBox) + 1;
-            if (rackPolicy === 'three_tier_only' && maxB > 6) {
-              maxB = 6;
-              rop = Math.min(maxB * qtyBox - usage, rop);
-            }
-            initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-          }
         }
       } else if (rackPolicy === 'rigid_3_2') {
         maxB = 3;
@@ -11878,33 +11884,22 @@ function runBrowserDES(cfg) {
       }
     } else if (modeIdx === 1) {
       const baseLt = agvBatchWinS + goS + agvXyzDwellS + 120.0;
-      if (pullTriggerMode === 'box_place_1box') {
-        maxB = 2;
-        rop = qtyBox;
-        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-      } else if (pullTriggerMode === 'box_place') {
+      if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
         const blkP95G = 480.0;
         const availP95G = Math.max(0.0, 1.0 - ctuAvail) * 4200.0;
         const trigLt = 1.15 * (baseLt + blkP95G + availP95G);
-        if (rackPolicy === 'rigid_3_2') {
-          maxB = 2;
-          rop = Math.min(maxB * qtyBox - usage, Math.max(usage, Math.ceil(trigLt / taktS) * usage));
+        const ropRaw = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
+        if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
+          maxB = 1;
+          rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
+          initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
+        } else {
+          const capB = rackPolicy === 'rigid_3_2' ? 2 : (rackPolicy === 'three_tier_only' ? 5 : 99);
+          maxB = Math.min(capB, Math.ceil(ropRaw / qtyBox) + 1);
+          rop = Math.min(maxB * qtyBox - usage, ropRaw);
           const hi = Math.min(maxB * qtyBox, rop + qtyBox);
           const lo = Math.max(usage, Math.min(rop, hi - usage));
           initH = rngUniform(lo, hi);
-        } else {
-          rop = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
-          if (rop < qtyBox) {
-            maxB = 1;
-            initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
-          } else {
-            maxB = Math.ceil(rop / qtyBox) + 1;
-            if (rackPolicy === 'three_tier_only' && maxB > 5) {
-              maxB = 5;
-              rop = Math.min(maxB * qtyBox - usage, rop);
-            }
-            initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-          }
         }
       } else if (rackPolicy === 'rigid_3_2') {
         maxB = 2;
@@ -11932,18 +11927,16 @@ function runBrowserDES(cfg) {
       const tripHandle = ammMaxBatch * (ammWhLoadS + ammWhDropS + ammOpenLidS + ammCollectS + ammSupplyS);
       const ropLt = goS + tripHandle + ammSafetyS + 1200.0;
       const boxesDay = machinesPerShift * usage / Math.max(1e-6, qtyBox);
-      if (pullTriggerMode === 'box_place_1box') {
-        maxB = 2;
-        rop = qtyBox;
-        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-      } else if (pullTriggerMode === 'box_place') {
+      if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
         const trigLt = 1.15 * ropLt;
-        rop = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
-        if (rop < qtyBox) {
+        const ropRaw = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
+        if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
           maxB = 1;
+          rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
           initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
         } else {
-          maxB = Math.ceil(rop / qtyBox) + 1;
+          maxB = Math.ceil(ropRaw / qtyBox) + 1;
+          rop = ropRaw;
           initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
         }
       } else {
@@ -13233,7 +13226,7 @@ function buildWhatIfShell() {
         { key: 'C', title: '案C（高余裕・1:1入出庫）', tot: '67台', fleet: 'ACR 18 · CTU 30 · AGV 17 · AMM 2', desc: '入庫 516箱/日（2ピーク）、CTU稼働率90%、AMM 5個/回でも停止ゼロ。' },
       ]
     : [
-        { key: 'A', title: 'Phương án A (Chỉ xuất hàng)', tot: '51 xe', fleet: '9 ACR · 25 CTU · 15 AGV · 2 AMM', desc: 'Nhập kho thực hiện riêng ca khác, giả định CTU chạy ổn định 100% không lỗi.' },
+        { key: 'A', title: 'Phương án A (Chỉ xuất hàng)', tot: '51 xe', fleet: '9 ACR · 25 CTU · 15 AGV · 2 AMM', desc: 'Nhập kho thực hiện riêng ngoài giờ SX, giả định CTU chạy ổn định 100% không lỗi.' },
         { key: 'B', title: 'Phương án B (Đề xuất thực tế)', tot: '59 xe', fleet: '14 ACR · 27 CTU · 16 AGV · 2 AMM', desc: 'Khuyên dùng: ACR vừa xuất vừa nhập 300 th/ngày, dự phòng CTU ổn định 95%.' },
         { key: 'C', title: 'Phương án C (Dự phòng cao)', tot: '67 xe', fleet: '18 ACR · 30 CTU · 17 AGV · 2 AMM', desc: 'Nhập cân bằng 516 th/ngày (2 khung cao điểm), CTU 90%, AMM 5 hộp/chuyến.' },
       ];
@@ -13301,7 +13294,7 @@ function buildWhatIfShell() {
             <div class="whatif-field">
               <label for="wi-inbound">${isJa ? 'ACR共用 入庫量' : 'Nhập kho dùng chung ACR'}</label>
               <select id="wi-inbound">
-                <option value="0">${isJa ? '0箱/日（別直入庫・案A）' : '0 th/ngày (nhập ca khác · PA A)'}</option>
+                <option value="0">${isJa ? '0箱/日（別直入庫・案A）' : '0 th/ngày (nhập ngoài giờ SX · PA A)'}</option>
                 <option value="150">${isJa ? '150箱/日' : '150 th/ngày'}</option>
                 <option value="300">${isJa ? '300箱/日（推奨・案B）' : '300 th/ngày (đề xuất · PA B)'}</option>
                 <option value="516">${isJa ? '516箱/日（2ピーク・案C）' : '516 th/ngày (2 khung cao điểm · PA C)'}</option>
@@ -13329,7 +13322,7 @@ function buildWhatIfShell() {
             <div class="whatif-field">
               <label for="wi-rack-policy">${isJa ? 'ライン棚配置（11品番）' : 'Bố trí giá tại line (11 mã nhanh)'}</label>
               <select id="wi-rack-policy">
-                <option value="flexible">${isJa ? '直別実態に柔軟配置（1〜3段＋補助棚）' : 'Linh hoạt theo ca (1–3 tầng + giá phụ)'}</option>
+                <option value="flexible">${isJa ? '直別実態に柔軟配置（1〜3段＋補助棚）' : 'Linh hoạt theo ngày (1–3 tầng + giá phụ)'}</option>
                 <option value="three_tier_only">${isJa ? '後方3段棚のみ（CTU最大6箱・AGV最大5箱）' : 'Chỉ 1 giá 3 tầng (≤6 CTU / ≤5 AGV)'}</option>
                 <option value="rigid_3_2">${isJa ? '旧固定仮定（CTU 3箱・AGV 2箱）' : 'Giả định cứng cũ (≤3 CTU / ≤2 AGV)'}</option>
               </select>
@@ -13623,6 +13616,8 @@ function computeFastOverflowParts(planMode) {
   const skuSim = DES_TRACES.sku_sim;
   const taktS = 115.0;
   const speedMs = 25.0 / 60.0;
+  const ctuAvail = planMode === 'A' ? 1.0 : 0.95;
+  const nAcrPlan = planMode === 'A' ? 9 : 14;
   const ctuAvailPad = planMode === 'A' ? 0.0 : 450.0;
   const stCounts = {};
   for (let i = 0; i < rawSkus.length; i++) {
@@ -13643,33 +13638,41 @@ function computeFastOverflowParts(planMode) {
     if (modeIdx === 0) {
       const goS = goM / speedMs;
       const baseLt = 340.0 + 194.0 + 13.0 + goS + 13.0;
-      const designLt = baseLt + 3.0 * 340.0 + 450.0 + ctuAvailPad;
-      const threshLt = baseLt + 2.0 * 340.0 + 450.0 + ctuAvailPad;
-      const threshPcs = Math.ceil(threshLt / taktS) * usage;
-      let maxB = Math.max(3, Math.ceil(designLt / secPerBox) + 1);
-      if (threshPcs + qtyBox > maxB * qtyBox) maxB = Math.ceil((threshPcs + qtyBox) / qtyBox);
-      if (maxB > 3) {
+      // Reference 11-item membership filter (4 CTU + 7 AGV)
+      const legacyDesignLt = baseLt + 3.0 * 340.0 + 450.0 + ctuAvailPad;
+      const legacyThreshLt = baseLt + 2.0 * 340.0 + 450.0 + ctuAvailPad;
+      const legacyThreshPcs = Math.ceil(legacyThreshLt / taktS) * usage;
+      let legacyMaxB = Math.max(3, Math.ceil(legacyDesignLt / secPerBox) + 1);
+      if (legacyThreshPcs + qtyBox > legacyMaxB * qtyBox) legacyMaxB = Math.ceil((legacyThreshPcs + qtyBox) / qtyBox);
+      if (legacyMaxB > 3) {
+        // Unified Takt-115s 1.15 x P95 lean requirement
+        const threshLt = 1.15 * (baseLt + 520.0 + (1.0 - ctuAvail) * 6800.0 + Math.max(0, 14 - nAcrPlan) * 95.0);
+        const threshPcs = Math.max(usage, Math.ceil(threshLt / taktS) * usage);
+        const maxB = threshPcs < qtyBox ? 1 : (Math.ceil(threshPcs / qtyBox) + 1);
         out.push({
           idx: i, mode: 'CTU', stdCap: 3, partNo, partName, unit, procK, std, stKey,
           sharedCodes: stCounts[stKey] || 1, usage, qtyBox, boxesShift, secPerBox,
           goM, backM, baseLt, threshLt, threshPcs, threshBoxes: Math.ceil(threshPcs / qtyBox - 1e-9),
-          maxB, overBy: maxB - 3,
+          maxB, overBy: Math.max(0, maxB - 3),
         });
       }
     } else {
       const goS = Math.max(40.0, goM) / speedMs;
       const baseLt = 300.0 + goS + 43.0 + 120.0;
-      const designLt = baseLt + 300.0 + 550.0 + 350.0;
-      const threshLt = baseLt + 420.0 + 350.0;
-      const threshPcs = Math.max(qtyBox, Math.ceil(threshLt / taktS) * usage);
-      let maxB = Math.max(2, Math.ceil(designLt / secPerBox) + 1);
-      if (threshPcs + qtyBox > maxB * qtyBox) maxB = Math.ceil((threshPcs + qtyBox) / qtyBox);
-      if (maxB > 2) {
+      const legacyDesignLt = baseLt + 300.0 + 550.0 + 350.0;
+      const legacyThreshLt = baseLt + 420.0 + 350.0;
+      const legacyThreshPcs = Math.max(qtyBox, Math.ceil(legacyThreshLt / taktS) * usage);
+      let legacyMaxB = Math.max(2, Math.ceil(legacyDesignLt / secPerBox) + 1);
+      if (legacyThreshPcs + qtyBox > legacyMaxB * qtyBox) legacyMaxB = Math.ceil((legacyThreshPcs + qtyBox) / qtyBox);
+      if (legacyMaxB > 2) {
+        const threshLt = 1.15 * (baseLt + 480.0 + (1.0 - ctuAvail) * 4200.0);
+        const threshPcs = Math.max(usage, Math.ceil(threshLt / taktS) * usage);
+        const maxB = threshPcs < qtyBox ? 1 : (Math.ceil(threshPcs / qtyBox) + 1);
         out.push({
           idx: i, mode: 'AGV', stdCap: 2, partNo, partName, unit, procK, std, stKey,
           sharedCodes: stCounts[stKey] || 1, usage, qtyBox, boxesShift, secPerBox,
           goM, backM, baseLt, threshLt, threshPcs, threshBoxes: Math.ceil(threshPcs / qtyBox - 1e-9),
-          maxB, overBy: maxB - 2,
+          maxB, overBy: Math.max(0, maxB - 2),
         });
       }
     }
@@ -13717,7 +13720,7 @@ function renderIssues() {
       </td>
       <td>
         <b>${fmtInt(p.qtyBox)}</b> ${isJa ? '個/箱' : 'chiếc/th'} · ${fmtInt(p.usage)} ${isJa ? '個/台' : 'chiếc/máy'}
-        <span class="fast-sub"><b>${fmt1(p.boxesShift)}</b> ${isJa ? '箱/直' : 'th/ca'} · <b>${fmt1(p.secPerBox / 60)} ${isJa ? '分/箱' : 'ph/thùng'}</b></span>
+        <span class="fast-sub"><b>${fmt1(p.boxesShift)}</b> ${isJa ? '箱/直' : 'th/ngày'} · <b>${fmt1(p.secPerBox / 60)} ${isJa ? '分/箱' : 'ph/thùng'}</b></span>
       </td>
       <td>
         ${isJa ? `往 ${fmt1(p.goM)}m / 復 ${fmt1(p.backM)}m` : `Đi ${fmt1(p.goM)} m / Về ${fmt1(p.backM)} m`}
@@ -13725,7 +13728,7 @@ function renderIssues() {
       </td>
       <td>
         <b>${isJa ? `推奨 ${p.maxB}箱` : `Cần ${p.maxB} thùng`}</b>
-        <span class="badge-over ${p.maxB <= 4 ? 'is-ok' : (overCls || '')}">${p.maxB <= 4 ? (isJa ? '3段棚で可' : 'Vừa giá 3T') : (isJa ? '3段＋補助棚' : '3T + giá phụ')}</span>
+        <span class="badge-over ${p.maxB <= 3 ? 'is-ok' : (overCls || '')}">${p.maxB <= 3 ? (isJa ? '3段棚で可' : 'Vừa giá 3T') : (isJa ? '3段＋補助棚' : '3T + giá phụ')}</span>
         <span class="fast-sub">${isJa ? `参考目安 ${p.stdCap}箱比 +${p.overBy} · 発注点 ≤ ${fmtInt(p.threshPcs)}個 (${p.threshBoxes}箱)` : `Mốc cũ ${p.stdCap} th (+${p.overBy}) · Gọi khi ≤ ${fmtInt(p.threshPcs)} chiếc (${p.threshBoxes} th)`}</span>
       </td>
       <td>${condHtml}</td>
@@ -13832,35 +13835,35 @@ function renderIssues() {
     {
       id: 'A1', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
       title: 'A1. Bố trí giá linh hoạt 1–3 tầng cho 11 mã tiêu thụ nhanh (đặc biệt 4 mã cực nóng)',
-      fact: 'Theo thực tế xưởng, không có quy định cứng giá CTU = 3 thùng / AGV = 2 thùng mà bố trí linh hoạt theo ca với giá phía sau tối đa 3 tầng (tầng trên STD cấp hỗn hợp ORI + 非ORI, gầm STD phẳng đẩy thẳng vỏ 空ORI). Chạy thử 5 ngày × 5 lượt trên Phương án B (59 xe): chỉ riêng 1 giá sau 3 tầng (tối đa 6 th CTU / 5 th AGV) đã đạt 0 lần dừng line; còn nếu bó cứng 3/2 theo giả định cũ sẽ dừng 396,2 lần/5 ca (dừng ngay từ phút 11,5).',
+      fact: 'Theo thực tế xưởng, không có quy định cứng giá CTU = 3 thùng / AGV = 2 thùng mà bố trí linh hoạt theo ngày với giá phía sau tối đa 3 tầng (tầng trên STD cấp hỗn hợp ORI + 非ORI, gầm STD phẳng đẩy thẳng vỏ 空ORI). Chạy thử 5 ngày × 5 lượt trên Phương án B (59 xe): chỉ riêng 1 giá sau 3 tầng (tối đa 6 th CTU / 5 th AGV) đã đạt 0 lần dừng line; còn nếu bó cứng 3/2 theo giả định cũ sẽ dừng 396,2 lần/5 ngày (dừng ngay từ phút 11,5).',
       issue: '7/11 mã (cần 3–4 thùng) xếp gọn trên giá sau 3 tầng; riêng 4 trạm nóng nhất (CONV STD6: 3V2L700140, CONV STD18: 3V2XC29011, CONV STD11: 3V2ND29010, DLP STD15: 3V2L712010) còn chứa chung nhiều mã khác nên cần kiểm tra thực địa chỗ kê giá phụ mở rộng để giữ dự phòng an toàn khi CTU/AGV gặp đỉnh chờ.',
       ask: 'Cần chốt: Xác nhận cách bố trí giá 3 tầng + giá phụ sau lưng công nhân tại 4 trạm CONV STD6, STD18, STD11 và DLP STD15 (kèm cân nhắc tăng số chiếc/thùng nếu có thể).',
     },
     {
       id: 'A2', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
       title: 'A2. Số người và số vị trí chất hàng cho 16 xe AGV tại kho ngoài Oricon (gốc A)',
-      fact: 'Sản lượng AGV là 543,8 thùng/ca (khoảng 71,5 thùng/giờ). Nhân với thời gian nhận 100 s/thùng (yêu cầu A32), tổng thời gian xếp hàng lên tới 15,1 giờ-người trong 1 ca 7,6 giờ. Hiện mô phỏng đang tính là không phải chờ người và thời gian dỡ 544 vỏ rỗng/ca bằng 0 s riêng (gộp trong 100 s ở line).',
+      fact: 'Sản lượng AGV là 543,8 thùng/ngày (khoảng 71,5 thùng/giờ). Nhân với thời gian nhận 100 s/thùng (yêu cầu A32), tổng thời gian xếp hàng lên tới 15,1 giờ-người trong 1 ngày 7,6 giờ. Hiện mô phỏng đang tính là không phải chờ người và thời gian dỡ 544 vỏ rỗng/ca bằng 0 s riêng (gộp trong 100 s ở line).',
       issue: 'Nếu kho gốc A chỉ có 1 đến 2 vị trí xếp hàng hoặc thiếu người soạn, 16 xe AGV sẽ phải xếp hàng chờ ngay tại kho.',
       ask: 'Cần chốt: Tại gốc A bố trí được mấy người cấp/dỡ liên tục (cần ít nhất 2 đến 3 người làm đều) và mấy chỗ đậu AGV song song?',
     },
     {
       id: 'A3', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
       title: 'A3. Pin thực tế so với mức sạc 20 s mỗi chuyến',
-      fact: 'Mô phỏng đang cho xe dừng sạc 20 s mỗi chuyến đúng theo bảng yêu cầu, chưa tính điện năng tiêu thụ (Wh) hay % pin tụt theo thời gian. Ở Phương án B, 27 CTU chạy 67,6 chuyến/giờ chiếm 37,5% thời gian của 1 cọc sạc C (nếu sạc 30 s như thực tế sẽ lên 56,3%, chờ sạc tốn 81 ph/ca).',
-      issue: 'Chưa rõ sạc 20 s có bù đủ điện cho 1 vòng chạy 12 đến 15 phút (kể cả 21% thời gian kẹt và nâng hạ 2 tay) hay không. Nếu pin tụt giữa ca phải đi sạc lâu 30 đến 60 phút thì số xe chạy thực tế sẽ hụt ngay 3 đến 5 xe.',
+      fact: 'Mô phỏng đang cho xe dừng sạc 20 s mỗi chuyến đúng theo bảng yêu cầu, chưa tính điện năng tiêu thụ (Wh) hay % pin tụt theo thời gian. Ở Phương án B, 27 CTU chạy 67,6 chuyến/giờ chiếm 37,5% thời gian của 1 cọc sạc C (nếu sạc 30 s như thực tế sẽ lên 56,3%, chờ sạc tốn 81 ph/ngày).',
+      issue: 'Chưa rõ sạc 20 s có bù đủ điện cho 1 vòng chạy 12 đến 15 phút (kể cả 21% thời gian kẹt và nâng hạ 2 tay) hay không. Nếu pin tụt giữa ngày phải đi sạc lâu 30 đến 60 phút thì số xe chạy thực tế sẽ hụt ngay 3 đến 5 xe.',
       ask: 'Cần chốt: Xác nhận với nhà cung cấp xe mức bù pin khi sạc 20 s/chuyến và số cọc sạc cần lắp (1 cọc hay nhiều cọc).',
     },
     {
       id: 'A4', group: 'A', sev: 'crit', sevTxt: 'Cần chốt gấp',
       title: 'A4. Tỷ lệ chạy ổn định của CTU (giả định 95% so với chạy thử 27,3%) và xử lý xe hỏng giữa đường',
-      fact: 'Kết quả chạy thử CTU ngoài xưởng mới đạt 3/11 lần OK (27,3%). Phương án B giả định đạt 95% (sửa lỗi 3 phút/lần), vẫn có 122,8 lần dừng lỗi nhỏ/ca (khoảng 16 lần/giờ, trung bình 3,7 phút có 1 xe lỗi). Nếu tỷ lệ ổn định chỉ đạt 85%, chạy 31 CTU vẫn dừng line 1.294 lần trong 5 ca.',
+      fact: 'Kết quả chạy thử CTU ngoài xưởng mới đạt 3/11 lần OK (27,3%). Phương án B giả định đạt 95% (sửa lỗi 3 phút/lần), vẫn có 122,8 lần dừng lỗi nhỏ/ca (khoảng 16 lần/giờ, trung bình 3,7 phút có 1 xe lỗi). Nếu tỷ lệ ổn định chỉ đạt 85%, chạy 31 CTU vẫn dừng line 1.294 lần trong 5 ngày.',
       issue: 'Mô phỏng đang cho mỗi xe tự chạy lại sau 3 phút, chưa tính trường hợp thiếu người xử lý khi 3 đến 4 xe cùng lỗi một lúc, hoặc 1 xe hỏng nặng nằm giữa hành lang 1 làn 10 đến 15 phút làm kẹt cả 2 line phía sau.',
       ask: 'Cần chốt: Kế hoạch nâng độ ổn định CTU từ 27,3% lên tối thiểu 95%, số người trực xử lý lỗi và cách kéo xe hỏng ra khỏi hành lang 1 làn.',
     },
     {
       id: 'B5', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & đường chạy',
       title: 'B5. Cửa cuốn chung (đỉnh 230 lượt/giờ) và giao cắt tại hành lang vàng thang máy EV',
-      fact: 'Ở Phương án B, trung bình có 203,7 lượt xe qua cửa cuốn mỗi giờ, giờ cao nhất là 230,4 lượt/giờ (cứ 15,6 giây có 1 xe qua, khoảng 1.550 lượt/ca).',
+      fact: 'Ở Phương án B, trung bình có 203,7 lượt xe qua cửa cuốn mỗi giờ, giờ cao nhất là 230,4 lượt/giờ (cứ 15,6 giây có 1 xe qua, khoảng 1.550 lượt/ngày).',
       issue: 'Mô phỏng chưa cộng thời gian đóng mở cảm biến cửa cuốn phòng sạch và chưa tính các xe khác cắt ngang hành lang vàng EV như xe AGV thành phẩm (đường xanh đậm trên Total layout.2), xe nâng và người đi vào thang máy EV1 đến EV4.',
       ask: 'Cần chốt: Cửa cuốn có để mở gần như liên tục được không (xét yếu tố bụi và điều hòa), và quy tắc nhường đường tại hành lang EV.',
     },
@@ -13874,15 +13877,15 @@ function renderIssues() {
     {
       id: 'B7', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & đường chạy',
       title: 'B7. AGV dừng 100 s/thùng trên đường 1 làn giữa line (làm tăng thêm 4 đến 6 xe CTU)',
-      fact: 'Do hành lang giữa line chỉ có 1 làn không vượt được, mỗi lần AGV dừng 100 s/thùng gây kẹt nặng ở DLP (846,5 ph/ca, chiếm 22,4%) và CONVEYING (542,6 ph/ca, chiếm 14,4%), làm đội thêm 4 đến 6 xe CTU.',
+      fact: 'Do hành lang giữa line chỉ có 1 làn không vượt được, mỗi lần AGV dừng 100 s/thùng gây kẹt nặng ở DLP (846,5 ph/ngày, chiếm 22,4%) và CONVEYING (542,6 ph/ngày, chiếm 14,4%), làm đội thêm 4 đến 6 xe CTU.',
       issue: 'Bảng yêu cầu không ghi quy định vượt hay hốc tránh nên mô phỏng đang khóa cứng 1 làn theo hướng an toàn.',
       ask: 'Cần chốt: Có mở thêm hốc tránh cho AGV ở DLP, CONVEYING hoặc rút thời gian giao nhận AGV từ 100 s xuống 50 đến 60 s để cắt giảm 4 đến 6 xe CTU không?',
     },
     {
       id: 'B8', group: 'B', sev: 'warn', sevTxt: 'Mặt bằng & đường chạy',
       title: 'B8. Chi tiết chu kỳ gắp của 3 cụm Cellcon, HAN_C棚 và trạm phân loại cạnh EV3',
-      fact: 'Ba cụm thiết bị đã bố trí tách riêng đúng bản vẽ và tính đúng lượng tồn 96 vỏ HAN-CON cùng băng tải đệm Baffa (35 hộp Cellcon/ca, khoảng 5,6 thùng HAN-CON/ca).',
-      issue: 'Chưa tính thời gian gắp từng hộp của robot xám CELL-入庫, robot cam phân loại P/S, lỗi đọc mã QR của camera đơn sắc trên AMM và tồn riêng từng mã trong 75 mã trên 4 giá CELL-CON.',
+      fact: 'Ba cụm thiết bị đã bố trí tách riêng đúng bản vẽ và tính đúng lượng tồn 96 vỏ HAN-CON cùng băng tải đệm Baffa (35 hộp Cellcon/ca, khoảng 5,6 thùng HAN-CON/ngày).',
+      issue: 'Chưa tính thời gian gắp từng hộp của robot xám CELL-入庫, robot cam phân loại P/S, lỗi đọc mã QR của ngàymera đơn sắc trên AMM và tồn riêng từng mã trong 75 mã trên 4 giá CELL-CON.',
       ask: 'Cần chốt: Xác nhận tốc độ gắp của 2 robot, 2 thang nâng PLC trên giá HAN_C棚 và cách xử lý khi AMM đọc lỗi mã QR.',
     },
     {
@@ -13894,7 +13897,7 @@ function renderIssues() {
       tableHtml: `<table class="issue-mini-table">
         <thead><tr><th>Thông số</th><th>Trong bảng yêu cầu</th><th>Thực tế hiện trường / đang cân nhắc</th><th>Ảnh hưởng tới số xe</th></tr></thead>
         <tbody>
-          <tr><td><b>1. Nhập kho dùng chung ACR</b></td><td>Không ghi</td><td>Chưa chốt (0 / 300 / 516 th/ca)</td><td>Số ACR lệch tới <b>9 xe</b> (9 → 14 → 18 xe)</td></tr>
+          <tr><td><b>1. Nhập kho dùng chung ACR</b></td><td>Không ghi</td><td>Chưa chốt (0 / 300 / 516 th/ngày)</td><td>Số ACR lệch tới <b>9 xe</b> (9 → 14 → 18 xe)</td></tr>
           <tr><td><b>2. Thao tác tay gắp AMM</b></td><td>127 s/cellcon (A33)</td><td>Dự kiến kỹ thuật 180 s (60+60+60 s)</td><td>2 AMM vẫn dư; giảm còn 1 AMM sẽ <b>dừng line</b></td></tr>
           <tr><td><b>3. Băng tải xuất kho AMS</b></td><td>97 s (A27, chưa rõ 1 hay 2 chiều)</td><td>Mô phỏng tính thận trọng 194 s</td><td>Đổi thời gian chờ và ngưỡng gọi hàng CTU</td></tr>
           <tr><td><b>4. Tốc độ vào cua thực tế</b></td><td>Đều 25 m/phút</td><td>CTU đo thật thẳng 30, cua 9,87 m/ph (AGV/AMM chưa đo)</td><td>Tuyến nhiều khúc cua có thể chậm hơn mức tính đều</td></tr>
@@ -13904,10 +13907,10 @@ function renderIssues() {
     },
     {
       id: 'C10', group: 'C', sev: 'info', sevTxt: 'Điều kiện & vận hành',
-      title: 'C10. Chuyển đổi mã hàng (đổi model) giữa ca',
+      title: 'C10. Chuyển đổi mã hàng (đổi model) giữa ngày',
       fact: 'Mô phỏng đang chạy cố định 1 model (488 mã linh kiện, Takt 115 s) liên tục 5 ngày.',
       issue: 'Khi đổi model ngoài thực tế phải thu hồi linh kiện dư của model cũ và cấp đồng loạt mã mới. Tải gọi hàng lúc đó sẽ dồn lên giống lúc khởi động đầu Ngày 1.',
-      ask: 'Cần chốt: Tần suất đổi model mỗi ca/tuần và cách thu hồi, cấp mới khi đổi mã (chạy xe tự hành hay cấp tay trước).',
+      ask: 'Cần chốt: Tần suất đổi model mỗi ngày/tuần và cách thu hồi, cấp mới khi đổi mã (chạy xe tự hành hay cấp tay trước).',
     },
     {
       id: 'C11', group: 'C', sev: 'info', sevTxt: 'Điều kiện & vận hành',
@@ -13933,8 +13936,8 @@ function renderIssues() {
     { id: 'c5', txt: '<b>シャッター230回/時・EV交差・昼休憩運用</b>：シャッター開放の可否、完成品AGVとの交差ルール、昼休み中の補充・充電可否を決める。' },
   ] : [
     { id: 'c1', txt: '<b>11 mã tiêu thụ nhanh (đặc biệt 4 trạm nóng CONV STD6, STD18, STD11, DLP STD15)</b>: rà soát bố trí giá sau 3 tầng (7 mã xếp gọn) cùng giá phụ mở rộng tại 4 trạm tiêu thụ cao nhất.' },
-    { id: 'c2', txt: '<b>Kho ngoài Oricon (gốc A)</b>: chốt số công nhân cấp/dỡ liên tục (cần ít nhất 2 đến 3 người) và số chỗ đậu AGV song song cho 544 thùng/ca.' },
-    { id: 'c3', txt: '<b>Lượng nhập kho dùng chung ACR</b>: chốt mốc 0, 300 hay 516 thùng/ca để khóa số lượng ACR (9 đến 18 xe).' },
+    { id: 'c2', txt: '<b>Kho ngoài Oricon (gốc A)</b>: chốt số công nhân cấp/dỡ liên tục (cần ít nhất 2 đến 3 người) và số chỗ đậu AGV song song cho 544 thùng/ngày.' },
+    { id: 'c3', txt: '<b>Lượng nhập kho dùng chung ACR</b>: chốt mốc 0, 300 hay 516 thùng/ngày để khóa số lượng ACR (9 đến 18 xe).' },
     { id: 'c4', txt: '<b>Sạc 20 s và độ ổn định CTU</b>: xác nhận cân bằng pin 20 s/chuyến với nhà cung cấp xe và kế hoạch nâng độ ổn định CTU từ 27,3% lên tối thiểu 95%.' },
     { id: 'c5', txt: '<b>Cửa cuốn 230 lượt/giờ, hành lang EV và giờ nghỉ trưa</b>: chốt việc mở cửa cuốn, quy tắc giao cắt xe thành phẩm tại EV và việc xe có chạy nạp hàng, sạc pin lúc 11:30 đến 12:30 không.' },
   ];
@@ -13994,7 +13997,7 @@ function renderIssues() {
     const badgeHtml = stopCnt > 0.05
       ? `<span class="fast-badge is-crit">${isJa ? `停止 ${fmt1(stopCnt)}回（最短 ${earlyMin}）` : `Dừng ${fmt1(stopCnt)} lần (sớm nhất ${earlyMin})`}</span>`
       : (maxU > 80.5
-        ? `<span class="fast-badge is-warn">${isJa ? `0停止（負荷高 ${maxU.toFixed(1)}%）` : `0 dừng (tải cao ${maxU.toFixed(1)}%)`}</span>`
+        ? `<span class="fast-badge is-warn">${isJa ? `0停止（負荷高 ${maxU.toFixed(1)}%）` : `0 dừng (tải ngàyo ${maxU.toFixed(1)}%)`}</span>`
         : `<span class="fast-badge" style="background:#dcfce7;color:#166534">${isJa ? '0停止・安全運用' : '0 dừng · An toàn'}</span>`);
     const rowLbl = isJa
       ? (r.key === 'pull_box_place' ? '確定方式：作業台配置トリガー＋高消費バッファ（案B 59台）'
@@ -14013,6 +14016,10 @@ function renderIssues() {
       <td>${badgeHtml}</td>
     </tr>`;
   }).join('');
+  const q7OneBox = q7List.find(r => r.key === 'pull_box_place_1box');
+  const early1BoxMin = q7OneBox && q7OneBox.stops && q7OneBox.stops.earliest_stop_s > 0
+    ? (q7OneBox.stops.earliest_stop_s / 60).toFixed(1)
+    : '5.8';
   const q7CardHtml = q7List.length ? `
     <div class="card">
       <h2>${isJa
@@ -14020,7 +14027,7 @@ function renderIssues() {
         : '0. Đối chiếu quy tắc gọi hàng mới (Đặt thùng lên bàn thao tác = gọi thùng tiếp · cả 3 loại ORI-CON / 非ORI-CON / CELL-CON)'}</h2>
       <p class="lead">${isJa
         ? 'ORI-CON（CTU）・非ORI-CON（AGV）・CELL-CON（AMM）の全488品番を「作業台に箱を置いた時点で Takt 115s の理論在庫カウントダウンを開始し、実測 Lead Time 基準（1.15×P95）に到達したタイミングで＋1箱を自動呼出」する省スペースPULL方式へ統一しました。476品番（97.5%）は工程に1箱のみ保持して後方棚を大幅縮小（1段43工程・2段31工程・3段6工程、補助棚は上位4工程のみへ削減）、超高速12品番（先頭：K6 3V2L700140 5.8分/箱、K18 3V2XC29011 5.8分/箱、K11 3V2ND29010 9.6分/箱、DLP K15 3V2L712010 9.6分/箱）のみ必要最小限のバッファ箱を維持して停止0を実現します。'
-        : 'Toàn bộ 488 mã (ORI-CON, 非ORI-CON, CELL-CON) đã thống nhất về cơ chế PULL gọn nhẹ: đặt thùng lên bàn là trigger bắt đầu đếm ngược tồn lý thuyết theo Takt 115 s (không gọi bù ngay), hệ thống tự tính mốc gọi +1 thùng sát Lead Time thực tế (1,15 × P95). Nhờ đó 476/488 mã (97,5%) chỉ giữ đúng 1 thùng trên công đoạn — thu gọn giá sau còn 43 trạm 1 tầng · 31 trạm 2 tầng · 6 trạm 3 tầng và bỏ 8 giá phụ thừa (chỉ giữ 4 giá phụ tại 4 trạm nóng >50 th/ca); riêng 12 mã siêu nhanh (dẫn đầu: K6 3V2L700140 5,8 ph/th, K18 3V2XC29011 5,8 ph/th, K11 3V2ND29010 9,6 ph/th, DLP K15 3V2L712010 9,6 ph/th) giữ đệm vừa đủ để đạt 0 lần dừng.'}</p>
+        : 'Toàn bộ 488 mã (ORI-CON, 非ORI-CON, CELL-CON) đã thống nhất về cơ chế PULL gọn nhẹ: đặt thùng lên bàn là trigger bắt đầu đếm ngược tồn lý thuyết theo Takt 115 s (không gọi bù ngay), hệ thống tự tính mốc gọi +1 thùng sát Lead Time thực tế (1,15 × P95). Nhờ đó 476/488 mã (97,5%) chỉ giữ đúng 1 thùng trên công đoạn — thu gọn giá sau còn 43 trạm 1 tầng · 31 trạm 2 tầng · 6 trạm 3 tầng và bỏ 8 giá phụ thừa (chỉ giữ 4 giá phụ tại 4 trạm nóng >50 th/ngày); riêng 12 mã siêu nhanh (dẫn đầu: K6 3V2L700140 5,8 ph/th, K18 3V2XC29011 5,8 ph/th, K11 3V2ND29010 9,6 ph/th, DLP K15 3V2L712010 9,6 ph/th) giữ đệm vừa đủ để đạt 0 lần dừng.'}</p>
       <div tabindex="0" role="region" aria-labelledby="q7-pull-cap" class="table-wrapper">
         <table class="q7-table" id="q7-pull-table">
           <caption id="q7-pull-cap">${isJa
@@ -14041,7 +14048,7 @@ function renderIssues() {
       </div>
       <div class="fast11-sim-bar" style="margin-block-start:8px;">
         <button type="button" class="fast11-sim-btn is-ok" data-run-fast11="4line_recommended">${isJa ? '3D再生：確定方式＋高消費バッファ（59台・0停止）' : 'Chạy 3D: Quy tắc mới + đệm mã nhanh (59 xe · 0 dừng)'}</button>
-        <button type="button" class="fast11-sim-btn is-crit" data-run-fast11="pull_box_place_1box">${isJa ? '3D再生：全品番1箱固定（バッファなし・7.7分で停止）' : 'Chạy 3D: Ép chỉ 1 thùng/mã (không đệm · dừng ở 7,7 ph)'}</button>
+        <button type="button" class="fast11-sim-btn is-crit" data-run-fast11="pull_box_place_1box">${isJa ? `3D再生：全品番1箱固定（バッファなし・${early1BoxMin}分で停止）` : `Chạy 3D: Ép chỉ 1 thùng/mã (không đệm · dừng ở ${early1BoxMin.replace('.', ',')} ph)`}</button>
         <button type="button" class="fast11-sim-btn" data-run-fast11="pull_legacy_piece">${isJa ? '3D再生：旧方式対照（CTU端数個数）' : 'Chạy 3D: Đối chiếu cách cũ (CTU gọi theo chiếc)'}</button>
       </div>
     </div>` : '';
@@ -14071,7 +14078,7 @@ function renderIssues() {
         : `1. Danh sách đủ 11 mã tiêu thụ nhanh & Mô phỏng thực tế giá linh hoạt 1–3 tầng (CTU > 3 th: ${ctuFastCnt} mã · AGV > 2 th: ${agvFastCnt} mã)`}</h2>
       <p class="lead">${isJa
         ? '現場では CTU 3箱・AGV 2箱の固定規定はなく、直別の消費量に応じて後方1〜3段棚（最大3段・上段傾斜）を柔軟に組みます（全488品番中 AMM 75品番は2箱以下）。7品番は3段棚単体で収まり、最上位4品番は3段棚＋補助棚で余裕を確保します。下のボタンから3条件をそのまま3Dで再生比較できます。'
-        : 'Thực tế xưởng không ép cứng 3 thùng CTU / 2 thùng AGV mà bố trí giá sau tối đa 3 tầng linh hoạt theo số linh kiện thực tế của ca (75 mã AMM đều ≤ 2 hộp). Trong 11 mã này, 7 mã vừa gọn giá 3 tầng và 4 mã siêu nhanh dùng giá 3 tầng + giá phụ dự phòng. Bấm các nút bên dưới để chạy trực tiếp 3 tình huống trên 3D/2D.'}</p>
+        : 'Thực tế xưởng không ép cứng 3 thùng CTU / 2 thùng AGV mà bố trí giá sau tối đa 3 tầng linh hoạt theo số linh kiện thực tế của ngày (75 mã AMM đều ≤ 2 hộp). Trong 11 mã này, 7 mã vừa gọn giá 3 tầng và 4 mã siêu nhanh dùng giá 3 tầng + giá phụ dự phòng. Bấm các nút bên dưới để chạy trực tiếp 3 tình huống trên 3D/2D.'}</p>
       <div class="issues-toolbar">
         <div class="issues-filter-group" role="group" aria-label="${isJa ? '車種で絞り込み' : 'Lọc theo loại xe'}">
           <button type="button" class="chip-btn" data-fast-mode="all" aria-pressed="${issuesFastModeFilter === 'all'}">${isJa ? `すべて (${allFast.length})` : `Tất cả (${allFast.length} mã)`}</button>
@@ -14087,7 +14094,7 @@ function renderIssues() {
         <table class="fast-table">
           <caption id="fast-parts-cap">${isJa
             ? `対象 ${visibleFast.length} 品番（Takt 115s・238台/直・速度 25 m/分・${issuesFastPlanMode === 'A' ? '案A 稼働率100%' : '案B/C 稼働率95～90%'}）`
-            : `Hiển thị ${visibleFast.length}/${allFast.length} mã tiêu thụ nhanh (Takt 115 s · 238 máy/ca · 25 m/phút · ${issuesFastPlanMode === 'A' ? 'Phương án A: CTU 100%' : 'Phương án B/C: CTU 95–90%'})`}</caption>
+            : `Hiển thị ${visibleFast.length}/${allFast.length} mã tiêu thụ nhanh (Takt 115 s · 238 máy/ngày · 25 m/phút · ${issuesFastPlanMode === 'A' ? 'Phương án A: CTU 100%' : 'Phương án B/C: CTU 95–90%'})`}</caption>
           <thead>
             <tr>
               <th class="num-col">#</th>
@@ -14109,11 +14116,11 @@ function renderIssues() {
           ? `<b>案B（59台）5日間×5試行の3条件比較：</b><br>
             ① <b>柔軟配置（1〜3段棚＋上位4工程補助棚）</b>：停止 <b>${fmt1(sFlex)}回</b>（0/5試行） · ② <b>後方3段棚のみ（CTU最大6箱・AGV最大5箱・補助棚なし）</b>：停止 <b>${fmt1(sThree)}回</b>（0/5試行・実レイアウトの3段棚で全11品番を吸収可能） · ③ <b>旧固定仮定（CTU 3箱・AGV 2箱）</b>：停止 <b>${fmt1(sRigid)}回</b>（5/5試行・開始 ${earlyRigidMin}分で初回停止）。`
           : `<b>Kết quả mô phỏng thực tế 5 ngày × 5 lượt cho 11 mã trên Phương án B (59 xe):</b><br>
-            ① <b>Linh hoạt theo ca (1–3 tầng + giá phụ 4 trạm nóng)</b>: dừng <b>${fmt1(sFlex)} lần</b> (0/5 lượt) ·
+            ① <b>Linh hoạt theo ngày (1–3 tầng + giá phụ 4 trạm nóng)</b>: dừng <b>${fmt1(sFlex)} lần</b> (0/5 lượt) ·
             ② <b>Chỉ 1 giá sau 3 tầng (≤6 CTU / ≤5 AGV · chưa kê giá phụ)</b>: dừng <b>${fmt1(sThree)} lần</b> (0/5 lượt — chứng minh giá 3 tầng thực tế tại xưởng đã đủ gánh trọn 11 mã) ·
             ③ <b>Giả định cứng cũ (≤3 CTU / ≤2 AGV)</b>: dừng <b>${fmt1(sRigid)} lần</b> (5/5 lượt, dừng sớm nhất ở phút <b>${earlyRigidMin.replace('.', ',')}</b>).`}
         <div class="fast11-sim-bar">
-          <button type="button" class="fast11-sim-btn is-ok" data-run-fast11="4line_recommended">${isJa ? '3D再生：柔軟配置（1〜3段＋補助棚・0停止）' : 'Chạy 3D: Linh hoạt theo ca (1–3T + giá phụ · 0 dừng)'}</button>
+          <button type="button" class="fast11-sim-btn is-ok" data-run-fast11="4line_recommended">${isJa ? '3D再生：柔軟配置（1〜3段＋補助棚・0停止）' : 'Chạy 3D: Linh hoạt theo ngày (1–3T + giá phụ · 0 dừng)'}</button>
           <button type="button" class="fast11-sim-btn" data-run-fast11="fast11_three_tier">${isJa ? '3D再生：後方3段棚のみ（補助棚なし・0停止）' : 'Chạy 3D: Chỉ 1 giá 3 tầng (chưa kê giá phụ · 0 dừng)'}</button>
           <button type="button" class="fast11-sim-btn is-crit" data-run-fast11="fast11_rigid">${isJa ? '3D再生：旧固定上限 3/2箱（11品番停止を再現）' : 'Chạy 3D: Ép cứng 3/2 cũ (xem 11 mã dừng line)'}</button>
         </div>
@@ -14292,7 +14299,7 @@ function renderGuide() {
         <li><span class="guide-key">3 kịch bản tồn đầu Ngày 1</span><span>Chọn ngay ở ô <b>Phương án</b> hoặc tab <b>Tồn đầu Ngày 1</b> trong Bảng số liệu để so sánh <b>Đầu Ngày 1 = 0</b> (trống 488 mã, đo thời gian chờ khởi động), <b>Sẵn 1 thùng/mã</b> và <b>Đủ tồn kho ban đầu</b>.</span></li>
         <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>Nằm góc trên bên phải: bấm để ẩn hoặc hiện từng loại xe khi muốn soi riêng một đội.</span></li>
         <li><span class="guide-key">Sơ đồ 2D</span><span>Bấm trực tiếp vào một hình tròn xe bất kỳ để xem tọa độ, số thùng đầy/rỗng và việc xe đang làm ở khung <b>Xe đang chọn</b>.</span></li>
-        <li><span class="guide-key">Cả ca / Từ đầu ca</span><span>Nút cạnh 4 biểu đồ tròn: chuyển đổi giữa tỷ lệ chạy tính cho cả ca 7,6 giờ và tỷ lệ tính dồn từ 07:45 đến đúng giờ hiện tại.</span></li>
+        <li><span class="guide-key">Cả ngày / Từ đầu ngày</span><span>Nút cạnh 4 biểu đồ tròn: chuyển đổi giữa tỷ lệ chạy tính cho cả ngày 7,6 giờ và tỷ lệ tính dồn từ 07:45 đến đúng giờ hiện tại.</span></li>
         <li><span class="guide-key">Đến lúc dừng line</span><span>Nút màu đỏ chỉ sáng ở phương án có xảy ra thiếu hàng (ví dụ: thử giảm số CTU trong <b>Thử chỉnh số xe</b> hoặc chọn <b>Đầu Ngày 1 = sẵn 1 thùng/mã</b>). Bấm vào sẽ nhảy thẳng tới đúng giây dây chuyền dừng đầu tiên.</span></li>
       </ul>
     </div>
@@ -14305,20 +14312,20 @@ function renderGuide() {
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-load)"></span> Tím (Lấy / giao thùng)</th><td>Xe đang đổi thùng tại giá STD, lấy vỏ gầm bàn, nâng hạ hoặc chờ soạn hàng.</td></tr>
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-charge)"></span> Xanh lá (Đang sạc)</th><td>Xe sạc 20 giây đúng tại các điểm sạc trên <b>Total layout.2</b>: <b>vòng xanh dương C (CTU, trái EV)</b>, <b>vòng xanh lá A (AMM, dưới trái EV cạnh 4 Cellcon Rack)</b>, <b>vòng vàng A (AGV, trên phải EV sát cửa cuốn)</b> và <b>2 trạm sạc tím R của ACR (Block 3 &amp; Block 2, ngay phía trên cổng xuất sát băng tải Tây)</b>.</td></tr>
         <tr><th><span class="swatch" style="display:inline-block;background:var(--st-idle)"></span> Xám (Nghỉ tại bãi)</th><td>Xe rảnh, đang chờ lệnh gọi hàng mới.</td></tr>
-        <tr><th>Màu ô giá STD</th><td>Lượng thùng giá STD đó nhận trong 1 ca: xanh lá (dưới 10), vàng (10 đến 25), cam (25 đến 50), đỏ (từ 50 thùng/ca trở lên).</td></tr>
+        <tr><th>Màu ô giá STD</th><td>Lượng thùng giá STD đó nhận trong 1 ngày: xanh lá (dưới 10), vàng (10 đến 25), cam (25 đến 50), đỏ (từ 50 thùng/ngày trở lên).</td></tr>
       </tbody></table>
     </div>
     <div class="guide-card">
       <h2>4. Cách đọc các cột trong tab Bảng số liệu</h2>
       <table class="guide-table"><tbody>
         <tr><th>ACR/CTU/AGV/AMM</th><td>Số lượng từng loại xe trong phương án đang xét.</td></tr>
-        <tr><th>ACR / CTU / AGV / AMM %</th><td>Phần trăm thời gian xe phải làm việc trong ca (gồm cả chạy, giao nhận, sạc và chờ đường). Nên giữ từ 80% trở xuống để có độ dư an toàn.</td></tr>
+        <tr><th>ACR / CTU / AGV / AMM %</th><td>Phần trăm thời gian xe phải làm việc trong ngày (gồm cả chạy, giao nhận, sạc và chờ đường). Nên giữ từ 80% trở xuống để có độ dư an toàn.</td></tr>
         <tr><th>Loại xe (chờ)</th><td>Thanh màu chia tỷ lệ thời gian của loại xe đang theo dõi; con số bên cạnh là riêng phần % bị chờ đường hoặc dừng lỗi nhỏ.</td></tr>
         <tr><th>AGV (th/ch)</th><td>Số thùng ngoài Oricon trung bình 1 xe AGV chở được trong mỗi chuyến đi (tối đa 3 thùng khác công đoạn).</td></tr>
         <tr><th>AMM (hộp/ch)</th><td>Số hộp nhỏ Cellcon trung bình 1 xe AMM chở mỗi chuyến (tối đa 5 hoặc 6 hộp trong 1 thùng HAN-CON).</td></tr>
         <tr><th>Chờ CTU (95%)</th><td>95% số lần gọi thùng Oricon sẽ nhận được hàng trong khoảng thời gian này (tính từ lúc phát lệnh đến khi CTU giao xong).</td></tr>
         <tr><th>Cửa cuốn (2 chiều)</th><td>Tổng số lượt xe đi qua cửa cuốn chung mỗi giờ, đã cộng cả lượt ra xưởng lẫn lượt về kho.</td></tr>
-        <tr><th>Dừng line (5 ca)</th><td>Số lần thiếu hàng trung bình trong 5 ca liên tiếp, kèm số lượt bị dừng trên tổng 5 lượt chạy thử (mục tiêu là Không dừng).</td></tr>
+        <tr><th>Dừng line (5 ngày)</th><td>Số lần thiếu hàng trung bình trong 5 ngày liên tiếp, kèm số lượt bị dừng trên tổng 5 lượt chạy thử (mục tiêu là Không dừng).</td></tr>
       </tbody></table>
     </div>
     <div class="guide-card full">

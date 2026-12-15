@@ -296,7 +296,7 @@ def svg_factory_layout_2x2() -> str:
     <line x1="0" y1="10" x2="24" y2="10" stroke="#16a34a" stroke-width="2.8"/><text x="30" y="14">Tuyến cấp đi (1 làn)</text>
     <line x1="150" y1="10" x2="174" y2="10" stroke="#dc2626" stroke-width="2.4"/><text x="180" y="14">Tuyến thu vỏ &amp; quay về</text>
     <rect x="318" y="4" width="13" height="12" fill="#dc2626" rx="2"/><text x="336" y="14">Cửa cuốn đơn (1 làn đi + 1 làn về)</text>
-    <text x="546" y="14" font-weight="600" fill="#0f172a">Tổng: 80 người (mặt ngoài) · 80 cụm giá STD · 238 cụm/ca/line</text>
+    <text x="546" y="14" font-weight="600" fill="#0f172a">Tổng: 80 người (mặt ngoài) · 80 cụm giá STD · 238 cụm/ngày/line</text>
   </g>
 </svg>"""
 
@@ -692,9 +692,9 @@ def clean_sim_label(raw: str) -> str:
         str(raw)
         .replace("Đối chiếu: Cấu hình FlexSim cũ", "Đối chiếu cấu hình thử cũ")
         .replace("Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV", "Thử giữ kệ cũ (3 th CTU / 2 th AGV)")
-        .replace("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", "Phương án A — Chỉ xuất kho (nhập kho ca khác, CTU không lỗi 100%)")
-        .replace("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", "Phương án B — Đề xuất thực tế (nhập 300 th/ca, CTU không lỗi 95%)")
-        .replace("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", "Phương án C — Dự phòng cao (nhập 516 th/ca 2 khung giờ đông, CTU 90%)")
+        .replace("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", "Phương án A — Chỉ xuất kho (nhập kho ngoài giờ SX, CTU không lỗi 100%)")
+        .replace("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", "Phương án B — Đề xuất thực tế (nhập 300 th/ngày, CTU không lỗi 95%)")
+        .replace("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", "Phương án C — Dự phòng cao (nhập 516 th/ngày 2 khung giờ đông, CTU 90%)")
         .replace("chỉ Outbound + HAN-CON", "chỉ xuất kho + cấp Hancon")
         .replace("HAN-CON", "Hancon")
         .replace("Inbound ", "Nhập kho ")
@@ -1012,7 +1012,7 @@ def build_html() -> None:
         bf = pkg_b["blocked_by_fleet"][fk]
         blk_fleet_html.append(
             f"<tr><td><b>{fnm}</b></td>"
-            f"<td class='num'><b>{fmt_vi(bf['total_pct'],2)}%</b> ({fmt_vi(bf['total_min_per_shift'],1)} ph/ca)</td>"
+            f"<td class='num'><b>{fmt_vi(bf['total_pct'],2)}%</b> ({fmt_vi(bf['total_min_per_shift'],1)} ph/ngày)</td>"
             f"<td class='num'>{fmt_vi(bf['track_pct'],2)}% ({fmt_vi(bf['track_min_per_shift'],1)} ph)</td>"
             f"<td class='num'>{fmt_vi(bf['batch_wait_pct'],2)}% ({fmt_vi(bf['batch_wait_min_per_shift'],1)} ph)</td>"
             f"<td class='num'>{fmt_vi(bf['minor_stop_pct'],2)}% ({fmt_vi(bf['minor_stop_min_per_shift'],1)} ph)</td></tr>"
@@ -1430,7 +1430,7 @@ def build_html() -> None:
     <div class="kpi k-slate">
       <div class="lbl">Tổng tải 4 Line / ca</div>
       <div class="val">1.095,07 <small>th/ngày</small></div>
-      <div class="sub"><b>488 mã</b> duy nhất · Takt <b>115 s</b> · <b>238</b> cụm/ca/line (7,6 h)</div>
+      <div class="sub"><b>488 mã</b> duy nhất · Takt <b>115 s</b> · <b>238</b> cụm/ngày/line (7,6 h)</div>
     </div>
     <div class="kpi">
       <div class="lbl">CTU (Oricon / Hancon)</div>
@@ -1834,7 +1834,7 @@ def build_html() -> None:
         <tbody>{"".join(risk_rows_html)}</tbody>
       </table>
     </div>
-    <p class="muted">*<b>Khi có kẹt chờ:</b> CTU cộng thêm <code>340 s</code> (chờ 1 thùng trước ở ACR); AGV cộng thêm <code>300 s</code> (chờ thêm 1 chu kỳ gom); AMM cộng thêm <code>1.800 s</code> (chờ gom 30 phút). Thử nghiệm thực tế trong mô phỏng 4 line chứng minh: nếu giữ cứng kệ 3 thùng CTU / 2 thùng AGV (dù bố trí đủ <b>52 xe</b>), dây chuyền vẫn bị dừng <b>{fmt_vi(pkg_rigid['stops']['mean_total'],1)} lần / 5 ca</b> (~71 lần/ca)! Cần nâng sức chứa cho <b>4 mã vỏ lớn</b> (<code>3V2L700140</code>: <b>8–9 th</b>, <code>3V2XC29011</code>: <b>7 th</b>, <code>3V2ND29010</code>: <b>5–6 th</b>, <code>3V2L712010</code>: <b>5 th</b>) cộng 5 mã AGV từ 2 lên 3 thùng; <b>479 mã còn lại giữ nguyên</b>.</p>
+    <p class="muted">*<b>Khi có kẹt chờ:</b> CTU cộng thêm <code>340 s</code> (chờ 1 thùng trước ở ACR); AGV cộng thêm <code>300 s</code> (chờ thêm 1 chu kỳ gom); AMM cộng thêm <code>1.800 s</code> (chờ gom 30 phút). Thử nghiệm thực tế trong mô phỏng 4 line chứng minh: nếu giữ cứng kệ 3 thùng CTU / 2 thùng AGV (dù bố trí đủ <b>52 xe</b>), dây chuyền vẫn bị dừng <b>{fmt_vi(pkg_rigid['stops']['mean_total'],1)} lần / 5 ngày</b> (~71 lần/ngày)! Cần nâng sức chứa cho <b>4 mã vỏ lớn</b> (<code>3V2L700140</code>: <b>8–9 th</b>, <code>3V2XC29011</code>: <b>7 th</b>, <code>3V2ND29010</code>: <b>5–6 th</b>, <code>3V2L712010</code>: <b>5 th</b>) cộng 5 mã AGV từ 2 lên 3 thùng; <b>479 mã còn lại giữ nguyên</b>.</p>
 
     <h3>5.2. Đối chiếu mô phỏng hiện tại với kết quả chạy thử <code>FlexSim 2025</code> (23 mã riêng FUSER)</h3>
     <div class="grid-3">
@@ -1861,11 +1861,11 @@ def build_html() -> None:
       <summary>Đối chiếu chi tiết 23 mã Oricon trong FlexSim với BOM Excel (1 mã không có trong Excel · {param_diff_cnt}/22 lệch loại xe/入数/SL)</summary>
       <div class="tbl-wrap" style="margin-top:8px">
         <table>
-          <thead><tr><th>Mã LK</th><th>Flex K/STD</th><th class="num">Flex 入数/SL</th><th class="num">Tồn đầu ca</th><th class="num">Flex th/ng</th><th>XL Xe</th><th>XL K/STD</th><th class="num">XL 入数/SL</th><th>Khác biệt so với BOM Excel</th></tr></thead>
+          <thead><tr><th>Mã LK</th><th>Flex K/STD</th><th class="num">Flex 入数/SL</th><th class="num">Tồn đầu ngày</th><th class="num">Flex th/ng</th><th>XL Xe</th><th>XL K/STD</th><th class="num">XL 入数/SL</th><th>Khác biệt so với BOM Excel</th></tr></thead>
           <tbody>{"".join(flex23_html)}</tbody>
         </table>
       </div>
-      <p class="muted" style="margin-top:6px">Đáng chú ý: <code>3W2V825040</code> khởi đầu ca với tồn đầu = 9 (chỉ hơn ngưỡng gọi = 8 đúng 1 chi tiết). Mô hình FlexSim cũ dùng danh mục FUSER nháp; mô phỏng hiện tại đã dùng chuẩn 488 mã từ <code>Dữ liệu mô phỏng 4 line 1 (2).xlsx</code>.</p>
+      <p class="muted" style="margin-top:6px">Đáng chú ý: <code>3W2V825040</code> khởi đầu ngày với tồn đầu = 9 (chỉ hơn ngưỡng gọi = 8 đúng 1 chi tiết). Mô hình FlexSim cũ dùng danh mục FUSER nháp; mô phỏng hiện tại đã dùng chuẩn 488 mã từ <code>Dữ liệu mô phỏng 4 line 1 (2).xlsx</code>.</p>
     </details>
 
     <h3>5.3. Hình ảnh mô hình trong <code>Ảnh FlexSim.xlsx</code> (6 ảnh · nhấn để phóng to)</h3>
@@ -1975,7 +1975,7 @@ def build_html() -> None:
       <p class="muted">Các mức sàn tính tay lý thuyết (chạy 100%, chưa tính chờ đường/tắc): <code>ACR = 6,41</code> · <code>CTU = 15,34</code> · <code>AGV = 10,62</code> (mẻ thực tế <code>2,10 th/chuyến</code>) · <code>AMM = 0,34</code>. Chi tiết từng kịch bản thay đổi thông số:</p>
 
       <details>
-        <summary>Mở rộng: Độ nhạy nhập kho dùng chung ACR (11 kịch bản · từ 0 đến 516 thùng/ca &amp; chia Block 2/3)</summary>
+        <summary>Mở rộng: Độ nhạy nhập kho dùng chung ACR (11 kịch bản · từ 0 đến 516 thùng/ngày &amp; chia Block 2/3)</summary>
         <div class="tbl-wrap" style="margin-top:8px">
           <table>
             <thead><tr><th>Kịch bản nhập kho ACR</th><th class="num">ACR</th><th class="num">Tỷ lệ chạy</th><th class="num">Chờ đường</th><th class="num">Chờ CTU (95%)</th><th class="num">Cửa cuốn</th><th class="num">TB dừng</th><th>Kết quả</th></tr></thead>
@@ -2067,7 +2067,7 @@ def build_html() -> None:
         <table>
           <thead>
             <tr>
-              <th>Đội xe</th><th class="num">Tổng chờ (% · phút/ca)</th><th class="num">Kẹt 1 làn &amp; đường nối</th><th class="num">Chờ gom 300 s</th><th class="num">Dừng lỗi nhỏ</th>
+              <th>Đội xe</th><th class="num">Tổng chờ (% · phút/ngày)</th><th class="num">Kẹt 1 làn &amp; đường nối</th><th class="num">Chờ gom 300 s</th><th class="num">Dừng lỗi nhỏ</th>
             </tr>
           </thead>
           <tbody>{"".join(blk_fleet_html)}</tbody>
@@ -2170,7 +2170,7 @@ def build_html() -> None:
       <div class="mini-box" style="border-left:4px solid #dc2626">
         <h4>1. Chốt 5 điểm trước khi đặt xe</h4>
         <ul style="margin:4px 0 0; padding-left:16px; font-size:12px">
-          <li><b>Lượng nhập kho dùng chung ACR:</b> tách ca khác (<code>0 th/ca → 9 ACR</code>) hay nhập song song (<code>300 → 14 ACR</code>, <code>516 → 18 ACR</code>).</li>
+          <li><b>Lượng nhập kho dùng chung ACR:</b> tách ngoài giờ SX (<code>0 th/ngày → 9 ACR</code>) hay nhập song song (<code>300 → 14 ACR</code>, <code>516 → 18 ACR</code>).</li>
           <li><b>Kế hoạch giảm lỗi CTU:</b> nâng từ mức chạy thử <code>27,3%</code> lên ổn định <code>90–95%</code>.</li>
           <li><b>Băng tải xuất kho (<code>97 s</code> hay <code>194 s</code>)</b> &amp; quy tắc gom tối đa <code>300 s</code> của AGV.</li>
           <li><b>Rà lại 3 điểm số đo trong <code>(2).xlsx</code>:</b> 2 nhánh AGV, <code>AMM IMAGE STD18</code>, <code>AMM FUSER STD11–18</code>.</li>

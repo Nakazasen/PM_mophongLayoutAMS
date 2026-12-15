@@ -1205,11 +1205,36 @@ class TestReplayHTML(unittest.TestCase):
             self.assertEqual(bp_chk["multiBadMax"], 0, f"Multi-box SKUs must have rop >= qty_box: {bp_chk}")
             self.assertLessEqual(bp_chk["maxBuf"], 8, f"Fastest SKU buffer should stay lean (<=8 boxes): {bp_chk}")
 
-            # Verify 1-click strict 1-box-only Hanazaki scenario triggers rapid stockouts & opens K6 popup
+            # Verify 1-click strict 1-box-only scenario: ALL 488 SKUs strictly <= 1 box (max_boxes=1, init<=qty_box), rapid stops on fast SKUs & K6 popup clean
             page.click('#issues-inner [data-run-fast11="pull_box_place_1box"]')
             page.wait_for_function("() => currentKey === 'pull_box_place_1box'", timeout=30000)
             self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.pull_box_place_1box.first_stop_s"))
             self.assertFalse(page.locator("#station-pop").is_hidden())
+            strict1b_chk = page.evaluate("""() => {
+              const skus = currentInvIdx ? currentInvIdx.skus : [];
+              let badMax = 0, badInit = 0, washer = null;
+              for (const sk of skus) {
+                if (sk.max_boxes !== 1) badMax++;
+                if (sk.init_hand > sk.qty_box + 1e-6) badInit++;
+                if (sk.part_no === '3V2HG12310') {
+                  const ev = evalSkuAt(currentInvIdx, sk.idx, simTime);
+                  washer = { maxB: sk.max_boxes, initB: sk.init_hand / sk.qty_box, curB: ev.boxes, rop: sk.rop };
+                }
+              }
+              return { total: skus.length, badMax, badInit, washer };
+            }""")
+            self.assertEqual(strict1b_chk["total"], 488)
+            self.assertEqual(strict1b_chk["badMax"], 0, f"pull_box_place_1box must enforce max_boxes===1 across all 488 SKUs: {strict1b_chk}")
+            self.assertEqual(strict1b_chk["badInit"], 0, f"pull_box_place_1box must never init > 1.0 box on any SKU: {strict1b_chk}")
+            self.assertIsNotNone(strict1b_chk["washer"])
+            self.assertLessEqual(strict1b_chk["washer"]["curB"], 1.001, f"Slow AMM SKU 3V2HG12310 must stay <= 1.0 box in 1-box mode: {strict1b_chk['washer']}")
+            k6_1b_txt = page.locator("#station-pop").text_content() or ""
+            self.assertIn("Ép 1 thùng", k6_1b_txt)
+            self.assertNotIn("Đệm nhanh", k6_1b_txt, f"Strict 1-box mode must never mislabel any SKU as Đệm nhanh: {k6_1b_txt}")
+            if save_shots:
+                page.evaluate("() => window.scrollTo(0, 0)")
+                page.wait_for_timeout(80)
+                page.screenshot(path=str(Path(save_shots) / "07_k6_1box_strict_fix.png"), full_page=False)
             page.keyboard.press("Escape")
             page.wait_for_timeout(80)
 

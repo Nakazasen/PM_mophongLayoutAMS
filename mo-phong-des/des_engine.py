@@ -1978,42 +1978,32 @@ def run_integrated_scenario(
                 go_s = leg_time(b.ctu_go_m, 9.0)
                 back_s = leg_time(b.ctu_back_m, 11.0)
                 base_lt = cfg.acr_cycle_s + cfg.conv_total_s + cfg.ctu_pick_s + go_s + cfg.ctu_swap_s
-                if trig_mode == "box_place_1box":
-                    max_b = 2
-                    rop = float(b.qty_box)
-                    rop_lt_use = b.sec_per_box
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
-                elif trig_mode == "box_place":
+                if trig_mode in ("box_place", "box_place_1box"):
                     # Confirmed Takt-115s Countdown PULL (1.15 x P95 Lead Time, unified across all 488 SKUs):
                     #   - Placing a box on workbench starts theoretical stock countdown by Takt 115 s (does NOT
                     #     reorder immediately on placement for normal/slow SKUs).
                     #   - Triggers +1 box at rop = ceil(1.15 * P95_LT / 115) * usage:
-                    #       * ~478-479 SKUs (rop < qty_box): max_b = 1 (ONLY 1 box on station!)
-                    #       * 8-10 ultra-fast SKUs (rop >= qty_box): lean multi-box buffer (3..6 boxes).
+                    #       * ~476 SKUs (rop < qty_box): max_b = 1 (ONLY 1 box on station!)
+                    #       * ~12 ultra-fast SKUs (rop >= qty_box): lean multi-box buffer (or capped to 1/3/6 in stress tests).
                     blk_p95 = 520.0 if cfg.enable_blocking else 140.0
                     avail_p95 = max(0.0, 1.0 - cfg.ctu_availability) * 6800.0
                     acr_q_p95 = max(0, 14 - cfg.n_acr) * 95.0
                     p95_lt = base_lt + blk_p95 + avail_p95 + acr_q_p95
                     trig_lt = 1.15 * p95_lt
-                    if eff_policy == "rigid_3_2":
-                        max_b = 3
-                        rop = min(max_b * b.qty_box - b.usage, max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage))
+                    rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
+                    if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
+                        max_b = 1
+                        rop = min(max(b.usage, b.qty_box - b.usage), rop_raw)
+                        rop_lt_use = min(trig_lt, max(cfg.takt_s, b.sec_per_box - cfg.takt_s))
+                        init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
+                    else:
+                        cap_b = 3 if eff_policy == "rigid_3_2" else (6 if eff_policy == "three_tier_only" else 99)
+                        max_b = min(cap_b, math.ceil(rop_raw / b.qty_box) + 1)
+                        rop = min(max_b * b.qty_box - b.usage, rop_raw)
                         rop_lt_use = min(trig_lt, (max_b - 1) * b.sec_per_box)
                         hi = min(max_b * b.qty_box, rop + b.qty_box)
                         lo = max(b.usage, min(rop, hi - b.usage))
                         init_h = rng.uniform(lo, hi)
-                    else:
-                        rop = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
-                        rop_lt_use = trig_lt
-                        if rop < b.qty_box:
-                            max_b = 1
-                            init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
-                        else:
-                            max_b = math.ceil(rop / b.qty_box) + 1
-                            if eff_policy == "three_tier_only" and max_b > 6:
-                                max_b = 6
-                                rop = min(max_b * b.qty_box - b.usage, rop)
-                            init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 elif eff_policy == "rigid_3_2":
                     max_b = 3
                     rop_lt_use = base_lt
@@ -2047,35 +2037,25 @@ def run_integrated_scenario(
                 back_s = leg_time(bk_m, 9.0)
                 prep_est = cfg.agv_batch_window_s if cfg.agv_max_batch > 1 else cfg.agv_load_per_box_s
                 base_lt = prep_est + go_s + cfg.agv_xyz_dwell_s + 120.0
-                if trig_mode == "box_place_1box":
-                    max_b = 2
-                    rop = float(b.qty_box)
-                    rop_lt_use = b.sec_per_box
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
-                elif trig_mode == "box_place":
+                if trig_mode in ("box_place", "box_place_1box"):
                     blk_p95_g = 480.0 if cfg.enable_blocking else 120.0
                     avail_p95_g = max(0.0, 1.0 - cfg.ctu_availability) * 4200.0
                     p95_lt = base_lt + blk_p95_g + avail_p95_g
                     trig_lt = 1.15 * p95_lt
-                    if eff_policy == "rigid_3_2":
-                        max_b = 2
-                        rop = min(max_b * b.qty_box - b.usage, max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage))
-                        rop_lt_use = min(trig_lt, b.sec_per_box)
+                    rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
+                    if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
+                        max_b = 1
+                        rop = min(max(b.usage, b.qty_box - b.usage), rop_raw)
+                        rop_lt_use = min(trig_lt, max(cfg.takt_s, b.sec_per_box - cfg.takt_s))
+                        init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
+                    else:
+                        cap_b = 2 if eff_policy == "rigid_3_2" else (5 if eff_policy == "three_tier_only" else 99)
+                        max_b = min(cap_b, math.ceil(rop_raw / b.qty_box) + 1)
+                        rop = min(max_b * b.qty_box - b.usage, rop_raw)
+                        rop_lt_use = min(trig_lt, (max_b - 1) * b.sec_per_box)
                         hi = min(max_b * b.qty_box, rop + b.qty_box)
                         lo = max(b.usage, min(rop, hi - b.usage))
                         init_h = rng.uniform(lo, hi)
-                    else:
-                        rop = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
-                        rop_lt_use = trig_lt
-                        if rop < b.qty_box:
-                            max_b = 1
-                            init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
-                        else:
-                            max_b = math.ceil(rop / b.qty_box) + 1
-                            if eff_policy == "three_tier_only" and max_b > 5:
-                                max_b = 5
-                                rop = min(max_b * b.qty_box - b.usage, rop)
-                            init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 elif eff_policy == "rigid_3_2":
                     max_b = 2
                     rop_lt_use = base_lt
@@ -2111,21 +2091,19 @@ def run_integrated_scenario(
                     + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
                 )
                 base_lt = go_s + trip_handle_est + cfg.amm_safety_margin_s
-                if trig_mode == "box_place_1box":
-                    max_b = 2
-                    rop = float(b.qty_box)
-                    rop_lt_use = b.sec_per_box
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
-                elif trig_mode == "box_place":
+                if trig_mode in ("box_place", "box_place_1box"):
                     p95_lt = base_lt + 1200.0
                     trig_lt = 1.15 * p95_lt
-                    rop = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
-                    rop_lt_use = trig_lt
-                    if rop < b.qty_box:
+                    rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
+                    if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
                         max_b = 1
+                        rop = min(max(b.usage, b.qty_box - b.usage), rop_raw)
+                        rop_lt_use = min(trig_lt, max(cfg.takt_s, b.sec_per_box - cfg.takt_s))
                         init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
                     else:
-                        max_b = math.ceil(rop / b.qty_box) + 1
+                        max_b = math.ceil(rop_raw / b.qty_box) + 1
+                        rop = rop_raw
+                        rop_lt_use = trig_lt
                         init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 else:
                     rop_lt_use = base_lt + 1200.0
@@ -4605,16 +4583,16 @@ def run_all() -> dict[str, Any]:
     # 3. Sensitivity Sweeps
     q1_specs = [
         ("Inbound 0 (chỉ Outbound + HAN-CON)", 9, 0.0, "uniform", None),
-        ("Inbound 150 th/ca (đều)", 11, 150.0, "uniform", None),
-        ("Inbound 300 th/ca (đều) · 13 ACR", 13, 300.0, "uniform", None),
-        ("Inbound 300 th/ca (đều) · 14 ACR", 14, 300.0, "uniform", None),
-        ("Inbound 300 th/ca (2 sóng cao điểm) · 14 ACR", 14, 300.0, "two_wave_peak", None),
-        ("Inbound 300 th/ca (chia Block 50:50 = 7+7)", 14, 300.0, "uniform", (7, 7, 0.50)),
-        ("Inbound 300 th/ca (chia Block 60:40 = 9+6)", 15, 300.0, "uniform", (9, 6, 0.60)),
-        ("Inbound 516 th/ca (cân bằng 1:1) · 16 ACR", 16, 516.0, "uniform", None),
-        ("Inbound 516 th/ca (cân bằng 1:1) · 17 ACR", 17, 516.0, "uniform", None),
-        ("Inbound 516 th/ca (2 sóng cao điểm) · 17 ACR", 17, 516.0, "two_wave_peak", None),
-        ("Inbound 516 th/ca (2 sóng) · 18 ACR", 18, 516.0, "two_wave_peak", None),
+        ("Inbound 150 th/ngày (đều)", 11, 150.0, "uniform", None),
+        ("Inbound 300 th/ngày (đều) · 13 ACR", 13, 300.0, "uniform", None),
+        ("Inbound 300 th/ngày (đều) · 14 ACR", 14, 300.0, "uniform", None),
+        ("Inbound 300 th/ngày (2 sóng cao điểm) · 14 ACR", 14, 300.0, "two_wave_peak", None),
+        ("Inbound 300 th/ngày (chia Block 50:50 = 7+7)", 14, 300.0, "uniform", (7, 7, 0.50)),
+        ("Inbound 300 th/ngày (chia Block 60:40 = 9+6)", 15, 300.0, "uniform", (9, 6, 0.60)),
+        ("Inbound 516 th/ngày (cân bằng 1:1) · 16 ACR", 16, 516.0, "uniform", None),
+        ("Inbound 516 th/ngày (cân bằng 1:1) · 17 ACR", 17, 516.0, "uniform", None),
+        ("Inbound 516 th/ngày (2 sóng cao điểm) · 17 ACR", 17, 516.0, "two_wave_peak", None),
+        ("Inbound 516 th/ngày (2 sóng) · 18 ACR", 18, 516.0, "two_wave_peak", None),
     ]
     for lbl, na, inb, pat, spl in q1_specs:
         batch_items.append(("q1_inbound", None, SimConfig(lbl, n_acr=na, n_ctu=28, n_agv=20, n_amm=2, inbound_boxes_per_shift=inb, inbound_pattern=pat, acr_block_split=spl)))
@@ -4684,7 +4662,7 @@ def run_all() -> dict[str, Any]:
 
     # 3c. Realistic Line-Side Rack Policy Sensitivity for the 11 Fast-Moving SKUs (PA B: 59 xe)
     batch_items.extend([
-        ("q6_fast11_racks", "fast11_flexible", SimConfig("Linh hoạt theo ca (giá 1–3 tầng + giá phụ 4 mã nóng) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="flexible")),
+        ("q6_fast11_racks", "fast11_flexible", SimConfig("Linh hoạt theo ngày (giá 1–3 tầng + giá phụ 4 mã nóng) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="flexible")),
         ("q6_fast11_racks", "fast11_three_tier", SimConfig("Chỉ 1 giá 3 tầng (tối đa 6 th CTU / 5 th AGV · chưa kê giá phụ) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="three_tier_only")),
         ("q6_fast11_racks", "fast11_rigid", SimConfig("Đối chiếu giả định cũ (ép cứng 3 th CTU / 2 th AGV) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="rigid_3_2")),
     ])
@@ -4871,7 +4849,7 @@ def run_all() -> dict[str, Any]:
     for fn in ("ACR", "CTU", "AGV", "AMM"):
         bf = rec_pkg["blocked_by_fleet"][fn]
         lines.append(
-            f"   - {fn} ({bf['n_veh']:2d} xe): total={bf['total_pct']:5.2f}% ({bf['total_min_per_shift']:5.1f} ph/ca) | "
+            f"   - {fn} ({bf['n_veh']:2d} xe): total={bf['total_pct']:5.2f}% ({bf['total_min_per_shift']:5.1f} ph/ngày) | "
             f"track={bf['track_pct']:5.2f}% ({bf['track_min_per_shift']:5.1f} ph) | "
             f"batch_wait={bf['batch_wait_pct']:5.2f}% ({bf['batch_wait_min_per_shift']:5.1f} ph) | "
             f"minor_stop={bf['minor_stop_pct']:5.2f}% ({bf['minor_stop_min_per_shift']:5.1f} ph)"
@@ -4879,7 +4857,7 @@ def run_all() -> dict[str, Any]:
     top_segs = sorted(rec_pkg["blocked_by_segment"].items(), key=lambda kv: -kv[1]["total_min_per_shift"])
     for skey, sv in top_segs:
         if sv["total_min_per_shift"] > 0:
-            lines.append(f"     * {skey:<18s}: {sv['total_min_per_shift']:5.1f} ph/ca ({sv['share_of_blocked_pct']:4.1f}%) | by_fleet={sv['by_fleet_min_per_shift']}")
+            lines.append(f"     * {skey:<18s}: {sv['total_min_per_shift']:5.1f} ph/ngày ({sv['share_of_blocked_pct']:4.1f}%) | by_fleet={sv['by_fleet_min_per_shift']}")
 
     _fmt_table("11. Q5 SENSITIVITY — DAY-1 INITIAL STOCK (PULL WG-5 SLIDE 6, GÓI B 59 XE):", q5_init_stock, "CTU")
     for r in q5_init_stock:
@@ -5080,11 +5058,105 @@ def refresh_traces_only(include_q5_report: bool = False) -> None:
     print(f"Refreshed {out_p.name} ({out_p.stat().st_size:,} B, 5 days x {len(traces)} scenarios + 488-SKU inventory) in {time.perf_counter() - t0:.2f} s")
 
 
+def refresh_q6_q7_comparisons() -> None:
+    """Fast path (~30s): re-run the 3 stress/comparison scenarios affected by strict 1-box / rigid_3_2 rules and sync des_report.json & des_summary.txt."""
+    t0 = time.perf_counter()
+    _spec, skus, _stations = load_inputs()
+    rep = json.loads(OUT_REPORT_JSON.read_text(encoding="utf-8"))
+    cfgs = [
+        ("packages", "4line_rigid_fail", SimConfig("Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 25 CTU, 16 AGV, 2 AMM)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, rigid_buffers=True)),
+        ("q6_fast11_racks", "fast11_rigid", SimConfig("Đối chiếu giả định cũ (ép cứng 3 th CTU / 2 th AGV) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="rigid_3_2")),
+        ("q7_hanazaki_pull", "pull_box_place_1box", SimConfig("Ép cứng chỉ 1 thùng/mã (không đệm nhóm mã nhanh) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place_1box")),
+    ]
+    n_workers = max(1, min(3, (os.cpu_count() or 4) - 1))
+    with ProcessPoolExecutor(max_workers=n_workers) as pool:
+        results = list(pool.map(_eval_cfg_worker, [(skus, cfg) for _, _, cfg in cfgs]))
+    by_key: dict[str, dict[str, Any]] = {}
+    for (bucket, key, _), (s_res, _) in zip(cfgs, results):
+        s_res["key"] = key
+        by_key[key] = s_res
+        target_list = rep["packages"] if bucket == "packages" else rep["sensitivity"][bucket]
+        for idx, row in enumerate(target_list):
+            if row.get("key") == key:
+                target_list[idx] = s_res
+                break
+    OUT_REPORT_JSON.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Re-render Sections 9, 12, 13 cleanly inside des_summary.txt
+    def _fmt_row(r: dict[str, Any], focus: str) -> str:
+        u = r["util_pct"]
+        blk = r["states_pct"]
+        st = r["stops"]
+        dw = r["doorway"]
+        fl = r["fleet"]
+        return (
+            f"   - {r['label']:<64s} | "
+            f"({fl['ACR']:2d},{fl['CTU']:2d},{fl['AGV']:2d},{fl['AMM']:1d}) | "
+            f"U={u['ACR']:4.1f}/{u['CTU']:4.1f}/{u['AGV']:4.1f}/{u['AMM']:4.1f}% "
+            f"(blk {blk[focus]['Blocked']:4.1f}%) | "
+            f"avgB AGV={r['avg_batch']['AGV']:.2f} AMM={r['avg_batch']['AMM']:.2f} | "
+            f"stops={st['mean_total']:5.1f} ({st['seeds_with_stop']}/{st['n_seeds']}) | "
+            f"door={dw['passages_per_h']:5.1f}/h (pk {dw['peak_passages_per_h']:4.0f}/h)"
+        )
+
+    txt = OUT_SUMMARY_TXT.read_text(encoding="utf-8")
+    m9 = "\n9. INTEGRATED PACKAGES (ACR, CTU, AGV, AMM):"
+    m10 = "\n10. BLOCKING BREAKDOWN BY FLEET & SEGMENT"
+    m12 = "\n12. Q6 SENSITIVITY — 11 FAST SKUS RACK POLICY"
+    if m9 in txt and m10 in txt and m12 in txt:
+        head = txt[: txt.index(m9)]
+        mid10_11 = txt[txt.index(m10) : txt.index(m12)]
+        sec9 = ["", "9. INTEGRATED PACKAGES (ACR, CTU, AGV, AMM):"]
+        for r in rep["packages"]:
+            sec9.append(_fmt_row(r, "CTU"))
+        for r in rep["packages"]:
+            sec9.append(
+                f"     * {r['label']}: total={r['total_vehicles']} xe | AGV CAPEX=${r['agv_capex_usd']:,} | "
+                f"maxStateErr={r['invariants']['max_state_error_s']}s | "
+                f"sameProcViol={r['invariants']['agv_same_process_violations']} | "
+                f"UT_stops={r['invariants']['agv_under_table_stops']} | "
+                f"HAN_C min={r['aux']['hancon_rack_min_boxes']}/{r['params'].get('hancon_rack_capacity', 96)} baffa/sh={r['aux']['hancon_baffa_recycled_per_shift']} "
+                f"keyBuf={r['aux']['key_buffers']}"
+            )
+        sec12_13 = ["", "12. Q6 SENSITIVITY — 11 FAST SKUS RACK POLICY (PA B 59 XE):"]
+        for r in rep["sensitivity"]["q6_fast11_racks"]:
+            sec12_13.append(_fmt_row(r, "CTU"))
+        for r in rep["sensitivity"]["q6_fast11_racks"]:
+            st = r["stops"]
+            sec12_13.append(
+                f"     * {r['label']}: policy={r['params'].get('rack_policy')} | "
+                f"stops={st['mean_total']} (CTU={st['mean_ctu']}, AGV={st['mean_agv']}, earliest={st['earliest_stop_s']}s) | "
+                f"top_skus={st['top_skus']}"
+            )
+        sec12_13.extend(["", "13. Q7 SENSITIVITY — BOX-PLACEMENT PULL TRIGGER (ALL 3 MODES: ORI-CON / NON-ORI-CON / CELL-CON):"])
+        for r in rep["sensitivity"]["q7_hanazaki_pull"]:
+            sec12_13.append(_fmt_row(r, "CTU"))
+        for r in rep["sensitivity"]["q7_hanazaki_pull"]:
+            st = r["stops"]
+            lt = r["lead_time_s"]
+            sec12_13.append(
+                f"     * {r['label']}: trigger={r['params'].get('pull_trigger_mode')} | "
+                f"LT CTU={lt['CTU_avg']}/{lt['CTU_p95']}s AGV_p95={lt['AGV_p95']}s AMM_p95={lt['AMM_p95']}s | "
+                f"stops={st['mean_total']} ({st['seeds_with_stop']}/{st['n_seeds']}, earliest={st['earliest_stop_s']}s) | "
+                f"top_skus={st['top_skus']}"
+            )
+        OUT_SUMMARY_TXT.write_text(
+            head.rstrip() + "\n" + "\n".join(sec9) + "\n" + mid10_11.rstrip() + "\n" + "\n".join(sec12_13) + "\n",
+            encoding="utf-8",
+        )
+    for k, r in by_key.items():
+        st = r["stops"]
+        print(f"  {k:22s}: stops={st['mean_total']:6.1f} ({st['seeds_with_stop']}/5, earliest={st['earliest_stop_s']}s, amm={st['mean_amm']}) keyBuf={r['aux']['key_buffers']}")
+    print(f"Refreshed 3 comparison scenarios in {time.perf_counter() - t0:.2f} s")
+
+
 if __name__ == "__main__":
     if "--refresh-init-and-traces" in sys.argv:
         refresh_traces_only(include_q5_report=True)
     elif "--traces-only" in sys.argv:
         refresh_traces_only(include_q5_report=False)
+    elif "--refresh-q6-q7" in sys.argv:
+        refresh_q6_q7_comparisons()
     else:
         run_all()
         print(OUT_SUMMARY_TXT.read_text(encoding="utf-8"))
