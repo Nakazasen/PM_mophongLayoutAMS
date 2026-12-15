@@ -172,20 +172,38 @@ AMS_RACK_W = 1.60              # Double-sided 5-tier rack width (2 back-to-back 
 #   L0 (-91.60) West of Rack 0 .. L3 (-83.23) | wide center gap: L4 (-80.55) & L5 (-78.75) | L6..L8 | L9 (-67.70) East of Rack 7
 AMS_LANE_XS: tuple[float, ...] = (-91.60, -88.93, -86.08, -83.23, -80.55, -78.75, -76.08, -73.23, -70.38, -67.70)
 AMS_AISLE_XS = AMS_LANE_XS     # Back-compat alias
-AMS_EXP_N_X = AMS_LANE_XS[5]   # Wide-gap strictly 1-way NORTH transit lane L5 (-78.75, never turns around)
+AMS_EXP_N_X = AMS_LANE_XS[4]   # Wide-gap strictly 1-way NORTH transit lane L4 (-80.55, left-hand East face only, never turns around)
 AMS_EXP_S_X = AMS_EXP_N_X      # Back-compat alias
-AMS_EXP_W_X = AMS_LANE_XS[0]   # Far-West strictly 1-way NORTH outer lane L0 (-91.60, never turns around)
+AMS_EXP_W_X = AMS_LANE_XS[9]   # Far-East strictly 1-way NORTH outer lane L9 (-67.70, Rack 8 East face only, never turns around)
 AMS_HOME_X = AMS_LANE_XS[9]    # Back-compat alias
-AMS_HOME_WEST_X = -93.60       # Overflow ACR staging West of L0 (only if > 10 ACRs/block in What-If)
 AMS_EAST_HWY_X = -65.80        # 1-way SOUTH Conveyor-side outer lane snug along West Conveyor (Charger -> VirtualExit -> VirtualEnter -> South)
 # 11 exact 2.05 m Z-grid levels per Block (idx 0 = North Perim, idx 1..9 = Rack Bays, idx 10 = South Perim)
 # Gap between B3 South (-0.95) and B2 North (+0.95) = 1.90 m (>= 1.75 m ControlPoint clearance)
 AMS_Z_B3: tuple[float, ...] = (-21.45, -19.40, -17.35, -15.30, -13.25, -11.20, -9.15, -7.10, -5.05, -3.00, -0.95)
 AMS_Z_B2: tuple[float, ...] = (0.95, 3.00, 5.05, 7.10, 9.15, 11.20, 13.25, 15.30, 17.35, 19.40, 21.45)
-AMS_HOME_Z_B3 = -23.35         # Off-track ACR home apron 1.90 m North of Block 3 North Perimeter
-AMS_HOME_Z_B2 = 23.35          # Off-track ACR home apron 1.90 m South of Block 2 South Perimeter
-# Ordered X positions for up to 10 ACR home bays per block (aligned directly with Lanes L9..L0)
-AMS_HOME_BAY_XS: tuple[float, ...] = tuple(reversed(AMS_LANE_XS))
+AMS_HOME_Z_B3 = -23.35         # Off-track ACR home apron Row 1 (1.90 m North of Block 3 North Perimeter)
+AMS_HOME_Z_B2 = 23.35          # Off-track ACR home apron Row 1 (1.90 m South of Block 2 South Perimeter)
+AMS_APRON_FEED_Z_B3 = -25.25   # 1-way EAST apron feeder lane for Block 3 Row 2 home bays
+AMS_APRON_FEED_Z_B2 = 25.25    # 1-way WEST apron feeder lane for Block 2 Row 2 home bays
+AMS_HOME_Z2_B3 = -27.15        # Off-track ACR home apron Row 2 (Block 3 North, inside -28.0 m floor)
+AMS_HOME_Z2_B2 = 27.15         # Off-track ACR home apron Row 2 (Block 2 South, inside +28.0 m floor)
+# 12 off-track ACR home bays per block strictly on East half (L4..E) so transit ONLY uses 1-way L4 & L9 (ZERO 3-pass conflicts):
+#   Tuple format: (x_m, row_idx 0=Row1/1=Row2, col_idx 4..9=L4..L9 / 10=East Hwy E)
+AMS_HOME_SLOTS: tuple[tuple[float, int, int], ...] = (
+    (AMS_LANE_XS[9], 0, 9),
+    (AMS_LANE_XS[8], 0, 8),
+    (AMS_LANE_XS[7], 0, 7),
+    (AMS_LANE_XS[6], 0, 6),
+    (AMS_LANE_XS[5], 0, 5),
+    (AMS_LANE_XS[9], 1, 9),
+    (AMS_LANE_XS[8], 1, 8),
+    (AMS_LANE_XS[7], 1, 7),
+    (AMS_LANE_XS[6], 1, 6),
+    (AMS_LANE_XS[5], 1, 5),
+    (AMS_LANE_XS[4], 1, 4),
+    (AMS_EAST_HWY_X, 1, 10),
+)
+AMS_HOME_BAY_XS: tuple[float, ...] = tuple(x for x, _, _ in AMS_HOME_SLOTS)
 # Exact structural concrete pillar cutouts in Block 2 (Rack 3 & Rack 7 at Z=+10.30) + East conveyor pillar
 AMS_PILLAR_COORDS: tuple[tuple[float, float], ...] = ((-81.80, 10.30), (-68.95, 10.30), (-58.30, 10.30))
 # Exact West-side conveyor handover & on-line ACR charging Z indices (blk 0 = Block 2 South, blk 1 = Block 3 North)
@@ -202,10 +220,10 @@ ACR_PORT_DWELL_S = 20.0        # Conveyor spur roller handover dwell (s)
 
 
 def acr_lane_for_face(rack_idx: int, face: int) -> int:
-    """Map (rack_idx 0..7, face 1=West / 0=East) to exact Total layout.2 lane 0..9."""
-    if face == 1:  # West face sits EAST (+X, RIGHT when heading NORTH) of lane
+    """Map (rack_idx 0..7, face 0=East/left-of-aisle / 1=West/right-of-aisle) to exact Total layout.2 lane 0..9."""
+    if face == 1:  # West face sits EAST (+X, RIGHT of aisle -> LEFT of robot when facing SOUTH after 180° turnaround)
         return rack_idx if rack_idx <= 3 else (rack_idx + 1)
-    # East face sits WEST (-X, RIGHT when facing SOUTH after 180° end-of-aisle turnaround) of lane
+    # East face sits WEST (-X, LEFT of aisle -> LEFT of robot directly when heading NORTH in 1 pass)
     return (rack_idx + 1) if rack_idx <= 3 else (rack_idx + 2)
 CTU_PICKUP_XY = (-59.90, 4.0)  # Point 1 (green bar): AMS exit conveyor Oricon pickup (0.19 m clear East of Pt1 roller end -60.49)
 CTU_EMPTY_XY = (-13.0, 4.0)    # Point 32 (空オリコン 引き取り口): CTU 13 s empty Oricon return on shared return track
@@ -911,16 +929,17 @@ class ControlPointNetwork:
         # 9. Complete 1:1 Total layout.2 ACR Circular Network (Block 2 South & Block 3 North)
         #    Exact 11 vertical lanes per block (ZERO extra Exp_W or Exp_N lines):
         #      - Conveyor-side outer lane E (-65.80): strictly SOUTH (E_0 -> E_10): Charger -> VirtualExit -> VirtualEnter -> South
+        #        (conveyor sits on +X East = robot's LEFT side when heading SOUTH -> direct handover, ZERO 180° spin!)
         #      - South perimeter (Z_10):              strictly WEST  (E_10 -> S_9 .. S_0)
         #      - 10 Rack Lanes L0..L9 (L4 & L5 = 2 parallel lanes in wide center gap): primary circular flow strictly NORTH (S_l -> A_9..A_1 -> N_l)
         #      - North perimeter (Z_0):               strictly EAST  (N_0 .. N_9 -> E_0)
-        #    Strict 1-way RIGHT-HAND-ONLY rack pick/put:
-        #      - West rack face (face=1): ACR heads NORTH (RIGHT = +X East directly onto rack) -> straight out North Perim
-        #      - East rack face (face=0): ACR heads NORTH to end of lane (A_1) -> spins 180° (N->S) -> drives SOUTH to bay
-        #        (RIGHT = -X West directly onto rack) -> picks/puts -> spins 180° (S->N) -> returns NORTH out to North Perim ring!
-        for blk_idx, btag, z_arr, z_home, cause_str in (
-            (0, "B2", AMS_Z_B2, AMS_HOME_Z_B2, "ACR_B2_EXIT"),
-            (1, "B3", AMS_Z_B3, AMS_HOME_Z_B3, "ACR_B3_EXIT"),
+        #    Strict 1-way LEFT-HAND-ONLY rack pick/put:
+        #      - East rack face (face=0, LEFT side of aisle from viewer): ACR heads NORTH (LEFT = -X West directly onto rack) -> 1-pass straight out!
+        #      - West rack face (face=1, RIGHT side of aisle from viewer): ACR runs 3 passes with 180° turns ONLY at open aisle ends (N_l & S_l):
+        #        Pass 1 NORTH to N_l -> Turn 180° N->S -> Pass 2 SOUTH to bay (LEFT = +X East onto rack) -> S_l -> Turn 180° S->N -> Pass 3 NORTH out!
+        for blk_idx, btag, z_arr, z_home1, z_ap_feed, z_home2, cause_str in (
+            (0, "B2", AMS_Z_B2, AMS_HOME_Z_B2, AMS_APRON_FEED_Z_B2, AMS_HOME_Z2_B2, "ACR_B2_EXIT"),
+            (1, "B3", AMS_Z_B3, AMS_HOME_Z_B3, AMS_APRON_FEED_Z_B3, AMS_HOME_Z2_B3, "ACR_B3_EXIT"),
         ):
             for k, zv in enumerate(z_arr):
                 self._add(f"ACR_{btag}_E_{k}", AMS_EAST_HWY_X, zv, cause_str)
@@ -929,10 +948,15 @@ class ControlPointNetwork:
                 self._add(f"ACR_{btag}_S_{l_idx}", lx, z_arr[10], cause_str)
                 for k in range(1, 10):
                     self._add(f"ACR_{btag}_A{l_idx}_{k}", lx, z_arr[k], cause_str)
-            for slot_i, hx in enumerate(AMS_HOME_BAY_XS):
-                self._add(f"ACR_{btag}_H_{slot_i}", hx, z_home, cause_str)
-            for k in range(1, 5):
-                self._add(f"ACR_{btag}_HW_{k}", AMS_HOME_WEST_X, z_arr[k], cause_str)
+            # Row 1 vertical apron connectors at L4 & E, plus Row 2 1-way horizontal apron feeder (col 4..10)
+            self._add(f"ACR_{btag}_AP_L4_V", AMS_LANE_XS[4], z_home1, cause_str)
+            self._add(f"ACR_{btag}_AP_E_V", AMS_EAST_HWY_X, z_home1, cause_str)
+            for c_idx in range(4, 10):
+                self._add(f"ACR_{btag}_AP_{c_idx}", AMS_LANE_XS[c_idx], z_ap_feed, cause_str)
+            self._add(f"ACR_{btag}_AP_10", AMS_EAST_HWY_X, z_ap_feed, cause_str)
+            # 12 off-track home bays on East half (Row 1 slots 0..4, Row 2 slots 5..11)
+            for slot_i, (hx, h_row, _h_col) in enumerate(AMS_HOME_SLOTS):
+                self._add(f"ACR_{btag}_H_{slot_i}", hx, z_home1 if h_row == 0 else z_home2, cause_str)
 
         # Register crossing exit watchers so freeing ANY exit cell wakes blocked crossing waiters
         for exit_cid in (wh_out_after33, agv_ret_post33[0]):
@@ -1000,18 +1024,19 @@ class ControlPointNetwork:
         home_slot: int,
         charge_trip: bool = False,
     ) -> tuple[list[int], dict[str, Any]]:
-        """Build 1:1 Total layout.2 circular ACR ControlPoint sequence with 1-way Right-Hand-Only 180° turnaround.
+        """Build 1:1 Total layout.2 circular ACR ControlPoint sequence with 1-way Left-Hand-Only 3-pass turnaround.
 
         Circular 11-vertical-line layout (ZERO extra Exp_W / Exp_N lines):
           - Conveyor-side outer lane E (-65.80): strictly SOUTH (E_0 -> E_10): Charger -> VirtualExit -> VirtualEnter -> South
+            (left-hand fork faces +X East straight onto conveyor — ZERO 180° spin at conveyor port!)
           - South perimeter (Z_10):              strictly WEST  (E_10 -> S_9 .. S_0)
           - All 10 Rack Lanes L0..L9:            primary flow strictly NORTH (S_l -> A_9..A_1 -> N_l)
-              * L5 (-78.75, wide center gap East) & L0 (-91.60, far West) serve West faces only -> NEVER turn around -> safe 1-way NORTH transit!
+              * L4 (-80.55, wide center gap West) & L9 (-67.70, far East) serve East faces only -> NEVER turn around -> safe 1-way NORTH transit!
           - North perimeter (Z_0):               strictly EAST  (N_0 .. N_9 -> E_0)
-        Rack pick/put (strictly RIGHT-HAND-ONLY fork):
-          - West face (face=1): drives NORTH (S_l -> A_9..A_bay [pick/put RIGHT +X] -> A_1 -> N_l) -> North Perim -> E ↓
-          - East face (face=0): drives NORTH all the way to North end of lane (A_1) -> spins 180° (N->S) ->
-            drives SOUTH to bay (A_1..A_bay [pick/put RIGHT -X]) -> spins 180° (S->N) -> returns NORTH out to N_l -> North Perim -> E ↓!
+        Rack pick/put (strictly LEFT-HAND-ONLY fork):
+          - East face (face=0, LEFT of aisle from viewer): drives straight NORTH in 1 pass (S_l -> A_9..A_bay [pick/put LEFT -X] -> A_1 -> N_l)!
+          - West face (face=1, RIGHT of aisle from viewer): 3-pass maneuver with 180° turns ONLY at open aisle ends (N_l & S_l):
+            Pass 1 NORTH to N_l -> Turn 180° N->S -> Pass 2 SOUTH to bay [pick/put LEFT +X] -> S_l -> Turn 180° S->N -> Pass 3 NORTH to N_l!
         """
         btag = "B3" if blk == 1 else "B2"
         bn = self.by_name
@@ -1031,18 +1056,18 @@ class ControlPointNetwork:
         def cid_a(l_i: int, k: int) -> int:
             return bn[f"ACR_{btag}_A{l_i}_{k}"]
 
-        use_overflow_west = home_slot >= len(AMS_HOME_BAY_XS)
-        if use_overflow_west:
-            hw_k = (home_slot - len(AMS_HOME_BAY_XS)) % 4 + 1
-            home_cid = bn[f"ACR_{btag}_HW_{hw_k}"]
-            l_home = 0
-        else:
-            hw_k = 0
-            home_cid = bn[f"ACR_{btag}_H_{home_slot}"]
-            l_home = 9 - home_slot  # slot 0..9 aligns directly with Lanes L9..L0
+        def cid_ap(col_i: int) -> int:
+            return bn[f"ACR_{btag}_AP_{col_i}"]
+
+        ap_l4_v = bn[f"ACR_{btag}_AP_L4_V"]
+        ap_e_v = bn[f"ACR_{btag}_AP_E_V"]
+
+        slot_idx = home_slot % len(AMS_HOME_SLOTS)
+        _hx, h_row, h_col = AMS_HOME_SLOTS[slot_idx]
+        home_cid = bn[f"ACR_{btag}_H_{slot_idx}"]
 
         lane = acr_lane_for_face(rack_idx, face)
-        needs_turnaround = (face == 0)
+        needs_turnaround = (face == 1)
 
         seq: list[int] = [home_cid]
 
@@ -1061,51 +1086,59 @@ class ControlPointNetwork:
             append_cells([cid_n(l_i) for l_i in range(start_l, 10)] + [cid_e(0)])
 
         def go_s_up_to_n(start_l: int) -> int:
-            """1-way NORTH transit from South Perim up to North Perim via strictly-1-way L5 (wide center) or L0 (far West)."""
-            up_l = 5 if start_l >= 5 else 0
+            """1-way NORTH transit from South Perim (start_l >= 4) up to North Perim via strictly-1-way L9 (far East) or L4 (wide center)."""
+            up_l = 9 if start_l == 9 else 4
             append_cells([cid_s(l_i) for l_i in range(start_l, up_l - 1, -1)])
             append_cells([cid_a(up_l, k) for k in range(9, 0, -1)] + [cid_n(up_l)])
             return up_l
 
         def go_home_to_e0() -> None:
-            """Leave Home bay along the circular ring arriving at E_0."""
-            if use_overflow_west:
-                append_cells([cid_a(0, k) for k in range(hw_k, 0, -1)] + [cid_n(0)])
-                go_n_to_e0(0)
-                return
+            """Leave Home bay along the strictly 1-way circular ring arriving at E_0."""
             if blk == 1:
-                go_n_to_e0(l_home)
+                if h_row == 0:
+                    go_n_to_e0(h_col)
+                else:
+                    append_cells([cid_ap(c) for c in range(h_col, 11)] + [ap_e_v, cid_e(0)])
             else:
-                up_l = go_s_up_to_n(l_home)
-                go_n_to_e0(up_l)
+                if h_row == 0:
+                    up_l = go_s_up_to_n(h_col)
+                    go_n_to_e0(up_l)
+                else:
+                    append_cells([cid_ap(c) for c in range(h_col, 3, -1)] + [ap_l4_v])
+                    up_l = go_s_up_to_n(4)
+                    go_n_to_e0(up_l)
 
         def go_e10_to_home() -> None:
-            """Return from E_10 along the circular ring into Home bay."""
-            if use_overflow_west:
-                go_e10_to_s(0)
-                append_cells([cid_a(0, k) for k in range(9, hw_k - 1, -1)] + [home_cid])
-                return
+            """Return from E_10 along the strictly 1-way circular ring into Home bay."""
             if blk == 0:
-                go_e10_to_s(l_home)
-                append_cells([home_cid])
+                if h_row == 0:
+                    go_e10_to_s(h_col)
+                    append_cells([home_cid])
+                else:
+                    append_cells([ap_e_v] + [cid_ap(c) for c in range(10, h_col - 1, -1)] + [home_cid])
             else:
-                up_l = 5 if l_home >= 5 else 0
-                go_e10_to_s(up_l)
-                append_cells([cid_a(up_l, k) for k in range(9, 0, -1)])
-                append_cells([cid_n(l_i) for l_i in range(up_l, l_home + 1)] + [home_cid])
+                if h_row == 0:
+                    up_l = 9 if h_col == 9 else 4
+                    go_e10_to_s(up_l)
+                    append_cells([cid_a(up_l, k) for k in range(9, 0, -1)])
+                    append_cells([cid_n(l_i) for l_i in range(up_l, h_col + 1)] + [home_cid])
+                else:
+                    go_e10_to_s(4)
+                    append_cells([cid_a(4, k) for k in range(9, 0, -1)] + [cid_n(4), ap_l4_v])
+                    append_cells([cid_ap(c) for c in range(4, h_col + 1)] + [home_cid])
 
         def traverse_rack_lane() -> tuple[int, int, int | None, int | None]:
-            """Traverse target lane matching real KDTVN Matecon Atlas_Course_A02_01/02/03:
-              - West face (face=1, Rack 01/03): single NORTH pass S_l -> A_9..A_bay (RIGHT +X) -> A_1 -> N_l.
-              - East/back face (face=0, Rack 02): authentic 3-pass maneuver with 180° turns ONLY at open aisle ends
+            """Traverse target lane matching real KDTVN Matecon Atlas_Course_A02_01/02/03 (Left-Hand-Only fork):
+              - East face (face=0, LEFT side of aisle from viewer): single NORTH pass S_l -> A_9..A_bay (LEFT -X) -> A_1 -> N_l.
+              - West face (face=1, RIGHT side of aisle from viewer): authentic 3-pass maneuver with 180° turns ONLY at open aisle ends
                 (NEVER spinning inside the narrow rack aisle!):
                   Pass 1: S_l -> A_9..A_1 -> N_l (skip rack, exit to open North end) -> Turn 180° N->S (6 s)
-                  Pass 2: N_l -> A_1..A_bay (pick/put RIGHT -X) .. A_9 -> S_l (exit to open South end) -> Turn 180° S->N (6 s)
+                  Pass 2: N_l -> A_1..A_bay (pick/put LEFT +X) .. A_9 -> S_l (exit to open South end) -> Turn 180° S->N (6 s)
                   Pass 3: S_l -> A_9..A_1 -> N_l (return through aisle to North perimeter -> conveyor).
             Returns (bay_idx, aisle_exit_idx, turn1_idx, turn2_idx).
             """
             if not needs_turnaround:
-                # West face (face=1): heading NORTH puts target rack directly on RIGHT (+X East)
+                # East face (face=0): heading NORTH puts target rack directly on LEFT (-X West)
                 append_cells([cid_a(lane, k) for k in range(9, bay_z_idx - 1, -1)])
                 b_idx = len(seq) - 1
                 append_cells([cid_a(lane, k) for k in range(bay_z_idx - 1, 0, -1)] + [cid_n(lane)])
@@ -1113,12 +1146,12 @@ class ControlPointNetwork:
             # Pass 1: drive straight NORTH through entire aisle to open North perimeter N_l -> spin 180° (N->S)
             append_cells([cid_a(lane, k) for k in range(9, 0, -1)] + [cid_n(lane)])
             t1_idx = len(seq) - 1
-            # Pass 2: drive SOUTH down aisle -> pick/put on RIGHT (-X West) at bay -> continue out to open South end S_l -> spin 180° (S->N)
+            # Pass 2: drive SOUTH down aisle -> pick/put on LEFT (+X East) at bay -> continue out to open South end S_l -> spin 180° (S->N)
             append_cells([cid_a(lane, k) for k in range(1, bay_z_idx + 1)])
             b_idx = len(seq) - 1
             append_cells([cid_a(lane, k) for k in range(bay_z_idx + 1, 10)] + [cid_s(lane)])
             t2_idx = len(seq) - 1
-            # Pass 3: drive straight NORTH back through aisle to N_l to exit toward conveyor (matching A107 TR180 -> A40..A71 TR90)
+            # Pass 3: drive straight NORTH back through aisle to N_l to exit toward conveyor
             append_cells([cid_a(lane, k) for k in range(9, 0, -1)] + [cid_n(lane)])
             return b_idx, len(seq) - 1, t1_idx, t2_idx
 
@@ -1138,16 +1171,22 @@ class ControlPointNetwork:
             go_e_down(enter_k + 1, 10)
             go_e10_to_s(lane)
             bay_idx, aisle_exit_idx, turn1_idx, turn2_idx = traverse_rack_lane()
-            if not use_overflow_west and blk == 1 and l_home >= lane:
-                append_cells([cid_n(l_i) for l_i in range(lane + 1, l_home + 1)] + [home_cid])
+            if blk == 1 and h_row == 0 and h_col >= lane:
+                append_cells([cid_n(l_i) for l_i in range(lane + 1, h_col + 1)] + [home_cid])
+            elif blk == 1 and h_row == 1 and lane <= 4:
+                append_cells([cid_n(l_i) for l_i in range(lane + 1, 5)] + [ap_l4_v])
+                append_cells([cid_ap(c) for c in range(4, h_col + 1)] + [home_cid])
             else:
                 go_n_to_e0(lane)
                 go_e_down(0, 10)
                 go_e10_to_home()
         else:
-            # Outbound: Home -> S_lane -> Lane ↑ (optional 3-pass back-face turnaround) -> N → -> E_0 -> E(exit_k) [drop] -> E_10 -> (optional charge ring) -> Home
-            if not use_overflow_west and blk == 0 and l_home >= lane:
-                append_cells([cid_s(l_i) for l_i in range(l_home, lane - 1, -1)])
+            # Outbound: Home -> S_lane -> Lane ↑ (optional 3-pass right-side turnaround) -> N → -> E_0 -> E(exit_k) [drop] -> E_10 -> (optional charge ring) -> Home
+            if blk == 0 and h_row == 0 and h_col >= lane:
+                append_cells([cid_s(l_i) for l_i in range(h_col, lane - 1, -1)])
+            elif blk == 0 and h_row == 1 and lane <= 4:
+                append_cells([cid_ap(c) for c in range(h_col, 3, -1)] + [ap_l4_v])
+                append_cells([cid_s(l_i) for l_i in range(4, lane - 1, -1)])
             else:
                 go_home_to_e0()
                 go_e_down(0, 10)
@@ -1159,9 +1198,9 @@ class ControlPointNetwork:
             go_e_down(exit_k + 1, 10)
 
             if charge_trip:
-                go_e10_to_s(5)
-                append_cells([cid_a(5, k) for k in range(9, 0, -1)])
-                go_n_to_e0(5)
+                go_e10_to_s(4)
+                append_cells([cid_a(4, k) for k in range(9, 0, -1)])
+                go_n_to_e0(4)
                 go_e_down(0, chg_k)
                 charge_idx = len(seq) - 1
                 go_e_down(chg_k + 1, 10)
@@ -1674,6 +1713,7 @@ class LiveSku:
     lead_time_s: float = 0.0
     scheduled_disp_t: float = float("inf")
     on_order: int = 0
+    in_transit_deliv: int = 0
     stockout_events: int = 0
     stockout_s: float = 0.0
     orders_placed: int = 0
@@ -1759,26 +1799,26 @@ def _acr_valid_bay_zs(blk: int, rack_idx: int) -> tuple[int, ...]:
     return (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 
-# ABC Slotting order across the 16 rack faces per block:
-# Top 5 fastest Class-A SKUs take compact Northbound lanes closest to conveyor; slot #5 serves Rack 7 front face (Lane 8) actively!
-# Remaining slots spread across Lanes 2..0 and East faces so fast SKUs never starve or share an aisle.
+# ABC Slotting order across the 16 rack faces per block (Left-Hand-Only ACR):
+# Fastest Class-A SKUs take 1-pass NORTH East faces (face=0, LEFT of aisle) closest to conveyor (starting at Lane 9 Rack 8 East face!);
+# slot #1 exercises Rack 8 West face (Lane 8, 3-pass) actively so both 1-pass & 3-pass are balanced across high-demand lanes.
 ACR_ABC_FACE_SLOTS: tuple[tuple[int, int], ...] = (
-    (7, 1),  # Lane 7 (N, Rack 7 West/inner face)
-    (7, 0),  # Lane 8 (S, Rack 7 East/front face "mặt trước giá")
-    (6, 1),  # Lane 6 (N, Rack 6 West)
-    (5, 1),  # Lane 5 (N, Rack 5 West)
-    (4, 1),  # Lane 4 (N, Rack 4 West)
-    (3, 1),  # Lane 3 (N, Rack 3 West)
-    (2, 1),  # Lane 2 (N, Rack 2 West)
-    (1, 1),  # Lane 1 (N, Rack 1 West)
-    (0, 1),  # Lane 0 (N, Rack 0 West)
-    (6, 0),  # Lane 7 (S, Rack 6 East)
-    (5, 0),  # Lane 6 (S, Rack 5 East)
-    (4, 0),  # Lane 5 (S, Rack 4 East)
-    (3, 0),  # Lane 4 (S, Rack 3 East)
-    (2, 0),  # Lane 3 (S, Rack 2 East)
-    (1, 0),  # Lane 2 (S, Rack 1 East)
-    (0, 0),  # Lane 1 (S, Rack 0 East)
+    (7, 0),  # Lane 9 (1-pass N, Rack 8 East face — LEFT of aisle)
+    (7, 1),  # Lane 8 (3-pass S, Rack 8 West face — RIGHT of aisle)
+    (6, 0),  # Lane 8 (1-pass N, Rack 7 East face)
+    (5, 0),  # Lane 7 (1-pass N, Rack 6 East face)
+    (4, 0),  # Lane 6 (1-pass N, Rack 5 East face)
+    (3, 0),  # Lane 4 (1-pass N, Rack 4 East face)
+    (2, 0),  # Lane 3 (1-pass N, Rack 3 East face)
+    (1, 0),  # Lane 2 (1-pass N, Rack 2 East face)
+    (0, 0),  # Lane 1 (1-pass N, Rack 1 East face)
+    (6, 1),  # Lane 7 (3-pass S, Rack 7 West face)
+    (5, 1),  # Lane 6 (3-pass S, Rack 6 West face)
+    (4, 1),  # Lane 5 (3-pass S, Rack 5 West face)
+    (3, 1),  # Lane 3 (3-pass S, Rack 4 West face)
+    (2, 1),  # Lane 2 (3-pass S, Rack 3 West face)
+    (1, 1),  # Lane 1 (3-pass S, Rack 2 West face)
+    (0, 1),  # Lane 0 (3-pass S, Rack 1 West face)
 )
 
 
@@ -1810,21 +1850,21 @@ def _assign_acr_sku_slots(
 
 
 def _acr_home_coords_and_slots(acr_block_of_idx: list[int]) -> tuple[list[tuple[float, float]], list[int]]:
-    """Return exact off-track home coordinates (Z=-23.35 for Block 3, Z=+23.35 for Block 2) and slot index."""
+    """Return exact off-track home coordinates (Row 1 Z=±23.35, Row 2 Z=±27.15 on East half L4..E) and slot index."""
     coords: list[tuple[float, float]] = []
     home_slots: list[int] = []
     blk_cnt = [0, 0]
-    n_apron = len(AMS_HOME_BAY_XS)
+    n_slots = len(AMS_HOME_SLOTS)
     for blk in acr_block_of_idx:
         slot = blk_cnt[blk]
         blk_cnt[blk] += 1
         home_slots.append(slot)
-        if slot < n_apron:
-            zh = AMS_HOME_Z_B3 if blk == 1 else AMS_HOME_Z_B2
-            coords.append((AMS_HOME_BAY_XS[slot], zh))
+        hx, h_row, _h_col = AMS_HOME_SLOTS[slot % n_slots]
+        if blk == 1:
+            zh = AMS_HOME_Z_B3 if h_row == 0 else AMS_HOME_Z2_B3
         else:
-            z_arr = AMS_Z_B3 if blk == 1 else AMS_Z_B2
-            coords.append((AMS_HOME_WEST_X, z_arr[(slot - n_apron) % 4 + 1]))
+            zh = AMS_HOME_Z_B2 if h_row == 0 else AMS_HOME_Z2_B2
+        coords.append((hx, zh))
     return coords, home_slots
 
 
@@ -1944,23 +1984,36 @@ def run_integrated_scenario(
                     rop_lt_use = b.sec_per_box
                     init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 elif trig_mode == "box_place":
-                    # Hanazaki confirmed rule (all 3 modes): placing a box on workbench triggers +1 replenishment box
-                    # before that box empties. Normal SKUs -> rop_boxes=1 (exact 1.0 box); fast SKUs -> N-box Kanban buffer.
+                    # Confirmed Takt-115s Countdown PULL (1.15 x P95 Lead Time, unified across all 488 SKUs):
+                    #   - Placing a box on workbench starts theoretical stock countdown by Takt 115 s (does NOT
+                    #     reorder immediately on placement for normal/slow SKUs).
+                    #   - Triggers +1 box at rop = ceil(1.15 * P95_LT / 115) * usage:
+                    #       * ~478-479 SKUs (rop < qty_box): max_b = 1 (ONLY 1 box on station!)
+                    #       * 8-10 ultra-fast SKUs (rop >= qty_box): lean multi-box buffer (3..6 boxes).
+                    blk_p95 = 520.0 if cfg.enable_blocking else 140.0
+                    avail_p95 = max(0.0, 1.0 - cfg.ctu_availability) * 6800.0
+                    acr_q_p95 = max(0, 14 - cfg.n_acr) * 95.0
+                    p95_lt = base_lt + blk_p95 + avail_p95 + acr_q_p95
+                    trig_lt = 1.15 * p95_lt
                     if eff_policy == "rigid_3_2":
                         max_b = 3
-                        rop_b = min(max_b - 1, max(1, math.ceil(base_lt / b.sec_per_box)))
+                        rop = min(max_b * b.qty_box - b.usage, max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage))
+                        rop_lt_use = min(trig_lt, (max_b - 1) * b.sec_per_box)
+                        hi = min(max_b * b.qty_box, rop + b.qty_box)
+                        lo = max(b.usage, min(rop, hi - b.usage))
+                        init_h = rng.uniform(lo, hi)
                     else:
-                        track_pad = 450.0 if cfg.enable_blocking else 0.0
-                        avail_pad = 450.0 if cfg.ctu_availability < 0.999 else 0.0
-                        rop_lt = base_lt + 2.0 * cfg.acr_cycle_s + track_pad + avail_pad
-                        rop_b = max(1, math.ceil(rop_lt / b.sec_per_box))
-                        max_b = max(2, rop_b + 1)
-                        if eff_policy == "three_tier_only" and max_b > 6:
-                            max_b = 6
-                            rop_b = min(max_b - 1, rop_b)
-                    rop = rop_b * b.qty_box
-                    rop_lt_use = rop_b * b.sec_per_box
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                        rop = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
+                        rop_lt_use = trig_lt
+                        if rop < b.qty_box:
+                            max_b = 1
+                            init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
+                        else:
+                            max_b = math.ceil(rop / b.qty_box) + 1
+                            if eff_policy == "three_tier_only" and max_b > 6:
+                                max_b = 6
+                                rop = min(max_b * b.qty_box - b.usage, rop)
+                            init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 elif eff_policy == "rigid_3_2":
                     max_b = 3
                     rop_lt_use = base_lt
@@ -2000,20 +2053,29 @@ def run_integrated_scenario(
                     rop_lt_use = b.sec_per_box
                     init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 elif trig_mode == "box_place":
+                    blk_p95_g = 480.0 if cfg.enable_blocking else 120.0
+                    avail_p95_g = max(0.0, 1.0 - cfg.ctu_availability) * 4200.0
+                    p95_lt = base_lt + blk_p95_g + avail_p95_g
+                    trig_lt = 1.15 * p95_lt
                     if eff_policy == "rigid_3_2":
                         max_b = 2
-                        rop_b = 1
+                        rop = min(max_b * b.qty_box - b.usage, max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage))
+                        rop_lt_use = min(trig_lt, b.sec_per_box)
+                        hi = min(max_b * b.qty_box, rop + b.qty_box)
+                        lo = max(b.usage, min(rop, hi - b.usage))
+                        init_h = rng.uniform(lo, hi)
                     else:
-                        track_pad_g = 450.0 if cfg.enable_blocking else 0.0
-                        rop_lt = base_lt + 420.0 + track_pad_g
-                        rop_b = max(1, math.ceil(rop_lt / b.sec_per_box))
-                        max_b = max(2, rop_b + 1)
-                        if eff_policy == "three_tier_only" and max_b > 5:
-                            max_b = 5
-                            rop_b = min(max_b - 1, rop_b)
-                    rop = rop_b * b.qty_box
-                    rop_lt_use = rop_b * b.sec_per_box
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                        rop = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
+                        rop_lt_use = trig_lt
+                        if rop < b.qty_box:
+                            max_b = 1
+                            init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
+                        else:
+                            max_b = math.ceil(rop / b.qty_box) + 1
+                            if eff_policy == "three_tier_only" and max_b > 5:
+                                max_b = 5
+                                rop = min(max_b * b.qty_box - b.usage, rop)
+                            init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 elif eff_policy == "rigid_3_2":
                     max_b = 2
                     rop_lt_use = base_lt
@@ -2055,12 +2117,16 @@ def run_integrated_scenario(
                     rop_lt_use = b.sec_per_box
                     init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 elif trig_mode == "box_place":
-                    rop_lt = base_lt + 1200.0
-                    rop_b = max(1, math.ceil(rop_lt / b.sec_per_box))
-                    rop = rop_b * b.qty_box
-                    max_b = max(2, rop_b + 1)
-                    rop_lt_use = rop_b * b.sec_per_box
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+                    p95_lt = base_lt + 1200.0
+                    trig_lt = 1.15 * p95_lt
+                    rop = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
+                    rop_lt_use = trig_lt
+                    if rop < b.qty_box:
+                        max_b = 1
+                        init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
+                    else:
+                        max_b = math.ceil(rop / b.qty_box) + 1
+                        init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
                 else:
                     rop_lt_use = base_lt + 1200.0
                     rop = max(b.qty_box, math.ceil(rop_lt_use / cfg.takt_s) * b.usage)
@@ -2401,7 +2467,7 @@ def run_integrated_scenario(
                     best_i = i
             return best_i
 
-        # ---- ACR Dispatch (Strict 1-Way Right-Hand-Only 252-Cell ControlPoint Network per Block) ----
+        # ---- ACR Dispatch (Strict 1-Way Left-Hand-Only ControlPoint Network per Block) ----
         acr_s_per_m = 1.0 / ACR_SPEED_M_S
 
         def wake_conv_out_waiter(now: float) -> None:
@@ -2427,7 +2493,7 @@ def run_integrated_scenario(
             else:
                 rack_idx, face, bay_z_idx = _acr_aux_slot(blk, sidx)
             lane = acr_lane_for_face(rack_idx, face)
-            return rack_idx, face, bay_z_idx, lane, ("N" if face == 1 else "S")
+            return rack_idx, face, bay_z_idx, lane, ("N" if face == 0 else "S")
 
         def _pick_acr_job_idx(blk: int, q: list[tuple[float, str, int, int | None]]) -> int | None:
             """WCS narrow-aisle EDF urgency picker: max 1 active ACR per rack lane (0..8), accounting for in-flight boxes."""
@@ -2600,7 +2666,8 @@ def run_integrated_scenario(
                 def _urgency(item: tuple[float, float, str, int, int | None]) -> float:
                     _, _rq, _jt, si, _ci = item
                     sk = live_skus[si]
-                    return (sk.on_hand / sk.bom.usage) * cfg.takt_s - sk.go_s
+                    eff_parts = sk.on_hand + sk.in_transit_deliv * sk.bom.qty_box
+                    return (eff_parts / sk.bom.usage) * cfg.takt_s - sk.go_s
 
                 best_pos = min(range(len(ctu_ready)), key=lambda i: _urgency(ctu_ready[i]))
                 _, req_t, job_type, sidx, out_cidx = ctu_ready.pop(best_pos)
@@ -2610,6 +2677,7 @@ def run_integrated_scenario(
                 max_batch_seen["CTU"] = max(max_batch_seen["CTU"], 1)
 
                 sk = live_skus[sidx]
+                sk.in_transit_deliv += 1
                 ctu_gv = veh_offset["CTU"] + vid
                 if rec_h > 0.0 and now <= rec_h:
                     inv_dispatches.append([round(now, 1), sidx, ctu_gv, 1])
@@ -2663,7 +2731,15 @@ def run_integrated_scenario(
                     start_mover(v, steps, now, ("CTU_FREE", vid))
 
         # ---- AGV Staging & Dispatch (Max 3 Distinct Processes, 100 s/box Line Dwell on 2.0 m Track) ----
+        def _agv_urgency(sidx: int) -> float:
+            sk = live_skus[sidx]
+            eff_parts = sk.on_hand + sk.in_transit_deliv * sk.bom.qty_box
+            return (eff_parts / sk.bom.usage) * cfg.takt_s - sk.go_s
+
         def assign_agv_pending(now: float) -> None:
+            for corr in ("UPPER", "LOWER"):
+                if len(agv_pending[corr]) > 1:
+                    agv_pending[corr].sort(key=lambda item: (_agv_urgency(item[1]), item[0]))
             for st in agv_staging:
                 corr = st["corr"]
                 q = agv_pending[corr]
@@ -2680,6 +2756,7 @@ def run_integrated_scenario(
                     if cfg.agv_strict_window and cand_done > st["start_t"] + cfg.agv_batch_window_s + 1e-9:
                         break
                     q.pop(i)
+                    live_skus[sidx].in_transit_deliv += 1
                     v = agvs[st["vid"]]
                     if cand_start > st["loader_free"] + 1e-9:
                         v.add_interval(st["loader_free"], cand_start, "Blocked", horizon_s, rec_h, [v.home_xy], len(st["items"]), 0, "Wait batch window", blk_cause="AGV_BATCH_WAIT")
@@ -2700,14 +2777,15 @@ def run_integrated_scenario(
                 candidates = []
                 for corr in ("UPPER", "LOWER"):
                     if agv_pending[corr]:
-                        candidates.append((agv_pending[corr][0][0], corr))
+                        candidates.append((_agv_urgency(agv_pending[corr][0][1]), agv_pending[corr][0][0], corr))
                 if not candidates:
                     break
                 candidates.sort()
-                _, corr = candidates[0]
+                _, _, corr = candidates[0]
                 vid = agv_idle_ids.pop(0)
                 v = agvs[vid]
                 req_t, sidx = agv_pending[corr].pop(0)
+                live_skus[sidx].in_transit_deliv += 1
                 proc_key = (live_skus[sidx].bom.unit, live_skus[sidx].bom.process_k)
                 load_end = now + cfg.agv_load_per_box_s
                 v.add_interval(now, load_end, "LoadUnload", horizon_s, rec_h, [v.home_xy], 1, 0, f"Pick+Scan {live_skus[sidx].bom.part_no}")
@@ -2739,6 +2817,7 @@ def run_integrated_scenario(
                     if cfg.agv_strict_window and c_done > st_rec["start_t"] + cfg.agv_batch_window_s + 1e-9:
                         break
                     q.pop(i)
+                    live_skus[s2].in_transit_deliv += 1
                     v.add_interval(c_start, c_done, "LoadUnload", horizon_s, rec_h, [v.home_xy], len(st_rec["items"]) + 1, 0, f"Pick+Scan {live_skus[s2].bom.part_no}")
                     if rec_h > 0.0 and c_start <= rec_h:
                         inv_dispatches.append([round(c_start, 1), s2, veh_offset["AGV"] + vid, 1])
@@ -2982,6 +3061,7 @@ def run_integrated_scenario(
                     + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
                     + sk.go_s
                     + cfg.amm_safety_margin_s
+                    + (350.0 if cfg.enable_blocking else 0.0)
                 )
                 dl = max(now, now + time_to_empty - est_service)
                 amm_pending.append((dl, now, sk.bom.idx))
@@ -3285,6 +3365,8 @@ def run_integrated_scenario(
                     first_deliv_t[sidx] = now
                 sk.on_hand += sk.bom.qty_box
                 sk.on_order -= 1
+                if mode in ("CTU", "AGV") and sk.in_transit_deliv > 0:
+                    sk.in_transit_deliv -= 1
                 sk.orders_delivered += 1
                 lead_times[mode].append(now - req_t)
                 if rec_h > 0.0 and now <= rec_h:
@@ -3842,13 +3924,13 @@ def run_fuser23_calibration(
             req_t, pidx = acr_q[0]
             v = acrs[chosen]
             vis_blk = cal_acr_blks[chosen]
-            # Place FUSER-23 parts on nearby West/inner bays (Racks 5..7) for compact 185 s FlexSim calibration loop
+            # Place FUSER-23 parts on nearby 1-pass East faces (Racks 5..7 -> Lanes 7..9) for compact 185 s FlexSim calibration loop
             rack_idx = 5 + (pidx % 3)
-            face = 1
+            face = 0
             vzs = _acr_valid_bay_zs(vis_blk, rack_idx)
             bay_z = vzs[(pidx // 3) % len(vzs)]
             lane = acr_lane_for_face(rack_idx, face)
-            needed_dir = "N" if face == 1 else "S"
+            needed_dir = "N" if face == 0 else "S"
             lk = cal_acr_aisle_lock[(vis_blk, lane)]
             if lk[1] > 0:
                 break
@@ -4165,7 +4247,7 @@ def _compute_station_rack_configs(
     stations: list[StationMeta],
     skus: list[BomSku] | None = None,
 ) -> dict[tuple[str, str], dict[str, Any]]:
-    """Compute realistic per-shift rear rack sizing (1..3 tiers + aux rack) and ORI/non-ORI supply mode for all 80 STDs."""
+    """Compute realistic per-shift rear rack sizing (1..3 tiers + lean aux rack) under unified Takt-115s 1.15xP95 PULL."""
     if skus is None:
         _, skus, _ = load_inputs()
     by_std: dict[tuple[str, str], list[BomSku]] = {}
@@ -4184,35 +4266,44 @@ def _compute_station_rack_configs(
             if b.mode == "CTU":
                 go_s = b.ctu_go_m / spd
                 base_lt = 340.0 + 194.0 + 13.0 + go_s + 13.0
+                # Reference 11 fast-moving codes (>3 boxes CTU / >2 boxes AGV under legacy rigid assumptions)
                 design_lt = base_lt + 3.0 * 340.0 + 450.0 + 450.0
                 thresh_lt = base_lt + 2.0 * 340.0 + 450.0 + 450.0
                 thresh_pcs = math.ceil(thresh_lt / takt) * b.usage
-                phys_b = max(1, math.ceil(thresh_pcs / b.qty_box) + (1 if b.boxes_day >= 1.0 else 0))
                 des_b = max(3, math.ceil(design_lt / b.sec_per_box) + 1)
                 if thresh_pcs + b.qty_box > des_b * b.qty_box:
                     des_b = math.ceil((thresh_pcs + b.qty_box) / b.qty_box)
                 if des_b > 3:
                     fast11_codes.append(b.part_no)
+                # Unified Takt-115s 1.15 x P95 PULL physical box requirement (PA B: 14 ACR, CTU 95%)
+                p95_lt = base_lt + 520.0 + 0.05 * 6800.0
+                trig_lt = 1.15 * p95_lt
+                rop = max(b.usage, math.ceil(trig_lt / takt) * b.usage)
+                phys_b = 1 if rop < b.qty_box else (math.ceil(rop / b.qty_box) + 1)
             else:
                 go_s = max(40.0, b.agv_go_m) / spd
                 base_lt = 300.0 + go_s + 43.0 + 120.0
                 design_lt = base_lt + 300.0 + 550.0 + 350.0
                 thresh_lt = base_lt + 420.0 + 350.0
                 thresh_pcs = max(b.qty_box, math.ceil(thresh_lt / takt) * b.usage)
-                phys_b = max(1, math.ceil(thresh_pcs / b.qty_box) + (1 if b.boxes_day >= 1.0 else 0))
                 des_b = max(2, math.ceil(design_lt / b.sec_per_box) + 1)
                 if thresh_pcs + b.qty_box > des_b * b.qty_box:
                     des_b = math.ceil((thresh_pcs + b.qty_box) / b.qty_box)
                 if des_b > 2:
                     fast11_codes.append(b.part_no)
+                # Unified Takt-115s 1.15 x P95 PULL physical box requirement (PA B: CTU 95%)
+                p95_lt = base_lt + 480.0 + 0.05 * 4200.0
+                trig_lt = 1.15 * p95_lt
+                rop = max(b.usage, math.ceil(trig_lt / takt) * b.usage)
+                phys_b = 1 if rop < b.qty_box else (math.ceil(rop / b.qty_box) + 1)
             total_phys += phys_b
-            if des_b > peak_need:
-                peak_need = des_b
-        tot_bx = st.ctu_boxes + st.agv_boxes
-        aux_rack = peak_need >= 5 or total_phys >= 11
-        if aux_rack or peak_need >= 4 or total_phys >= 7 or tot_bx >= 15.0:
+            if phys_b > peak_need:
+                peak_need = phys_b
+        # Lean rear rack sizing: remove wasteful aux racks (keep ONLY the 4 ultra-fast >50 box/shift stations)
+        aux_rack = peak_need >= 4 or total_phys >= 12
+        if aux_rack or peak_need >= 4 or total_phys >= 9:
             rear_tiers = 3
-        elif total_phys >= 4 or tot_bx >= 3.0:
+        elif total_phys >= 6:
             rear_tiers = 2
         else:
             rear_tiers = 1

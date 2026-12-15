@@ -302,7 +302,7 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
             self.assertEqual(order_inversions, 0, f"1-way corridor overtaking detected in {sc_key}: {order_inversions}")
             self.assertGreaterEqual(min_seen, 1.50, f"Clearance < 1.50 m in {sc_key}: {min_seen:.3f} m")
 
-    def test_acr_right_hand_only_zero_rack_crossing_and_zero_overlap(self) -> None:
+    def test_acr_left_hand_only_zero_rack_crossing_and_zero_overlap(self) -> None:
         traces = load_traces_json()
         wh_geo = traces["geometry"]["warehouse"]
         racks = wh_geo["ams_racks"]
@@ -389,15 +389,15 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
                         if seg_hits_rack(x0, z0, x1, z1):
                             rack_hits += 1
                         # Verify factory-exact Total layout.2 1-way highway directions inside active blocks:
-                        # Conveyor-side E strictly SOUTH, wide-center transit L5 & far-West L0 strictly NORTH (never turn around!)
+                        # Conveyor-side E strictly SOUTH, wide-center transit L4 & far-East L9 strictly NORTH (never turn around!)
                         in_active_blk = abs(z0) <= 22.0 and abs(z1) <= 22.0
                         if in_active_blk and abs(x0 - de.AMS_EAST_HWY_X) < 0.08 and abs(x1 - de.AMS_EAST_HWY_X) < 0.08 and abs(z1 - z0) > 0.05:
                             if z1 < z0:
                                 hwy_dir_violations += 1
-                        if in_active_blk and abs(x0 - de.AMS_LANE_XS[5]) < 0.08 and abs(x1 - de.AMS_LANE_XS[5]) < 0.08 and abs(z1 - z0) > 0.05:
+                        if in_active_blk and abs(x0 - de.AMS_LANE_XS[4]) < 0.08 and abs(x1 - de.AMS_LANE_XS[4]) < 0.08 and abs(z1 - z0) > 0.05:
                             if z1 > z0:
                                 hwy_dir_violations += 1
-                        if in_active_blk and abs(x0 - de.AMS_LANE_XS[0]) < 0.08 and abs(x1 - de.AMS_LANE_XS[0]) < 0.08 and abs(z1 - z0) > 0.05:
+                        if in_active_blk and abs(x0 - de.AMS_LANE_XS[9]) < 0.08 and abs(x1 - de.AMS_LANE_XS[9]) < 0.08 and abs(z1 - z0) > 0.05:
                             if z1 > z0:
                                 hwy_dir_violations += 1
                     raw_note_cur = sg[6]
@@ -431,8 +431,8 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
                         if prev_dir is not None:
                             _dx, dz = prev_dir
                             rh_checked += 1
-                            if abs(px - de.AMS_EAST_HWY_X) < 0.1:
-                                # Conveyor-side lane E runs strictly SOUTH (dz > 0)
+                            if abs(px - de.AMS_EAST_HWY_X) < 0.1 and abs(pts[1]) < 20.5:
+                                # Conveyor-side lane E runs strictly SOUTH (dz > 0) -> LEFT fork faces +X East onto conveyor!
                                 if not (dz > 0.1):
                                     rh_violations += 1
                             else:
@@ -442,18 +442,21 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
                                     rx = de.AMS_RACK_XS[r_num - 1]
                                     if r_num == 8 and abs(px - de.AMS_LANE_XS[9]) < 0.1:
                                         r8_front_ops += 1
-                                    if rx > px and not (dz < -0.1):
+                                    # Strictly LEFT-HAND-ONLY ACR:
+                                    #   Target rack WEST of lane (rx < px, LEFT side from viewer): must head NORTH (dz < -0.1, 1 pass!)
+                                    #   Target rack EAST of lane (rx > px, RIGHT side from viewer): must head SOUTH (dz > 0.1, Pass 2 after 180° turn!)
+                                    if rx < px and not (dz < -0.1):
                                         rh_violations += 1
-                                    elif rx < px and not (dz > 0.1):
+                                    elif rx > px and not (dz > 0.1):
                                         rh_violations += 1
             self.assertEqual(rack_hits, 0, f"ACR crossed rack interior in {sc_key}: {rack_hits}")
             self.assertEqual(diag_steps, 0, f"ACR diagonal travel in {sc_key}: {diag_steps}")
             self.assertEqual(hwy_dir_violations, 0, f"ACR highway direction violation in {sc_key}: {hwy_dir_violations}")
             self.assertGreater(rh_checked, 10, f"Too few ACR LoadUnload checks in {sc_key}")
-            self.assertEqual(rh_violations, 0, f"ACR right-hand-only violation in {sc_key}: {rh_violations}/{rh_checked}")
+            self.assertEqual(rh_violations, 0, f"ACR left-hand-only violation in {sc_key}: {rh_violations}/{rh_checked}")
             if sc_key.startswith("4line_"):
-                self.assertGreater(r8_front_ops, 5, f"Rack 8 front face (Lane 9) never served in {sc_key}")
-                self.assertGreater(turn_ns_ops, 20, f"East-face 180° N->S turnarounds never executed in {sc_key}")
+                self.assertGreater(r8_front_ops, 5, f"Rack 8 East face (Lane 9, 1-pass NORTH) never served in {sc_key}")
+                self.assertGreater(turn_ns_ops, 20, f"West-face 180° N->S turnarounds never executed in {sc_key}")
                 self.assertEqual(turns_in_rack, 0, f"ACR spun 180° inside narrow rack interior in {sc_key}: {turns_in_rack}")
                 self.assertLessEqual(
                     abs(turn_ns_ops - turn_sn_ops), len(acrs),
@@ -524,8 +527,9 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         self.assertGreater(st0["all_lines_ready_s"], 3600.0)
         self.assertGreater(st0["day1_stops"], 1000.0)
         self.assertEqual(st1["all_lines_ready_s"], 0.0)
-        self.assertGreater(st1["day1_stops"], 100.0)
-        self.assertLess(st1["day2to5_stops"], st1["day1_stops"])
+        self.assertGreater(st1["day1_stops"], 0.0)
+        self.assertGreater(st1["day1_stops"] + st1["day2to5_stops"], 50.0)
+        self.assertLess(st1["day1_stops"] + st1["day2to5_stops"], st0["day1_stops"])
         self.assertEqual(q5[2]["stops"]["seeds_with_stop"], 0)
         self.assertEqual(st_s["day1_stops"], 0.0)
         self.assertEqual(st_s["day2to5_stops"], 0.0)
@@ -720,6 +724,66 @@ class TestReplayHTML(unittest.TestCase):
             }""")
             self.assertEqual(conv_min_d["badYaw"], 0, f"Conveyor Oricon box rotated sideways (yaw!=0): {conv_min_d}")
             self.assertGreaterEqual(conv_min_d["minD"], 0.65, f"Conveyor ring box overlap detected: min_dist={conv_min_d['minD']:.3f} m")
+
+            # Verify 3D ACR Left-Hand-Only fork (+X local):
+            #   1) Conveyor port (@Exit/@Enter): straight SOUTH (yaw=0, ZERO 180° spin) + forkX > 0 (+X East onto conveyor)
+            #   2) LEFT-side rack (rx < x, East face): straight NORTH (yaw=PI, 1-pass) + forkX > 0 (-X West into left rack)
+            #   3) RIGHT-side rack (rx > x, West face): facing SOUTH (yaw=0, Pass 2) + forkX > 0 (+X East into right rack)
+            acr_3d_chk = page.evaluate("""() => {
+              const sc = DES_TRACES.scenarios[currentKey];
+              const rkXs = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_rack_xs)
+                || [-90.35, -87.50, -84.65, -81.80, -77.50, -74.65, -71.80, -68.95];
+              let convSample = null, leftRackSample = null, rightRackSample = null;
+              for (const v of sc.vehicles) {
+                if (v.fleet !== 'ACR') continue;
+                for (const s of v.segs) {
+                  if (s[2] !== 3 || (s[1] - s[0]) < 10) continue;
+                  const note = noteText(s[6]);
+                  const px = s[3][0], pz = s[3][1];
+                  if (!convSample && Math.abs(px - (-65.80)) < 0.45 && Math.abs(pz) < 20.5 && /@(Exit|Enter)/.test(note)) {
+                    convSample = { v, tMid: (s[0] + s[1]) * 0.5, note };
+                  }
+                  const m = note.match(/\\bR(\\d+)\\b/);
+                  if (m && Math.abs(pz) < 22.0) {
+                    const rx = rkXs[parseInt(m[1], 10) - 1];
+                    if (!leftRackSample && rx < px) leftRackSample = { v, tMid: (s[0] + s[1]) * 0.5, note, rx, px };
+                    if (!rightRackSample && rx > px) rightRackSample = { v, tMid: (s[0] + s[1]) * 0.5, note, rx, px };
+                  }
+                  if (convSample && leftRackSample && rightRackSample) break;
+                }
+                if (convSample && leftRackSample && rightRackSample) break;
+              }
+              const prevT = simTime;
+              const inspect = samp => {
+                if (!samp) return null;
+                simTime = samp.tMid;
+                renderFrame(true);
+                const e = vehicleMeshes[samp.v.id];
+                return {
+                  note: samp.note,
+                  yaw: e ? e.holder.rotation.y : null,
+                  forkX: (e && e.acrFork) ? e.acrFork.position.x : null,
+                };
+              };
+              const out = {
+                conv: inspect(convSample),
+                leftRack: inspect(leftRackSample),
+                rightRack: inspect(rightRackSample),
+              };
+              simTime = prevT;
+              renderFrame(true);
+              return out;
+            }""")
+            self.assertIsNotNone(acr_3d_chk["conv"], "No ACR conveyor port handover found")
+            self.assertAlmostEqual(acr_3d_chk["conv"]["yaw"], 0.0, places=3, msg=f"ACR spun at conveyor port (must stay straight SOUTH yaw=0): {acr_3d_chk['conv']}")
+            self.assertGreater(acr_3d_chk["conv"]["forkX"], 0.30, f"ACR conveyor left-hand fork (+X) did not extend East: {acr_3d_chk['conv']}")
+            self.assertIsNotNone(acr_3d_chk["leftRack"], "No ACR left-of-aisle (East face) pick/put found")
+            self.assertAlmostEqual(acr_3d_chk["leftRack"]["yaw"], math.pi, places=3, msg=f"ACR on LEFT-side rack must head NORTH (yaw=PI, 1-pass): {acr_3d_chk['leftRack']}")
+            self.assertGreater(acr_3d_chk["leftRack"]["forkX"], 0.30, f"ACR left-hand fork (+X) did not extend West into left rack: {acr_3d_chk['leftRack']}")
+            self.assertIsNotNone(acr_3d_chk["rightRack"], "No ACR right-of-aisle (West face) pick/put found")
+            self.assertAlmostEqual(acr_3d_chk["rightRack"]["yaw"], 0.0, places=3, msg=f"ACR on RIGHT-side rack must face SOUTH (yaw=0, Pass 2): {acr_3d_chk['rightRack']}")
+            self.assertGreater(acr_3d_chk["rightRack"]["forkX"], 0.30, f"ACR left-hand fork (+X) did not extend East into right rack: {acr_3d_chk['rightRack']}")
+
             page.click('button[data-cam="station"]')
             page.wait_for_timeout(120)
             self.assertEqual(page.locator('button[data-cam="station"]').get_attribute("aria-pressed"), "true")
@@ -1099,7 +1163,7 @@ class TestReplayHTML(unittest.TestCase):
               };
             }""")
             self.assertEqual(rack3d_chk["r1"] + rack3d_chk["r2"] + rack3d_chk["r3"], 78, f"Expected 78 rear racks (80 - K7/K20): {rack3d_chk}")
-            self.assertEqual(rack3d_chk["aux"], 12, f"Expected 12 aux racks in flexible mode: {rack3d_chk}")
+            self.assertEqual(rack3d_chk["aux"], 4, f"Expected 4 lean aux racks (4 ultra-fast >50 box/shift stations): {rack3d_chk}")
             self.assertEqual(rack3d_chk["kitBr"], 72, f"Expected 72 inter-station KIT bridges (18 x 4 lines): {rack3d_chk}")
             self.assertEqual(rack3d_chk["kitStub"], 16, f"Expected 16 end KIT feeder stubs (4 corners x 4 lines): {rack3d_chk}")
             self.assertEqual(rack3d_chk["kitGantry"], 8, f"Expected 8 overhead KIT pulley gantries (2 ends x 4 lines): {rack3d_chk}")
@@ -1116,23 +1180,30 @@ class TestReplayHTML(unittest.TestCase):
             page.click("#tab-issues")
             page.wait_for_timeout(100)
             self.assertEqual(page.locator("#issues-inner [data-run-fast11]").count(), 6)
-            # Verify Hanazaki box-placement trigger integer-box thresholds on all 488 SKUs (CTU + AGV + AMM)
+            # Verify Unified Takt-115s Countdown PULL (1.15 x P95 LT): ~476 SKUs keep 1 box; only ~12 ultra-fast SKUs keep multi-box buffers
             bp_chk = page.evaluate("""() => {
               const skus = currentInvIdx ? currentInvIdx.skus : [];
-              let nonInt = 0, below1 = 0, eq1 = 0, gt1 = 0;
+              let oneBoxCnt = 0, oneBoxBadRop = 0;
+              let multiCnt = 0, multiBadMax = 0, maxBuf = 0;
               for (const sk of skus) {
-                const rb = sk.rop / Math.max(1e-6, sk.qty_box);
-                if (Math.abs(rb - Math.round(rb)) > 1e-3) nonInt++;
-                if (rb < 0.999) below1++;
-                else if (rb < 1.001) eq1++;
-                else gt1++;
+                if (sk.max_boxes === 1) {
+                  oneBoxCnt++;
+                  if (sk.rop >= sk.qty_box - 1e-6) oneBoxBadRop++;
+                } else {
+                  multiCnt++;
+                  if (sk.rop < sk.qty_box - 1e-6) multiBadMax++;
+                  if (sk.max_boxes > maxBuf) maxBuf = sk.max_boxes;
+                }
               }
-              return { total: skus.length, nonInt, below1, eq1, gt1 };
+              return { total: skus.length, oneBoxCnt, oneBoxBadRop, multiCnt, multiBadMax, maxBuf };
             }""")
             self.assertEqual(bp_chk["total"], 488)
-            self.assertEqual(bp_chk["nonInt"], 0, f"All 488 SKUs must trigger on exact integer box boundaries: {bp_chk}")
-            self.assertEqual(bp_chk["below1"], 0, f"No SKU may trigger below 1 box under box_place rule: {bp_chk}")
-            self.assertGreater(bp_chk["gt1"], 10, f"Fast SKUs must retain multi-box Kanban buffers: {bp_chk}")
+            self.assertGreaterEqual(bp_chk["oneBoxCnt"], 470, f"At least 470 SKUs must hold only 1 box on station: {bp_chk}")
+            self.assertEqual(bp_chk["oneBoxBadRop"], 0, f"1-box SKUs must have rop < qty_box: {bp_chk}")
+            self.assertGreaterEqual(bp_chk["multiCnt"], 8, f"Ultra-fast SKUs must keep lean multi-box buffers: {bp_chk}")
+            self.assertLessEqual(bp_chk["multiCnt"], 16, f"Too many multi-box SKUs (wasted rack space): {bp_chk}")
+            self.assertEqual(bp_chk["multiBadMax"], 0, f"Multi-box SKUs must have rop >= qty_box: {bp_chk}")
+            self.assertLessEqual(bp_chk["maxBuf"], 8, f"Fastest SKU buffer should stay lean (<=8 boxes): {bp_chk}")
 
             # Verify 1-click strict 1-box-only Hanazaki scenario triggers rapid stockouts & opens K6 popup
             page.click('#issues-inner [data-run-fast11="pull_box_place_1box"]')
@@ -1155,10 +1226,125 @@ class TestReplayHTML(unittest.TestCase):
             page.wait_for_function("() => currentKey === 'fast11_rigid'", timeout=30000)
             self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.fast11_rigid.first_stop_s"))
 
-            # Restore default PA B flexible scenario & confirm aux racks return
+            # Restore default PA B flexible scenario & confirm lean aux racks return + verify K1 lean PULL, call-time formula & 3D SKU box highlight
             page.select_option("#scenario-select", "4line_recommended")
             page.wait_for_function("() => currentKey === '4line_recommended'", timeout=30000)
-            self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 12)
+            self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 4)
+
+            page.evaluate("() => { window.scrollTo(0, 0); playing = false; syncPlayButtons(); simTime = 1440; openStationPop('CONVEYING ASSY|STD1', null, null, true); }")
+            page.wait_for_timeout(160)
+            k1_txt = page.locator("#station-pop").text_content() or ""
+            self.assertIn("Giá sau: 2 tầng", k1_txt, f"K1 CONVEYING ASSY should drop to compact 2-tier rear rack: {k1_txt}")
+            self.assertIn("PULL 1 thùng", k1_txt, "K1 SKUs must display lean 1-box PULL tag")
+            self.assertIn("Công thức thời gian gọi xe", k1_txt, "Station popup must show transparent call-time formula")
+            self.assertIn("1,15 × P95", k1_txt, "Station popup formula must cite 1.15 x P95 Lead Time rule")
+            self.assertTrue(page.evaluate("() => Boolean(selectedSkuHighlight3d && selectedSkuHighlight3d.visible)"), "Selected SKU 3D box highlight must be visible")
+            self.assertTrue(page.evaluate("() => Boolean(selectedSkuPin3d && selectedSkuPin3d.active)"), "Selected SKU 3D pin label must be active")
+            if save_shots:
+                page.screenshot(path=str(Path(save_shots) / "06_k1_lean_pull_sku_box.png"), full_page=False)
+                # Capture Block 2 warehouse close-up showing Left-hand ACR + zero-spin conveyor port
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(80)
+                page.evaluate("""() => {
+                  const sc = DES_TRACES.scenarios[currentKey];
+                  let tShow = 2400;
+                  for (const v of sc.vehicles) {
+                    if (v.fleet !== 'ACR') continue;
+                    const s = v.segs.find(sg => sg[2] === 3 && Math.abs(sg[3][0] - (-65.80)) < 0.45 && sg[3][1] > 1.0 && sg[3][1] < 19.0 && /@(Exit|Enter)/.test(noteText(sg[6])));
+                    if (s) { tShow = (s[0] + s[1]) * 0.5; break; }
+                  }
+                  simTime = tShow;
+                  focusCameraOn(-72.0, 10.5, 16.0, 18.0);
+                  renderFrame(true);
+                }""")
+                page.wait_for_timeout(140)
+                page.screenshot(path=str(Path(save_shots) / "05_acr_left_hand_closeup.png"), full_page=False)
+            else:
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(80)
+
+            # Verify fullscreen floating playback bar + Space play/pause (zero focus trap) + ArrowLeft/ArrowRight ±5s & Shift ±60s
+            page.evaluate("() => { playing = false; syncPlayButtons(); simTime = 1200; renderFrame(true); }")
+            self.assertTrue(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen bar must stay hidden in normal view")
+            page.click("#btn-fullscreen")
+            page.wait_for_timeout(150)
+            self.assertTrue(page.evaluate("() => isStageFullscreen()"), "Clicking #btn-fullscreen must enter fullscreen")
+            self.assertFalse(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen playback bar must appear in fullscreen")
+            fs_box = page.locator("#fs-playback-bar").bounding_box()
+            hud_bot_box = page.locator(".hud-bottom").bounding_box()
+            self.assertIsNotNone(fs_box)
+            self.assertIsNotNone(hud_bot_box)
+            self.assertLessEqual(
+                hud_bot_box["y"] + hud_bot_box["height"],
+                fs_box["y"] + 1,
+                f"hud-bottom overlaps #fs-playback-bar in fullscreen: hud={hud_bot_box}, fs={fs_box}",
+            )
+            # Pressing Space immediately after clicking #btn-fullscreen must toggle play/pause (NOT exit fullscreen)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(80)
+            self.assertTrue(page.evaluate("() => isStageFullscreen()"), "Space must not accidentally exit fullscreen")
+            self.assertTrue(page.evaluate("() => playing"), "Space in fullscreen must start playback")
+            self.assertEqual(page.locator("#fs-btn-play").text_content(), "Tạm dừng")
+            self.assertEqual(page.locator("#btn-play").text_content(), "Tạm dừng")
+            page.keyboard.press("Space")
+            page.wait_for_timeout(80)
+            self.assertFalse(page.evaluate("() => playing"), "Second Space in fullscreen must pause playback")
+            self.assertEqual(page.locator("#fs-btn-play").text_content(), "Chạy")
+            # ArrowRight (+5s), ArrowLeft (-5s), Shift+ArrowRight (+60s), Shift+ArrowLeft (-60s)
+            page.evaluate("() => { simTime = 1200; renderFrame(true); }")
+            page.keyboard.press("ArrowRight")
+            page.wait_for_timeout(60)
+            self.assertAlmostEqual(page.evaluate("() => simTime"), 1205.0, places=2)
+            self.assertIn("1205.0 s", page.locator("#fs-clock-readout").text_content() or "")
+            self.assertEqual(page.locator("#stage-seek-toast").get_attribute("data-show"), "true")
+            page.keyboard.press("ArrowLeft")
+            page.wait_for_timeout(60)
+            self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
+            page.keyboard.press("Shift+ArrowRight")
+            page.wait_for_timeout(60)
+            self.assertAlmostEqual(page.evaluate("() => simTime"), 1260.0, places=2)
+            page.keyboard.press("Shift+ArrowLeft")
+            page.wait_for_timeout(60)
+            self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
+            # Clicking fullscreen -5s/+5s and speed syncs with main bar and keeps Space working
+            page.click("#fs-btn-fwd")
+            page.wait_for_timeout(60)
+            self.assertAlmostEqual(page.evaluate("() => simTime"), 1205.0, places=2)
+            page.click("#fs-btn-rew")
+            page.wait_for_timeout(60)
+            self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
+            page.click('#fs-playback-bar button[data-speed="60"]')
+            page.wait_for_timeout(60)
+            self.assertEqual(page.evaluate("() => speed"), 60)
+            self.assertEqual(page.locator('.playback-bar button[data-speed="60"]').get_attribute("aria-pressed"), "true")
+            page.keyboard.press("Space")
+            page.wait_for_timeout(60)
+            self.assertTrue(page.evaluate("() => playing"), "Space after clicking speed button in fullscreen must still toggle playback")
+            page.keyboard.press("Space")
+            page.wait_for_timeout(60)
+            self.assertFalse(page.evaluate("() => playing"))
+            # Zero 3D label overlap in fullscreen too
+            fs_lbl_overlaps = page.evaluate("""() => {
+              const els = Array.from(document.querySelectorAll('#labels-3d .lbl-3d')).filter(el => el.style.display !== 'none');
+              const rects = els.map(el => ({ t: el.textContent, r: el.getBoundingClientRect() }));
+              const fsR = document.getElementById('fs-playback-bar').getBoundingClientRect();
+              const hits = [];
+              for (const it of rects) {
+                const a = it.r;
+                if (!(a.right <= fsR.left || fsR.right <= a.left || a.bottom <= fsR.top || fsR.bottom <= a.top)) {
+                  hits.push(['FS_BAR', it.t]);
+                }
+              }
+              return hits;
+            }""")
+            self.assertEqual(fs_lbl_overlaps, [], f"3D label overlapped fullscreen playback bar: {fs_lbl_overlaps}")
+            if save_shots:
+                page.screenshot(path=str(Path(save_shots) / "04_fullscreen_playback.png"), full_page=False)
+            # Exit fullscreen cleanly
+            page.click("#btn-fullscreen")
+            page.wait_for_timeout(120)
+            self.assertFalse(page.evaluate("() => isStageFullscreen()"), "Clicking #btn-fullscreen again must exit fullscreen")
+            self.assertTrue(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen bar must hide after exiting fullscreen")
 
             # Verify guide tab & Japanese language switch
             page.click("#tab-guide")

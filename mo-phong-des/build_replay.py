@@ -296,6 +296,19 @@ body {
   border-radius: 0;
   border: 0;
 }
+.stage-card:focus:not(:focus-visible) { outline: none; }
+.stage-card:fullscreen .hud-bottom,
+.stage-card.is-fullscreen .hud-bottom {
+  inset-block-end: 62px;
+}
+.stage-card:fullscreen .matecon-pop,
+.stage-card.is-fullscreen .matecon-pop {
+  inset-block-end: 96px;
+}
+.stage-card:fullscreen .station-pop,
+.stage-card.is-fullscreen .station-pop {
+  max-block-size: calc(100% - 148px);
+}
 #view-3d, #view-2d {
   position: absolute;
   inset: 0;
@@ -637,6 +650,78 @@ body {
 .st-mode-tag.m-ctu { background: #0284c7; }
 .st-mode-tag.m-agv { background: #d97706; }
 .st-mode-tag.m-amm { background: #7c3aed; }
+.st-trig-tag {
+  font-size: 9.2px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+  white-space: nowrap;
+}
+.st-trig-tag.is-lean { background: #ecfeff; border-color: #67e8f9; color: #0e7490; }
+.st-trig-tag.is-box { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+.st-slot-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 3px;
+  font-size: 9.8px;
+  color: #334155;
+}
+.st-slot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  font-weight: 700;
+  color: #0f172a;
+}
+.st-jump-call {
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 4px;
+  padding: 0 6px;
+  font-size: 9.8px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.st-jump-call:hover { background: #dbeafe; border-color: #2563eb; }
+.st-formula-box {
+  margin-block-end: 4px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 9.8px;
+  line-height: 1.4;
+  color: #334155;
+}
+.st-formula-box b { color: #0f172a; }
+.st-formula-box code {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  background: #f1f5f9;
+  padding: 0 3px;
+  border-radius: 3px;
+  color: #0f172a;
+}
+.lbl-3d.is-sku-pin {
+  z-index: 6;
+  background: rgba(14, 116, 144, 0.96);
+  color: #ffffff;
+  border-color: #67e8f9;
+  font-size: 10.5px;
+  padding: 2px 8px;
+  box-shadow: 0 3px 10px rgba(14, 116, 144, 0.35);
+}
 .st-status-tag {
   font-size: 9.8px;
   font-weight: 800;
@@ -927,6 +1012,149 @@ body {
   padding: 3px 8px;
   border-radius: 4px;
   font-variant-numeric: tabular-nums;
+}
+.stage-seek-toast {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: 42px;
+  transform: translateX(-50%);
+  z-index: 15;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.32);
+  opacity: 0;
+  visibility: hidden;
+}
+.stage-seek-toast[data-show="true"] {
+  opacity: 1;
+  visibility: visible;
+}
+.stage-card:fullscreen .stage-seek-toast,
+.stage-card.is-fullscreen .stage-seek-toast {
+  inset-block-end: 94px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage-seek-toast {
+    transition: opacity 0.16s ease, visibility 0.16s ease;
+  }
+}
+.fs-playback-bar {
+  display: none;
+  position: absolute;
+  inset: auto 10px 10px 10px;
+  z-index: 12;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 7px 11px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.stage-card:fullscreen .fs-playback-bar,
+.stage-card.is-fullscreen .fs-playback-bar {
+  display: flex;
+}
+.fs-playback-bar .play-btn {
+  min-block-size: 28px;
+  min-inline-size: 28px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+}
+.fs-playback-bar .play-btn.secondary {
+  background: rgba(30, 41, 59, 0.92);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+.fs-playback-bar .chip-btn {
+  min-block-size: 26px;
+  min-inline-size: 28px;
+  background: rgba(30, 41, 59, 0.92);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.42);
+}
+.fs-playback-bar .chip-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: #93c5fd;
+  color: #ffffff;
+}
+@media (hover: hover) {
+  .fs-playback-bar .play-btn.secondary:hover,
+  .fs-playback-bar .chip-btn:hover {
+    background: rgba(51, 65, 85, 0.96);
+    border-color: #94a3b8;
+  }
+}
+.fs-playback-bar .play-btn:focus-visible,
+.fs-playback-bar .chip-btn:focus-visible,
+.fs-playback-bar input[type="range"]:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+.fs-speed-group {
+  display: inline-flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.fs-scrubber-wrap {
+  position: relative;
+  flex: 1 1 180px;
+  display: flex;
+  align-items: center;
+  min-inline-size: 120px;
+}
+.fs-scrubber-wrap input[type="range"] {
+  inline-size: 100%;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+.fs-clock-readout {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+.fs-kbd-hint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #cbd5e1;
+  background: rgba(30, 41, 59, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 5px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+@media (max-width: 1340px) {
+  .fs-kbd-hint { display: none; }
+}
+@media (pointer: coarse) {
+  .fs-playback-bar .play-btn,
+  .fs-playback-bar .chip-btn,
+  .seek-btn {
+    min-block-size: 36px;
+    min-inline-size: 36px;
+  }
+}
+@media (forced-colors: active) {
+  .fs-playback-bar,
+  .stage-seek-toast {
+    border: 1px solid ButtonText;
+  }
 }
 .webgl-fallback {
   position: absolute;
@@ -1266,6 +1494,13 @@ body {
   background: var(--crit-bg);
   color: var(--crit-ink);
   border-color: #fca5a5;
+}
+.seek-btn {
+  min-block-size: 28px;
+  min-inline-size: 38px;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .play-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .scrubber-wrap {
@@ -2541,7 +2776,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
   <section class="main-panel" role="tabpanel" id="panel-sim" aria-labelledby="tab-3d">
     <div class="panel-inner-sim">
       <div class="sim-workspace">
-        <div class="stage-card" id="stage-card">
+        <div class="stage-card" id="stage-card" tabindex="-1">
           <div id="view-3d" aria-label="Khung nhìn mô phỏng 3D">
             <div id="labels-3d" class="labels-3d-layer" aria-hidden="true"></div>
             <div id="measure-labels-3d" class="labels-3d-layer" aria-hidden="true"></div>
@@ -2589,6 +2824,26 @@ details.tech-details[open] summary { margin-block-end: 10px; }
           <div class="hud-bottom">
             <span class="hud-badge" id="hud-activity">Đang mở mô hình 3D...</span>
             <span class="hud-badge" id="hud-door">Cửa cuốn: đang tính...</span>
+          </div>
+          <div class="stage-seek-toast" id="stage-seek-toast" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="fs-playback-bar" id="fs-playback-bar" role="region" aria-label="Điều khiển chạy mô phỏng toàn màn hình">
+            <button type="button" class="play-btn" id="fs-btn-play" title="Bấm phím Space để chạy hoặc tạm dừng">Chạy</button>
+            <button type="button" class="play-btn secondary seek-btn" id="fs-btn-rew" title="Tua lùi 5 giây mô phỏng (phím ← · giữ Shift: -60 s)">-5s</button>
+            <button type="button" class="play-btn secondary seek-btn" id="fs-btn-fwd" title="Tua tiến 5 giây mô phỏng (phím → · giữ Shift: +60 s)">+5s</button>
+            <div class="fs-speed-group" aria-label="Tốc độ tua toàn màn hình">
+              <button type="button" class="chip-btn" data-speed="1" aria-pressed="false">1x</button>
+              <button type="button" class="chip-btn" data-speed="10" aria-pressed="false">10x</button>
+              <button type="button" class="chip-btn" data-speed="30" aria-pressed="true">30x</button>
+              <button type="button" class="chip-btn" data-speed="60" aria-pressed="false">60x</button>
+              <button type="button" class="chip-btn" data-speed="180" aria-pressed="false">180x</button>
+              <button type="button" class="chip-btn" data-speed="600" aria-pressed="false">600x</button>
+            </div>
+            <div class="fs-scrubber-wrap">
+              <input type="range" id="fs-time-scrubber" min="0" max="27370" step="1" value="0" aria-label="Thanh kéo chọn giờ trong ca toàn màn hình">
+              <div class="stop-marker" id="fs-stop-marker" hidden></div>
+            </div>
+            <div class="fs-clock-readout" id="fs-clock-readout">07:45:00 [0.0 s]</div>
+            <span class="fs-kbd-hint" id="fs-kbd-hint">Space Chạy/Dừng · ←/→ ±5s · Shift ±60s</span>
           </div>
         </div>
 
@@ -2671,6 +2926,8 @@ details.tech-details[open] summary { margin-block-end: 10px; }
           <button type="button" class="chip-btn" data-shift="4" aria-pressed="false">Ngày 5 (T6)</button>
         </div>
         <button type="button" class="play-btn" id="btn-play" title="Bấm phím Space để chạy hoặc tạm dừng">Chạy</button>
+        <button type="button" class="play-btn secondary seek-btn" id="btn-rew" title="Tua lùi 5 giây mô phỏng (phím ← · giữ Shift: -60 s)">-5s</button>
+        <button type="button" class="play-btn secondary seek-btn" id="btn-fwd" title="Tua tiến 5 giây mô phỏng (phím → · giữ Shift: +60 s)">+5s</button>
         <button type="button" class="play-btn secondary" id="btn-reset">Về đầu ngày</button>
         <button type="button" class="play-btn danger" id="btn-jump-stop" disabled title="Chỉ bật ở phương án có xảy ra dừng line">Đến lúc dừng line</button>
         <div class="speed-group" aria-label="Tốc độ tua">
@@ -2980,7 +3237,13 @@ const UI_TEXT = {
     inspectorEmpty: 'Bấm vào 1 xe trên Sơ đồ 2D hoặc 1 dòng trên lịch trình bên dưới để xem xe đang làm gì.',
     btnPlay: 'Chạy',
     btnPause: 'Tạm dừng',
-    btnPlayTitle: 'Bấm phím Space để chạy hoặc tạm dừng',
+    btnPlayTitle: 'Chạy hoặc tạm dừng (phím Space)',
+    btnRewTitle: 'Tua lùi 5 giây mô phỏng (phím ← · giữ Shift: -60 s)',
+    btnFwdTitle: 'Tua tiến 5 giây mô phỏng (phím → · giữ Shift: +60 s)',
+    fsBarAria: 'Điều khiển chạy mô phỏng toàn màn hình',
+    fsKbdHint: 'Space Chạy/Dừng · ←/→ ±5s · Shift ±60s',
+    toastPlay: '▶ Đang chạy',
+    toastPause: '⏸ Đã tạm dừng',
     btnReset: 'Về đầu ngày',
     btnJumpStop: 'Đến lúc dừng line',
     btnJumpTitle: 'Chỉ bật ở phương án có xảy ra dừng line',
@@ -3182,7 +3445,13 @@ const UI_TEXT = {
     inspectorEmpty: '2D平面図の車両、または下のタイムチャートの行をクリックすると詳細を表示します。',
     btnPlay: '再生',
     btnPause: '一時停止',
-    btnPlayTitle: 'Spaceキーで再生 / 一時停止',
+    btnPlayTitle: '再生 / 一時停止（Spaceキー）',
+    btnRewTitle: '5秒戻す（←キー・Shift押下で -60秒）',
+    btnFwdTitle: '5秒進める（→キー・Shift押下で +60秒）',
+    fsBarAria: '全画面 再生コントロール',
+    fsKbdHint: 'Space 再生/停止 · ←/→ ±5秒 · Shift ±60秒',
+    toastPlay: '▶ 再生中',
+    toastPause: '⏸ 一時停止',
     btnReset: '当日開始',
     btnJumpStop: '停止時点へ',
     btnJumpTitle: 'ライン停止が発生する案のみ有効',
@@ -3825,6 +4094,15 @@ function buildInvIndex(sc) {
   };
 }
 
+function fmtSimWallShort(sec, sc, isJa) {
+  const shiftS = (sc && sc.shift_s) ? sc.shift_s : 27370;
+  const maxSh = (sc && sc.n_shifts) ? sc.n_shifts : 5;
+  const sh = Math.min(maxSh - 1, Math.max(0, Math.floor(sec / shiftS)));
+  const inSh = Math.max(0, sec - sh * shiftS);
+  const hms = activeToWallClock(inSh).slice(0, 5);
+  return isJa ? `${sh + 1}日 ${hms}` : `N${sh + 1} ${hms}`;
+}
+
 function evalSkuAt(invIdx, sidx, t) {
   const sk = invIdx.skus[sidx];
   const taktS = invIdx.taktS;
@@ -3856,6 +4134,10 @@ function evalSkuAt(invIdx, sidx, t) {
   let assignedVehIdx = -1;
   let assignedVehId = null;
   let etaS = null;
+  let lastOrderT = ordCnt > 0 ? ords[ordCnt - 1] : null;
+  let dispT = null;
+  let nextDelivT = null;
+  let actualLtS = null;
   if (onOrder > 0) {
     const dpCnt = upperBoundEv(disps, t);
     if (dpCnt > 0) {
@@ -3864,23 +4146,36 @@ function evalSkuAt(invIdx, sidx, t) {
       const prevDelT = dCnt > 0 ? dels[dCnt - 1][0] : -1;
       if (lastDp[0] >= prevDelT - 1e-3) {
         assignedVehIdx = lastDp[1];
+        dispT = lastDp[0];
         const vObj = invIdx.vehicles[assignedVehIdx];
         if (vObj) assignedVehId = vObj.id;
       }
     }
     if (dCnt < dels.length) {
-      etaS = Math.max(0, Math.round(dels[dCnt][0] - t));
+      nextDelivT = dels[dCnt][0];
+      etaS = Math.max(0, Math.round(nextDelivT - t));
+      if (lastOrderT !== null && nextDelivT >= lastOrderT) {
+        actualLtS = Math.round(nextDelivT - lastOrderT);
+      }
     }
   }
+  const nextOrderT = ordCnt < ords.length ? ords[ordCnt] : null;
+  const nextOrderDelivT = (nextOrderT !== null && ordCnt < dels.length) ? dels[ordCnt][0] : null;
   let status = 0; // 0=ok, 1=warn(<=ROP/ordering), 2=crit(stockout), 3=justDelivered
   if (hand <= 1e-6 || recentStockout) status = 2;
   else if (justDelivered) status = 3;
   else if (hand <= sk.rop + 1e-6 || onOrder > 0) status = 1;
 
   const minLeft = (hand / Math.max(1e-6, sk.usage)) * taktS / 60;
+  const machinesToCall = hand > sk.rop + 1e-6 ? Math.ceil((hand - sk.rop) / Math.max(1e-6, sk.usage)) : 0;
+  const minToCall = (machinesToCall * taktS) / 60;
+  const isLeanSlow = sk.rop < sk.qty_box - 1e-3;
   return {
     sidx, sk, hand, boxes: hand / Math.max(1e-6, sk.qty_box),
-    minLeft, onOrder, assignedVehIdx, assignedVehId, etaS, status, justDelivered,
+    minLeft, machinesToCall, minToCall, isLeanSlow,
+    onOrder, assignedVehIdx, assignedVehId, etaS,
+    lastOrderT, dispT, nextDelivT, actualLtS,
+    nextOrderT, nextOrderDelivT, status, justDelivered,
   };
 }
 
@@ -4709,6 +5004,8 @@ const alertLabels3d = []; // pooled dynamic alert pills
 const mateconPickList3d = []; // raycast targets for the 2 Matecon PCs (ACR left, CTU right)
 let activeMateconId = null;
 let selectedStationHighlight3d = null;
+let selectedSkuHighlight3d = null;
+let selectedSkuPin3d = null;
 let stationPopOpen = false;
 let stationPopFilter = 'all'; // 'all' | 'thresh' | 'CTU' | 'AGV' | 'AMM'
 let stationPopChartOpen = true;
@@ -4807,8 +5104,10 @@ function update3DLabelsOverlay() {
   const leaderSvg = ensureLabels3dLeadersSvg();
   const topHud = stageCardEl ? stageCardEl.querySelector('.hud-top') : null;
   const botHud = stageCardEl ? stageCardEl.querySelector('.hud-bottom') : null;
+  const fsBar = stageCardEl ? stageCardEl.querySelector('.fs-playback-bar') : null;
   const topPad = topHud ? Math.min(h * 0.36, topHud.offsetHeight + 12) : 64;
-  const botPad = botHud ? (botHud.offsetHeight + 12) : 38;
+  const fsH = (fsBar && fsBar.offsetHeight > 0) ? (fsBar.offsetHeight + 16) : 0;
+  const botPad = (botHud ? (botHud.offsetHeight + 12) : 38) + fsH;
   const sidePad = 8;
   const PAD_X = 10;
   const PAD_Y = 7;
@@ -4882,9 +5181,52 @@ function update3DLabelsOverlay() {
     });
   }
 
+  if (selectedSkuPin3d && selectedSkuPin3d.active) {
+    _projVec.copy(selectedSkuPin3d.pos).project(camera);
+    if (_projVec.z <= 1 && _projVec.z >= -1) {
+      const sx = (_projVec.x * 0.5 + 0.5) * w;
+      const sy = (-_projVec.y * 0.5 + 0.5) * h;
+      if (sx >= sidePad && sx <= w - sidePad && sy >= sidePad && sy <= h - sidePad) {
+        measureLabel3d(selectedSkuPin3d);
+        candidates.push({
+          item: selectedSkuPin3d,
+          el: selectedSkuPin3d.el,
+          ax: sx,
+          ay: sy,
+          bw: selectedSkuPin3d.w,
+          bh: selectedSkuPin3d.h,
+          tier: 0.5,
+          ord: 900,
+          isAlert: true,
+          isCrit: false,
+          allowClampX: true,
+          offsets: LBL_OFFSETS_ALERT,
+          leaderColor: '#0e7490',
+        });
+      } else {
+        selectedSkuPin3d.el.style.display = 'none';
+      }
+    } else {
+      selectedSkuPin3d.el.style.display = 'none';
+    }
+  } else if (selectedSkuPin3d) {
+    selectedSkuPin3d.el.style.display = 'none';
+  }
+
   candidates.sort((a, b) => (a.tier - b.tier) || (a.ord - b.ord));
 
   const placed = [];
+  const stPopEl = document.getElementById('station-pop');
+  const popVisible = Boolean(stPopEl && !stPopEl.hidden && stPopEl.offsetWidth > 0);
+  const popSafeRight = (popVisible && stPopEl.offsetLeft > 140) ? (stPopEl.offsetLeft - 10) : (w - sidePad);
+  if (popVisible) {
+    placed.push({
+      x1: stPopEl.offsetLeft,
+      y1: stPopEl.offsetTop,
+      x2: stPopEl.offsetLeft + stPopEl.offsetWidth,
+      y2: stPopEl.offsetTop + stPopEl.offsetHeight,
+    });
+  }
   const leaderParts = [];
   for (const c of candidates) {
     const { item, el, ax, ay, bw, bh, offsets } = c;
@@ -4902,7 +5244,8 @@ function update3DLabelsOverlay() {
       let cx = ax + offsets[si][0];
       let cy = ay + offsets[si][1];
       if (c.allowClampX) {
-        cx = Math.max(sidePad + halfW, Math.min(w - sidePad - halfW, cx));
+        const maxRight = (c.tier === 0.5 && popVisible) ? Math.max(sidePad + halfW, popSafeRight - halfW) : (w - sidePad - halfW);
+        cx = Math.max(sidePad + halfW, Math.min(maxRight, cx));
       }
       if (c.tier === 0) {
         cy = Math.max(topPad + halfH, Math.min(h - botPad - halfH, cy));
@@ -6832,6 +7175,30 @@ function init3D() {
     selectedStationHighlight3d.visible = false;
     scene.add(selectedStationHighlight3d);
 
+    // Glowing 3D box frame + floating beacon cone pinpointing the exact physical box slot of the selected SKU
+    selectedSkuHighlight3d = new THREE.Group();
+    const skuFrameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+    const skuFrameMat = new THREE.LineBasicMaterial({ color: 0x06b6d4 });
+    const skuFrameLine = new THREE.LineSegments(skuFrameGeo, skuFrameMat);
+    const skuGlowGeo = new THREE.BoxGeometry(1, 1, 1);
+    const skuGlowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.24, depthWrite: false });
+    const skuGlowMesh = new THREE.Mesh(skuGlowGeo, skuGlowMat);
+    const skuBeaconGeo = new THREE.ConeGeometry(0.11, 0.26, 4);
+    skuBeaconGeo.rotateX(Math.PI);
+    const skuBeaconMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4 });
+    const skuBeaconMesh = new THREE.Mesh(skuBeaconGeo, skuBeaconMat);
+    skuBeaconMesh.position.y = 0.62;
+    selectedSkuHighlight3d.add(skuGlowMesh, skuFrameLine, skuBeaconMesh);
+    selectedSkuHighlight3d.userData = { glow: skuGlowMesh, frame: skuFrameLine, beacon: skuBeaconMesh };
+    selectedSkuHighlight3d.visible = false;
+    scene.add(selectedSkuHighlight3d);
+
+    const skuPinEl = document.createElement('div');
+    skuPinEl.className = 'lbl-3d is-sku-pin';
+    skuPinEl.style.display = 'none';
+    labels3dLayer.appendChild(skuPinEl);
+    selectedSkuPin3d = { el: skuPinEl, pos: new THREE.Vector3(), active: false, lastText: '', w: 0, h: 0, dimsDirty: true, lastSlotIdx: 0 };
+
     let giaIdx = 0, r1Idx = 0, r2Idx = 0, r3Idx = 0, auxIdx = 0;
     geo.stations.forEach((st, idx) => {
       const isSouth = st.std_num <= 10;
@@ -7204,6 +7571,90 @@ function rebuild3DVehicles() {
   }
 }
 
+function getStationSkuSlotMap(stKey) {
+  const st = stationByKey[stKey];
+  if (!st || !currentInvIdx || !currentInvIdx.byStation[stKey]) return {};
+  const ids = currentInvIdx.byStation[stKey];
+  const isJa = currentLang === 'ja';
+  const ammIds = [];
+  const boxIds = [];
+  for (const id of ids) {
+    const sk = currentInvIdx.skus[id];
+    if (!sk) continue;
+    if (sk.mode === 'AMM') ammIds.push(sk);
+    else boxIds.push(sk);
+  }
+  const rateScore = sk => (sk.usage / Math.max(1e-6, sk.qty_box));
+  boxIds.sort((a, b) => (rateScore(b) - rateScore(a)) || (a.idx - b.idx));
+  ammIds.sort((a, b) => (rateScore(b) - rateScore(a)) || (a.idx - b.idx));
+
+  const map = {};
+  const zT2 = st.wbZ - st.dir * 0.15;
+  ammIds.forEach((sk, idx) => {
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    const sx = st.wbX - 0.24 + col * 0.24;
+    const sy = 1.11 + row * 0.16;
+    map[sk.idx] = {
+      x: sx, y: sy, z: zT2, yaw: st.wbYaw, tilt: 0,
+      dims: [0.22, 0.17, 0.22],
+      pool: 'cellcon',
+      locVi: `Bàn thao tác T2 · Ô ${idx + 1}`,
+      locJa: `作業台2段目・位置${idx + 1}`,
+      loc: isJa ? `作業台2段目・位置${idx + 1}` : `Bàn thao tác T2 · Ô ${idx + 1}`,
+    };
+  });
+
+  const tiers = st.rearTiers || st.rear_tiers || 2;
+  const colOffs = st.compactGia ? [0] : [-0.24, 0.24];
+  const slots = [];
+  slots.push({ x: st.stdX, y: 0.848, z: st.stdZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.42, 0.34, 0.56], locVi: 'Giá STD tầng trên', locJa: 'STD棚 上段' });
+  if (!st.skipBridge) {
+    slots.push({ x: st.giaX, y: 0.848, z: st.giaZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.42, 0.34, 0.56], locVi: 'Giá chữ L (tầng trên)', locJa: '中間L字棚（上段）' });
+    if (!st.compactGia) {
+      slots.push({ x: st.giaStepX, y: 0.404, z: st.giaZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.42, 0.34, 0.56], locVi: 'Giá chữ L (bậc dưới)', locJa: '中間L字棚（下段）' });
+    }
+    colOffs.forEach((ox, ci) => {
+      slots.push({ x: st.rearX + ox, y: 0.82, z: st.rearZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.34, 0.40], locVi: `Giá sau T2${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方棚 2段目${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
+    });
+    if (st.hasAgv) {
+      slots.push({ x: st.wbX - 0.18, y: 0.28, z: st.wbZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.32, 0.40], locVi: 'Gầm bàn thao tác', locJa: '作業台下段', preferAgv: true });
+    }
+    if (tiers >= 2) {
+      colOffs.forEach((ox, ci) => {
+        slots.push({ x: st.rearX + ox, y: 0.36, z: st.rearZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.34, 0.40], locVi: `Giá sau T1${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方棚 1段目${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
+      });
+    }
+    if (tiers >= 3) {
+      colOffs.forEach((ox, ci) => {
+        slots.push({ x: st.rearX + ox, y: 1.28, z: st.rearZ, yaw: st.wbYaw, tilt: -0.18, dims: [0.46, 0.34, 0.40], locVi: `Giá sau T3 nghiêng${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方棚 3段目傾斜${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
+      });
+    }
+    if (st.hasAuxRack) {
+      [0.82, 0.36, 1.15].forEach((ay, ai) => {
+        slots.push({ x: st.auxX, y: ay, z: st.auxZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.34, 0.40], locVi: `Giá phụ sau · T${ai + 1}`, locJa: `補助棚・${ai + 1}段目` });
+      });
+    }
+  } else if (st.hasAgv) {
+    slots.push({ x: st.wbX - 0.18, y: 0.28, z: st.wbZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.32, 0.40], locVi: 'Gầm bàn thao tác', locJa: '作業台下段', preferAgv: true });
+  }
+
+  boxIds.forEach((sk, idx) => {
+    const sl = slots[idx % slots.length];
+    const extraStack = Math.floor(idx / slots.length);
+    const yAdj = sl.y + extraStack * 0.04;
+    const locVi = extraStack > 0 ? `${sl.locVi} (#${idx + 1})` : sl.locVi;
+    const locJa = extraStack > 0 ? `${sl.locJa} (#${idx + 1})` : sl.locJa;
+    map[sk.idx] = {
+      x: sl.x, y: yAdj, z: sl.z, yaw: sl.yaw, tilt: sl.tilt || 0,
+      dims: sl.dims,
+      pool: sk.mode === 'CTU' ? 'ori' : 'agv',
+      locVi, locJa, loc: isJa ? locJa : locVi,
+    };
+  });
+  return map;
+}
+
 function update3D(evalMap, invSnap) {
   if (!threeOk) return;
   const sc = DES_TRACES.scenarios[currentKey];
@@ -7298,7 +7749,7 @@ function update3D(evalMap, invSnap) {
       gateBeaconMats[i].emissiveIntensity = convState.gateScanning ? (1.8 + 1.2 * pulse) : 0.35;
     }
 
-    // 1b) Active ACR Right-Hand-Only shelf pick/put, 180-deg end-of-aisle turnarounds, & conveyor-port handovers
+    // 1b) Active ACR Left-Hand-Only shelf pick/put, 180-deg open-end turnarounds, & zero-spin conveyor-port handovers
     const eastHwyX = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_east_hwy_x) || -65.80;
     const amsRackXs3d = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_rack_xs)
       || [-90.35, -87.50, -84.65, -81.80, -77.50, -74.65, -71.80, -68.95];
@@ -7318,51 +7769,50 @@ function update3D(evalMap, invSnap) {
         continue;
       }
       if (ev.stateIdx !== 3) continue;
-      const isConvPort = Math.abs(ev.x - eastHwyX) < 0.45;
+      const isConvPort = Math.abs(ev.x - eastHwyX) < 0.45 && Math.abs(ev.z) < 20.5 && /@(Exit|Enter)/.test(noteS);
       const mRack = !isConvPort && Math.abs(ev.z) < 22.0 && ev.x > -95.5 ? noteS.match(/\bR(\d+)\b/) : null;
       if (!isConvPort && !mRack) continue;
       const isInbOp = /^IN#/.test(noteS);
       const isDropOrPut = isConvPort ? !isInbOp : isInbOp;
       const boxPool = isInbOp ? poolOriIn : poolOriFull;
       if (isConvPort) {
-        // Smooth 180 deg pivot so RIGHT-hand fork (-X local) faces +X East directly onto VirtualExit / VirtualEnter
-        const piv = f < 0.16 ? smooth01(f / 0.16) : (f <= 0.84 ? 1.0 : smooth01((1 - f) / 0.16));
-        const effYaw = ev.yaw + Math.PI * piv;
-        const reach = (f > 0.18 && f < 0.82) ? Math.sin(((f - 0.18) / 0.64) * Math.PI) : 0;
+        // Heading SOUTH (yaw = 0) along West conveyor: LEFT-hand fork (+X local) already faces +X East straight onto VirtualExit / VirtualEnter (ZERO 180° spin!)
+        const effYaw = 0;
+        const reach = (f > 0.14 && f < 0.86) ? Math.sin(((f - 0.14) / 0.72) * Math.PI) : 0;
         let hideOnboard = false;
-        if (f > 0.22 && f < 0.78) {
-          const uS = smooth01((f - 0.22) / 0.56);
+        if (f > 0.18 && f < 0.82) {
+          const uS = smooth01((f - 0.18) / 0.64);
           const dist = isDropOrPut ? (0.82 * uS) : (0.82 * (1 - uS));
           boxPool.push(ev.x + dist, 0.88, ev.z, 0);
           hideOnboard = true;
-        } else if ((isDropOrPut && f >= 0.78) || (!isDropOrPut && f <= 0.22)) {
+        } else if ((isDropOrPut && f >= 0.82) || (!isDropOrPut && f <= 0.18)) {
           hideOnboard = true;
         }
-        activeAcrXferByVehId[v.id] = { effYaw, liftY: 0.88, forkX: -0.46 * reach, hideOnboard };
+        activeAcrXferByVehId[v.id] = { effYaw, liftY: 0.88, forkX: 0.46 * reach, hideOnboard };
       } else {
-        // Rack face pick/put (strictly RIGHT side = local -X -> world (-cos yaw, sin yaw)):
-        //   Target rack EAST of lane (West face): yaw = PI (NORTH) -> RIGHT points +X EAST straight into rack!
-        //   Target rack WEST of lane (East face, after 180° open-end turnaround): yaw = 0 (SOUTH) -> RIGHT points -X WEST straight into rack!
+        // Rack face pick/put (strictly LEFT side = local +X -> world (cos yaw, -sin yaw)):
+        //   Target rack WEST of lane (East face, LEFT side from viewer): yaw = PI (NORTH, 1 pass) -> LEFT points -X WEST straight into rack!
+        //   Target rack EAST of lane (West face, RIGHT side from viewer, after 180° open-end turnaround): yaw = 0 (SOUTH, Pass 2) -> LEFT points +X EAST straight into rack!
         const rIdx = parseInt(mRack[1], 10) - 1;
         const targetRackX = amsRackXs3d[rIdx];
-        const bayYaw = (targetRackX !== undefined) ? (targetRackX > ev.x ? Math.PI : 0) : ev.yaw;
+        const bayYaw = (targetRackX !== undefined) ? (targetRackX < ev.x ? Math.PI : 0) : ev.yaw;
         const tierIdx = Math.abs(Math.round(ev.z * 7) + (v.id.charCodeAt(4) || 0)) % 5;
         const yTier = acrTiersY[tierIdx];
         const liftY = f < 0.22
           ? (1.18 + (yTier - 1.18) * smooth01(f / 0.22))
           : (f <= 0.78 ? yTier : (yTier + (1.18 - yTier) * smooth01((f - 0.78) / 0.22)));
         const reach = (f > 0.22 && f < 0.78) ? Math.sin(((f - 0.22) / 0.56) * Math.PI) : 0;
-        const rx = -Math.cos(bayYaw), rz = Math.sin(bayYaw);
+        const lx = Math.cos(bayYaw), lz = -Math.sin(bayYaw);
         let hideOnboard = false;
         if (f > 0.26 && f < 0.74) {
           const uS = smooth01((f - 0.26) / 0.48);
           const dist = isDropOrPut ? (0.66 * uS) : (0.66 * (1 - uS));
-          boxPool.push(ev.x + rx * dist, liftY + 0.03, ev.z + rz * dist, bayYaw);
+          boxPool.push(ev.x + lx * dist, liftY + 0.03, ev.z + lz * dist, bayYaw);
           hideOnboard = true;
         } else if ((isDropOrPut && f >= 0.74) || (!isDropOrPut && f <= 0.26)) {
           hideOnboard = true;
         }
-        activeAcrXferByVehId[v.id] = { effYaw: bayYaw, liftY, forkX: -0.50 * reach, hideOnboard };
+        activeAcrXferByVehId[v.id] = { effYaw: bayYaw, liftY, forkX: 0.50 * reach, hideOnboard };
       }
     }
 
@@ -7632,6 +8082,55 @@ function update3D(evalMap, invSnap) {
         if ((emp.ammEmp || (info && info.ammOrd > 0 && ammB > 0)) && !(vAct && vAct.has(3))) {
           poolCellcon.push(st.wbX - 0.16, 0.85, st.wbZ - st.dir * 0.18, st.wbYaw, 0.92, 0.72, 0.92);
         }
+      }
+    }
+
+    // 4b) Highlight exact physical 3D box slot of the currently selected SKU inside #station-pop
+    if (selectedSkuHighlight3d && selectedSkuPin3d) {
+      const showSkuBox = Boolean(stationPopOpen && selectedStationKey && selectedSkuIdx !== null && currentInvIdx);
+      const slotMap = showSkuBox ? getStationSkuSlotMap(selectedStationKey) : null;
+      const sl = slotMap ? slotMap[selectedSkuIdx] : null;
+      if (sl) {
+        const evSel = evalSkuAt(currentInvIdx, selectedSkuIdx, simTime);
+        // Ensure a visible box exists right inside the highlighted slot when stock > 0
+        if (evSel && evSel.hand > 1e-6) {
+          if (sl.pool === 'cellcon') poolCellcon.push(sl.x, sl.y, sl.z, sl.yaw);
+          else if (sl.pool === 'ori') {
+            if (sl.tilt) poolOriRack.pushTilt(sl.x, sl.y, sl.z, sl.yaw, sl.tilt, 0.88, 0.88, 0.88);
+            else poolOriFull.push(sl.x, sl.y, sl.z, sl.yaw, 0.92, 0.92, 0.92);
+          } else {
+            if (sl.tilt) poolAgvBlue.pushTilt(sl.x, sl.y, sl.z, sl.yaw, sl.tilt, 0.88, 0.88, 0.88);
+            else poolAgvBlue.push(sl.x, sl.y, sl.z, sl.yaw, 0.92, 0.92, 0.92);
+          }
+        }
+        const [dw, dh, dd] = sl.dims;
+        selectedSkuHighlight3d.visible = true;
+        selectedSkuHighlight3d.position.set(sl.x, sl.y + dh * 0.48, sl.z);
+        selectedSkuHighlight3d.rotation.set(0, sl.yaw, 0);
+        const ud = selectedSkuHighlight3d.userData;
+        const scPulse = 1.03 + 0.04 * pulse;
+        ud.glow.scale.set(dw * scPulse, dh * scPulse, dd * scPulse);
+        ud.frame.scale.set(dw * scPulse, dh * scPulse, dd * scPulse);
+        ud.beacon.position.y = dh * 0.55 + 0.24 + 0.07 * pulse;
+        const colHex = evSel.status === 2 ? 0xdc2626 : evSel.status === 1 ? 0xf59e0b : 0x06b6d4;
+        ud.glow.material.color.setHex(colHex);
+        ud.frame.material.color.setHex(colHex);
+        ud.beacon.material.color.setHex(colHex);
+
+        const isJa = currentLang === 'ja';
+        const pinTxt = isJa
+          ? `${evSel.sk.part_no} · ${Math.round(evSel.hand)}個 (${evSel.boxes.toFixed(1)}箱) · ${sl.locJa}`
+          : `${evSel.sk.part_no} · ${Math.round(evSel.hand)} chiếc (${evSel.boxes.toFixed(1)} th) · ${sl.locVi}`;
+        selectedSkuPin3d.active = true;
+        selectedSkuPin3d.pos.set(sl.x, sl.y + dh + 0.28, sl.z);
+        if (selectedSkuPin3d.lastText !== pinTxt) {
+          selectedSkuPin3d.el.textContent = pinTxt;
+          selectedSkuPin3d.lastText = pinTxt;
+          selectedSkuPin3d.dimsDirty = true;
+        }
+      } else {
+        selectedSkuHighlight3d.visible = false;
+        selectedSkuPin3d.active = false;
       }
     }
     // 5) Animate 80 black compartmented KIT trays + 8 overhead pulley gantries (16 cradles + 16 counterweights):
@@ -9646,11 +10145,17 @@ function renderStationPop(sc) {
     }
   }
 
+  const skuSlotMap = getStationSkuSlotMap(selectedStationKey);
   const cardsHtml = filtered.length ? filtered.map(ev => {
     const sk = ev.sk;
     const isSel = ev.sidx === selectedSkuIdx;
+    const slInfo = skuSlotMap[ev.sidx];
     const cardCls = ev.status === 2 ? ' st-s2' : ev.status === 1 ? ' st-s1' : ev.status === 3 ? ' st-s3' : '';
     const modeCls = sk.mode === 'AGV' ? 'm-agv' : sk.mode === 'AMM' ? 'm-amm' : 'm-ctu';
+    const trigCls = ev.isLeanSlow ? 'is-lean' : 'is-box';
+    const trigTxt = ev.isLeanSlow
+      ? (isJa ? 'PULL 1箱' : 'PULL 1 thùng')
+      : (isJa ? `高速バッファ (${sk.max_boxes}箱)` : `Đệm nhanh (${sk.max_boxes} th)`);
     const stBadgeCls = ev.status === 2 ? 'b-crit' : ev.status === 1 ? 'b-warn' : ev.status === 3 ? 'b-deliv' : 'b-ok';
     const stBadgeTxt = ev.status === 2
       ? (isJa ? '欠品' : 'Cạn tồn')
@@ -9664,7 +10169,7 @@ function renderStationPop(sc) {
     // Threshold-anchored Andon gauge: threshold line aligned cleanly at 35% across all parts so crossing threshold is unmistakable
     const threshPct = 35;
     const ropSafe = Math.max(1e-6, sk.rop);
-    const aboveSpan = Math.max(sk.qty_box, sk.rop * 1.5, (sk.max_boxes * sk.qty_box) - sk.rop, ev.hand - sk.rop, 1);
+    const aboveSpan = Math.max(sk.qty_box - sk.rop, sk.rop * 1.5, (sk.max_boxes * sk.qty_box) - sk.rop, ev.hand - sk.rop, 1);
     const fillPct = ev.hand <= sk.rop
       ? Math.max(0, Math.min(threshPct, (ev.hand / ropSafe) * threshPct))
       : Math.max(threshPct, Math.min(100, threshPct + ((ev.hand - sk.rop) / aboveSpan) * (100 - threshPct)));
@@ -9677,22 +10182,49 @@ function renderStationPop(sc) {
       ? `現在: ${Math.round(ev.hand)}${pcsUnit} (${ev.boxes.toFixed(1)}${boxUnit})`
       : `Tồn: ${Math.round(ev.hand)} ${pcsUnit} (${ev.boxes.toFixed(1)} ${boxUnit})`;
     const ropBoxes = sk.rop / Math.max(1e-6, sk.qty_box);
-    const ropBoxTag = Math.abs(ropBoxes - Math.round(ropBoxes)) < 0.05
-      ? `${Math.round(ropBoxes)} ${boxUnit}`
-      : `${ropBoxes.toFixed(1)} ${boxUnit}`;
+    const ropBoxTag = ev.isLeanSlow
+      ? `${(ropBoxes * 100).toFixed(0)}% ${boxUnit}`
+      : (Math.abs(ropBoxes - Math.round(ropBoxes)) < 0.05 ? `${Math.round(ropBoxes)} ${boxUnit}` : `${ropBoxes.toFixed(1)} ${boxUnit}`);
     const ropLbl = isJa
       ? `発注点: ${Math.round(sk.rop)}${pcsUnit} (${ropBoxTag})`
       : `Ngưỡng: ${Math.round(sk.rop)} ${pcsUnit} (${ropBoxTag})`;
-    const vehHtml = ev.assignedVehId
-      ? `<button type="button" class="st-veh-link" data-st-veh="${escapeHtml(ev.assignedVehId)}">${escapeHtml(ev.assignedVehId)} · ~${ev.etaS !== null ? ev.etaS : '?'}s</button>`
-      : ev.onOrder > 0
-        ? `<span style="color:#b45309;font-weight:700">${escapeHtml(ui.wlQueued)}</span>`
-        : `<span>${isJa ? '供給不要' : 'Chưa cần gọi xe'}</span>`;
+
+    let timingLeft = '';
+    let timingRight = '';
+    if (ev.onOrder > 0) {
+      const ordStr = ev.lastOrderT !== null ? fmtSimWallShort(ev.lastOrderT, sc, isJa) : '-';
+      const delStr = ev.nextDelivT !== null ? fmtSimWallShort(ev.nextDelivT, sc, isJa) : '?';
+      const ltStr = ev.actualLtS !== null ? `${(ev.actualLtS / 60).toFixed(1)}${isJa ? '分' : ' ph'}` : '';
+      timingLeft = isJa
+        ? `呼出 ${ordStr} → 到着 ${delStr}${ltStr ? ` (LT ${ltStr})` : ''}`
+        : `Gọi ${ordStr} → Giao ${delStr}${ltStr ? ` (LT ${ltStr})` : ''}`;
+      timingRight = ev.assignedVehId
+        ? `<button type="button" class="st-veh-link" data-st-veh="${escapeHtml(ev.assignedVehId)}">${escapeHtml(ev.assignedVehId)} · ${isJa ? '残' : 'còn '}~${ev.etaS !== null ? ev.etaS : '?'}s</button>`
+        : `<span style="color:#b45309;font-weight:700">${escapeHtml(ui.wlQueued)}</span>`;
+    } else if (ev.nextOrderT !== null) {
+      const minWait = Math.max(0, (ev.nextOrderT - simTime) / 60);
+      const nextOrdClk = fmtSimWallShort(ev.nextOrderT, sc, isJa);
+      const nextDelClk = ev.nextOrderDelivT !== null ? fmtSimWallShort(ev.nextOrderDelivT, sc, isJa) : '';
+      timingLeft = isJa
+        ? `次回呼出: 約${minWait.toFixed(1)}分後 (${nextOrdClk}${nextDelClk ? ` → 着${nextDelClk}` : ''})`
+        : `Gọi sau ~${minWait.toFixed(1)} ph (${nextOrdClk}${nextDelClk ? ` → giao ${nextDelClk}` : ''})`;
+      timingRight = `<button type="button" class="st-jump-call" data-st-jump-t="${ev.nextOrderT.toFixed(1)}" title="${isJa ? 'この呼出時刻へ移動' : 'Nhảy đến đúng thời điểm gọi xe này'}">${isJa ? '呼出時点へ →' : 'Đến lúc gọi →'}</button>`;
+    } else {
+      const nextMinTxt = ev.minToCall > 0 ? `${ev.minToCall.toFixed(0)} ${isJa ? '分後' : 'ph nữa'}` : (isJa ? '5日間呼出なし' : 'Chưa gọi trong 5 ngày');
+      timingLeft = isJa
+        ? `次回呼出目安: ${nextMinTxt}（空まで ${ev.minLeft.toFixed(0)}分）`
+        : `Dự kiến gọi: ${nextMinTxt} (cạn sau ${ev.minLeft.toFixed(0)} ph)`;
+      timingRight = `<span>${isJa ? '5日間内は余裕' : 'Đủ dùng cả 5 ngày'}</span>`;
+    }
+    const locHtml = slInfo
+      ? `<div class="st-slot-row"><span class="st-slot-pill">📍 ${escapeHtml(isJa ? slInfo.locJa : slInfo.locVi)}</span><button type="button" class="st-jump-call" data-st-focus-sku="${ev.sidx}" title="${isJa ? '3Dでこの箱にズーム' : 'Soi cận đúng ô thùng 3D này'}">${isJa ? '箱を3D表示' : 'Soi thùng 3D'}</button></div>`
+      : '';
     return `<div class="st-part-card${cardCls}${isSel ? ' is-sel' : ''}" data-st-sku="${ev.sidx}">
       <div class="st-pc-top">
         <div class="st-pc-id">
           <span class="st-part-code">${escapeHtml(sk.part_no)}</span>
           <span class="st-mode-tag ${modeCls}">${escapeHtml(sk.mode)}</span>
+          <span class="st-trig-tag ${trigCls}">${escapeHtml(trigTxt)}</span>
         </div>
         <span class="st-status-tag ${stBadgeCls}">${escapeHtml(stBadgeTxt)}</span>
       </div>
@@ -9709,9 +10241,10 @@ function renderStationPop(sc) {
         <div class="st-bar-thresh" style="inset-inline-start:${threshPct.toFixed(1)}%"></div>
       </div>
       <div class="st-pc-foot">
-        <span>${escapeHtml(ui.wlMinLeft(ev.minLeft))}</span>
-        ${vehHtml}
+        <span>${escapeHtml(timingLeft)}</span>
+        ${timingRight}
       </div>
+      ${locHtml}
     </div>`;
   }).join('') : `<div class="st-pop-empty">${escapeHtml(
     rows.length === 0
@@ -9722,9 +10255,19 @@ function renderStationPop(sc) {
   let chartHtml = '';
   const curSk = (selectedSkuIdx !== null && skuIds.includes(selectedSkuIdx)) ? currentInvIdx.skus[selectedSkuIdx] : null;
   if (curSk) {
+    const curEv = evalSkuAt(currentInvIdx, selectedSkuIdx, simTime);
     const scopeLbl = sawtoothAllShifts ? ui.btnSawAll : ui.btnSawShift;
     const toggleLbl = stationPopChartOpen ? (isJa ? '隠す' : 'Thu gọn') : (isJa ? 'グラフ表示' : 'Xem biểu đồ');
+    const modeLtFormula = curSk.mode === 'CTU'
+      ? (isJa ? 'LT = ACR(340s) + コンベア(194s) + CTU受渡/走行/交換(26s+距離/0.417) + 渋滞待ち' : 'LT CTU = ACR(340s) + Băng tải(194s) + CTU nhận/chạy/đổi(26s + d/0,417) + chờ 1 làn')
+      : curSk.mode === 'AGV'
+        ? (isJa ? 'LT = 混載待ち(≤300s) + 倉庫積込(100s) + 走行(距離/0.417) + 供給回収(100s) + 渋滞' : 'LT AGV = Chờ gom(≤300s) + Nhận kho(100s) + Chạy(d/0,417) + Cấp&thu(100s) + chờ 1 làn')
+        : (isJa ? 'LT = 期限集約(最大6個) + 倉庫積込/走行 + 供給回収(127s/個)' : 'LT AMM = Chờ gom hạn chót(≤6 hộp) + Lấy Cellcon + Chạy + Thu&cấp(127s/hộp)');
+    const callFormulaHtml = isJa
+      ? `<div class="st-formula-box"><b>呼出時刻の計算式（作業台配置→Takt 115s減算・1.15×P95基準）：</b> <code>⌈(現在 ${Math.round(curEv.hand)} − 発注点 ${Math.round(curSk.rop)}) ÷ ${curSk.usage}個/台⌉ × 115s = ${curEv.machinesToCall}台 (${curEv.minToCall.toFixed(1)}分)</code><br><b>到着目安（${escapeHtml(curSk.mode)}）：</b> ${escapeHtml(modeLtFormula)}</div>`
+      : `<div class="st-formula-box"><b>Công thức thời gian gọi xe (đặt thùng lên bàn → đếm ngược Takt 115s · mốc 1,15 × P95):</b> <code>⌈(Tồn ${Math.round(curEv.hand)} − Ngưỡng ${Math.round(curSk.rop)}) ÷ ${curSk.usage}/máy⌉ × 115s = ${curEv.machinesToCall} máy (${curEv.minToCall.toFixed(1)} ph)</code><br><b>Thời gian xe giao (${escapeHtml(curSk.mode)}):</b> ${escapeHtml(modeLtFormula)}</div>`;
     chartHtml = `<div class="st-pop-chart">
+      ${callFormulaHtml}
       <div class="st-pop-chart-hdr">
         <span>${escapeHtml(ui.stdSawTitle(curSk.part_no, scopeLbl))}</span>
         <div class="st-pop-chart-btns">
@@ -9770,6 +10313,7 @@ function renderStationPop(sc) {
     const nextList = pop.querySelector('.st-part-list');
     if (nextList) nextList.scrollTop = savedScroll;
   }
+  if (activeView === '3d' && threeOk) update3DLabelsOverlay();
 }
 
 (function bindStationPopEvents() {
@@ -9807,6 +10351,31 @@ function renderStationPop(sc) {
     if (vehEl) {
       selectedVehicleId = vehEl.dataset.stVeh;
       ganttDirty = true;
+      renderFrame(true);
+      return;
+    }
+    const jumpTEl = e.target.closest('[data-st-jump-t]');
+    if (jumpTEl) {
+      const targetT = Number(jumpTEl.dataset.stJumpT);
+      if (Number.isFinite(targetT)) {
+        const card = jumpTEl.closest('[data-st-sku]');
+        if (card) selectedSkuIdx = Number(card.dataset.stSku);
+        simTime = targetT;
+        playing = false;
+        syncPlayButtons();
+        renderFrame(true);
+      }
+      return;
+    }
+    const focusSkuEl = e.target.closest('[data-st-focus-sku]');
+    if (focusSkuEl) {
+      selectedSkuIdx = Number(focusSkuEl.dataset.stFocusSku);
+      const slMap = selectedStationKey ? getStationSkuSlotMap(selectedStationKey) : null;
+      const sl = slMap ? slMap[selectedSkuIdx] : null;
+      if (sl) {
+        if (activeView !== '3d') activateMainTab(document.getElementById('tab-3d'), false);
+        focusCameraOn(sl.x, sl.z, 3.8, 3.6);
+      }
       renderFrame(true);
       return;
     }
@@ -9994,14 +10563,18 @@ function syncShiftButtons() {
     btn.setAttribute('aria-pressed', idx === currentShift ? 'true' : 'false');
   });
   const { shStart, shEnd, shSpan } = activeShiftBounds(sc);
+  const maxStr = String(Math.round(shSpan));
   const scrub = document.getElementById('time-scrubber');
-  scrub.max = String(Math.round(shSpan));
-  const marker = document.getElementById('stop-marker');
-  if (sc.first_stop_s !== null && sc.first_stop_s >= shStart && sc.first_stop_s <= shEnd) {
-    marker.hidden = false;
-    marker.style.left = `${((sc.first_stop_s - shStart) / shSpan) * 100}%`;
-  } else {
-    marker.hidden = true;
+  const fsScrub = document.getElementById('fs-time-scrubber');
+  if (scrub) scrub.max = maxStr;
+  if (fsScrub) fsScrub.max = maxStr;
+  const hasStopInShift = sc.first_stop_s !== null && sc.first_stop_s >= shStart && sc.first_stop_s <= shEnd;
+  const stopLeft = hasStopInShift ? `${((sc.first_stop_s - shStart) / shSpan) * 100}%` : '';
+  for (const mid of ['stop-marker', 'fs-stop-marker']) {
+    const marker = document.getElementById(mid);
+    if (!marker) continue;
+    marker.hidden = !hasStopInShift;
+    if (hasStopInShift) marker.style.left = stopLeft;
   }
 }
 
@@ -10038,8 +10611,16 @@ function renderFrame(forceDom = false) {
     renderTelemetryStatic();
   }
   const { shStart } = activeShiftBounds(sc);
-  document.getElementById('time-scrubber').value = String(Math.round(simTime - shStart));
-  document.getElementById('clock-readout').textContent = fmtClock(simTime);
+  const scrubVal = String(Math.round(simTime - shStart));
+  const clkText = fmtClock(simTime);
+  const scrubEl = document.getElementById('time-scrubber');
+  const fsScrubEl = document.getElementById('fs-time-scrubber');
+  if (scrubEl) scrubEl.value = scrubVal;
+  if (fsScrubEl) fsScrubEl.value = scrubVal;
+  const clkEl = document.getElementById('clock-readout');
+  const fsClkEl = document.getElementById('fs-clock-readout');
+  if (clkEl) clkEl.textContent = clkText;
+  if (fsClkEl) fsClkEl.textContent = clkText;
 
   const evalMap = {};
   for (const v of sc.vehicles) evalMap[v.id] = evalVehicleAt(v, simTime);
@@ -10060,7 +10641,7 @@ function tick(nowMs) {
     if (simTime >= sc.horizon_s) {
       simTime = sc.horizon_s;
       playing = false;
-      document.getElementById('btn-play').textContent = tUI().btnPlay;
+      syncPlayButtons();
     }
     renderFrame(false);
   } else if (threeOk && activeView === '3d') {
@@ -10154,13 +10735,91 @@ selEl.addEventListener('change', e => {
   whatIfDirty = false;
   loadScenario(e.target.value);
 });
-document.getElementById('btn-play').addEventListener('click', () => {
+const stageCardEl = document.getElementById('stage-card');
+const stageSeekToastEl = document.getElementById('stage-seek-toast');
+let seekToastTimer = null;
+
+function isStageFullscreen() {
+  return Boolean(stageCardEl && (document.fullscreenElement === stageCardEl || stageCardEl.classList.contains('is-fullscreen')));
+}
+function releaseBtnFocusOnPointer(ev) {
+  if (ev && ev.detail > 0 && ev.currentTarget && ev.currentTarget.blur) {
+    ev.currentTarget.blur();
+    if (isStageFullscreen() && stageCardEl) stageCardEl.focus({ preventScroll: true });
+  }
+}
+function showSeekToast(msg) {
+  if (!stageSeekToastEl) return;
+  stageSeekToastEl.textContent = msg;
+  stageSeekToastEl.setAttribute('data-show', 'true');
+  if (seekToastTimer) clearTimeout(seekToastTimer);
+  seekToastTimer = setTimeout(() => {
+    stageSeekToastEl.removeAttribute('data-show');
+    seekToastTimer = null;
+  }, 1100);
+}
+function syncPlayButtons() {
+  const ui = tUI();
+  const txt = playing ? ui.btnPause : ui.btnPlay;
+  for (const id of ['btn-play', 'fs-btn-play']) {
+    const b = document.getElementById(id);
+    if (!b) continue;
+    b.textContent = txt;
+    b.title = ui.btnPlayTitle;
+  }
+}
+function togglePlayback(announceToast = false) {
   if (!DES_TRACES) return;
   playing = !playing;
   const sc = DES_TRACES.scenarios[currentKey];
-  if (playing && simTime >= sc.horizon_s - 1) { currentShift = 0; simTime = 0; syncShiftButtons(); ganttDirty = true; }
-  document.getElementById('btn-play').textContent = playing ? tUI().btnPause : tUI().btnPlay;
+  if (playing && sc && simTime >= sc.horizon_s - 1) {
+    currentShift = 0;
+    simTime = 0;
+    syncShiftButtons();
+    ganttDirty = true;
+  }
+  syncPlayButtons();
+  if (announceToast) {
+    const ui = tUI();
+    showSeekToast(playing ? ui.toastPlay : ui.toastPause);
+  }
+}
+function seekBy(deltaSec) {
+  if (!DES_TRACES) return;
+  const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
+  simTime = Math.max(0, Math.min(sc.horizon_s, simTime + deltaSec));
+  renderFrame(true);
+  const shiftS = sc.shift_s || 27370;
+  const sh = Math.min((sc.n_shifts || 1) - 1, Math.max(0, Math.floor(simTime / shiftS)));
+  const inSh = Math.max(0, simTime - sh * shiftS);
+  const prefix = deltaSec < 0 ? `⏪ ${deltaSec} s` : `⏩ +${deltaSec} s`;
+  showSeekToast(`${prefix} · ${activeToWallClock(inSh)} [${simTime.toFixed(1)} s]`);
+}
+function setSpeed(val) {
+  speed = Number(val);
+  document.querySelectorAll('[data-speed]').forEach(b => {
+    b.setAttribute('aria-pressed', Number(b.dataset.speed) === speed ? 'true' : 'false');
+  });
+}
+
+document.getElementById('btn-play').addEventListener('click', e => {
+  togglePlayback(false);
+  releaseBtnFocusOnPointer(e);
 });
+document.getElementById('fs-btn-play').addEventListener('click', e => {
+  togglePlayback(true);
+  releaseBtnFocusOnPointer(e);
+});
+for (const [id, sign] of [['btn-rew', -1], ['btn-fwd', 1], ['fs-btn-rew', -1], ['fs-btn-fwd', 1]]) {
+  const b = document.getElementById(id);
+  if (!b) continue;
+  b.addEventListener('click', e => {
+    const step = e.shiftKey ? 60 : 5;
+    seekBy(sign * step);
+    releaseBtnFocusOnPointer(e);
+  });
+}
 document.getElementById('btn-reset').addEventListener('click', () => {
   if (!DES_TRACES) return;
   const sc = DES_TRACES.scenarios[currentKey];
@@ -10174,59 +10833,67 @@ document.getElementById('btn-jump-stop').addEventListener('click', () => {
   if (sc.first_stop_s !== null) {
     simTime = sc.first_stop_s;
     playing = false;
-    document.getElementById('btn-play').textContent = tUI().btnPlay;
+    syncPlayButtons();
     renderFrame(true);
   }
 });
-document.getElementById('time-scrubber').addEventListener('input', e => {
-  if (!DES_TRACES) return;
-  const sc = DES_TRACES.scenarios[currentKey];
-  const { shStart } = activeShiftBounds(sc);
-  simTime = shStart + Number(e.target.value);
-  renderFrame(true);
-});
+for (const sid of ['time-scrubber', 'fs-time-scrubber']) {
+  const sEl = document.getElementById(sid);
+  if (!sEl) continue;
+  sEl.addEventListener('input', e => {
+    if (!DES_TRACES) return;
+    const sc = DES_TRACES.scenarios[currentKey];
+    const { shStart } = activeShiftBounds(sc);
+    simTime = shStart + Number(e.target.value);
+    renderFrame(true);
+  });
+}
 document.querySelectorAll('#shift-group [data-shift]').forEach(btn => {
   btn.addEventListener('click', () => switchShift(Number(btn.dataset.shift), true));
 });
 document.querySelectorAll('[data-speed]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    speed = Number(btn.dataset.speed);
-    document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+  btn.addEventListener('click', e => {
+    setSpeed(btn.dataset.speed);
+    releaseBtnFocusOnPointer(e);
   });
 });
 document.querySelectorAll('[data-cam]').forEach(btn => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', e => {
     setCameraPreset(btn.dataset.cam);
     document.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+    releaseBtnFocusOnPointer(e);
   });
 });
 document.querySelectorAll('#std-mode-group [data-std-mode]').forEach(btn => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', e => {
     stdColorMode = btn.dataset.stdMode;
     document.querySelectorAll('#std-mode-group [data-std-mode]').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
     renderFrame(true);
+    releaseBtnFocusOnPointer(e);
   });
 });
 const btnToggleAlerts = document.getElementById('btn-toggle-alerts');
 if (btnToggleAlerts) {
-  btnToggleAlerts.addEventListener('click', () => {
+  btnToggleAlerts.addEventListener('click', e => {
     showAlertLabels3d = !showAlertLabels3d;
     btnToggleAlerts.setAttribute('aria-pressed', showAlertLabels3d ? 'true' : 'false');
     update3DLabelsOverlay();
+    releaseBtnFocusOnPointer(e);
   });
 }
 const btnMeasure = document.getElementById('btn-measure');
 if (btnMeasure) {
-  btnMeasure.addEventListener('click', () => {
+  btnMeasure.addEventListener('click', e => {
     setMeasureMode(measureMode === 'off' ? 'len' : 'off');
+    releaseBtnFocusOnPointer(e);
   });
 }
 const btnMeasLen = document.getElementById('btn-meas-len');
-if (btnMeasLen) btnMeasLen.addEventListener('click', () => setMeasureMode('len'));
+if (btnMeasLen) btnMeasLen.addEventListener('click', e => { setMeasureMode('len'); releaseBtnFocusOnPointer(e); });
 const btnMeasArea = document.getElementById('btn-meas-area');
-if (btnMeasArea) btnMeasArea.addEventListener('click', () => setMeasureMode('area'));
+if (btnMeasArea) btnMeasArea.addEventListener('click', e => { setMeasureMode('area'); releaseBtnFocusOnPointer(e); });
 const btnMeasClear = document.getElementById('btn-meas-clear');
-if (btnMeasClear) btnMeasClear.addEventListener('click', () => clearMeasurements());
+if (btnMeasClear) btnMeasClear.addEventListener('click', e => { clearMeasurements(); releaseBtnFocusOnPointer(e); });
 const measPresetSel = document.getElementById('measure-preset');
 if (measPresetSel) {
   measPresetSel.addEventListener('change', e => {
@@ -10236,19 +10903,20 @@ if (measPresetSel) {
 }
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
-    if (measureMode !== 'off') setMeasureMode('off');
-    else if (stationPopOpen) closeStationPop();
-    else if (activeMateconId) closeMateconInspector();
+    if (measureMode !== 'off') { setMeasureMode('off'); ev._popupHandled = true; }
+    else if (stationPopOpen) { closeStationPop(); ev._popupHandled = true; }
+    else if (activeMateconId) { closeMateconInspector(); ev._popupHandled = true; }
   }
 });
 document.querySelectorAll('[data-fleet]').forEach(btn => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', e => {
     const f = btn.dataset.fleet;
     if (visibleFleets.has(f) && visibleFleets.size > 1) visibleFleets.delete(f);
     else visibleFleets.add(f);
     btn.setAttribute('aria-pressed', visibleFleets.has(f) ? 'true' : 'false');
     ganttDirty = true;
     renderFrame(true);
+    releaseBtnFocusOnPointer(e);
   });
 });
 document.getElementById('btn-donut-mode').addEventListener('click', e => {
@@ -10281,17 +10949,19 @@ document.getElementById('std-insp-box').addEventListener('click', e => {
 });
 
 // Fullscreen toggle with pseudo-fullscreen fallback
-const stageCardEl = document.getElementById('stage-card');
 function syncFullscreenBtn() {
-  const isFs = Boolean(document.fullscreenElement === stageCardEl || stageCardEl.classList.contains('is-fullscreen'));
+  const isFs = isStageFullscreen();
   const btn = document.getElementById('btn-fullscreen');
   if (btn) {
     btn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
     btn.textContent = isFs ? tUI().btnExitFullscreen : tUI().btnFullscreen;
   }
+  if (isFs && stageCardEl) {
+    stageCardEl.focus({ preventScroll: true });
+  }
   setTimeout(() => { resizeAll(); renderFrame(true); }, 40);
 }
-document.getElementById('btn-fullscreen').addEventListener('click', () => {
+document.getElementById('btn-fullscreen').addEventListener('click', e => {
   if (document.fullscreenElement === stageCardEl) {
     document.exitFullscreen().catch(() => { stageCardEl.classList.remove('is-fullscreen'); syncFullscreenBtn(); });
   } else if (stageCardEl.classList.contains('is-fullscreen')) {
@@ -10303,19 +10973,50 @@ document.getElementById('btn-fullscreen').addEventListener('click', () => {
     stageCardEl.classList.add('is-fullscreen');
     syncFullscreenBtn();
   }
+  releaseBtnFocusOnPointer(e);
 });
 document.addEventListener('fullscreenchange', syncFullscreenBtn);
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (donutHover) hideDonutInspect();
-    if (stageCardEl.classList.contains('is-fullscreen')) {
+    if (!e._popupHandled && stageCardEl.classList.contains('is-fullscreen')) {
       stageCardEl.classList.remove('is-fullscreen');
       syncFullscreenBtn();
     }
   }
-  if (e.code === 'Space' && !e.defaultPrevented && !['INPUT', 'SELECT', 'BUTTON'].includes(document.activeElement.tagName) && document.activeElement.getAttribute('role') !== 'button' && (activeView === '3d' || activeView === '2d')) {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (activeView !== '3d' && activeView !== '2d') return;
+  const el = document.activeElement;
+  const tag = el ? el.tagName : '';
+  const inTextField = (
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    (el && el.isContentEditable) ||
+    (tag === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox' && el.type !== 'button')
+  );
+  const inTablist = Boolean(el && el.closest && el.closest('[role="tablist"]'));
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inTextField && !inTablist) {
     e.preventDefault();
-    document.getElementById('btn-play').click();
+    const step = e.shiftKey ? 60 : 5;
+    seekBy(e.key === 'ArrowLeft' ? -step : step);
+    return;
+  }
+  if (e.code === 'Space') {
+    if (el && (el.id === 'btn-play' || el.id === 'fs-btn-play')) {
+      e.preventDefault();
+      togglePlayback(true);
+      return;
+    }
+    const isOtherInteractive = (
+      tag === 'BUTTON' ||
+      tag === 'A' ||
+      (tag === 'INPUT' && el.type === 'checkbox') ||
+      (el && (el.getAttribute('role') === 'button' || el.getAttribute('role') === 'tab'))
+    );
+    if (!inTextField && !inTablist && !isOtherInteractive) {
+      e.preventDefault();
+      togglePlayback(true);
+    }
   }
 });
 
@@ -10528,18 +11229,23 @@ const UNIT_IDX_JS = { 'FUSER': 0, 'CONVEYING ASSY': 1, 'DLP': 2, 'IMAGE': 3 };
 const MODE_NAMES_JS = ['CTU', 'AGV', 'AMM'];
 const LINE_CAUSE_SET_JS = new Set(['UPPER_FUSER', 'UPPER_CONVEYING', 'LOWER_DLP', 'LOWER_IMAGE']);
 const AMS_LANE_XS_JS = [-91.60, -88.93, -86.08, -83.23, -80.55, -78.75, -76.08, -73.23, -70.38, -67.70];
-const AMS_HOME_BAY_XS_JS = [-67.70, -70.38, -73.23, -76.08, -78.75, -80.55, -83.23, -86.08, -88.93, -91.60];
-const AMS_HOME_WEST_X_JS = -93.60;
-const ACR_TURN_180_S_JS = 3.0;
+const AMS_EAST_HWY_X_JS = -65.80;
+const AMS_HOME_SLOTS_JS = [
+  [-67.70, 0, 9], [-70.38, 0, 8], [-73.23, 0, 7], [-76.08, 0, 6], [-78.75, 0, 5],
+  [-67.70, 1, 9], [-70.38, 1, 8], [-73.23, 1, 7], [-76.08, 1, 6], [-78.75, 1, 5], [-80.55, 1, 4], [-65.80, 1, 10],
+];
+const ACR_TURN_180_S_JS = 6.0;
 const acrLaneForFaceJS = (rackIdx, face) => (face === 1 ? (rackIdx <= 3 ? rackIdx : rackIdx + 1) : (rackIdx <= 3 ? rackIdx + 1 : rackIdx + 2));
 const AMS_Z_B3_JS = [-21.45, -19.40, -17.35, -15.30, -13.25, -11.20, -9.15, -7.10, -5.05, -3.00, -0.95];
 const AMS_Z_B2_JS = [0.95, 3.00, 5.05, 7.10, 9.15, 11.20, 13.25, 15.30, 17.35, 19.40, 21.45];
 const AMS_HOME_Z_B3_JS = -23.35;
 const AMS_HOME_Z_B2_JS = 23.35;
+const AMS_HOME_Z2_B3_JS = -27.15;
+const AMS_HOME_Z2_B2_JS = 27.15;
 const AMS_PORT_Z_IDX_JS = [{ chg: 0, exit: 1, enter: 7 }, { chg: 1, exit: 2, enter: 7 }];
 const ACR_ABC_FACE_SLOTS_JS = [
-  [7, 1], [7, 0], [6, 1], [5, 1], [4, 1], [3, 1], [2, 1], [1, 1],
-  [0, 1], [6, 0], [5, 0], [4, 0], [3, 0], [2, 0], [1, 0], [0, 0],
+  [7, 0], [7, 1], [6, 0], [5, 0], [4, 0], [3, 0], [2, 0], [1, 0],
+  [0, 0], [6, 1], [5, 1], [4, 1], [3, 1], [2, 1], [1, 1], [0, 1],
 ];
 const ACR_SPEED_M_S_JS = 1.50;
 const ACR_PORT_DWELL_S_JS = 20.0;
@@ -10612,17 +11318,14 @@ function acrAuxSlotJS(blk, jobIdx) {
 function makeHomePositionsJS(nAcr, nCtu, nAgv, nAmm, acrBlkOfIdx) {
   const acr = [], acrSlots = [], ctu = [], agv = [], amm = [];
   const blkCnt = [0, 0];
-  const nApron = AMS_HOME_BAY_XS_JS.length;
+  const nSlots = AMS_HOME_SLOTS_JS.length;
   for (let i = 0; i < nAcr; i++) {
     const blk = acrBlkOfIdx[i];
     const slot = blkCnt[blk]++;
     acrSlots.push(slot);
-    if (slot < nApron) {
-      acr.push([AMS_HOME_BAY_XS_JS[slot], blk === 1 ? AMS_HOME_Z_B3_JS : AMS_HOME_Z_B2_JS]);
-    } else {
-      const zArr = blk === 1 ? AMS_Z_B3_JS : AMS_Z_B2_JS;
-      acr.push([AMS_HOME_WEST_X_JS, zArr[((slot - nApron) % 4) + 1]]);
-    }
+    const [hx, hRow] = AMS_HOME_SLOTS_JS[slot % nSlots];
+    const zh = blk === 1 ? (hRow === 0 ? AMS_HOME_Z_B3_JS : AMS_HOME_Z2_B3_JS) : (hRow === 0 ? AMS_HOME_Z_B2_JS : AMS_HOME_Z2_B2_JS);
+    acr.push([hx, zh]);
   }
   for (let i = 0; i < nCtu; i++) {
     ctu.push([Math.round((-45.0 + (i % 5) * 1.95) * 100) * 0.01, Math.round((7.2 + Math.floor(i / 5) * 2.0) * 100) * 0.01]);
@@ -10915,12 +11618,14 @@ function runBrowserDES(cfg) {
     const cidN = l => byName[`ACR_${btag}_N_${l}`];
     const cidS = l => byName[`ACR_${btag}_S_${l}`];
     const cidA = (l, k) => byName[`ACR_${btag}_A${l}_${k}`];
-    const useOverflowWest = homeSlot >= AMS_HOME_BAY_XS_JS.length;
-    const hwK = useOverflowWest ? (((homeSlot - AMS_HOME_BAY_XS_JS.length) % 4) + 1) : 0;
-    const homeCid = useOverflowWest ? byName[`ACR_${btag}_HW_${hwK}`] : byName[`ACR_${btag}_H_${homeSlot}`];
-    const lHome = useOverflowWest ? 0 : (9 - homeSlot);
+    const cidAp = c => byName[`ACR_${btag}_AP_${c}`];
+    const apL4V = byName[`ACR_${btag}_AP_L4_V`];
+    const apEV = byName[`ACR_${btag}_AP_E_V`];
+    const slotIdx = homeSlot % AMS_HOME_SLOTS_JS.length;
+    const [, hRow, hCol] = AMS_HOME_SLOTS_JS[slotIdx];
+    const homeCid = byName[`ACR_${btag}_H_${slotIdx}`];
     const lane = acrLaneForFaceJS(rackIdx, face);
-    const needsTurn = (face === 0);
+    const needsTurn = (face === 1);
     const neededDir = needsTurn ? 'S' : 'N';
     const seq = [homeCid];
     const pushC = c => { if (seq[seq.length - 1] !== c) seq.push(c); };
@@ -10928,42 +11633,58 @@ function runBrowserDES(cfg) {
     const goE10ToS = tl => { for (let l = 9; l >= tl; l--) pushC(cidS(l)); };
     const goNToE0 = sl => { for (let l = sl; l <= 9; l++) pushC(cidN(l)); pushC(cidE(0)); };
     const goSUpToN = sl => {
-      const upL = sl >= 5 ? 5 : 0;
+      const upL = sl === 9 ? 9 : 4;
       for (let l = sl; l >= upL; l--) pushC(cidS(l));
       for (let k = 9; k >= 1; k--) pushC(cidA(upL, k));
       pushC(cidN(upL));
       return upL;
     };
     const goHomeToE0 = () => {
-      if (useOverflowWest) {
-        for (let k = hwK; k >= 1; k--) pushC(cidA(0, k));
-        pushC(cidN(0));
-        goNToE0(0);
-        return;
-      }
       if (blk === 1) {
-        goNToE0(lHome);
+        if (hRow === 0) {
+          goNToE0(hCol);
+        } else {
+          for (let c = hCol; c <= 10; c++) pushC(cidAp(c));
+          pushC(apEV);
+          pushC(cidE(0));
+        }
       } else {
-        const upL = goSUpToN(lHome);
-        goNToE0(upL);
+        if (hRow === 0) {
+          const upL = goSUpToN(hCol);
+          goNToE0(upL);
+        } else {
+          for (let c = hCol; c >= 4; c--) pushC(cidAp(c));
+          pushC(apL4V);
+          const upL = goSUpToN(4);
+          goNToE0(upL);
+        }
       }
     };
     const goE10ToHome = () => {
-      if (useOverflowWest) {
-        goE10ToS(0);
-        for (let k = 9; k >= hwK; k--) pushC(cidA(0, k));
-        pushC(homeCid);
-        return;
-      }
       if (blk === 0) {
-        goE10ToS(lHome);
-        pushC(homeCid);
+        if (hRow === 0) {
+          goE10ToS(hCol);
+          pushC(homeCid);
+        } else {
+          pushC(apEV);
+          for (let c = 10; c >= hCol; c--) pushC(cidAp(c));
+          pushC(homeCid);
+        }
       } else {
-        const upL = lHome >= 5 ? 5 : 0;
-        goE10ToS(upL);
-        for (let k = 9; k >= 1; k--) pushC(cidA(upL, k));
-        for (let l = upL; l <= lHome; l++) pushC(cidN(l));
-        pushC(homeCid);
+        if (hRow === 0) {
+          const upL = hCol === 9 ? 9 : 4;
+          goE10ToS(upL);
+          for (let k = 9; k >= 1; k--) pushC(cidA(upL, k));
+          for (let l = upL; l <= hCol; l++) pushC(cidN(l));
+          pushC(homeCid);
+        } else {
+          goE10ToS(4);
+          for (let k = 9; k >= 1; k--) pushC(cidA(4, k));
+          pushC(cidN(4));
+          pushC(apL4V);
+          for (let c = 4; c <= hCol; c++) pushC(cidAp(c));
+          pushC(homeCid);
+        }
       }
     };
     const traverseLane = () => {
@@ -10972,17 +11693,22 @@ function runBrowserDES(cfg) {
         const bIdx = seq.length - 1;
         for (let k = bayZIdx - 1; k >= 1; k--) pushC(cidA(lane, k));
         pushC(cidN(lane));
-        return [bIdx, seq.length - 1, -1];
+        return [bIdx, seq.length - 1, -1, -1];
       }
+      // 3-pass open-end turnaround (180° turns strictly at open N_l and S_l!)
       for (let k = 9; k >= 1; k--) pushC(cidA(lane, k));
-      const t1Idx = seq.length - 1;
-      for (let k = 2; k <= bayZIdx; k++) pushC(cidA(lane, k));
-      const bIdx = seq.length - 1;
-      for (let k = bayZIdx - 1; k >= 1; k--) pushC(cidA(lane, k));
       pushC(cidN(lane));
-      return [bIdx, seq.length - 1, t1Idx];
+      const t1Idx = seq.length - 1;
+      for (let k = 1; k <= bayZIdx; k++) pushC(cidA(lane, k));
+      const bIdx = seq.length - 1;
+      for (let k = bayZIdx + 1; k <= 9; k++) pushC(cidA(lane, k));
+      pushC(cidS(lane));
+      const t2Idx = seq.length - 1;
+      for (let k = 9; k >= 1; k--) pushC(cidA(lane, k));
+      pushC(cidN(lane));
+      return [bIdx, seq.length - 1, t1Idx, t2Idx];
     };
-    let bayIdx = 0, portIdx = 0, aisleExitIdx = 0, chargeIdx = -1, turn1Idx = -1;
+    let bayIdx = 0, portIdx = 0, aisleExitIdx = 0, chargeIdx = -1, turn1Idx = -1, turn2Idx = -1;
     if (isInbound) {
       goHomeToE0();
       if (chargeTrip) {
@@ -10995,9 +11721,14 @@ function runBrowserDES(cfg) {
       portIdx = seq.length - 1;
       goEDown(enterK + 1, 10);
       goE10ToS(lane);
-      [bayIdx, aisleExitIdx, turn1Idx] = traverseLane();
-      if (!useOverflowWest && blk === 1 && lHome >= lane) {
-        for (let l = lane + 1; l <= lHome; l++) pushC(cidN(l));
+      [bayIdx, aisleExitIdx, turn1Idx, turn2Idx] = traverseLane();
+      if (blk === 1 && hRow === 0 && hCol >= lane) {
+        for (let l = lane + 1; l <= hCol; l++) pushC(cidN(l));
+        pushC(homeCid);
+      } else if (blk === 1 && hRow === 1 && lane <= 4) {
+        for (let l = lane + 1; l <= 4; l++) pushC(cidN(l));
+        pushC(apL4V);
+        for (let c = 4; c <= hCol; c++) pushC(cidAp(c));
         pushC(homeCid);
       } else {
         goNToE0(lane);
@@ -11005,29 +11736,33 @@ function runBrowserDES(cfg) {
         goE10ToHome();
       }
     } else {
-      if (!useOverflowWest && blk === 0 && lHome >= lane) {
-        for (let l = lHome; l >= lane; l--) pushC(cidS(l));
+      if (blk === 0 && hRow === 0 && hCol >= lane) {
+        for (let l = hCol; l >= lane; l--) pushC(cidS(l));
+      } else if (blk === 0 && hRow === 1 && lane <= 4) {
+        for (let c = hCol; c >= 4; c--) pushC(cidAp(c));
+        pushC(apL4V);
+        for (let l = 4; l >= lane; l--) pushC(cidS(l));
       } else {
         goHomeToE0();
         goEDown(0, 10);
         goE10ToS(lane);
       }
-      [bayIdx, aisleExitIdx, turn1Idx] = traverseLane();
+      [bayIdx, aisleExitIdx, turn1Idx, turn2Idx] = traverseLane();
       goNToE0(lane);
       goEDown(0, exitK);
       portIdx = seq.length - 1;
       goEDown(exitK + 1, 10);
       if (chargeTrip) {
-        goE10ToS(5);
-        for (let k = 9; k >= 1; k--) pushC(cidA(5, k));
-        goNToE0(5);
+        goE10ToS(4);
+        for (let k = 9; k >= 1; k--) pushC(cidA(4, k));
+        goNToE0(4);
         goEDown(0, chgK);
         chargeIdx = seq.length - 1;
         goEDown(chgK + 1, 10);
       }
       goE10ToHome();
     }
-    return { seq, bayIdx, portIdx, chargeIdx, lane, neededDir, aisleExitIdx, turn1Idx, needsTurn };
+    return { seq, bayIdx, portIdx, chargeIdx, lane, neededDir, aisleExitIdx, turn1Idx, turn2Idx, needsTurn };
   };
 
   // Fixed Block 2 (South) vs Block 3 (North) ACR separation + balanced ABC slotting
@@ -11094,22 +11829,30 @@ function runBrowserDES(cfg) {
         rop = qtyBox;
         initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
       } else if (pullTriggerMode === 'box_place') {
-        let ropB = 1;
+        const blkP95 = 520.0;
+        const availP95 = Math.max(0.0, 1.0 - ctuAvail) * 6800.0;
+        const acrQP95 = Math.max(0, 14 - nAcr) * 95.0;
+        const trigLt = 1.15 * (baseLt + blkP95 + availP95 + acrQP95);
         if (rackPolicy === 'rigid_3_2') {
           maxB = 3;
-          ropB = Math.min(maxB - 1, Math.max(1, Math.ceil(baseLt / secPerBox)));
+          rop = Math.min(maxB * qtyBox - usage, Math.max(usage, Math.ceil(trigLt / taktS) * usage));
+          const hi = Math.min(maxB * qtyBox, rop + qtyBox);
+          const lo = Math.max(usage, Math.min(rop, hi - usage));
+          initH = rngUniform(lo, hi);
         } else {
-          const availPad = ctuAvail < 0.999 ? 450.0 : 0.0;
-          const ropLt = baseLt + 2.0 * acrCycleS + 450.0 + availPad;
-          ropB = Math.max(1, Math.ceil(ropLt / secPerBox));
-          maxB = Math.max(2, ropB + 1);
-          if (rackPolicy === 'three_tier_only' && maxB > 6) {
-            maxB = 6;
-            ropB = Math.min(maxB - 1, ropB);
+          rop = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
+          if (rop < qtyBox) {
+            maxB = 1;
+            initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
+          } else {
+            maxB = Math.ceil(rop / qtyBox) + 1;
+            if (rackPolicy === 'three_tier_only' && maxB > 6) {
+              maxB = 6;
+              rop = Math.min(maxB * qtyBox - usage, rop);
+            }
+            initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
           }
         }
-        rop = ropB * qtyBox;
-        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
       } else if (rackPolicy === 'rigid_3_2') {
         maxB = 3;
         rop = Math.min(maxB * qtyBox - usage, Math.max(qtyBox, Math.ceil(baseLt / taktS) * usage));
@@ -11140,21 +11883,29 @@ function runBrowserDES(cfg) {
         rop = qtyBox;
         initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
       } else if (pullTriggerMode === 'box_place') {
-        let ropB = 1;
+        const blkP95G = 480.0;
+        const availP95G = Math.max(0.0, 1.0 - ctuAvail) * 4200.0;
+        const trigLt = 1.15 * (baseLt + blkP95G + availP95G);
         if (rackPolicy === 'rigid_3_2') {
           maxB = 2;
-          ropB = 1;
+          rop = Math.min(maxB * qtyBox - usage, Math.max(usage, Math.ceil(trigLt / taktS) * usage));
+          const hi = Math.min(maxB * qtyBox, rop + qtyBox);
+          const lo = Math.max(usage, Math.min(rop, hi - usage));
+          initH = rngUniform(lo, hi);
         } else {
-          const ropLt = baseLt + 420.0 + 450.0;
-          ropB = Math.max(1, Math.ceil(ropLt / secPerBox));
-          maxB = Math.max(2, ropB + 1);
-          if (rackPolicy === 'three_tier_only' && maxB > 5) {
-            maxB = 5;
-            ropB = Math.min(maxB - 1, ropB);
+          rop = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
+          if (rop < qtyBox) {
+            maxB = 1;
+            initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
+          } else {
+            maxB = Math.ceil(rop / qtyBox) + 1;
+            if (rackPolicy === 'three_tier_only' && maxB > 5) {
+              maxB = 5;
+              rop = Math.min(maxB * qtyBox - usage, rop);
+            }
+            initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
           }
         }
-        rop = ropB * qtyBox;
-        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
       } else if (rackPolicy === 'rigid_3_2') {
         maxB = 2;
         rop = Math.min(maxB * qtyBox - usage, Math.max(qtyBox, Math.ceil(baseLt / taktS) * usage));
@@ -11180,25 +11931,33 @@ function runBrowserDES(cfg) {
     } else {
       const tripHandle = ammMaxBatch * (ammWhLoadS + ammWhDropS + ammOpenLidS + ammCollectS + ammSupplyS);
       const ropLt = goS + tripHandle + ammSafetyS + 1200.0;
+      const boxesDay = machinesPerShift * usage / Math.max(1e-6, qtyBox);
       if (pullTriggerMode === 'box_place_1box') {
         maxB = 2;
         rop = qtyBox;
+        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
       } else if (pullTriggerMode === 'box_place') {
-        const ropB = Math.max(1, Math.ceil(ropLt / secPerBox));
-        rop = ropB * qtyBox;
-        maxB = Math.max(2, ropB + 1);
+        const trigLt = 1.15 * ropLt;
+        rop = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
+        if (rop < qtyBox) {
+          maxB = 1;
+          initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
+        } else {
+          maxB = Math.ceil(rop / qtyBox) + 1;
+          initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
+        }
       } else {
         rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
         maxB = Math.max(2, Math.ceil((rop + qtyBox) / qtyBox));
+        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
       }
-      initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
     }
     if (initStockMode === 'zero') initH = 0.0;
     else if (initStockMode === 'one_box') initH = qtyBox;
     const sk = {
       idx: i, partNo, unit, std, stdNum, modeIdx, mode, corr, usage, qtyBox,
       processK: sm[2], cellconMat: sm[3], goS, backS, rop, maxB, onHand: initH,
-      onOrder: 0, stockoutEvents: 0,
+      onOrder: 0, inTransitDeliv: 0, stockoutEvents: 0,
     };
     liveSkus[i] = sk;
     skusByUnit[unit].push(sk);
@@ -11534,10 +12293,6 @@ function runBrowserDES(cfg) {
         const steps = new Array(nSeq);
         if (isInb) {
           const tag = `IN#${sidx}`;
-          const bayDwells = [];
-          if (rt.needsTurn && rt.turn1Idx === rt.bayIdx) bayDwells.push([ACR_TURN_180_S_JS, 0, 1, 0, 'Turn 180° N→S', null, '', 0]);
-          bayDwells.push([shelfDwell, 3, 1, 0, `${tag} put R${rackIdx + 1}`, null, '', 0]);
-          if (rt.needsTurn) bayDwells.push([ACR_TURN_180_S_JS, 1, 0, 0, 'Turn 180° S→N', null, '', 0]);
           for (let k = 0; k < nSeq; k++) {
             let stS, fc, ec, nt;
             if (k <= rt.portIdx) { stS = 1; fc = 0; ec = 0; nt = `${tag}→Enter`; }
@@ -11546,12 +12301,14 @@ function runBrowserDES(cfg) {
             const dwells = k === rt.portIdx
               ? [[portDwell, 3, 1, 0, `${tag} pick @Enter`, null, '', 0]]
               : (k === rt.bayIdx
-                ? bayDwells
+                ? [[shelfDwell, 3, 1, 0, `${tag} put R${rackIdx + 1}`, null, '', 0]]
                 : (rt.needsTurn && k === rt.turn1Idx
                   ? [[ACR_TURN_180_S_JS, 0, 1, 0, 'Turn 180° N→S', null, '', 0]]
-                  : (k === rt.chargeIdx
-                    ? [[chargeDwell, 4, 0, 0, `Charge ${Math.round(chargeDwell)}s @ACR ${bLbl}`, null, '', 0]]
-                    : (k === nSeq - 1 && homeSyncDwell > 0.5 ? [[homeSyncDwell, 3, 0, 0, 'WCS turnaround', null, '', 0]] : null))));
+                  : (rt.needsTurn && k === rt.turn2Idx
+                    ? [[ACR_TURN_180_S_JS, 1, 0, 0, 'Turn 180° S→N', null, '', 0]]
+                    : (k === rt.chargeIdx
+                      ? [[chargeDwell, 4, 0, 0, `Charge ${Math.round(chargeDwell)}s @ACR ${bLbl}`, null, '', 0]]
+                      : (k === nSeq - 1 && homeSyncDwell > 0.5 ? [[homeSyncDwell, 3, 0, 0, 'WCS turnaround', null, '', 0]] : null)))));
             let onArr = null;
             if (k === rt.portIdx && inCidx !== null) onArr = [EV_INBOUND_PICKED, inCidx];
             else if (k === rt.aisleExitIdx) onArr = [EV_ACR_AISLE_EXIT, [blk, lane]];
@@ -11561,24 +12318,22 @@ function runBrowserDES(cfg) {
         } else {
           if (jobType === 0) invDispatches.push([Math.round(now * 10) * 0.1, sidx, vehOff.ACR + vid, 0]);
           const tag = jobType === 1 ? `HANC#${sidx}` : liveSkus[sidx].partNo;
-          const bayDwells = [];
-          if (rt.needsTurn && rt.turn1Idx === rt.bayIdx) bayDwells.push([ACR_TURN_180_S_JS, 1, 0, 0, 'Turn 180° N→S', null, '', 0]);
-          bayDwells.push([shelfDwell, 3, 1, 0, `${tag} lift R${rackIdx + 1}`, null, '', 0]);
-          if (rt.needsTurn) bayDwells.push([ACR_TURN_180_S_JS, 0, 1, 0, 'Turn 180° S→N', null, '', 0]);
           for (let k = 0; k < nSeq; k++) {
             let stS, fc, ec, nt;
             if (k <= rt.bayIdx) { stS = 1; fc = 0; ec = 0; nt = `${tag}→R${rackIdx + 1}`; }
             else if (k <= rt.portIdx) { stS = 0; fc = 1; ec = 0; nt = `${tag}→Exit`; }
             else { stS = 1; fc = 0; ec = 0; nt = `${tag}→Home`; }
             const dwells = k === rt.bayIdx
-              ? bayDwells
+              ? [[shelfDwell, 3, 1, 0, `${tag} lift R${rackIdx + 1}`, null, '', 0]]
               : (rt.needsTurn && k === rt.turn1Idx
                 ? [[ACR_TURN_180_S_JS, 1, 0, 0, 'Turn 180° N→S', null, '', 0]]
-                : (k === rt.portIdx
-                  ? [[portDwell, 3, 1, 0, `${tag} drop @Exit`, [EV_ACR_CONV_DROP, [blk, reqT, jobType, sidx]], 'CONV_OUT_GATE', 0]]
-                  : (k === rt.chargeIdx
-                    ? [[chargeDwell, 4, 0, 0, `Charge ${Math.round(chargeDwell)}s @ACR ${bLbl}`, null, '', 0]]
-                    : (k === nSeq - 1 && homeSyncDwell > 0.5 ? [[homeSyncDwell, 3, 0, 0, 'WCS turnaround', null, '', 0]] : null))));
+                : (rt.needsTurn && k === rt.turn2Idx
+                  ? [[ACR_TURN_180_S_JS, 0, 1, 0, 'Turn 180° S→N', null, '', 0]]
+                  : (k === rt.portIdx
+                    ? [[portDwell, 3, 1, 0, `${tag} drop @Exit`, [EV_ACR_CONV_DROP, [blk, reqT, jobType, sidx]], 'CONV_OUT_GATE', 0]]
+                    : (k === rt.chargeIdx
+                      ? [[chargeDwell, 4, 0, 0, `Charge ${Math.round(chargeDwell)}s @ACR ${bLbl}`, null, '', 0]]
+                      : (k === nSeq - 1 && homeSyncDwell > 0.5 ? [[homeSyncDwell, 3, 0, 0, 'WCS turnaround', null, '', 0]] : null)))));
             const onArr = k === rt.aisleExitIdx ? [EV_ACR_AISLE_EXIT, [blk, lane]] : null;
             steps[k] = { cid: seq[k], travelS: travelTs[k], state: stS, full: fc, empty: ec, note: nt, dwells, retPrio: false, onArrive: onArr };
           }
@@ -11596,7 +12351,8 @@ function runBrowserDES(cfg) {
       let bestPos = 0, bestUrg = Infinity;
       for (let i = 0; i < ctuReady.length; i++) {
         const it = ctuReady[i];
-        const urg = (liveSkus[it[3]].onHand / liveSkus[it[3]].usage) * taktS - liveSkus[it[3]].goS;
+        const skU = liveSkus[it[3]];
+        const urg = ((skU.onHand + skU.inTransitDeliv * skU.qtyBox) / skU.usage) * taktS - skU.goS;
         if (urg < bestUrg) { bestUrg = urg; bestPos = i; }
       }
       const it = ctuReady.splice(bestPos, 1)[0];
@@ -11604,6 +12360,7 @@ function runBrowserDES(cfg) {
       const v = ctus[vid];
       v.trips += 1; v.boxes += 1;
       const sk = liveSkus[sidx];
+      sk.inTransitDeliv += 1;
       const ctuGv = vehOff.CTU + vid;
       invDispatches.push([Math.round(now * 10) * 0.1, sidx, ctuGv, 1]);
       const { seq, stopPos } = buildRouteCells('CTU', [[sk.corr, [[sk.unit, sk.stdNum]]]]);
@@ -11644,7 +12401,16 @@ function runBrowserDES(cfg) {
   };
 
   // AGV Staging & Dispatch (Max 3 distinct processes, 300s cutoff, 100s/box line dwell)
+  const agvUrgencyJS = sidx => {
+    const sk = liveSkus[sidx];
+    return ((sk.onHand + sk.inTransitDeliv * sk.qtyBox) / sk.usage) * taktS - sk.goS;
+  };
   const assignAgvPending = now => {
+    for (const cn of ['UPPER', 'LOWER']) {
+      if (agvPending[cn].length > 1) {
+        agvPending[cn].sort((a, b) => (agvUrgencyJS(a[1]) - agvUrgencyJS(b[1])) || (a[0] - b[0]));
+      }
+    }
     for (let si = 0; si < agvStaging.length; si++) {
       const st = agvStaging[si];
       const q = agvPending[st.corr];
@@ -11658,6 +12424,7 @@ function runBrowserDES(cfg) {
         const candDone = candStart + agvLoadBoxS;
         if (candDone > st.startT + agvBatchWinS + 1e-9) break;
         q.splice(i, 1);
+        sk.inTransitDeliv += 1;
         const v = agvs[st.vid];
         if (candStart > st.loaderFree + 1e-9) v.addInterval(st.loaderFree, candStart, 2, horizonS, [v.home], st.items.length, 0, 'Wait batch window', 'AGV_BATCH_WAIT');
         v.addInterval(candStart, candDone, 3, horizonS, [v.home], st.items.length + 1, 0, `Pick+Scan ${sk.partNo}`, '');
@@ -11674,11 +12441,12 @@ function runBrowserDES(cfg) {
     while (agvIdleIds.length) {
       const uLen = agvPending.UPPER.length, lLen = agvPending.LOWER.length;
       if (!uLen && !lLen) break;
-      const corr = (uLen && (!lLen || agvPending.UPPER[0][0] <= agvPending.LOWER[0][0])) ? 'UPPER' : 'LOWER';
+      const corr = (uLen && (!lLen || agvUrgencyJS(agvPending.UPPER[0][1]) <= agvUrgencyJS(agvPending.LOWER[0][1]))) ? 'UPPER' : 'LOWER';
       const vid = agvIdleIds.shift();
       const v = agvs[vid];
       const [reqT, sidx] = agvPending[corr].shift();
       const sk = liveSkus[sidx];
+      sk.inTransitDeliv += 1;
       const loadEnd = now + agvLoadBoxS;
       v.addInterval(now, loadEnd, 3, horizonS, [v.home], 1, 0, `Pick+Scan ${sk.partNo}`, '');
       invDispatches.push([Math.round(now * 10) * 0.1, sidx, vehOff.AGV + vid, 1]);
@@ -11695,6 +12463,7 @@ function runBrowserDES(cfg) {
         const cStart = stRec.loaderFree, cDone = cStart + agvLoadBoxS;
         if (cDone > stRec.startT + agvBatchWinS + 1e-9) break;
         q.splice(i, 1);
+        sk2.inTransitDeliv += 1;
         v.addInterval(cStart, cDone, 3, horizonS, [v.home], stRec.items.length + 1, 0, `Pick+Scan ${sk2.partNo}`, '');
         invDispatches.push([Math.round(cStart * 10) * 0.1, s2, vehOff.AGV + vid, 1]);
         stRec.items.push([rq2, s2]);
@@ -11849,7 +12618,7 @@ function runBrowserDES(cfg) {
       agvPending[sk.corr].push([now, sk.idx]);
     } else {
       const tte = (sk.onHand / sk.usage) * taktS;
-      const estSvc = ammMaxBatch * (ammWhLoadS + ammOpenLidS + ammCollectS + ammSupplyS) + sk.goS + ammSafetyS;
+      const estSvc = ammMaxBatch * (ammWhLoadS + ammOpenLidS + ammCollectS + ammSupplyS) + sk.goS + ammSafetyS + 350.0;
       const dl = Math.max(now, now + tte - estSvc);
       ammPending.push([dl, now, sk.idx]);
       push(dl, EV_AMM_DEADLINE, null);
@@ -12006,6 +12775,7 @@ function runBrowserDES(cfg) {
       if (firstDelivT[sidx] === null) firstDelivT[sidx] = now;
       sk.onHand += sk.qtyBox;
       sk.onOrder -= 1;
+      if ((modeIdx === 0 || modeIdx === 1) && sk.inTransitDeliv > 0) sk.inTransitDeliv -= 1;
       invDeliveries.push([Math.round(now * 10) * 0.1, sidx, gVidx, Math.round(sk.onHand * 100) * 0.01]);
       const scI = stCodeOfSku[sidx];
       if (modeIdx === 0) {
@@ -13249,8 +14019,8 @@ function renderIssues() {
         ? '0. 確定した払い出し方式の検証（作業台に箱を置いたことをトリガーに次箱を払出・全3種統一）'
         : '0. Đối chiếu quy tắc gọi hàng mới (Đặt thùng lên bàn thao tác = gọi thùng tiếp · cả 3 loại ORI-CON / 非ORI-CON / CELL-CON)'}</h2>
       <p class="lead">${isJa
-        ? 'ORI-CON（CTU）・非ORI-CON（AGV）・CELL-CON（AMM）の全488品番を「作業台に新しい箱を置いた瞬間（箱境界）に＋1箱を自動呼出」へ統一して5日間×5試行を再計算しました。通常471品番は1箱消費時間＞搬送時間のため1箱単位で余裕をもって間に合いますが、高消費8〜17品番（特に K6 3V2L700140：5.8分/箱、K11 3V2ND29010：9.6分/箱、K18 3V2XC29011：5.8分/箱、DLP K15 3V2L712010：9.6分/箱）は同じ箱トリガーのまま初期バッファ箱を棚に維持することで停止0を実現します。'
-        : 'Toàn bộ 488 mã (ORI-CON, 非ORI-CON, CELL-CON) đã chuyển sang đúng cơ chế: vừa đặt thùng mới lên bàn thao tác là phát ngay lệnh gọi bù +1 thùng (bội số nguyên của 1 thùng). Với 471 mã thường, 1 thùng đủ chờ xe về kịp; còn nhóm 8–17 mã tiêu thụ siêu nhanh (dẫn đầu: K6 3V2L700140 5,8 ph/th, K11 3V2ND29010 9,6 ph/th, K18 3V2XC29011 5,8 ph/th, DLP K15 3V2L712010 9,6 ph/th) giữ nguyên cơ chế đặt thùng gọi bù nhưng bắt buộc có cụm thùng đệm ban đầu trên giá (như tại K6) mới đạt 0 lần dừng.'}</p>
+        ? 'ORI-CON（CTU）・非ORI-CON（AGV）・CELL-CON（AMM）の全488品番を「作業台に箱を置いた時点で Takt 115s の理論在庫カウントダウンを開始し、実測 Lead Time 基準（1.15×P95）に到達したタイミングで＋1箱を自動呼出」する省スペースPULL方式へ統一しました。476品番（97.5%）は工程に1箱のみ保持して後方棚を大幅縮小（1段43工程・2段31工程・3段6工程、補助棚は上位4工程のみへ削減）、超高速12品番（先頭：K6 3V2L700140 5.8分/箱、K18 3V2XC29011 5.8分/箱、K11 3V2ND29010 9.6分/箱、DLP K15 3V2L712010 9.6分/箱）のみ必要最小限のバッファ箱を維持して停止0を実現します。'
+        : 'Toàn bộ 488 mã (ORI-CON, 非ORI-CON, CELL-CON) đã thống nhất về cơ chế PULL gọn nhẹ: đặt thùng lên bàn là trigger bắt đầu đếm ngược tồn lý thuyết theo Takt 115 s (không gọi bù ngay), hệ thống tự tính mốc gọi +1 thùng sát Lead Time thực tế (1,15 × P95). Nhờ đó 476/488 mã (97,5%) chỉ giữ đúng 1 thùng trên công đoạn — thu gọn giá sau còn 43 trạm 1 tầng · 31 trạm 2 tầng · 6 trạm 3 tầng và bỏ 8 giá phụ thừa (chỉ giữ 4 giá phụ tại 4 trạm nóng >50 th/ca); riêng 12 mã siêu nhanh (dẫn đầu: K6 3V2L700140 5,8 ph/th, K18 3V2XC29011 5,8 ph/th, K11 3V2ND29010 9,6 ph/th, DLP K15 3V2L712010 9,6 ph/th) giữ đệm vừa đủ để đạt 0 lần dừng.'}</p>
       <div tabindex="0" role="region" aria-labelledby="q7-pull-cap" class="table-wrapper">
         <table class="q7-table" id="q7-pull-table">
           <caption id="q7-pull-cap">${isJa
@@ -13449,7 +14219,7 @@ function renderGuide() {
         <ol class="guide-steps">
           <li>上部の <b>案の選択</b> から確認したい構成を選びます（初期表示は <b>案B（推奨）：59台</b>）。</li>
           <li><b>3D表示</b>（1:1実寸の工場立体表示・AMS縦8列ラック＋縦主コンベア2本＋各ライン中央通路直進）または <b>2D平面図</b>（動作が軽く、車両クリックが容易）を選びます。</li>
-          <li>下部の青い <b>再生</b> ボタン（または <b>Space</b> キー）を押します。再生倍率は <b>30x ～ 180x</b> が見やすい目安です。</li>
+          <li>下部の青い <b>再生</b> ボタン（または <b>Space</b> キー）を押します。再生倍率は <b>30x ～ 180x</b> が見やすい目安です。通常画面でも全画面でも <b>← / →</b> キーで <b>±5秒</b>（<b>Shift + ← / →</b> で <b>±60秒</b>）のコマ戻し・早送りができます。</li>
           <li>右欄の <b>状態カラー（チェックで抽出）</b> で <b>待機・渋滞</b> にチェックを入れると、1車線追越不可・2 m間隔保持の上で連なり待機する車両とタイムチャート上の待機区間だけを強調し、下の <b>待機・渋滞の内訳</b> で車種別％と主な渋滞箇所を確認できます。</li>
         </ol>
       </div>
@@ -13457,7 +14227,7 @@ function renderGuide() {
         <h2>2. マウス操作と主なボタン</h2>
         <ul class="guide-list">
           <li><span class="guide-key">3D表示</span><span>左ドラッグで回転、右ドラッグで平行移動、マウスホイールで拡大縮小できます。</span></li>
-          <li><span class="guide-key">視点ボタン（6種）</span><span>3D画面の左上：工場全体、倉庫・コンベア、FUSER・CONV、DLP・IMAGE、HAN_C棚、工程クローズアップへ即座に移動します。右上の <b>全画面</b> ボタンで拡大表示できます。</span></li>
+          <li><span class="guide-key">視点ボタン（6種）と全画面操作</span><span>3D画面の左上：工場全体、倉庫・コンベア、FUSER・CONV、DLP・IMAGE、HAN_C棚、工程クローズアップへ即座に移動します。右上の <b>全画面</b> ボタンを押すと下部に専用バー（再生/停止・-5s/+5s・倍率・シークバー・時刻）が表示され、<b>Space</b> で再生/一時停止、<b>← / →</b> で ±5秒（<b>Shift</b> で ±60秒）操作できます。</span></li>
           <li><span class="guide-key">1日目(月)～5日目(金)・STD棚在庫</span><span>再生バーで <b>1日目(月)～5日目(金)</b> の全5日間（136,850秒・実稼働7.6h/日）を切替可能。工場時刻 <b>07:45～17:15</b> の休憩（10:00–10:10、昼 11:30–12:30、15:00–15:10）はライン・車両とも同時停止します。<b>リアルタイム在庫</b> では80箇所のSTD棚が在庫状態（緑＝安全、黄＝発注点以下で搬送待ち＋車両への信号線、緑点滅＝供給直後、赤＝欠品）で変化し、棚クリックで品番別在庫と棚在庫の推移グラフを表示します。</span></li>
           <li><span class="guide-key">1日目初期在庫 3パターン</span><span>上部 <b>案の選択</b> および集計表の <b>1日目初期在庫</b> タブで <b>初期在庫=0（488品番空）</b>・<b>各1箱</b>・<b>安定在庫</b> の3パターンを比較できます。</span></li>
           <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>画面の右上：車種ごとの表示 / 非表示を切り替え、特定車種だけを追跡できます。</span></li>
@@ -13509,7 +14279,7 @@ function renderGuide() {
       <ol class="guide-steps">
         <li>Ở ô <b>Phương án</b> trên thanh đầu trang, chọn phương án muốn xem (mặc định đang mở sẵn <b>Phương án B đề xuất: 59 xe</b>).</li>
         <li>Chọn chế độ <b>Xem 3D</b> (đúng tỷ lệ 1:1 <code>Total layout.2</code>: kho AMS 8 dãy dọc + vòng băng tải thuận chiều kim đồng hồ ↻, thùng xuất nắp xanh dương / thùng nhập nắp xanh lá, 2 trạm sạc ACR + 3 điểm sạc CTU/AMM/AGV và 4 line chạy xuyên giữa) hoặc <b>Sơ đồ 2D</b> (nhẹ máy, dễ soi vị trí xe).</li>
-        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe nối đuôi trên đường 1 làn không vượt (giữ khoảng cách 2 m, tuyệt đối không xuyên nhau).</li>
+        <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Chọn tốc độ <b>30x</b> đến <b>180x</b> để thấy xe nối đuôi trên đường 1 làn không vượt (giữ khoảng cách 2 m, tuyệt đối không xuyên nhau). Dùng phím <b>← / →</b> để tua lùi/tiến <b>5 giây</b> mô phỏng (giữ <b>Shift + ← / →</b> để tua <b>±60 giây</b>) ở cả màn hình thường lẫn toàn màn hình.</li>
         <li>Tích vào ô <b>Chờ đường / kẹt</b> ở khung <b>Ý nghĩa màu sắc</b> bên phải để làm nổi bật riêng các xe đang bị chờ trên bản đồ 2D/3D và lịch trình xe, đồng thời xem chi tiết <b>% kẹt đường, chờ gom 300 s, lỗi nhỏ CTU</b> và Top đoạn đường tắc nặng nhất ở khung ngay bên dưới.</li>
       </ol>
     </div>
@@ -13517,7 +14287,7 @@ function renderGuide() {
       <h2>2. Thao tác chuột và các nút chính</h2>
       <ul class="guide-list">
         <li><span class="guide-key">Xem 3D</span><span>Kéo chuột trái để xoay góc nhìn. Kéo chuột phải để trượt bản đồ. Cuộn con lăn chuột để phóng to hoặc thu nhỏ.</span></li>
-        <li><span class="guide-key">6 nút góc nhìn &amp; Toàn màn hình</span><span>Góc trên khung 3D: bấm để chuyển nhanh góc nhìn (Toàn xưởng, Kho &amp; băng tải, FUSER và CONV, DLP và IMAGE, Kệ Cellcon, Cận cảnh trạm K) hoặc bấm <b>Toàn màn hình</b> để phóng rộng.</span></li>
+        <li><span class="guide-key">6 nút góc nhìn &amp; Toàn màn hình</span><span>Góc trên khung 3D: bấm chuyển nhanh 6 góc nhìn hoặc bấm <b>Toàn màn hình</b> để phóng rộng kèm thanh điều khiển nổi ở đáy (Chạy/Dừng, -5s/+5s, tốc độ, thanh kéo, đồng hồ) và phím tắt <b>Space</b> (chạy/dừng), <b>← / →</b> (tua ±5 s), <b>Shift + ← / →</b> (tua ±60 s).</span></li>
         <li><span class="guide-key">Chọn Ngày 1 (T2)–Ngày 5 (T6) &amp; Tồn kho STD</span><span>Chọn <b>Ngày 1 (T2)</b> đến <b>Ngày 5 (T6)</b> ngay trên thanh phát (đủ 5 ngày = 136.850 s, đồng hồ khớp lịch xưởng <b>07:45–17:15</b>; các khung nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10 dây chuyền và xe cùng tạm dừng). Chế độ <b>Tồn kho trực tiếp</b> tô màu 80 giá STD theo tồn thực tế (xanh an toàn, vàng chờ cấp kèm tia nối tới đúng xe đang chạy tới, chớp xanh vừa giao +1 thùng, đỏ cạn tồn); bấm vào bất kỳ giá STD nào để xem từng mã linh kiện và biểu đồ tồn kho trên giá.</span></li>
         <li><span class="guide-key">3 kịch bản tồn đầu Ngày 1</span><span>Chọn ngay ở ô <b>Phương án</b> hoặc tab <b>Tồn đầu Ngày 1</b> trong Bảng số liệu để so sánh <b>Đầu Ngày 1 = 0</b> (trống 488 mã, đo thời gian chờ khởi động), <b>Sẵn 1 thùng/mã</b> và <b>Đủ tồn kho ban đầu</b>.</span></li>
         <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>Nằm góc trên bên phải: bấm để ẩn hoặc hiện từng loại xe khi muốn soi riêng một đội.</span></li>
@@ -13638,9 +14408,21 @@ function applyLanguage(lang, rerender = true) {
   });
   syncLegendFilterUI();
   document.getElementById('hdr-inspector').textContent = ui.hdrInspector;
-  const playBtn = document.getElementById('btn-play');
-  playBtn.textContent = playing ? ui.btnPause : ui.btnPlay;
-  playBtn.title = ui.btnPlayTitle;
+  syncPlayButtons();
+  for (const id of ['btn-rew', 'fs-btn-rew']) {
+    const b = document.getElementById(id);
+    if (b) b.title = ui.btnRewTitle;
+  }
+  for (const id of ['btn-fwd', 'fs-btn-fwd']) {
+    const b = document.getElementById(id);
+    if (b) b.title = ui.btnFwdTitle;
+  }
+  const fsBarEl = document.getElementById('fs-playback-bar');
+  if (fsBarEl) fsBarEl.setAttribute('aria-label', ui.fsBarAria);
+  const fsHintEl = document.getElementById('fs-kbd-hint');
+  if (fsHintEl) fsHintEl.textContent = ui.fsKbdHint;
+  const fsClkEl = document.getElementById('fs-clock-readout');
+  if (fsClkEl) fsClkEl.title = ui.clockTitle;
   document.getElementById('btn-reset').textContent = ui.btnReset;
   const jumpBtn = document.getElementById('btn-jump-stop');
   jumpBtn.textContent = ui.btnJumpStop;
