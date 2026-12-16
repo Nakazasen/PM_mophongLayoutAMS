@@ -1,7 +1,7 @@
 {
-  "generated_date": "2026-12-12",
+  "generated_date": "2026-12-16",
   "source_excel": "Dữ liệu mô phỏng 4 line 1 (2).xlsx",
-  "source_excel_sha256_16": "954482a84ecc1325",
+  "source_excel_sha256_16": "fcd4fbb638b6ad31",
   "customer_baseline": {
     "speed_m_per_min": 25.0,
     "speed_m_s": 0.416667,

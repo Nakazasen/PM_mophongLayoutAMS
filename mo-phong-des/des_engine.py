@@ -417,15 +417,33 @@ def run_excel_diff() -> dict[str, Any]:
             for val in row:
                 if isinstance(val, str) and val.startswith("#"):
                     err_cells += 1
-    data_rows = [r for r in list(wb_v["Data"].iter_rows(values_only=True))[1:] if any(x is not None for x in r[:11])]
-    ctu_n = sum(1 for r in data_rows if str(r[6] or "").strip().lower() == "o")
-    amm_n = sum(1 for r in data_rows if str(r[7] or "").strip().lower() == "o")
-    agv_n = sum(1 for r in data_rows if str(r[8] or "").strip().lower() == "o")
-    dual_n = sum(1 for r in data_rows if str(r[6] or "").strip().lower() == "o" and str(r[8] or "").strip().lower() == "o")
-    sdt19_n = sum(1 for r in data_rows if r[10] and "SDT" in str(r[10]).upper())
-    agv_dist_n = sum(1 for r in data_rows if str(r[8] or "").strip().lower() == "o" and r[21] is not None and r[22] is not None)
-    amm_x_n = sum(1 for r in data_rows if str(r[7] or "").strip().lower() == "o" and r[23] == 127)
-    r_20_n = sum(1 for r in data_rows if r[17] == 20)
+    all_data_rows = list(wb_v["Data"].iter_rows(values_only=True))
+    hdr_norm = [" ".join(str(v or "").split()).lower() for v in all_data_rows[0]]
+
+    def _col_idx(*preds: str) -> int:
+        for ci, txt in enumerate(hdr_norm):
+            if all(p in txt for p in preds):
+                return ci
+        raise ValueError(f"Missing column matching {preds!r} in Data headers")
+
+    ci_ctu = _col_idx("ctu", "oricon")
+    ci_amm = _col_idx("amm", "cellcon")
+    ci_agv = _col_idx("agv", "oricon")
+    ci_std = _col_idx("std棚")
+    ci_chg = _col_idx("thời gian sạc")
+    ci_agv_go = _col_idx("khoảng cách từ gốc agv", "đến std")
+    ci_agv_bk = _col_idx("khoảng cách từ std", "về gốc agv")
+    ci_amm_op = _col_idx("1 cellcon", "amm")
+
+    data_rows = [r for r in all_data_rows[1:] if any(x is not None for x in r[:11])]
+    ctu_n = sum(1 for r in data_rows if str(r[ci_ctu] or "").strip().lower() == "o")
+    amm_n = sum(1 for r in data_rows if str(r[ci_amm] or "").strip().lower() == "o")
+    agv_n = sum(1 for r in data_rows if str(r[ci_agv] or "").strip().lower() == "o")
+    dual_n = sum(1 for r in data_rows if str(r[ci_ctu] or "").strip().lower() == "o" and str(r[ci_agv] or "").strip().lower() == "o")
+    sdt19_n = sum(1 for r in data_rows if r[ci_std] and "SDT" in str(r[ci_std]).upper())
+    agv_dist_n = sum(1 for r in data_rows if str(r[ci_agv] or "").strip().lower() == "o" and r[ci_agv_go] is not None and r[ci_agv_bk] is not None)
+    amm_x_n = sum(1 for r in data_rows if str(r[ci_amm] or "").strip().lower() == "o" and r[ci_amm_op] == 127)
+    r_20_n = sum(1 for r in data_rows if r[ci_chg] == 20)
     visible_sheets = [s for s in wb_v.sheetnames if wb_v[s].sheet_state == "visible"]
     wb_v.close()
 
@@ -455,7 +473,7 @@ def run_excel_diff() -> dict[str, Any]:
         "clean_verified": clean_ok,
         "conclusion": (
             "Nguồn chuẩn duy nhất: Dữ liệu mô phỏng 4 line 1 (2).xlsx — 0 lỗi #, 0 link ngoài, 0 cờ trùng, 0 lỗi STD19; "
-            "đủ 488/488 quãng đường riêng (P/S CTU từ gốc C, T/U AMM từ gốc A, V/W AGV từ gốc A) và điều kiện A31–A33 (25 m/phút, sạc 20 s, AGV 100+100 s/thùng, AMM 127 s/cellcon)."
+            "đủ 488/488 quãng đường riêng (Q/T CTU từ gốc C, U/V AMM từ gốc A, W/X AGV từ gốc A, cột L Số lượng thùng trên line) và điều kiện A31–A33 (25 m/phút, sạc 20 s, AGV 100+100 s/thùng, AMM 127 s/cellcon)."
         ),
     }
 
@@ -1977,8 +1995,8 @@ class SimConfig:
     ctu_empty_drop_s: float = 13.0  # CTU drops empty Oricon @ Point 32 (空オリコン 引き取り口)
     ctu_speed_straight_m_s: float = 0.500
     ctu_use_excel_speed: bool = True  # True -> customer Excel v2 speed 25 m/min = 0.4167 m/s (Total纏め!K4)
-    # AMM customer spec (điều kiện A33 & Data!X = 127 s / 1 cellcon total: 35 WH load + 12 lid + 35 collect + 35 supply + 10 WH drop)
-    amm_max_batch: int = 6
+    # AMM customer spec (điều kiện A33 & Data!Y = 127 s / 1 cellcon total: 35 WH load + 12 lid + 35 collect + 35 supply + 10 WH drop)
+    amm_max_batch: int = 5
     amm_open_lid_s: float = 12.0
     amm_lid_per_stop: bool = False
     amm_lid_per_box: bool = True  # True -> 12 s/cellcon so total handling == exact 127 s/cellcon
@@ -1987,8 +2005,8 @@ class SimConfig:
     amm_wh_load_per_box_s: float = 35.0
     amm_wh_drop_per_box_s: float = 10.0
     amm_wh_flat_swap_s: float = 0.0
-    amm_charge_s: float = 20.0  # Data!R = 20 s
-    amm_safety_margin_s: float = 900.0
+    amm_charge_s: float = 20.0  # Data!S = 20 s
+    amm_safety_margin_s: float = 0.0
     amm_two_corridor_cross_m: float = 86.0
     hancon_rack_capacity: int = 96
     # Shared 2.0 m ControlPoint blocking & buffer policy
@@ -2280,17 +2298,10 @@ def run_integrated_scenario(
                 back_s = leg_time(b.ctu_back_m, 11.0)
                 base_lt = cfg.acr_cycle_s + cfg.conv_total_s + cfg.ctu_pick_s + go_s + cfg.ctu_swap_s
                 if trig_mode in ("box_place", "box_place_1box"):
-                    # Confirmed Takt-115s Countdown PULL (1.15 x P95 Lead Time, unified across all 488 SKUs):
-                    #   - Placing a box on workbench starts theoretical stock countdown by Takt 115 s (does NOT
-                    #     reorder immediately on placement for normal/slow SKUs).
-                    #   - Triggers +1 box at rop = ceil(1.15 * P95_LT / 115) * usage:
-                    #       * ~476 SKUs (rop < qty_box): max_b = 1 (ONLY 1 box on station!)
-                    #       * ~12 ultra-fast SKUs (rop >= qty_box): lean multi-box buffer (or capped to 1/3/6 in stress tests).
-                    blk_p95 = 520.0 if cfg.enable_blocking else 140.0
-                    avail_p95 = max(0.0, 1.0 - cfg.ctu_availability) * 6800.0
-                    acr_q_p95 = max(0, 14 - cfg.n_acr) * 95.0
-                    p95_lt = base_lt + blk_p95 + avail_p95 + acr_q_p95
-                    trig_lt = 1.15 * p95_lt
+                    # Agreed customer formula (Excel base lead time + 2 x Takt = +230 s for congestion/errors):
+                    #   - Placing a box on workbench starts theoretical stock countdown by Takt 115 s.
+                    #   - Triggers +1 box at rop = ceil((base_lt + 2 * takt_s) / takt_s) * usage.
+                    trig_lt = base_lt + 2.0 * cfg.takt_s
                     rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
                     if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
                         max_b = 1
@@ -2337,12 +2348,10 @@ def run_integrated_scenario(
                 go_s = leg_time(go_m, 9.0)
                 back_s = leg_time(bk_m, 9.0)
                 prep_est = cfg.agv_batch_window_s if cfg.agv_max_batch > 1 else cfg.agv_load_per_box_s
-                base_lt = prep_est + go_s + cfg.agv_xyz_dwell_s + 120.0
+                agv_line_op_s = 2.0 * cfg.agv_xyz_dwell_s + (cfg.agv_under_table_travel_s if cfg.agv_separate_under_table else 0.0)
+                base_lt = prep_est + go_s + agv_line_op_s
                 if trig_mode in ("box_place", "box_place_1box"):
-                    blk_p95_g = 480.0 if cfg.enable_blocking else 120.0
-                    avail_p95_g = max(0.0, 1.0 - cfg.ctu_availability) * 4200.0
-                    p95_lt = base_lt + blk_p95_g + avail_p95_g
-                    trig_lt = 1.15 * p95_lt
+                    trig_lt = base_lt + 2.0 * cfg.takt_s
                     rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
                     if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
                         max_b = 1
@@ -2393,8 +2402,7 @@ def run_integrated_scenario(
                 )
                 base_lt = go_s + trip_handle_est + cfg.amm_safety_margin_s
                 if trig_mode in ("box_place", "box_place_1box"):
-                    p95_lt = base_lt + 1200.0
-                    trig_lt = 1.15 * p95_lt
+                    trig_lt = base_lt + 2.0 * cfg.takt_s
                     rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
                     if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
                         max_b = 1
@@ -3399,7 +3407,7 @@ def run_integrated_scenario(
                     + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
                     + sk.go_s
                     + cfg.amm_safety_margin_s
-                    + (350.0 if cfg.enable_blocking else 0.0)
+                    + (2.0 * cfg.takt_s if cfg.enable_blocking else 0.0)
                 )
                 dl = max(now, now + time_to_empty - est_service)
                 amm_pending.append((dl, now, sk.bom.idx))
@@ -4667,14 +4675,13 @@ def _compute_station_rack_configs(
                     des_b = math.ceil((thresh_pcs + b.qty_box) / b.qty_box)
                 if des_b > 3:
                     fast11_codes.append(b.part_no)
-                # Unified Takt-115s 1.15 x P95 PULL physical box requirement (PA B: 14 ACR, CTU 95%)
-                p95_lt = base_lt + 520.0 + 0.05 * 6800.0
-                trig_lt = 1.15 * p95_lt
+                # Agreed Takt-115s PULL physical box requirement (base_lt + 2 x Takt = +230 s)
+                trig_lt = base_lt + 2.0 * takt
                 rop = max(b.usage, math.ceil(trig_lt / takt) * b.usage)
                 phys_b = 1 if rop < b.qty_box else (math.ceil(rop / b.qty_box) + 1)
             else:
                 go_s = max(40.0, b.agv_go_m) / spd
-                base_lt = 300.0 + go_s + 43.0 + 120.0
+                base_lt = 300.0 + go_s + 100.0
                 design_lt = base_lt + 300.0 + 550.0 + 350.0
                 thresh_lt = base_lt + 420.0 + 350.0
                 thresh_pcs = max(b.qty_box, math.ceil(thresh_lt / takt) * b.usage)
@@ -4683,9 +4690,8 @@ def _compute_station_rack_configs(
                     des_b = math.ceil((thresh_pcs + b.qty_box) / b.qty_box)
                 if des_b > 2:
                     fast11_codes.append(b.part_no)
-                # Unified Takt-115s 1.15 x P95 PULL physical box requirement (PA B: CTU 95%)
-                p95_lt = base_lt + 480.0 + 0.05 * 4200.0
-                trig_lt = 1.15 * p95_lt
+                # Agreed Takt-115s PULL physical box requirement (base_lt + 2 x Takt = +230 s)
+                trig_lt = base_lt + 2.0 * takt
                 rop = max(b.usage, math.ceil(trig_lt / takt) * b.usage)
                 phys_b = 1 if rop < b.qty_box else (math.ceil(rop / b.qty_box) + 1)
             total_phys += phys_b
@@ -5059,11 +5065,11 @@ def run_all() -> dict[str, Any]:
         batch_items.append(("q4_ctu", None, SimConfig(lbl, n_acr=12, n_ctu=nc, n_agv=20, n_amm=2, ctu_availability=av, ctu_charge_s=chg, ctu_use_excel_speed=xl_sp)))
 
     batch_items.extend([
-        ("amm_sens", None, SimConfig("AMM=1 · Chuẩn Excel (2) 127 s/cellcon, max 6", n_acr=12, n_ctu=28, n_agv=20, n_amm=1)),
+        ("amm_sens", None, SimConfig("AMM=1 · Chuẩn Excel (2) 127 s/cellcon, max 6", n_acr=12, n_ctu=28, n_agv=20, n_amm=1, amm_max_batch=6)),
         ("amm_sens", None, SimConfig("AMM=1 · Chuẩn Excel (2) 127 s/cellcon, max 5 (chừa 1 ô đổi)", n_acr=12, n_ctu=28, n_agv=20, n_amm=1, amm_max_batch=5)),
-        ("amm_sens", None, SimConfig("AMM=1 · KDC cũ 60/60/60 s, mở nắp 1×/chuyến, max 6", n_acr=12, n_ctu=28, n_agv=20, n_amm=1, amm_lid_per_box=False, amm_open_lid_s=60.0, amm_collect_empty_s=60.0, amm_supply_full_s=60.0, amm_wh_load_per_box_s=60.0, amm_wh_drop_per_box_s=0.0, amm_wh_flat_swap_s=30.0)),
-        ("amm_sens", None, SimConfig("AMM=1 · KDC cũ 60/60/60 s, mở nắp MỖI điểm dừng, max 6", n_acr=12, n_ctu=28, n_agv=20, n_amm=1, amm_lid_per_box=False, amm_lid_per_stop=True, amm_open_lid_s=60.0, amm_collect_empty_s=60.0, amm_supply_full_s=60.0, amm_wh_load_per_box_s=60.0, amm_wh_drop_per_box_s=0.0, amm_wh_flat_swap_s=30.0)),
-        ("amm_sens", None, SimConfig("AMM=2 (N+1) · Chuẩn Excel (2) 127 s/cellcon, max 6", n_acr=12, n_ctu=28, n_agv=20, n_amm=2)),
+        ("amm_sens", None, SimConfig("AMM=1 · KDC cũ 60/60/60 s, mở nắp 1×/chuyến, max 6", n_acr=12, n_ctu=28, n_agv=20, n_amm=1, amm_max_batch=6, amm_lid_per_box=False, amm_open_lid_s=60.0, amm_collect_empty_s=60.0, amm_supply_full_s=60.0, amm_wh_load_per_box_s=60.0, amm_wh_drop_per_box_s=0.0, amm_wh_flat_swap_s=30.0)),
+        ("amm_sens", None, SimConfig("AMM=1 · KDC cũ 60/60/60 s, mở nắp MỖI điểm dừng, max 6", n_acr=12, n_ctu=28, n_agv=20, n_amm=1, amm_max_batch=6, amm_lid_per_box=False, amm_lid_per_stop=True, amm_open_lid_s=60.0, amm_collect_empty_s=60.0, amm_supply_full_s=60.0, amm_wh_load_per_box_s=60.0, amm_wh_drop_per_box_s=0.0, amm_wh_flat_swap_s=30.0)),
+        ("amm_sens", None, SimConfig("AMM=2 (N+1) · Chuẩn Excel (2) 127 s/cellcon, max 6", n_acr=12, n_ctu=28, n_agv=20, n_amm=2, amm_max_batch=6)),
         ("amm_sens", None, SimConfig("AMM=2 (N+1) · Chuẩn Excel (2) 127 s/cellcon, max 5", n_acr=12, n_ctu=28, n_agv=20, n_amm=2, amm_max_batch=5)),
     ])
 

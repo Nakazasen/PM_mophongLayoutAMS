@@ -28,7 +28,7 @@ sys.path.insert(0, OUT_DIR)
 import project_paths as pp  # noqa: E402
 
 EXPECTED_SOURCE_HASH_PREFIXES = {
-    str(pp.EXCEL_SRC.relative_to(pp.ROOT_DIR)): "954482a84ecc1325",
+    str(pp.EXCEL_SRC.relative_to(pp.ROOT_DIR)): "fcd4fbb638b6ad31",
     str(pp.FLEXSIM_XLSX.relative_to(pp.ROOT_DIR)): "fecd29d4998373c2",
     str(pp.HTML_V1_LEGACY.relative_to(pp.ROOT_DIR)): "12031f0380e70038",
 }

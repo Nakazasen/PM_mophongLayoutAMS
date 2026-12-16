@@ -1416,7 +1416,7 @@ def build_html() -> None:
     <div class="hero-meta">
       <span>Nguồn chuẩn duy nhất: <b>Dữ liệu mô phỏng 4 line 1 (2).xlsx</b> (488 mã · 0 lỗi công thức)</span>
       <span>Mô phỏng 4 line: 5 ngày liên tiếp × 5 lần chạy (136.850 s · 07:45–17:15)</span>
-      <span>Đề xuất chọn: <b>Phương án B — 59 xe</b> (14 ACR · 27 CTU · 16 AGV · 2 AMM · 0 dừng line)</span>
+      <span>Đề xuất chọn: <b>Phương án B — 59 xe</b> (14 ACR · 27 CTU · 16 AGV · 2 AMM · ngưỡng +2×Takt)</span>
     </div>
   </div>
 
@@ -1933,15 +1933,15 @@ def build_html() -> None:
         <div class="sub">Gốc A (<code>V+W</code>) · 100+100 s/th · PA B <b>16 xe = {fmt_vi(pkg_b['agv_capex_usd'],0)} USD*</b></div>
       </div>
       <div class="kpi k-amm">
-        <div class="lbl">AMM (khay trên ≤6 hộp)</div>
+        <div class="lbl">AMM (khay trên ≤5 hộp)</div>
         <div class="val" style="color:var(--amm)">{pkg_b['fleet']['AMM']} <small>xe</small></div>
-        <div class="sub">1 xe = <b>{fmt_vi(amm1_m6['util_pct']['AMM'],1)}%</b> (6 hộp) / <b>{fmt_vi(amm1_m5['util_pct']['AMM'],1)}%</b> (5 hộp) · <b>2 xe</b> (1 chính + 1 dự phòng)</div>
+        <div class="sub">1 xe = <b>{fmt_vi(amm1_m5['util_pct']['AMM'],1)}%</b> (5 hộp) / <b>{fmt_vi(amm1_m6['util_pct']['AMM'],1)}%</b> (6 hộp) · <b>2 xe</b> (1 chính + 1 dự phòng)</div>
       </div>
     </div>
 
     <div class="callout ok">
       <b>Kết luận đề xuất — Phương án B ({pkg_b['total_vehicles']} xe: 14 ACR · 27 CTU · 16 AGV · 2 AMM):</b>
-      Đáp ứng đủ cả 4 dây chuyền + <b>300 thùng nhập kho/ca</b> + CTU không lỗi <b>95%</b>, đạt <b>0 lần dừng line (0/5 lần chạy)</b>, <b>0 va chạm / 0 vượt xe</b> suốt 5 ngày làm việc liên tiếp (T2–T6, đồng bộ 3 khung nghỉ 10:00–10:10, 11:30–12:30, 15:00–15:10). Tỷ lệ chạy các đội xe đều dưới 80% (<code>ACR {fmt_vi(pkg_b['util_pct']['ACR'],1)}% · CTU {fmt_vi(pkg_b['util_pct']['CTU'],1)}% · AGV {fmt_vi(pkg_b['util_pct']['AGV'],1)}% · AMM {fmt_vi(pkg_b['util_pct']['AMM'],1)}%</code>). <span class="muted"><i>(Đơn giá AGV mới tham khảo: 8.857 USD/xe = 5.218 thân + 3.639 khung tự động; chưa gồm ACR, CTU, AMM.)</i></span>
+      Đáp ứng đủ cả 4 dây chuyền + <b>300 thùng nhập kho/ca</b> + CTU không lỗi <b>95%</b>, với <b>0 va chạm / 0 vượt xe</b> suốt 5 ngày làm việc liên tiếp (T2–T6, đồng bộ 3 khung nghỉ 10:00–10:10, 11:30–12:30, 15:00–15:10). Tỷ lệ chạy các đội xe đều dưới 80% (<code>ACR {fmt_vi(pkg_b['util_pct']['ACR'],1)}% · CTU {fmt_vi(pkg_b['util_pct']['CTU'],1)}% · AGV {fmt_vi(pkg_b['util_pct']['AGV'],1)}% · AMM {fmt_vi(pkg_b['util_pct']['AMM'],1)}%</code>); với ngưỡng gọi chuẩn bảng yêu cầu <code>Đường thông + 2×Takt (230 s)</code> có <b>{fmt_vi(pkg_b['stops']['mean_total'],1)} lượt thiếu/5 ngày</b> do kẹt đường 1 làn vượt quá 230 s. <span class="muted"><i>(Đơn giá AGV mới tham khảo: 8.857 USD/xe = 5.218 thân + 3.639 khung tự động; chưa gồm ACR, CTU, AMM.)</i></span>
     </div>
 
     {svg_des_comparison(des4)}

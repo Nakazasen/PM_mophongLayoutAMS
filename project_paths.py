@@ -44,6 +44,8 @@ HTML_V2 = REPORT_DIR / "ban-do-lien-ket-v2.html"
 HTML_V1_LEGACY = ARCHIVE_DIR / "ban-do-lien-ket.html"
 SLIDES_VI_PPTX = REPORT_DIR / "TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
 SLIDES_JP_PPTX = REPORT_DIR / "TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx"
+FILLED_COL_L_XLSX = REPORT_DIR / "Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx"
+LINE_BOXES_BY_K_XLSX = REPORT_DIR / "Bang_so_luong_thung_tren_line_theo_K.xlsx"
 
 # 3D asset sheets used by slides
 PREVIEW_VEH_PNG = ASSETS_DIR / "preview_sheet.png"

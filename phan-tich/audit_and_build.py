@@ -150,6 +150,54 @@ def parse_std_num(std: str) -> int:
     return int(m.group(1))
 
 
+def _resolve_data_columns(ws) -> dict[str, int]:
+    """Resolve semantic columns on sheet 'Data' by header text (robust to inserted/reordered columns such as col L)."""
+    headers: list[tuple[int, str]] = []
+    for c in range(1, ws.max_column + 1):
+        val = ws.cell(1, c).value
+        txt = re.sub(r"\s+", " ", str(val or "")).strip().lower()
+        headers.append((c, txt))
+
+    def _find(*predicates: str) -> int:
+        for c, txt in headers:
+            if all(p in txt for p in predicates):
+                return c
+        raise ValueError(f"Missing expected column matching {predicates!r} in Data headers: {headers}")
+
+    cols = {
+        "unit": _find("unit/sub"),
+        "part_no": _find("mã linh kiện"),
+        "part_name": _find("tên linh kiện"),
+        "usage": _find("số lượng /1 máy"),
+        "origin": _find("phân loại lk"),
+        "qty_box": _find("số lượng/ box"),
+        "ctu_flag": _find("ctu", "oricon"),
+        "amm_flag": _find("amm", "cellcon"),
+        "agv_flag": _find("agv", "oricon"),
+        "k_code": _find("công đoạn"),
+        "std": _find("std棚"),
+        "acr_s": _find("acr", "băng tải"),
+        "conv1_s": _find("điểm nhận acr", "cổng xuất"),
+        "conv2_s": _find("cổng xuất", "chờ ctu"),
+        "ctu_pick_s": _find("lấy oricon từ băng tải"),
+        "ctu_go_s": _find("vị trí ctu lấy", "std"),
+        "ctu_drop_s": _find("cấp oricon vào std"),
+        "charge_s": _find("thời gian sạc"),
+        "ctu_back_s": _find("hoàn thành phát", "vị trí gốc"),
+        "amm_go_m": _find("khoảng cách từ gốc amm", "đến std"),
+        "amm_back_m": _find("khoảng cách từ std", "về gốc amm"),
+        "agv_go_m": _find("khoảng cách từ gốc agv", "đến std"),
+        "agv_back_m": _find("khoảng cách từ std", "về gốc agv"),
+        "amm_op_s": _find("1 cellcon", "amm"),
+    }
+    # Optional column L ("Số lượng thùng trên line") added in 2026-12-15 workbook
+    for c, txt in headers:
+        if "số lượng thùng trên line" in txt:
+            cols["line_boxes"] = c
+            break
+    return cols
+
+
 # ---------------------------------------------------------------------------
 # Step 1: Load & Audit Raw Excel
 # ---------------------------------------------------------------------------
@@ -226,8 +274,9 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
         if ws_dk.cell(r, 1).value is not None and str(ws_dk.cell(r, 1).value).strip()
     ]
 
-    # Read all 488 Data rows (Excel v2 schema: A..X)
+    # Read all 488 Data rows via header-based column resolution (handles 2026-12-15 col L insertion)
     ws_df, ws_dv = wb_f["Data"], wb_v["Data"]
+    dcol = _resolve_data_columns(ws_dv)
     raw_rows = []
     change_log = []
 
@@ -244,20 +293,20 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
     amm_x_127 = 0
 
     for r in range(2, ws_df.max_row + 1):
-        vf = {get_column_letter(c): ws_df.cell(r, c).value for c in range(1, 25)}
-        vv = {get_column_letter(c): ws_dv.cell(r, c).value for c in range(1, 25)}
-        if vv["A"] is None or str(vv["A"]).strip() == "":
+        vf = {k: ws_df.cell(r, c).value for k, c in dcol.items()}
+        vv = {k: ws_dv.cell(r, c).value for k, c in dcol.items()}
+        if vv["unit"] is None or str(vv["unit"]).strip() == "":
             continue
 
-        unit = str(vv["A"]).strip()
-        part_no = str(vv["B"]).strip()
-        part_name = str(vv["C"]).strip() if vv["C"] is not None else ""
-        usage = float(vv["D"])
-        origin = str(vv["E"]).strip()
-        qty_box = float(vv["F"])
-        raw_g, raw_h, raw_i = vv["G"], vv["H"], vv["I"]
-        k_code = str(vv["J"]).strip()
-        raw_std = str(vv["K"]).strip()
+        unit = str(vv["unit"]).strip()
+        part_no = str(vv["part_no"]).strip()
+        part_name = str(vv["part_name"]).strip() if vv["part_name"] is not None else ""
+        usage = float(vv["usage"])
+        origin = str(vv["origin"]).strip()
+        qty_box = float(vv["qty_box"])
+        raw_g, raw_h, raw_i = vv["ctu_flag"], vv["amm_flag"], vv["agv_flag"]
+        k_code = str(vv["k_code"]).strip()
+        raw_std = str(vv["std"]).strip()
 
         if raw_g == "o":
             raw_ctu_count += 1
@@ -265,7 +314,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             raw_amm_count += 1
         if raw_i == "o":
             raw_agv_count += 1
-        if vv["R"] == 20:
+        if vv["charge_s"] == 20:
             s_all_20 += 1
 
         notes = []
@@ -277,18 +326,18 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             notes.append("STD_TYPO: SDT19 -> STD19")
             change_log.append({
                 "excel_row": r, "unit": unit, "part_no": part_no, "category": "SDT19_TYPO",
-                "column": "K", "before": raw_std, "after": clean_std,
+                "column": get_column_letter(dcol["std"]), "before": raw_std, "after": clean_std,
                 "detail": "Sửa lỗi chính tả tên giá khớp công đoạn K19.",
             })
 
-        # 2. Freeze external VLOOKUP in col G (should be 0 in v2)
-        is_vlookup = isinstance(vf["G"], str) and bool(re.search(r"\[\d+\]", vf["G"]))
+        # 2. Freeze external VLOOKUP in CTU flag col (should be 0 in v2)
+        is_vlookup = isinstance(vf["ctu_flag"], str) and bool(re.search(r"\[\d+\]", vf["ctu_flag"]))
         if is_vlookup:
             vlookup_count += 1
             notes.append("VLOOKUP_FROZEN: external -> 'o'")
             change_log.append({
                 "excel_row": r, "unit": unit, "part_no": part_no, "category": "VLOOKUP_FREEZE",
-                "column": "G", "before": str(vf["G"]), "after": "o",
+                "column": get_column_letter(dcol["ctu_flag"]), "before": str(vf["ctu_flag"]), "after": "o",
                 "detail": f"Đóng băng cache 'o' để tránh lỗi #N/A ({MACHINES_PER_DAY*usage/qty_box:.2f} thùng/ngày).",
             })
 
@@ -302,7 +351,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             notes.append("OVERLAP_FIXED: cleared duplicate AGV flag -> CTU")
             change_log.append({
                 "excel_row": r, "unit": unit, "part_no": part_no, "category": "DUPLICATE_FLAG_CTU_AGV",
-                "column": "I", "before": "o (cả G & I = 'o')", "after": "(trống) → giữ CTU",
+                "column": get_column_letter(dcol["agv_flag"]), "before": "o (cả G & I = 'o')", "after": "(trống) → giữ CTU",
                 "detail": f"Khớp Total纏め IMAGE (40 Oricon = 18+22, 41 非Oricon). Nguồn={origin}, tải={MACHINES_PER_DAY*usage/qty_box:.2f} thùng/ngày.",
             })
 
@@ -315,7 +364,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
         else:
             raise AssertionError(f"Row {r} ({part_no}) has no supply flag!")
 
-        if mode == "AMM" and vv["X"] == 127:
+        if mode == "AMM" and vv["amm_op_s"] == 127:
             amm_x_127 += 1
 
         # Check non-integer 入数
@@ -328,9 +377,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             })
             notes.append(f"NON_INT_PACK: 入数={qty_box:.4g}")
 
-        # Excel v2 schema:
-        # P: CTU go (s), Q: CTU drop (13 s), R: charge (20 s), S: CTU back (s)
-        # T: AMM go (m), U: AMM back (m), V: AGV go (m), W: AGV back (m), X: AMM op time (127 s)
+        # Header-resolved fields (works both pre- and post-col-L insertion)
         raw_rows.append({
             "excel_row": r,
             "unit": unit,
@@ -342,7 +389,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             "qty_box": qty_box,
             "is_non_int_f": is_non_int_f,
             "raw_g": raw_g or "",
-            "raw_g_formula": str(vf["G"]) if vf["G"] is not None else "",
+            "raw_g_formula": str(vf["ctu_flag"]) if vf["ctu_flag"] is not None else "",
             "raw_h": raw_h or "",
             "raw_i": raw_i or "",
             "clean_g": clean_g,
@@ -356,20 +403,20 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             "raw_std": raw_std,
             "clean_std": clean_std,
             "std_num": parse_std_num(clean_std),
-            "raw_L": vv["L"], "raw_M": vv["M"], "raw_N": vv["N"], "raw_O": vv["O"],
-            "raw_P_s": float(vv["P"]) if vv["P"] is not None else None,
-            "raw_P_formula": str(vf["P"]) if vf["P"] is not None else "",
-            "raw_Q": float(vv["T"]) if vv["T"] is not None else None,  # AMM go (m)
-            "raw_Q_formula": str(vf["T"]) if vf["T"] is not None else "",
-            "raw_R": vv["Q"],  # CTU drop into STD (13 s)
-            "raw_S": float(vv["R"]) if vv["R"] is not None else None,  # Charge (20 s)
-            "raw_T_s": float(vv["S"]) if vv["S"] is not None else None,  # CTU back (s)
-            "raw_T_formula": str(vf["S"]) if vf["S"] is not None else "",
-            "raw_U": float(vv["U"]) if vv["U"] is not None else None,  # AMM back (m)
-            "raw_U_formula": str(vf["U"]) if vf["U"] is not None else "",
-            "raw_V_m": float(vv["V"]) if vv["V"] is not None else None,  # AGV go (m)
-            "raw_W_m": float(vv["W"]) if vv["W"] is not None else None,  # AGV back (m)
-            "raw_X_s": float(vv["X"]) if vv["X"] is not None else None,  # AMM op time (127 s)
+            "raw_L": vv["acr_s"], "raw_M": vv["conv1_s"], "raw_N": vv["conv2_s"], "raw_O": vv["ctu_pick_s"],
+            "raw_P_s": float(vv["ctu_go_s"]) if vv["ctu_go_s"] is not None else None,
+            "raw_P_formula": str(vf["ctu_go_s"]) if vf["ctu_go_s"] is not None else "",
+            "raw_Q": float(vv["amm_go_m"]) if vv["amm_go_m"] is not None else None,  # AMM go (m)
+            "raw_Q_formula": str(vf["amm_go_m"]) if vf["amm_go_m"] is not None else "",
+            "raw_R": vv["ctu_drop_s"],  # CTU drop into STD (13 s)
+            "raw_S": float(vv["charge_s"]) if vv["charge_s"] is not None else None,  # Charge (20 s)
+            "raw_T_s": float(vv["ctu_back_s"]) if vv["ctu_back_s"] is not None else None,  # CTU back (s)
+            "raw_T_formula": str(vf["ctu_back_s"]) if vf["ctu_back_s"] is not None else "",
+            "raw_U": float(vv["amm_back_m"]) if vv["amm_back_m"] is not None else None,  # AMM back (m)
+            "raw_U_formula": str(vf["amm_back_m"]) if vf["amm_back_m"] is not None else "",
+            "raw_V_m": float(vv["agv_go_m"]) if vv["agv_go_m"] is not None else None,  # AGV go (m)
+            "raw_W_m": float(vv["agv_back_m"]) if vv["agv_back_m"] is not None else None,  # AGV back (m)
+            "raw_X_s": float(vv["amm_op_s"]) if vv["amm_op_s"] is not None else None,  # AMM op time (127 s)
             "boxes_day": MACHINES_PER_DAY * usage / qty_box,
             "sec_per_box": TAKT_S * qty_box / usage,
             "notes": notes,

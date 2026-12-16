@@ -5,7 +5,7 @@ AMS 4-LINE SIMULATION DATA AUDIT & VERIFICATION RECORD
 Source Excel: Dữ liệu mô phỏng 4 line 1 (2).xlsx
 Sheets (6):
   - 'Total纏め'          |   7x11  | state=visible | merges=  0 | print_area=(none)
-  - 'Data'             | 490x25  | state=visible | merges=  0 | print_area=(none)
+  - 'Data'             | 490x26  | state=visible | merges=  0 | print_area=(none)
   - 'Detail layout'    |   1x1   | state=visible | merges=  0 | print_area=(none)
   - 'Total layout.1'   | 183x251 | state=hidden  | merges=141 | print_area=(none)
   - 'Total layout.2'   | 183x251 | state=visible | merges=141 | print_area=(none)
@@ -123,9 +123,9 @@ DISCRETE-EVENT SIMULATION (DES) SUMMARY (5 SHIFTS = 136,850s x 5 SEEDS):
     Gom tối ưu — AGV cắt cứng 300s (CTU=6, AMM=6) | trips/h= 47.2 | passages/h= 94.5 | headway=38.1s | vs unbatched: -67.1%
 
 SOURCE FILE INTEGRITY (SHA-256 prefix, unchanged):
-  OK Dữ liệu mô phỏng 4 line 1 (2).xlsx: 954482a84ecc1325...
+  OK Dữ liệu mô phỏng 4 line 1 (2).xlsx: fcd4fbb638b6ad31...
   OK Ảnh FlexSim.xlsx: fecd29d4998373c2...
   OK Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4: f185b959ef8249a1...
   OK ban-do-lien-ket.html: 12031f0380e70038...
 
-Generated Excel: phan-tich\cleaned_bom_4lines.xlsx (211,148 bytes)
+Generated Excel: phan-tich\cleaned_bom_4lines.xlsx (211,147 bytes)

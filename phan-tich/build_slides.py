@@ -605,24 +605,24 @@ def make_cycle_timeline_diagram(path: Path, w_in: float, h_in: float, m: dict[st
     # Lane 3: AMM (127 s/cellcon, 20 s charge)
     y3 = 0.78
     ax.text(0, y3 + 1.44,
-            "3. Cellcon小箱：AMMは原点A・HAN-C棚から最大6個を集約（35.01箱/シフト）" if is_jp
-            else "3. Hộp nhỏ Cellcon: AMM từ gốc A và kệ HAN-C gom tối đa 6 hộp (35,01 hộp/ngày)",
+            "3. Cellcon小箱：AMMは原点A・HAN-C棚から最大5個を集約（35.01箱/シフト）" if is_jp
+            else "3. Hộp nhỏ Cellcon: AMM từ gốc A và kệ HAN-C gom tối đa 5 hộp (35,01 hộp/ngày)",
             fontsize=8.7, fontweight="bold", color=HEX_NAVY)
     segs3 = (
         [
-            (0, 260, "#CCFBF1", "空箱発生で要求\n最大6個まで集約"),
-            (260, 210, HEX_AMM, "HAN-C棚で積込\n35 s/個（6個=210 s）"),
+            (0, 260, "#CCFBF1", "空箱発生で要求\n最大5個まで集約"),
+            (260, 210, HEX_AMM, "HAN-C棚で積込\n35 s/個（5個=175 s）"),
             (470, 310, "#0F766E", "ラインへ移動\n平均 349 s（146 m）"),
-            (780, 290, "#115E59", "蓋開け・空回収・供給*\n計82 s/個（6個=492 s）"),
+            (780, 290, "#115E59", "蓋開け・空回収・供給*\n計82 s/個（5個=410 s）"),
             (1070, 278, "#14B8A6", "HAN-C棚へ帰還・仕分け\n平均 450 s + 10 s/個"),
             (1348, 68, "#10B981", "充電\n20 s"),
         ]
         if is_jp
         else [
-            (0, 260, "#CCFBF1", "Hết 1 hộp gửi lệnh gọi\nChờ gom tối đa 6 hộp"),
-            (260, 210, HEX_AMM, "Lấy tại kệ HAN-C\n35 s/hộp (6 hộp = 210 s)"),
+            (0, 260, "#CCFBF1", "Hết 1 hộp gửi lệnh gọi\nChờ gom tối đa 5 hộp"),
+            (260, 210, HEX_AMM, "Lấy tại kệ HAN-C\n35 s/hộp (5 hộp = 175 s)"),
             (470, 310, "#0F766E", "Chạy ra line\nTB 349 s (146 m)"),
-            (780, 290, "#115E59", "Mở nắp, thu vỏ, cấp đầy*\n82 s/hộp (6 hộp = 492 s)"),
+            (780, 290, "#115E59", "Mở nắp, thu vỏ, cấp đầy*\n82 s/hộp (5 hộp = 410 s)"),
             (1070, 278, "#14B8A6", "Về kệ HAN-C phân loại\nTB 450 s + 10 s/hộp"),
             (1348, 68, "#10B981", "Sạc\n20 s"),
         ]
@@ -645,9 +645,9 @@ def make_floor_vs_des_chart(path: Path, w_in: float, h_in: float, m: dict[str, A
     """Slide 7 left: Hand-calculation floor vs simulated outbound vs recommended plan (live)."""
     is_jp = lang == "jp"
     fleets = (
-        ["ACR\n（AMS倉庫）", "CTU\n（1対1交換）", "AGV\n（最大3箱）", "AMM\n（最大6個）"]
+        ["ACR\n（AMS倉庫）", "CTU\n（1対1交換）", "AGV\n（最大3箱）", "AMM\n（最大5個）"]
         if is_jp
-        else ["ACR\n(kho AMS)", "CTU\n(1 đổi 1)", "AGV\n(gom tối đa 3)", "AMM\n(gom tối đa 6)"]
+        else ["ACR\n(kho AMS)", "CTU\n(1 đổi 1)", "AGV\n(gom tối đa 3)", "AMM\n(gom tối đa 5)"]
     )
     pa = m["pkg_a"]["fleet"]
     pb = m["pkg_b"]["fleet"]
@@ -1459,7 +1459,7 @@ def build_deck(lang: str = "vi") -> Path:
             ("AGV: gốc A, giao trước thu vỏ sau", HEX_AGV,
              "Gom tối đa 3 thùng khác công đoạn trong 300 giây (cùng công đoạn đi 1 thùng/chuyến). Nhận 100 s/thùng, cấp STD và thu vỏ gầm bàn 100 s/thùng."),
             ("AMM: thu vỏ trước, giao sau", HEX_AMM,
-             "Chỉ dùng khay trên chở 1 thùng HAN-CON (tối đa 6 hộp Cellcon), khay dưới chưa dùng. Trọn gói nhập, lấy, cấp, thu vỏ và mở nắp 127 s/hộp."),
+             "Chỉ dùng khay trên chở 1 thùng HAN-CON (tối đa 5 hộp Cellcon), khay dưới chưa dùng. Trọn gói nhập, lấy, cấp, thu vỏ và mở nắp 127 s/hộp."),
         ]
     )
     for i, (head, col, body) in enumerate(bottom_cards):

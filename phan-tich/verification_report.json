@@ -13,7 +13,7 @@
       {
         "name": "Data",
         "rows": 490,
-        "cols": 25,
+        "cols": 26,
         "state": "visible",
         "print_area": "",
         "merged_cells": 0,
@@ -41683,7 +41683,7 @@
     "n_seeds": 5
   },
   "source_hashes": {
-    "Dữ liệu mô phỏng 4 line 1 (2).xlsx": "954482a84ecc13250288b9bc6e7c9af47355ca1dbc8e393ea50a7e7c3b152e1d",
+    "Dữ liệu mô phỏng 4 line 1 (2).xlsx": "fcd4fbb638b6ad318c95ccb3e7f1254c444673a30f5f3faed928b70209ec9873",
     "Ảnh FlexSim.xlsx": "fecd29d4998373c2140882eeb266eb308961d20adbdea91ebcd539106971e4d5",
     "Mô phỏng 4 công đoạn line AMS-20261203_093537-Meeting Recording.mp4": "f185b959ef8249a15957f641f642eebfab564484c69595903ed3474db72bdea2",
     "ban-do-lien-ket.html": "12031f0380e70038f8f8dba75e08a34e83fa3c14d78a44f259066ee0d6855011"
