@@ -639,13 +639,12 @@ function getStationSkuSlotMap(stKey) {
   return map;
 }
 
-function update3D(evalMap, invSnap) {
-  if (!threeOk) return;
-  const sc = DES_TRACES.scenarios[currentKey];
-  if (!sc) return;
-  const filtering = !cleanViewMode && selectedStates.size > 0;
-  const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+function _smooth013D(u) {
+  const c = Math.max(0, Math.min(1, u));
+  return c * c * (3 - 2 * c);
+}
 
+function _update3DStationStatusMats(invSnap, pulse) {
   // Dynamic 80 STD floor status mats (clean slim highlight beneath STD + Workbench)
   for (const [stKey, rec] of Object.entries(stationMeshes3d)) {
     rec.mesh.visible = !cleanViewMode;
@@ -677,579 +676,560 @@ function update3D(evalMap, invSnap) {
       selectedStationHighlight3d.visible = false;
     }
   }
+}
 
-  // Live Warehouse Conveyors + 80 Station Dynamic Boxes + 80 Animated Operators + Live ACR/CTU/AGV/AMM Swaps
-  const activeCtuSwapByVehId = {};
-  const activeCtuPt1ByVehId = {};
-  const activeAcrXferByVehId = {};
-  if (poolOriFull && poolOriRack && poolOriIn && poolOriEmpty && poolAgvBlue && poolGreenTote && poolCarton && poolCellcon && poolKitTray && poolKitCradle && poolKitCw) {
-    poolOriFull.reset();
-    poolOriRack.reset();
-    poolOriIn.reset();
-    poolOriEmpty.reset();
-    poolAgvBlue.reset();
-    poolGreenTote.reset();
-    poolCarton.reset();
-    poolCellcon.reset();
-    poolKitTray.reset();
-    poolKitCradle.reset();
-    poolKitCw.reset();
-    const tDs = simTime * 10;
+function _update3DConveyorAndTransfers(sc, evalMap, pulse, activeCtuSwapByVehId, activeCtuPt1ByVehId, activeAcrXferByVehId) {
+  const tDs = simTime * 10;
 
-    // 0) Detect active CTU perpendicular Point-1 (Cửa xuất CTU) pickup before drawing conveyor boxes
-    const smooth01 = u => { const c = Math.max(0, Math.min(1, u)); return c * c * (3 - 2 * c); };
-    let suppressPt1ConvBox = false;
-    for (const v of sc.vehicles) {
-      if (v.fleet !== 'CTU' || !visibleFleets.has('CTU')) continue;
-      const ev = evalMap[v.id];
-      if (!ev || ev.stateIdx !== 3) continue;
-      if (Math.abs(ev.x - (-59.90)) < 0.9 && Math.abs(ev.z - 4.0) < 0.9) {
-        const f = ev.segFrac || 0;
-        const reach = f < 0.08 ? 0
-          : (f < 0.26 ? Math.sin(((f - 0.08) / 0.18) * Math.PI * 0.5)
-            : (f <= 0.78 ? 1.0 : (f < 0.94 ? Math.cos(((f - 0.78) / 0.16) * Math.PI * 0.5) : 0)));
-        const hideOnboard = f < 0.80;
-        if (f >= 0.22) suppressPt1ConvBox = true;
-        if (f >= 0.22 && f < 0.80) {
-          const uS = smooth01((f - 0.22) / 0.58);
-          const bxX = -60.78 + (ev.x - (-60.78)) * uS;
-          poolOriFull.push(bxX, 0.82 + (0.80 - 0.82) * uS, 4.0, Math.PI);
-        }
-        activeCtuPt1ByVehId[v.id] = { reach, hideOnboard };
-      }
-    }
-
-    // 1) Warehouse conveyor live Oricon boxes (blue-lid Outbound vs emerald-green-lid Inbound vs yellow Empty)
-    const convState = evalConveyorState(currentVisIdx, simTime);
-    let pt1Suppressed = false;
-    for (const bx of convState.boxes) {
-      if (suppressPt1ConvBox && !pt1Suppressed && !bx.isEmpty && !CONV_IN_KINDS.has(bx.kind) && bx.x > -61.08 && Math.abs(bx.z - 4.0) < 0.35) {
-        pt1Suppressed = true;
-        continue;
-      }
-      if (bx.isEmpty) poolOriEmpty.push(bx.x, bx.y, bx.z, bx.yaw);
-      else if (CONV_IN_KINDS.has(bx.kind)) poolOriIn.push(bx.x, bx.y, bx.z, bx.yaw);
-      else poolOriFull.push(bx.x, bx.y, bx.z, bx.yaw);
-    }
-    for (let i = 0; i < gateBeaconMats.length; i++) {
-      gateBeaconMats[i].emissiveIntensity = convState.gateScanning ? (1.8 + 1.2 * pulse) : 0.35;
-    }
-
-    // 1b) Active ACR Left-Hand-Only shelf pick/put, 180-deg open-end turnarounds, & zero-spin conveyor-port handovers
-    const eastHwyX = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_east_hwy_x) || -65.80;
-    const amsRackXs3d = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_rack_xs)
-      || [-90.35, -87.50, -84.65, -81.80, -77.50, -74.65, -71.80, -68.95];
-    const acrTiersY = [0.22, 0.67, 1.12, 1.57, 2.02];
-    for (const v of sc.vehicles) {
-      if (v.fleet !== 'ACR' || !visibleFleets.has('ACR')) continue;
-      const ev = evalMap[v.id];
-      if (!ev) continue;
+  // 0) Detect active CTU perpendicular Point-1 (Cửa xuất CTU) pickup before drawing conveyor boxes
+  let suppressPt1ConvBox = false;
+  for (const v of sc.vehicles) {
+    if (v.fleet !== 'CTU' || !visibleFleets.has('CTU')) continue;
+    const ev = evalMap[v.id];
+    if (!ev || ev.stateIdx !== 3) continue;
+    if (Math.abs(ev.x - (-59.90)) < 0.9 && Math.abs(ev.z - 4.0) < 0.9) {
       const f = ev.segFrac || 0;
-      const noteS = ev.note || '';
-      if (noteS === 'Turn 180° N→S') {
-        activeAcrXferByVehId[v.id] = { effYaw: Math.PI * (1 - smooth01(f)), liftY: 1.18, forkX: 0, hideOnboard: false };
-        continue;
+      const reach = f < 0.08 ? 0
+        : (f < 0.26 ? Math.sin(((f - 0.08) / 0.18) * Math.PI * 0.5)
+          : (f <= 0.78 ? 1.0 : (f < 0.94 ? Math.cos(((f - 0.78) / 0.16) * Math.PI * 0.5) : 0)));
+      const hideOnboard = f < 0.80;
+      if (f >= 0.22) suppressPt1ConvBox = true;
+      if (f >= 0.22 && f < 0.80) {
+        const uS = _smooth013D((f - 0.22) / 0.58);
+        const bxX = -60.78 + (ev.x - (-60.78)) * uS;
+        poolOriFull.push(bxX, 0.82 + (0.80 - 0.82) * uS, 4.0, Math.PI);
       }
-      if (noteS === 'Turn 180° S→N') {
-        activeAcrXferByVehId[v.id] = { effYaw: Math.PI * smooth01(f), liftY: 1.18, forkX: 0, hideOnboard: false };
-        continue;
+      activeCtuPt1ByVehId[v.id] = { reach, hideOnboard };
+    }
+  }
+
+  // 1) Warehouse conveyor live Oricon boxes (blue-lid Outbound vs emerald-green-lid Inbound vs yellow Empty)
+  const convState = evalConveyorState(currentVisIdx, simTime);
+  let pt1Suppressed = false;
+  for (const bx of convState.boxes) {
+    if (suppressPt1ConvBox && !pt1Suppressed && !bx.isEmpty && !CONV_IN_KINDS.has(bx.kind) && bx.x > -61.08 && Math.abs(bx.z - 4.0) < 0.35) {
+      pt1Suppressed = true;
+      continue;
+    }
+    if (bx.isEmpty) poolOriEmpty.push(bx.x, bx.y, bx.z, bx.yaw);
+    else if (CONV_IN_KINDS.has(bx.kind)) poolOriIn.push(bx.x, bx.y, bx.z, bx.yaw);
+    else poolOriFull.push(bx.x, bx.y, bx.z, bx.yaw);
+  }
+  for (let i = 0; i < gateBeaconMats.length; i++) {
+    gateBeaconMats[i].emissiveIntensity = convState.gateScanning ? (1.8 + 1.2 * pulse) : 0.35;
+  }
+
+  // 1b) Active ACR Left-Hand-Only shelf pick/put, 180-deg open-end turnarounds, & zero-spin conveyor-port handovers
+  const eastHwyX = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_east_hwy_x) || -65.80;
+  const amsRackXs3d = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_rack_xs)
+    || [-90.35, -87.50, -84.65, -81.80, -77.50, -74.65, -71.80, -68.95];
+  const acrTiersY = [0.22, 0.67, 1.12, 1.57, 2.02];
+  for (const v of sc.vehicles) {
+    if (v.fleet !== 'ACR' || !visibleFleets.has('ACR')) continue;
+    const ev = evalMap[v.id];
+    if (!ev) continue;
+    const f = ev.segFrac || 0;
+    const noteS = ev.note || '';
+    if (noteS === 'Turn 180° N→S') {
+      activeAcrXferByVehId[v.id] = { effYaw: Math.PI * (1 - _smooth013D(f)), liftY: 1.18, forkX: 0, hideOnboard: false };
+      continue;
+    }
+    if (noteS === 'Turn 180° S→N') {
+      activeAcrXferByVehId[v.id] = { effYaw: Math.PI * _smooth013D(f), liftY: 1.18, forkX: 0, hideOnboard: false };
+      continue;
+    }
+    if (ev.stateIdx !== 3) continue;
+    const isConvPort = Math.abs(ev.x - eastHwyX) < 0.45 && Math.abs(ev.z) < 20.5 && /@(Exit|Enter)/.test(noteS);
+    const mRack = !isConvPort && Math.abs(ev.z) < 22.0 && ev.x > -95.5 ? noteS.match(/\bR(\d+)\b/) : null;
+    if (!isConvPort && !mRack) continue;
+    const isInbOp = /^IN#/.test(noteS);
+    const isDropOrPut = isConvPort ? !isInbOp : isInbOp;
+    const boxPool = isInbOp ? poolOriIn : poolOriFull;
+    if (isConvPort) {
+      // Heading SOUTH (yaw = 0) along West conveyor: LEFT-hand fork (+X local) already faces +X East straight onto VirtualExit / VirtualEnter (ZERO 180° spin!)
+      const effYaw = 0;
+      const reach = (f > 0.14 && f < 0.86) ? Math.sin(((f - 0.14) / 0.72) * Math.PI) : 0;
+      let hideOnboard = false;
+      if (f > 0.18 && f < 0.82) {
+        const uS = _smooth013D((f - 0.18) / 0.64);
+        const dist = isDropOrPut ? (0.82 * uS) : (0.82 * (1 - uS));
+        boxPool.push(ev.x + dist, 0.88, ev.z, 0);
+        hideOnboard = true;
+      } else if ((isDropOrPut && f >= 0.82) || (!isDropOrPut && f <= 0.18)) {
+        hideOnboard = true;
       }
-      if (ev.stateIdx !== 3) continue;
-      const isConvPort = Math.abs(ev.x - eastHwyX) < 0.45 && Math.abs(ev.z) < 20.5 && /@(Exit|Enter)/.test(noteS);
-      const mRack = !isConvPort && Math.abs(ev.z) < 22.0 && ev.x > -95.5 ? noteS.match(/\bR(\d+)\b/) : null;
-      if (!isConvPort && !mRack) continue;
-      const isInbOp = /^IN#/.test(noteS);
-      const isDropOrPut = isConvPort ? !isInbOp : isInbOp;
-      const boxPool = isInbOp ? poolOriIn : poolOriFull;
-      if (isConvPort) {
-        // Heading SOUTH (yaw = 0) along West conveyor: LEFT-hand fork (+X local) already faces +X East straight onto VirtualExit / VirtualEnter (ZERO 180° spin!)
-        const effYaw = 0;
-        const reach = (f > 0.14 && f < 0.86) ? Math.sin(((f - 0.14) / 0.72) * Math.PI) : 0;
-        let hideOnboard = false;
-        if (f > 0.18 && f < 0.82) {
-          const uS = smooth01((f - 0.18) / 0.64);
-          const dist = isDropOrPut ? (0.82 * uS) : (0.82 * (1 - uS));
-          boxPool.push(ev.x + dist, 0.88, ev.z, 0);
-          hideOnboard = true;
-        } else if ((isDropOrPut && f >= 0.82) || (!isDropOrPut && f <= 0.18)) {
-          hideOnboard = true;
-        }
-        activeAcrXferByVehId[v.id] = { effYaw, liftY: 0.88, forkX: 0.46 * reach, hideOnboard };
-      } else {
-        // Rack face pick/put (strictly LEFT side = local +X -> world (cos yaw, -sin yaw)):
-        //   Target rack WEST of lane (East face, LEFT side from viewer): yaw = PI (NORTH, 1 pass) -> LEFT points -X WEST straight into rack!
-        //   Target rack EAST of lane (West face, RIGHT side from viewer, after 180° open-end turnaround): yaw = 0 (SOUTH, Pass 2) -> LEFT points +X EAST straight into rack!
-        const rIdx = parseInt(mRack[1], 10) - 1;
-        const targetRackX = amsRackXs3d[rIdx];
-        const bayYaw = (targetRackX !== undefined) ? (targetRackX < ev.x ? Math.PI : 0) : ev.yaw;
-        const tierIdx = Math.abs(Math.round(ev.z * 7) + (v.id.charCodeAt(4) || 0)) % 5;
-        const yTier = acrTiersY[tierIdx];
-        const liftY = f < 0.22
-          ? (1.18 + (yTier - 1.18) * smooth01(f / 0.22))
-          : (f <= 0.78 ? yTier : (yTier + (1.18 - yTier) * smooth01((f - 0.78) / 0.22)));
-        const reach = (f > 0.22 && f < 0.78) ? Math.sin(((f - 0.22) / 0.56) * Math.PI) : 0;
-        const lx = Math.cos(bayYaw), lz = -Math.sin(bayYaw);
-        let hideOnboard = false;
-        if (f > 0.26 && f < 0.74) {
-          const uS = smooth01((f - 0.26) / 0.48);
-          const dist = isDropOrPut ? (0.66 * uS) : (0.66 * (1 - uS));
-          boxPool.push(ev.x + lx * dist, liftY + 0.03, ev.z + lz * dist, bayYaw);
-          hideOnboard = true;
-        } else if ((isDropOrPut && f >= 0.74) || (!isDropOrPut && f <= 0.26)) {
-          hideOnboard = true;
-        }
-        activeAcrXferByVehId[v.id] = { effYaw: bayYaw, liftY, forkX: 0.50 * reach, hideOnboard };
+      activeAcrXferByVehId[v.id] = { effYaw, liftY: 0.88, forkX: 0.46 * reach, hideOnboard };
+    } else {
+      // Rack face pick/put (strictly LEFT side = local +X -> world (cos yaw, -sin yaw)):
+      //   Target rack WEST of lane (East face, LEFT side from viewer): yaw = PI (NORTH, 1 pass) -> LEFT points -X WEST straight into rack!
+      //   Target rack EAST of lane (West face, RIGHT side from viewer, after 180° open-end turnaround): yaw = 0 (SOUTH, Pass 2) -> LEFT points +X EAST straight into rack!
+      const rIdx = parseInt(mRack[1], 10) - 1;
+      const targetRackX = amsRackXs3d[rIdx];
+      const bayYaw = (targetRackX !== undefined) ? (targetRackX < ev.x ? Math.PI : 0) : ev.yaw;
+      const tierIdx = Math.abs(Math.round(ev.z * 7) + (v.id.charCodeAt(4) || 0)) % 5;
+      const yTier = acrTiersY[tierIdx];
+      const liftY = f < 0.22
+        ? (1.18 + (yTier - 1.18) * _smooth013D(f / 0.22))
+        : (f <= 0.78 ? yTier : (yTier + (1.18 - yTier) * _smooth013D((f - 0.78) / 0.22)));
+      const reach = (f > 0.22 && f < 0.78) ? Math.sin(((f - 0.22) / 0.56) * Math.PI) : 0;
+      const lx = Math.cos(bayYaw), lz = -Math.sin(bayYaw);
+      let hideOnboard = false;
+      if (f > 0.26 && f < 0.74) {
+        const uS = _smooth013D((f - 0.26) / 0.48);
+        const dist = isDropOrPut ? (0.66 * uS) : (0.66 * (1 - uS));
+        boxPool.push(ev.x + lx * dist, liftY + 0.03, ev.z + lz * dist, bayYaw);
+        hideOnboard = true;
+      } else if ((isDropOrPut && f >= 0.74) || (!isDropOrPut && f <= 0.26)) {
+        hideOnboard = true;
+      }
+      activeAcrXferByVehId[v.id] = { effYaw: bayYaw, liftY, forkX: 0.50 * reach, hideOnboard };
+    }
+  }
+
+  // 2) Active vehicle<->station transfers (CTU 13s simultaneous dual-arm swap, AGV 43s supply/collect, AMM 35s collect/supply)
+  const activeVehSwapSt = {};
+  if (currentVisIdx && currentVisIdx.vRaw.length) {
+    const vRaw = currentVisIdx.vRaw;
+    const vi0 = lowerBoundIdx(vRaw, 1, tDs - 600);
+    for (let i = vi0; i < vRaw.length; i++) {
+      const sw = vRaw[i];
+      if (sw[1] > tDs) break;
+      if (sw[2] <= tDs) continue;
+      const kind = sw[0], stRec = stationByCode[sw[3]];
+      const vObj = sc.vehicles[sw[4]];
+      const vEv = vObj ? evalMap[vObj.id] : null;
+      if (!stRec || !vEv) continue;
+      if (!activeVehSwapSt[sw[3]]) activeVehSwapSt[sw[3]] = new Set();
+      activeVehSwapSt[sw[3]].add(kind);
+      const frac = Math.max(0, Math.min(1, (tDs - sw[1]) / Math.max(1, sw[2] - sw[1])));
+      if (kind === 0) {
+        // Real KDTVN CTU #128: align fork bay dead-center with STD rack, then extend upper & lower twin
+        // paddle arms simultaneously — pushing FULL Oricon onto upper tier while pulling EMPTY Oricon off lower tier
+        const alignBlend = frac < 0.08
+          ? (frac / 0.08)
+          : (frac <= 0.92 ? 1.0 : Math.max(0, (1.0 - frac) / 0.08));
+        const reach = frac < 0.08
+          ? 0
+          : (frac < 0.24
+            ? Math.sin(((frac - 0.08) / 0.16) * Math.PI * 0.5)
+            : (frac <= 0.76
+              ? 1.0
+              : (frac < 0.92 ? Math.cos(((frac - 0.76) / 0.16) * Math.PI * 0.5) : 0)));
+        const bayOffsetX = Math.sin(vEv.yaw) * (-0.045);
+        const bayOffsetZ = Math.cos(vEv.yaw) * (-0.045);
+        const alignedVehX = vEv.x + ((stRec.stdX - bayOffsetX) - vEv.x) * alignBlend;
+        const bayX = alignedVehX + bayOffsetX;
+        const bayZ = vEv.z + bayOffsetZ;
+        activeCtuSwapByVehId[vObj.id] = { stRec, frac, reach, alignedVehX };
+        const uFull = Math.max(0, Math.min(1, (frac - 0.14) / 0.62));
+        const pFull = 0.5 - 0.5 * Math.cos(uFull * Math.PI);
+        const uEmpty = Math.max(0, Math.min(1, (frac - 0.24) / 0.62));
+        const pEmpty = 0.5 - 0.5 * Math.cos(uEmpty * Math.PI);
+        // Upper tier: FULL Oricon slides straight along fork axis CTU -> STD simultaneously
+        poolOriFull.push(
+          bayX + (stRec.stdX - bayX) * pFull,
+          0.80 + (0.85 - 0.80) * pFull,
+          bayZ + (stRec.stdZ - bayZ) * pFull,
+          vEv.yaw
+        );
+        // Lower tier: EMPTY Oricon slides straight STD -> CTU simultaneously in opposite direction
+        poolOriEmpty.push(
+          stRec.stdX + (bayX - stRec.stdX) * pEmpty,
+          0.40 + (0.31 - 0.40) * pEmpty,
+          stRec.stdZ + (bayZ - stRec.stdZ) * pEmpty,
+          vEv.yaw
+        );
+      } else if (kind === 1) {
+        // Detail layout: AGV supplies non-Oricon onto STD upper deck (ORI+非ORI); falls back to under-workbench right lane if CTU is swapping STD
+        const useUnderTbl = Boolean(activeVehSwapSt[sw[3]] && activeVehSwapSt[sw[3]].has(0));
+        const tx = useUnderTbl ? (stRec.wbX - 0.18) : stRec.stdX;
+        const ty = useUnderTbl ? 0.28 : 0.85;
+        const tz = useUnderTbl ? stRec.wbZ : stRec.stdZ;
+        poolAgvBlue.push(vEv.x + (tx - vEv.x) * frac, 0.78 + (ty - 0.78) * frac, vEv.z + (tz - vEv.z) * frac, useUnderTbl ? stRec.wbYaw : stRec.oriLongYaw);
+      } else if (kind === 2) {
+        const fx = stRec.wbX + 0.18;
+        poolCarton.push(fx + (vEv.x - fx) * frac, 0.28 + (0.48 - 0.28) * frac, stRec.wbZ + (vEv.z - stRec.wbZ) * frac, stRec.wbYaw);
+      } else if (kind === 3) {
+        const fx = stRec.wbX - 0.18, fz = stRec.wbZ - stRec.dir * 0.18;
+        const arcY = 0.85 + (1.05 - 0.85) * frac + Math.sin(frac * Math.PI) * 0.24;
+        poolCellcon.push(fx + (vEv.x - fx) * frac, arcY, fz + (vEv.z - fz) * frac, stRec.wbYaw);
+      } else if (kind === 4) {
+        const tx = stRec.wbX + 0.10, tz = stRec.wbZ - stRec.dir * 0.14;
+        const arcY = 1.05 + (1.11 - 1.05) * frac + Math.sin(frac * Math.PI) * 0.24;
+        poolCellcon.push(vEv.x + (tx - vEv.x) * frac, arcY, vEv.z + (tz - vEv.z) * frac, stRec.wbYaw);
       }
     }
+  }
 
-    // 2) Active vehicle<->station transfers (CTU 13s simultaneous dual-arm swap, AGV 43s supply/collect, AMM 35s collect/supply)
-    const activeVehSwapSt = {};
-    if (currentVisIdx && currentVisIdx.vRaw.length) {
-      const vRaw = currentVisIdx.vRaw;
-      const vi0 = lowerBoundIdx(vRaw, 1, tDs - 600);
-      for (let i = vi0; i < vRaw.length; i++) {
-        const sw = vRaw[i];
-        if (sw[1] > tDs) break;
-        if (sw[2] <= tDs) continue;
-        const kind = sw[0], stRec = stationByCode[sw[3]];
-        const vObj = sc.vehicles[sw[4]];
-        const vEv = vObj ? evalMap[vObj.id] : null;
-        if (!stRec || !vEv) continue;
-        if (!activeVehSwapSt[sw[3]]) activeVehSwapSt[sw[3]] = new Set();
-        activeVehSwapSt[sw[3]].add(kind);
-        const frac = Math.max(0, Math.min(1, (tDs - sw[1]) / Math.max(1, sw[2] - sw[1])));
-        if (kind === 0) {
-          // Real KDTVN CTU #128: align fork bay dead-center with STD rack, then extend upper & lower twin
-          // paddle arms simultaneously — pushing FULL Oricon onto upper tier while pulling EMPTY Oricon off lower tier
-          const alignBlend = frac < 0.08
-            ? (frac / 0.08)
-            : (frac <= 0.92 ? 1.0 : Math.max(0, (1.0 - frac) / 0.08));
-          const reach = frac < 0.08
-            ? 0
-            : (frac < 0.24
-              ? Math.sin(((frac - 0.08) / 0.16) * Math.PI * 0.5)
-              : (frac <= 0.76
-                ? 1.0
-                : (frac < 0.92 ? Math.cos(((frac - 0.76) / 0.16) * Math.PI * 0.5) : 0)));
-          const bayOffsetX = Math.sin(vEv.yaw) * (-0.045);
-          const bayOffsetZ = Math.cos(vEv.yaw) * (-0.045);
-          const alignedVehX = vEv.x + ((stRec.stdX - bayOffsetX) - vEv.x) * alignBlend;
-          const bayX = alignedVehX + bayOffsetX;
-          const bayZ = vEv.z + bayOffsetZ;
-          activeCtuSwapByVehId[vObj.id] = { stRec, frac, reach, alignedVehX };
-          const uFull = Math.max(0, Math.min(1, (frac - 0.14) / 0.62));
-          const pFull = 0.5 - 0.5 * Math.cos(uFull * Math.PI);
-          const uEmpty = Math.max(0, Math.min(1, (frac - 0.24) / 0.62));
-          const pEmpty = 0.5 - 0.5 * Math.cos(uEmpty * Math.PI);
-          // Upper tier: FULL Oricon slides straight along fork axis CTU -> STD simultaneously
-          poolOriFull.push(
-            bayX + (stRec.stdX - bayX) * pFull,
-            0.80 + (0.85 - 0.80) * pFull,
-            bayZ + (stRec.stdZ - bayZ) * pFull,
-            vEv.yaw
-          );
-          // Lower tier: EMPTY Oricon slides straight STD -> CTU simultaneously in opposite direction
-          poolOriEmpty.push(
-            stRec.stdX + (bayX - stRec.stdX) * pEmpty,
-            0.40 + (0.31 - 0.40) * pEmpty,
-            stRec.stdZ + (bayZ - stRec.stdZ) * pEmpty,
-            vEv.yaw
-          );
-        } else if (kind === 1) {
-          // Detail layout: AGV supplies non-Oricon onto STD upper deck (ORI+非ORI); falls back to under-workbench right lane if CTU is swapping STD
-          const useUnderTbl = Boolean(activeVehSwapSt[sw[3]] && activeVehSwapSt[sw[3]].has(0));
-          const tx = useUnderTbl ? (stRec.wbX - 0.18) : stRec.stdX;
-          const ty = useUnderTbl ? 0.28 : 0.85;
-          const tz = useUnderTbl ? stRec.wbZ : stRec.stdZ;
-          poolAgvBlue.push(vEv.x + (tx - vEv.x) * frac, 0.78 + (ty - 0.78) * frac, vEv.z + (tz - vEv.z) * frac, useUnderTbl ? stRec.wbYaw : stRec.oriLongYaw);
-        } else if (kind === 2) {
-          const fx = stRec.wbX + 0.18;
-          poolCarton.push(fx + (vEv.x - fx) * frac, 0.28 + (0.48 - 0.28) * frac, stRec.wbZ + (vEv.z - stRec.wbZ) * frac, stRec.wbYaw);
-        } else if (kind === 3) {
-          const fx = stRec.wbX - 0.18, fz = stRec.wbZ - stRec.dir * 0.18;
-          const arcY = 0.85 + (1.05 - 0.85) * frac + Math.sin(frac * Math.PI) * 0.24;
-          poolCellcon.push(fx + (vEv.x - fx) * frac, arcY, fz + (vEv.z - fz) * frac, stRec.wbYaw);
-        } else if (kind === 4) {
-          const tx = stRec.wbX + 0.10, tz = stRec.wbZ - stRec.dir * 0.14;
-          const arcY = 1.05 + (1.11 - 1.05) * frac + Math.sin(frac * Math.PI) * 0.24;
-          poolCellcon.push(vEv.x + (tx - vEv.x) * frac, arcY, vEv.z + (tz - vEv.z) * frac, stRec.wbYaw);
-        }
+  // 3) Active operator box turnovers (10 s window when an Oricon box finishes)
+  const activeOpTurn = {};
+  if (currentVisIdx && currentVisIdx.opRaw.length) {
+    const opRaw = currentVisIdx.opRaw;
+    const oi0 = lowerBoundIdx(opRaw, 1, tDs - 105);
+    for (let i = oi0; i < opRaw.length; i++) {
+      const op = opRaw[i];
+      if (op[1] > tDs) break;
+      if (op[1] + 100 <= tDs) continue;
+      activeOpTurn[op[2]] = { mode: op[0], frac: Math.max(0, Math.min(1, (tDs - op[1]) / 100)) };
+    }
+  }
+  return { tDs, activeVehSwapSt, activeOpTurn };
+}
+
+function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwapSt, activeOpTurn) {
+  // 4) Render all 80 stations' TRUE dynamic boxes (ORI + 非ORI on STD upper deck, flush 空ORI under STD, 1..3-tier sloped rear rack & aux rack)
+  const activeRackPolicy = (sc && sc.rack_policy) || 'flexible';
+  const showAuxBoxes = activeRackPolicy === 'flexible';
+  const phaseAnim = simTime * 0.45;
+  for (let i = 0; i < stationList3d.length; i++) {
+    const st = stationList3d[i];
+    const info = invSnap ? invSnap.stationStatus[st.stKey] : null;
+    const stStatus = info ? info.status : 0;
+    const ctuB = info ? info.ctuBoxes : 0;
+    const agvB = info ? info.agvBoxes : 0;
+    const ammB = info ? info.ammBoxes : 0;
+    const scCode = st.st_code !== undefined ? st.st_code : i;
+    const vAct = activeVehSwapSt[scCode];
+    const opAct = activeOpTurn[scCode];
+    const emp = evalStationEmptyFlags(currentVisIdx, scCode, tDs);
+
+    let opYaw = st.opYaw;
+    let opX = st.opX, opZ = st.opZ;
+    if (opAct && opAct.mode === 0) {
+      const sideSign = st.stdSide === 'E' ? -1 : 1;
+      const turnSign = (st.isSouth ? 1 : -1) * sideSign;
+      const turnAmt = Math.sin(opAct.frac * Math.PI);
+      opYaw += turnSign * 0.72 * turnAmt;
+      opX -= sideSign * 0.16 * turnAmt;
+      opZ -= st.dir * 0.12 * turnAmt;
+      if (opAct.frac < 0.5) {
+        // Flat flush longitudinal slide of 空ORI straight from L-rack lower black deck (324 mm) through under STD (312 mm) — zero step!
+        const p = opAct.frac * 2;
+        poolOriEmpty.push(
+          st.giaX + (st.stdX - st.giaX) * p,
+          0.404 - 0.012 * p,
+          st.giaZ + (st.stdZ - st.giaZ) * p,
+          st.oriLongYaw
+        );
+      } else if (ctuB >= 1) {
+        // Flat flush longitudinal slide of full box from STD upper deck (768 mm) onto L-rack upper lane (768 mm)
+        const p = (opAct.frac - 0.5) * 2;
+        poolOriFull.push(
+          st.stdX + (st.giaX - st.stdX) * p,
+          0.848,
+          st.stdZ + (st.giaZ - st.stdZ) * p,
+          st.oriLongYaw
+        );
+      }
+    } else if (stStatus !== 2) {
+      opYaw += Math.sin(phaseAnim + i * 0.7) * 0.07;
+    }
+    instOperator.setAt(i, opX, 0.08, opZ, opYaw);
+
+    let ctuRem = Math.max(0, Math.round(ctuB));
+    let agvRem = Math.max(0, Math.round(agvB));
+    const hideStdTop = Boolean((vAct && (vAct.has(0) || vAct.has(1))) || (opAct && opAct.mode === 0 && opAct.frac >= 0.5));
+    const hideStdBot = Boolean((vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac < 0.5));
+
+    // A) STD Upper Deck (y = 0.848 m): LONGITUDINAL ORI + 非ORI (CTU + AGV, short 366 mm face toward aisle — Photo 2!)
+    if (!hideStdTop) {
+      const showAgvOnStd = st.hasAgv && agvRem >= 1 && (!st.hasCtu || ctuRem === 0 || (st.agv_b > st.ctu_b && (i % 2 === 1)));
+      if (showAgvOnStd) {
+        poolAgvBlue.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.94);
+        agvRem -= 1;
+      } else if (st.hasCtu && ctuRem >= 1) {
+        poolOriFull.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.96);
+        ctuRem -= 1;
+      } else if (st.hasAgv && agvRem >= 1) {
+        poolAgvBlue.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.94);
+        agvRem -= 1;
       }
     }
-
-    // 3) Active operator box turnovers (10 s window when an Oricon box finishes)
-    const activeOpTurn = {};
-    if (currentVisIdx && currentVisIdx.opRaw.length) {
-      const opRaw = currentVisIdx.opRaw;
-      const oi0 = lowerBoundIdx(opRaw, 1, tDs - 105);
-      for (let i = oi0; i < opRaw.length; i++) {
-        const op = opRaw[i];
-        if (op[1] > tDs) break;
-        if (op[1] + 100 <= tDs) continue;
-        activeOpTurn[op[2]] = { mode: op[0], frac: Math.max(0, Math.min(1, (tDs - op[1]) / 100)) };
-      }
+    // B) STD Lower Deck (y = 0.398 m): flat unobstructed LONGITUDINAL 空ORI return lane -> CTU
+    if (st.hasCtu && (emp.ctuEmp || (info && info.ctuOrd > 0 && ctuB > 0)) && !hideStdBot) {
+      poolOriEmpty.push(st.stdX, 0.398, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.96);
     }
 
-    // 4) Render all 80 stations' TRUE dynamic boxes (ORI + 非ORI on STD upper deck, flush 空ORI under STD, 1..3-tier sloped rear rack & aux rack)
-    const activeRackPolicy = (sc && sc.rack_policy) || 'flexible';
-    const showAuxBoxes = activeRackPolicy === 'flexible';
-    const phaseAnim = simTime * 0.45;
-    for (let i = 0; i < stationList3d.length; i++) {
-      const st = stationList3d[i];
-      const info = invSnap ? invSnap.stationStatus[st.stKey] : null;
-      const stStatus = info ? info.status : 0;
-      const ctuB = info ? info.ctuBoxes : 0;
-      const agvB = info ? info.agvBoxes : 0;
-      const ammB = info ? info.ammBoxes : 0;
-      const scCode = st.st_code !== undefined ? st.st_code : i;
-      const vAct = activeVehSwapSt[scCode];
-      const opAct = activeOpTurn[scCode];
-      const emp = evalStationEmptyFlags(currentVisIdx, scCode, tDs);
-
-      let opYaw = st.opYaw;
-      let opX = st.opX, opZ = st.opZ;
-      if (opAct && opAct.mode === 0) {
-        const sideSign = st.stdSide === 'E' ? -1 : 1;
-        const turnSign = (st.isSouth ? 1 : -1) * sideSign;
-        const turnAmt = Math.sin(opAct.frac * Math.PI);
-        opYaw += turnSign * 0.72 * turnAmt;
-        opX -= sideSign * 0.16 * turnAmt;
-        opZ -= st.dir * 0.12 * turnAmt;
-        if (opAct.frac < 0.5) {
-          // Flat flush longitudinal slide of 空ORI straight from L-rack lower black deck (324 mm) through under STD (312 mm) — zero step!
-          const p = opAct.frac * 2;
-          poolOriEmpty.push(
-            st.giaX + (st.stdX - st.giaX) * p,
-            0.404 - 0.012 * p,
-            st.giaZ + (st.stdZ - st.giaZ) * p,
-            st.oriLongYaw
-          );
-        } else if (ctuB >= 1) {
-          // Flat flush longitudinal slide of full box from STD upper deck (768 mm) onto L-rack upper lane (768 mm)
-          const p = (opAct.frac - 0.5) * 2;
-          poolOriFull.push(
-            st.stdX + (st.giaX - st.stdX) * p,
-            0.848,
-            st.stdZ + (st.giaZ - st.stdZ) * p,
-            st.oriLongYaw
-          );
-        }
-      } else if (stStatus !== 2) {
-        opYaw += Math.sin(phaseAnim + i * 0.7) * 0.07;
+    // C) L-Shaped / Stepped Middle Rack (hình bậc thang — Photo 3):
+    //    C1) Tall upper lane (y = 0.848 m, flush behind STD): longitudinal full ORI/非ORI
+    //    C2) Lower L-step terrace (y = 0.404 m, beside upper lane): +1 extra longitudinal box!
+    if (!st.skipBridge) {
+      if (ctuRem >= 1) {
+        poolOriFull.push(st.giaX, 0.848, st.giaZ, st.oriLongYaw, st.compactGia ? 0.82 : 0.94, 0.94, st.compactGia ? 0.78 : 0.94);
+        ctuRem -= 1;
+      } else if (agvRem >= 1) {
+        poolAgvBlue.push(st.giaX, 0.848, st.giaZ, st.oriLongYaw, st.compactGia ? 0.82 : 0.94, 0.94, st.compactGia ? 0.78 : 0.94);
+        agvRem -= 1;
       }
-      instOperator.setAt(i, opX, 0.08, opZ, opYaw);
-
-      let ctuRem = Math.max(0, Math.round(ctuB));
-      let agvRem = Math.max(0, Math.round(agvB));
-      const hideStdTop = Boolean((vAct && (vAct.has(0) || vAct.has(1))) || (opAct && opAct.mode === 0 && opAct.frac >= 0.5));
-      const hideStdBot = Boolean((vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac < 0.5));
-
-      // A) STD Upper Deck (y = 0.848 m): LONGITUDINAL ORI + 非ORI (CTU + AGV, short 366 mm face toward aisle — Photo 2!)
-      if (!hideStdTop) {
-        const showAgvOnStd = st.hasAgv && agvRem >= 1 && (!st.hasCtu || ctuRem === 0 || (st.agv_b > st.ctu_b && (i % 2 === 1)));
-        if (showAgvOnStd) {
-          poolAgvBlue.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.94);
-          agvRem -= 1;
-        } else if (st.hasCtu && ctuRem >= 1) {
-          poolOriFull.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.96);
-          ctuRem -= 1;
-        } else if (st.hasAgv && agvRem >= 1) {
-          poolAgvBlue.push(st.stdX, 0.848, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.94);
-          agvRem -= 1;
-        }
-      }
-      // B) STD Lower Deck (y = 0.398 m): flat unobstructed LONGITUDINAL 空ORI return lane -> CTU
-      if (st.hasCtu && (emp.ctuEmp || (info && info.ctuOrd > 0 && ctuB > 0)) && !hideStdBot) {
-        poolOriEmpty.push(st.stdX, 0.398, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.96);
-      }
-
-      // C) L-Shaped / Stepped Middle Rack (hình bậc thang — Photo 3):
-      //    C1) Tall upper lane (y = 0.848 m, flush behind STD): longitudinal full ORI/非ORI
-      //    C2) Lower L-step terrace (y = 0.404 m, beside upper lane): +1 extra longitudinal box!
-      if (!st.skipBridge) {
+      if (!st.compactGia) {
         if (ctuRem >= 1) {
-          poolOriFull.push(st.giaX, 0.848, st.giaZ, st.oriLongYaw, st.compactGia ? 0.82 : 0.94, 0.94, st.compactGia ? 0.78 : 0.94);
+          poolOriRack.push(st.giaStepX, 0.404, st.giaZ, st.oriLongYaw, 0.92, 0.92, 0.92);
           ctuRem -= 1;
         } else if (agvRem >= 1) {
-          poolAgvBlue.push(st.giaX, 0.848, st.giaZ, st.oriLongYaw, st.compactGia ? 0.82 : 0.94, 0.94, st.compactGia ? 0.78 : 0.94);
+          poolAgvBlue.push(st.giaStepX, 0.404, st.giaZ, st.oriLongYaw, 0.90, 0.90, 0.90);
           agvRem -= 1;
         }
-        if (!st.compactGia) {
-          if (ctuRem >= 1) {
-            poolOriRack.push(st.giaStepX, 0.404, st.giaZ, st.oriLongYaw, 0.92, 0.92, 0.92);
-            ctuRem -= 1;
-          } else if (agvRem >= 1) {
-            poolAgvBlue.push(st.giaStepX, 0.404, st.giaZ, st.oriLongYaw, 0.90, 0.90, 0.90);
-            agvRem -= 1;
-          }
-        }
+      }
 
-        // D) Rear Multi-Tier Rack (1T / 2T / 3T sloped 12 deg toward operator, exact 矢視図A profile!)
-        const colOffsets = st.compactGia ? [0] : [-0.24, 0.24];
-        const rearSx = st.compactGia ? 0.78 : 0.82;
-        const tiers = st.rearTiers || 2;
-        // Tier 1 (bottom y = 0.36 m, flat): dark-green crate on 2T matte-black rack (Photo 5/6) or blue 非ORI on 3T open pipes
-        if (tiers >= 2) {
-          for (let ci = 0; ci < colOffsets.length; ci++) {
-            const bx = st.rearX + colOffsets[ci];
-            if (agvRem >= 1) {
-              if (tiers === 2 && ci === 0) poolGreenTote.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.90, 0.88);
-              else poolAgvBlue.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.88, 0.86);
-              agvRem -= 1;
-            } else if (ctuRem >= 3) {
-              poolOriRack.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.86, 0.84);
-              ctuRem -= 1;
-            }
+      // D) Rear Multi-Tier Rack (1T / 2T / 3T sloped 12 deg toward operator, exact 矢視図A profile!)
+      const colOffsets = st.compactGia ? [0] : [-0.24, 0.24];
+      const rearSx = st.compactGia ? 0.78 : 0.82;
+      const tiers = st.rearTiers || 2;
+      // Tier 1 (bottom y = 0.36 m, flat): dark-green crate on 2T matte-black rack (Photo 5/6) or blue 非ORI on 3T open pipes
+      if (tiers >= 2) {
+        for (let ci = 0; ci < colOffsets.length; ci++) {
+          const bx = st.rearX + colOffsets[ci];
+          if (agvRem >= 1) {
+            if (tiers === 2 && ci === 0) poolGreenTote.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.90, 0.88);
+            else poolAgvBlue.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.88, 0.86);
+            agvRem -= 1;
+          } else if (ctuRem >= 3) {
+            poolOriRack.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.86, 0.84);
+            ctuRem -= 1;
           }
         }
-        // Tier 2 (middle y = 0.82 m, flat): active picking ORI & 非ORI boxes
+      }
+      // Tier 2 (middle y = 0.82 m, flat): active picking ORI & 非ORI boxes
+      for (let ci = 0; ci < colOffsets.length; ci++) {
+        const bx = st.rearX + colOffsets[ci];
+        if (ctuRem >= 1) {
+          poolOriRack.push(bx, 0.82, st.rearZ, st.wbYaw, rearSx, 0.86, 0.84);
+          ctuRem -= 1;
+        } else if (agvRem >= 1) {
+          poolAgvBlue.push(bx, 0.82, st.rearZ, st.wbYaw, rearSx, 0.88, 0.86);
+          agvRem -= 1;
+        }
+      }
+      // Tier 3 (top y = 1.28 m, tilted -10 deg toward operator local -Z, matching Photos 1, 2, 5, 7!)
+      if (tiers >= 3) {
         for (let ci = 0; ci < colOffsets.length; ci++) {
           const bx = st.rearX + colOffsets[ci];
           if (ctuRem >= 1) {
-            poolOriRack.push(bx, 0.82, st.rearZ, st.wbYaw, rearSx, 0.86, 0.84);
+            poolOriRack.pushTilt(bx, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.86, 0.84);
             ctuRem -= 1;
           } else if (agvRem >= 1) {
-            poolAgvBlue.push(bx, 0.82, st.rearZ, st.wbYaw, rearSx, 0.88, 0.86);
+            poolAgvBlue.pushTilt(bx, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.88, 0.86);
             agvRem -= 1;
           }
         }
-        // Tier 3 (top y = 1.28 m, tilted -10 deg toward operator local -Z, matching Photos 1, 2, 5, 7!)
-        if (tiers >= 3) {
-          for (let ci = 0; ci < colOffsets.length; ci++) {
-            const bx = st.rearX + colOffsets[ci];
-            if (ctuRem >= 1) {
-              poolOriRack.pushTilt(bx, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.86, 0.84);
-              ctuRem -= 1;
-            } else if (agvRem >= 1) {
-              poolAgvBlue.pushTilt(bx, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.88, 0.86);
-              agvRem -= 1;
-            }
-          }
-        }
       }
+    }
 
-      // E) Under-Workbench 3-Tier (Photos 3, 6: dark-green crate & blue 非ORI supply/empty return under green table)
-      if (st.hasAgv) {
-        if (agvRem >= 1 && !(vAct && vAct.has(1))) {
-          if (i % 2 === 0) poolGreenTote.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.88, 0.90, 0.88);
-          else poolAgvBlue.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.86, 0.86, 0.86);
+    // E) Under-Workbench 3-Tier (Photos 3, 6: dark-green crate & blue 非ORI supply/empty return under green table)
+    if (st.hasAgv) {
+      if (agvRem >= 1 && !(vAct && vAct.has(1))) {
+        if (i % 2 === 0) poolGreenTote.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.88, 0.90, 0.88);
+        else poolAgvBlue.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.86, 0.86, 0.86);
+        agvRem -= 1;
+      }
+      if ((emp.agvEmp || (info && info.agvOrd > 0 && agvB > 0)) && !(vAct && vAct.has(2))) {
+        poolCarton.push(st.wbX + 0.18, 0.28, st.wbZ, st.wbYaw, 0.84, 0.76, 0.84);
+      }
+    }
+
+    // F) Auxiliary Rear Reserve Rack (visible only in 'flexible' mode for the 12 heavy / 11-item stations needing 5..10 boxes)
+    if (st.hasAuxRack && showAuxBoxes && (ctuRem > 0 || agvRem > 0)) {
+      const auxSlots = [
+        [st.auxX, 0.36],
+        [st.auxX, 0.82],
+        [st.auxX, 1.15],
+      ];
+      for (let ai = 0; ai < auxSlots.length; ai++) {
+        const [ax, ay] = auxSlots[ai];
+        if (ctuRem >= 1) {
+          poolOriRack.push(ax, ay, st.auxZ, st.wbYaw, 0.86, 0.84, 0.82);
+          ctuRem -= 1;
+        } else if (agvRem >= 1) {
+          poolAgvBlue.push(ax, ay, st.auxZ, st.wbYaw, 0.86, 0.84, 0.82);
           agvRem -= 1;
         }
-        if ((emp.agvEmp || (info && info.agvOrd > 0 && agvB > 0)) && !(vAct && vAct.has(2))) {
-          poolCarton.push(st.wbX + 0.18, 0.28, st.wbZ, st.wbYaw, 0.84, 0.76, 0.84);
-        }
-      }
-
-      // F) Auxiliary Rear Reserve Rack (visible only in 'flexible' mode for the 12 heavy / 11-item stations needing 5..10 boxes)
-      if (st.hasAuxRack && showAuxBoxes && (ctuRem > 0 || agvRem > 0)) {
-        const auxSlots = [
-          [st.auxX, 0.36],
-          [st.auxX, 0.82],
-          [st.auxX, 1.15],
-        ];
-        for (let ai = 0; ai < auxSlots.length; ai++) {
-          const [ax, ay] = auxSlots[ai];
-          if (ctuRem >= 1) {
-            poolOriRack.push(ax, ay, st.auxZ, st.wbYaw, 0.86, 0.84, 0.82);
-            ctuRem -= 1;
-          } else if (agvRem >= 1) {
-            poolAgvBlue.push(ax, ay, st.auxZ, st.wbYaw, 0.86, 0.84, 0.82);
-            agvRem -= 1;
-          }
-        }
-      }
-
-      if (st.hasAmm) {
-        const nCell = Math.min(3, ammB);
-        const zT2 = st.wbZ - st.dir * 0.15;
-        for (let ci = 0; ci < nCell; ci++) {
-          poolCellcon.push(st.wbX - 0.24 + ci * 0.24, 1.11, zT2, st.wbYaw);
-        }
-        if ((emp.ammEmp || (info && info.ammOrd > 0 && ammB > 0)) && !(vAct && vAct.has(3))) {
-          poolCellcon.push(st.wbX - 0.16, 0.85, st.wbZ - st.dir * 0.18, st.wbYaw, 0.92, 0.72, 0.92);
-        }
       }
     }
 
-    // 4b) Highlight exact physical 3D box slot of the currently selected SKU inside #station-pop
-    if (selectedSkuHighlight3d && selectedSkuPin3d) {
-      const showSkuBox = Boolean(!cleanViewMode && stationPopOpen && selectedStationKey && selectedSkuIdx !== null && currentInvIdx);
-      const slotMap = showSkuBox ? getStationSkuSlotMap(selectedStationKey) : null;
-      const sl = slotMap ? slotMap[selectedSkuIdx] : null;
-      if (sl) {
-        const evSel = evalSkuAt(currentInvIdx, selectedSkuIdx, simTime);
-        // Ensure a visible box exists right inside the highlighted slot when stock > 0
-        if (evSel && evSel.hand > 1e-6) {
-          if (sl.pool === 'cellcon') poolCellcon.push(sl.x, sl.y, sl.z, sl.yaw);
-          else if (sl.pool === 'ori') {
-            if (sl.tilt) poolOriRack.pushTilt(sl.x, sl.y, sl.z, sl.yaw, sl.tilt, 0.88, 0.88, 0.88);
-            else poolOriFull.push(sl.x, sl.y, sl.z, sl.yaw, 0.92, 0.92, 0.92);
-          } else {
-            if (sl.tilt) poolAgvBlue.pushTilt(sl.x, sl.y, sl.z, sl.yaw, sl.tilt, 0.88, 0.88, 0.88);
-            else poolAgvBlue.push(sl.x, sl.y, sl.z, sl.yaw, 0.92, 0.92, 0.92);
-          }
-        }
-        const [dw, dh, dd] = sl.dims;
-        selectedSkuHighlight3d.visible = true;
-        selectedSkuHighlight3d.position.set(sl.x, sl.y + dh * 0.48, sl.z);
-        selectedSkuHighlight3d.rotation.set(0, sl.yaw, 0);
-        const ud = selectedSkuHighlight3d.userData;
-        const scPulse = 1.03 + 0.04 * pulse;
-        ud.glow.scale.set(dw * scPulse, dh * scPulse, dd * scPulse);
-        ud.frame.scale.set(dw * scPulse, dh * scPulse, dd * scPulse);
-        ud.beacon.position.y = dh * 0.55 + 0.24 + 0.07 * pulse;
-        const colHex = evSel.status === 2 ? 0xdc2626 : evSel.status === 1 ? 0xf59e0b : 0x06b6d4;
-        ud.glow.material.color.setHex(colHex);
-        ud.frame.material.color.setHex(colHex);
-        ud.beacon.material.color.setHex(colHex);
-
-        const isJa = currentLang === 'ja';
-        const pinTxt = isJa
-          ? `${evSel.sk.part_no} · ${Math.round(evSel.hand)}個 (${fmtBoxQty(evSel.boxes, true)}) · ${sl.locJa}`
-          : `${evSel.sk.part_no} · ${Math.round(evSel.hand)} pcs (${fmtBoxQty(evSel.boxes, false)}) · ${sl.locVi}`;
-        selectedSkuPin3d.active = true;
-        selectedSkuPin3d.pos.set(sl.x, sl.y + dh + 0.28, sl.z);
-        if (selectedSkuPin3d.lastText !== pinTxt) {
-          selectedSkuPin3d.el.textContent = pinTxt;
-          selectedSkuPin3d.lastText = pinTxt;
-          selectedSkuPin3d.dimsDirty = true;
-        }
-      } else {
-        selectedSkuHighlight3d.visible = false;
-        selectedSkuPin3d.active = false;
+    if (st.hasAmm) {
+      const nCell = Math.min(3, ammB);
+      const zT2 = st.wbZ - st.dir * 0.15;
+      for (let ci = 0; ci < nCell; ci++) {
+        poolCellcon.push(st.wbX - 0.24 + ci * 0.24, 1.11, zT2, st.wbYaw);
+      }
+      if ((emp.ammEmp || (info && info.ammOrd > 0 && ammB > 0)) && !(vAct && vAct.has(3))) {
+        poolCellcon.push(st.wbX - 0.16, 0.85, st.wbZ - st.dir * 0.18, st.wbYaw, 0.92, 0.72, 0.92);
       }
     }
-    // 5) Animate 80 black compartmented KIT trays + 8 overhead pulley gantries (16 cradles + 16 counterweights):
-    //    - K1->K9 & K11->K19: smooth glide along Tier-3 Placon roller bridges
-    //    - K10->K11 (East) & K20->K1 (West): 5-phase overhead pulley lift UP -> roll OVER corridor (2.32 m) -> lower DOWN!
-    const taktKit = (sc && sc.takt_s) || 115.0;
-    const shSpanKit = (sc && sc.shift_s) || 27370.0;
-    const phaseKit = (simTime % shSpanKit) % taktKit;
-    const kitSlideDur = 12.0; // smooth 12-second transfer & overhead pulley cycle at end of each 115 s Takt
-    const rawU = phaseKit >= (taktKit - kitSlideDur) ? Math.max(0, Math.min(1, (phaseKit - (taktKit - kitSlideDur)) / kitSlideDur)) : 0;
-    const resetU = phaseKit < 4.0 ? smooth01(phaseKit / 4.0) : 1.0;
-    const easeKit = rawU > 0 ? smooth01(rawU) : 0;
-    const kitYLow = 1.348;
-    const kitYTop = 2.382;
-    const cradleYLow = 1.318;
-    const cradleYTop = 2.352;
-    const kitPitch = 0.244; // +14 deg tilted toward operator on workbench Tier 3
-    const subEase = (a, b, u) => smooth01((u - a) / (b - a));
-    const pushOverheadKit = (xFrom, zFrom, yawFrom, xTo, zTo, yawTo, bxGate, u) => {
-      let kx, ky, kz, kyaw, kpitch;
-      if (u < 0.16) {
-        const p = subEase(0.0, 0.16, u);
-        kx = xFrom + (bxGate - xFrom) * p;
-        ky = kitYLow;
-        kz = zFrom;
-        kyaw = yawFrom;
-        kpitch = kitPitch * (1 - p);
-      } else if (u < 0.38) {
-        const p = subEase(0.16, 0.38, u);
-        kx = bxGate;
-        ky = kitYLow + (kitYTop - kitYLow) * p;
-        kz = zFrom;
-        kyaw = yawFrom;
-        kpitch = 0;
-      } else if (u < 0.62) {
-        const p = subEase(0.38, 0.62, u);
-        kx = bxGate;
-        ky = kitYTop;
-        kz = zFrom + (zTo - zFrom) * p;
-        kyaw = yawFrom;
-        kpitch = 0;
-      } else if (u < 0.84) {
-        const p = subEase(0.62, 0.84, u);
-        kx = bxGate;
-        ky = kitYTop + (kitYLow - kitYTop) * p;
-        kz = zTo;
-        kyaw = yawTo;
-        kpitch = 0;
-      } else {
-        const p = subEase(0.84, 1.0, u);
-        kx = bxGate + (xTo - bxGate) * p;
-        ky = kitYLow;
-        kz = zTo;
-        kyaw = yawTo;
-        kpitch = kitPitch * p;
-      }
-      poolKitTray.pushTilt(kx, ky, kz, kyaw, kpitch);
-    };
-    for (const [uName, kList] of Object.entries(kitFlowByUnit)) {
-      let unitHalted = false;
-      if (invSnap) {
-        for (let k = 0; k < kList.length; k++) {
-          const stInfo = invSnap.stationStatus[kList[k].stKey];
-          if (stInfo && stInfo.status === 2) { unitHalted = true; break; }
-        }
-      }
-      const uProg = unitHalted ? 0 : easeKit;
-      const uLin = unitHalted ? 0 : rawU;
-      const gInfo = kitGantryByUnit[uName];
-      // Animate both East (K10 South -> K11 North) and West (K20 North -> K1 South) pulley cradles + counterweights
-      if (gInfo) {
-        let ySend = cradleYLow;
-        let yRecv = cradleYTop;
-        if (uLin > 0) {
-          if (uLin < 0.16) ySend = cradleYLow;
-          else if (uLin < 0.38) ySend = cradleYLow + (cradleYTop - cradleYLow) * subEase(0.16, 0.38, uLin);
-          else if (uLin < 0.66) ySend = cradleYTop;
-          else ySend = cradleYTop + (cradleYLow - cradleYTop) * subEase(0.66, 0.96, uLin);
-
-          if (uLin < 0.62) yRecv = cradleYTop;
-          else if (uLin < 0.84) yRecv = cradleYTop + (cradleYLow - cradleYTop) * subEase(0.62, 0.84, uLin);
-          else yRecv = cradleYLow;
-        } else if (!unitHalted) {
-          yRecv = cradleYLow + (cradleYTop - cradleYLow) * resetU;
-        }
-        const cwY = yc => 2.24 - (yc - cradleYLow) * 0.78;
-        // East gantry (bxE): South = sender (K10), North = receiver (K11)
-        poolKitCradle.push(gInfo.bxE, ySend, gInfo.zS, 0);
-        poolKitCw.push(gInfo.bxE, cwY(ySend), gInfo.lnZ + 1.29, 0);
-        poolKitCradle.push(gInfo.bxE, yRecv, gInfo.zN, 0);
-        poolKitCw.push(gInfo.bxE, cwY(yRecv), gInfo.lnZ - 1.29, 0);
-        // West gantry (bxW): North = sender (K20), South = receiver (K1)
-        poolKitCradle.push(gInfo.bxW, ySend, gInfo.zN, 0);
-        poolKitCw.push(gInfo.bxW, cwY(ySend), gInfo.lnZ - 1.29, 0);
-        poolKitCradle.push(gInfo.bxW, yRecv, gInfo.zS, 0);
-        poolKitCw.push(gInfo.bxW, cwY(yRecv), gInfo.lnZ + 1.29, 0);
-      }
-      for (let k = 0; k < kList.length; k++) {
-        const cur = kList[k];
-        const curZ = cur.wbZ - cur.dir * 0.209;
-        if (uProg <= 0) {
-          poolKitTray.pushTilt(cur.wbX, kitYLow, curZ, cur.wbYaw, kitPitch);
-        } else if (k === 9 && kList[10] && gInfo) {
-          // East pulley gantry turnaround: K10 (South) -> Lift UP -> Overhead Bridge -> Lower DOWN -> K11 (North)
-          const nxt = kList[10];
-          pushOverheadKit(cur.wbX, curZ, cur.wbYaw, nxt.wbX, nxt.wbZ - nxt.dir * 0.209, nxt.wbYaw, gInfo.bxE, uLin);
-        } else if (k === kList.length - 1 && kList[0] && gInfo) {
-          // West pulley gantry return: K20 (North) -> Lift UP -> Overhead Bridge -> Lower DOWN -> K1 (South)
-          const nxt = kList[0];
-          pushOverheadKit(cur.wbX, curZ, cur.wbYaw, nxt.wbX, nxt.wbZ - nxt.dir * 0.209, nxt.wbYaw, gInfo.bxW, uLin);
-        } else {
-          // Smooth horizontal glide along the continuous Tier-3 roller bridge K_i -> K_{i+1}
-          const nxt = kList[k + 1];
-          const kx = cur.wbX + (nxt.wbX - cur.wbX) * uProg;
-          poolKitTray.pushTilt(kx, kitYLow, curZ, cur.wbYaw, kitPitch);
-        }
-      }
-    }
-
-    instOperator.commit(stationList3d.length);
-    poolOriFull.commit();
-    poolOriRack.commit();
-    poolOriIn.commit();
-    poolOriEmpty.commit();
-    poolAgvBlue.commit();
-    poolGreenTote.commit();
-    poolCarton.commit();
-    poolCellcon.commit();
-    poolKitTray.commit();
-    poolKitCradle.commit();
-    poolKitCw.commit();
   }
 
+  // 4b) Highlight exact physical 3D box slot of the currently selected SKU inside #station-pop
+  if (selectedSkuHighlight3d && selectedSkuPin3d) {
+    const showSkuBox = Boolean(!cleanViewMode && stationPopOpen && selectedStationKey && selectedSkuIdx !== null && currentInvIdx);
+    const slotMap = showSkuBox ? getStationSkuSlotMap(selectedStationKey) : null;
+    const sl = slotMap ? slotMap[selectedSkuIdx] : null;
+    if (sl) {
+      const evSel = evalSkuAt(currentInvIdx, selectedSkuIdx, simTime);
+      // Ensure a visible box exists right inside the highlighted slot when stock > 0
+      if (evSel && evSel.hand > 1e-6) {
+        if (sl.pool === 'cellcon') poolCellcon.push(sl.x, sl.y, sl.z, sl.yaw);
+        else if (sl.pool === 'ori') {
+          if (sl.tilt) poolOriRack.pushTilt(sl.x, sl.y, sl.z, sl.yaw, sl.tilt, 0.88, 0.88, 0.88);
+          else poolOriFull.push(sl.x, sl.y, sl.z, sl.yaw, 0.92, 0.92, 0.92);
+        } else {
+          if (sl.tilt) poolAgvBlue.pushTilt(sl.x, sl.y, sl.z, sl.yaw, sl.tilt, 0.88, 0.88, 0.88);
+          else poolAgvBlue.push(sl.x, sl.y, sl.z, sl.yaw, 0.92, 0.92, 0.92);
+        }
+      }
+      const [dw, dh, dd] = sl.dims;
+      selectedSkuHighlight3d.visible = true;
+      selectedSkuHighlight3d.position.set(sl.x, sl.y + dh * 0.48, sl.z);
+      selectedSkuHighlight3d.rotation.set(0, sl.yaw, 0);
+      const ud = selectedSkuHighlight3d.userData;
+      const scPulse = 1.03 + 0.04 * pulse;
+      ud.glow.scale.set(dw * scPulse, dh * scPulse, dd * scPulse);
+      ud.frame.scale.set(dw * scPulse, dh * scPulse, dd * scPulse);
+      ud.beacon.position.y = dh * 0.55 + 0.24 + 0.07 * pulse;
+      const colHex = evSel.status === 2 ? 0xdc2626 : evSel.status === 1 ? 0xf59e0b : 0x06b6d4;
+      ud.glow.material.color.setHex(colHex);
+      ud.frame.material.color.setHex(colHex);
+      ud.beacon.material.color.setHex(colHex);
+
+      const isJa = currentLang === 'ja';
+      const pinTxt = isJa
+        ? `${evSel.sk.part_no} · ${Math.round(evSel.hand)}個 (${fmtBoxQty(evSel.boxes, true)}) · ${sl.locJa}`
+        : `${evSel.sk.part_no} · ${Math.round(evSel.hand)} pcs (${fmtBoxQty(evSel.boxes, false)}) · ${sl.locVi}`;
+      selectedSkuPin3d.active = true;
+      selectedSkuPin3d.pos.set(sl.x, sl.y + dh + 0.28, sl.z);
+      if (selectedSkuPin3d.lastText !== pinTxt) {
+        selectedSkuPin3d.el.textContent = pinTxt;
+        selectedSkuPin3d.lastText = pinTxt;
+        selectedSkuPin3d.dimsDirty = true;
+      }
+    } else {
+      selectedSkuHighlight3d.visible = false;
+      selectedSkuPin3d.active = false;
+    }
+  }
+}
+
+function _update3DKitTraysAndGantries(sc, invSnap) {
+  // 5) Animate 80 black compartmented KIT trays + 8 overhead pulley gantries (16 cradles + 16 counterweights):
+  //    - K1->K9 & K11->K19: smooth glide along Tier-3 Placon roller bridges
+  //    - K10->K11 (East) & K20->K1 (West): 5-phase overhead pulley lift UP -> roll OVER corridor (2.32 m) -> lower DOWN!
+  const taktKit = (sc && sc.takt_s) || 115.0;
+  const shSpanKit = (sc && sc.shift_s) || 27370.0;
+  const phaseKit = (simTime % shSpanKit) % taktKit;
+  const kitSlideDur = 12.0; // smooth 12-second transfer & overhead pulley cycle at end of each 115 s Takt
+  const rawU = phaseKit >= (taktKit - kitSlideDur) ? Math.max(0, Math.min(1, (phaseKit - (taktKit - kitSlideDur)) / kitSlideDur)) : 0;
+  const resetU = phaseKit < 4.0 ? _smooth013D(phaseKit / 4.0) : 1.0;
+  const easeKit = rawU > 0 ? _smooth013D(rawU) : 0;
+  const kitYLow = 1.348;
+  const kitYTop = 2.382;
+  const cradleYLow = 1.318;
+  const cradleYTop = 2.352;
+  const kitPitch = 0.244; // +14 deg tilted toward operator on workbench Tier 3
+  const subEase = (a, b, u) => _smooth013D((u - a) / (b - a));
+  const pushOverheadKit = (xFrom, zFrom, yawFrom, xTo, zTo, yawTo, bxGate, u) => {
+    let kx, ky, kz, kyaw, kpitch;
+    if (u < 0.16) {
+      const p = subEase(0.0, 0.16, u);
+      kx = xFrom + (bxGate - xFrom) * p;
+      ky = kitYLow;
+      kz = zFrom;
+      kyaw = yawFrom;
+      kpitch = kitPitch * (1 - p);
+    } else if (u < 0.38) {
+      const p = subEase(0.16, 0.38, u);
+      kx = bxGate;
+      ky = kitYLow + (kitYTop - kitYLow) * p;
+      kz = zFrom;
+      kyaw = yawFrom;
+      kpitch = 0;
+    } else if (u < 0.62) {
+      const p = subEase(0.38, 0.62, u);
+      kx = bxGate;
+      ky = kitYTop;
+      kz = zFrom + (zTo - zFrom) * p;
+      kyaw = yawFrom;
+      kpitch = 0;
+    } else if (u < 0.84) {
+      const p = subEase(0.62, 0.84, u);
+      kx = bxGate;
+      ky = kitYTop + (kitYLow - kitYTop) * p;
+      kz = zTo;
+      kyaw = yawTo;
+      kpitch = 0;
+    } else {
+      const p = subEase(0.84, 1.0, u);
+      kx = bxGate + (xTo - bxGate) * p;
+      ky = kitYLow;
+      kz = zTo;
+      kyaw = yawTo;
+      kpitch = kitPitch * p;
+    }
+    poolKitTray.pushTilt(kx, ky, kz, kyaw, kpitch);
+  };
+  for (const [uName, kList] of Object.entries(kitFlowByUnit)) {
+    let unitHalted = false;
+    if (invSnap) {
+      for (let k = 0; k < kList.length; k++) {
+        const stInfo = invSnap.stationStatus[kList[k].stKey];
+        if (stInfo && stInfo.status === 2) { unitHalted = true; break; }
+      }
+    }
+    const uProg = unitHalted ? 0 : easeKit;
+    const uLin = unitHalted ? 0 : rawU;
+    const gInfo = kitGantryByUnit[uName];
+    // Animate both East (K10 South -> K11 North) and West (K20 North -> K1 South) pulley cradles + counterweights
+    if (gInfo) {
+      let ySend = cradleYLow;
+      let yRecv = cradleYTop;
+      if (uLin > 0) {
+        if (uLin < 0.16) ySend = cradleYLow;
+        else if (uLin < 0.38) ySend = cradleYLow + (cradleYTop - cradleYLow) * subEase(0.16, 0.38, uLin);
+        else if (uLin < 0.66) ySend = cradleYTop;
+        else ySend = cradleYTop + (cradleYLow - cradleYTop) * subEase(0.66, 0.96, uLin);
+
+        if (uLin < 0.62) yRecv = cradleYTop;
+        else if (uLin < 0.84) yRecv = cradleYTop + (cradleYLow - cradleYTop) * subEase(0.62, 0.84, uLin);
+        else yRecv = cradleYLow;
+      } else if (!unitHalted) {
+        yRecv = cradleYLow + (cradleYTop - cradleYLow) * resetU;
+      }
+      const cwY = yc => 2.24 - (yc - cradleYLow) * 0.78;
+      // East gantry (bxE): South = sender (K10), North = receiver (K11)
+      poolKitCradle.push(gInfo.bxE, ySend, gInfo.zS, 0);
+      poolKitCw.push(gInfo.bxE, cwY(ySend), gInfo.lnZ + 1.29, 0);
+      poolKitCradle.push(gInfo.bxE, yRecv, gInfo.zN, 0);
+      poolKitCw.push(gInfo.bxE, cwY(yRecv), gInfo.lnZ - 1.29, 0);
+      // West gantry (bxW): North = sender (K20), South = receiver (K1)
+      poolKitCradle.push(gInfo.bxW, ySend, gInfo.zN, 0);
+      poolKitCw.push(gInfo.bxW, cwY(ySend), gInfo.lnZ - 1.29, 0);
+      poolKitCradle.push(gInfo.bxW, yRecv, gInfo.zS, 0);
+      poolKitCw.push(gInfo.bxW, cwY(yRecv), gInfo.lnZ + 1.29, 0);
+    }
+    for (let k = 0; k < kList.length; k++) {
+      const cur = kList[k];
+      const curZ = cur.wbZ - cur.dir * 0.209;
+      if (uProg <= 0) {
+        poolKitTray.pushTilt(cur.wbX, kitYLow, curZ, cur.wbYaw, kitPitch);
+      } else if (k === 9 && kList[10] && gInfo) {
+        // East pulley gantry turnaround: K10 (South) -> Lift UP -> Overhead Bridge -> Lower DOWN -> K11 (North)
+        const nxt = kList[10];
+        pushOverheadKit(cur.wbX, curZ, cur.wbYaw, nxt.wbX, nxt.wbZ - nxt.dir * 0.209, nxt.wbYaw, gInfo.bxE, uLin);
+      } else if (k === kList.length - 1 && kList[0] && gInfo) {
+        // West pulley gantry return: K20 (North) -> Lift UP -> Overhead Bridge -> Lower DOWN -> K1 (South)
+        const nxt = kList[0];
+        pushOverheadKit(cur.wbX, curZ, cur.wbYaw, nxt.wbX, nxt.wbZ - nxt.dir * 0.209, nxt.wbYaw, gInfo.bxW, uLin);
+      } else {
+        // Smooth horizontal glide along the continuous Tier-3 roller bridge K_i -> K_{i+1}
+        const nxt = kList[k + 1];
+        const kx = cur.wbX + (nxt.wbX - cur.wbX) * uProg;
+        poolKitTray.pushTilt(kx, kitYLow, curZ, cur.wbYaw, kitPitch);
+      }
+    }
+  }
+
+  instOperator.commit(stationList3d.length);
+}
+
+function _update3DDispatchBeams(evalMap, invSnap) {
   // Live 3D Dispatch Signal Beams using pre-allocated pool (zero BufferGeometry alloc/dispose)
   let usedBeams = 0;
   for (const al of alertLabels3d) al.active = false;
@@ -1307,7 +1287,9 @@ function update3D(evalMap, invSnap) {
   for (let i = usedBeams; i < beamPool3d.length; i++) {
     beamPool3d[i].line.visible = false;
   }
+}
 
+function _update3DVehiclesAndAttachments(sc, evalMap, filtering, activeCtuSwapByVehId, activeCtuPt1ByVehId, activeAcrXferByVehId) {
   for (const v of sc.vehicles) {
     const entry = vehicleMeshes[v.id];
     if (!entry) continue;
@@ -1390,6 +1372,9 @@ function update3D(evalMap, invSnap) {
       for (let i = 0; i < cn.slot3.length; i++) cn.slot3[i].visible = s3;
     }
   }
+}
+
+function _update3DAuxiliaryAutomation() {
   // Animate auxiliary Cellcon/HAN-C automation (grey CELL-入庫 robot on linear rail, PA 2 HAN_C lifts, 4 Cellcon lifts, orange EV3 sorter)
   if (animCellInCarriage) animCellInCarriage.position.z = Math.sin(simTime * 0.22) * 1.25;
   if (animCellInRobot) animCellInRobot.rotation.y = Math.sin(simTime * 0.65) * 0.42;
@@ -1408,6 +1393,53 @@ function update3D(evalMap, invSnap) {
     const lf = animCellconLifts[li];
     lf.node.position.y = Math.max(0.45, Math.min(2.30, lf.baseY + Math.sin(simTime * 0.30 + lf.phase) * 0.48));
   }
+}
+
+function update3D(evalMap, invSnap) {
+  if (!threeOk) return;
+  const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
+  const filtering = !cleanViewMode && selectedStates.size > 0;
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+
+  _update3DStationStatusMats(invSnap, pulse);
+
+  const activeCtuSwapByVehId = {};
+  const activeCtuPt1ByVehId = {};
+  const activeAcrXferByVehId = {};
+  if (poolOriFull && poolOriRack && poolOriIn && poolOriEmpty && poolAgvBlue && poolGreenTote && poolCarton && poolCellcon && poolKitTray && poolKitCradle && poolKitCw) {
+    poolOriFull.reset();
+    poolOriRack.reset();
+    poolOriIn.reset();
+    poolOriEmpty.reset();
+    poolAgvBlue.reset();
+    poolGreenTote.reset();
+    poolCarton.reset();
+    poolCellcon.reset();
+    poolKitTray.reset();
+    poolKitCradle.reset();
+    poolKitCw.reset();
+    const { tDs, activeVehSwapSt, activeOpTurn } = _update3DConveyorAndTransfers(
+      sc, evalMap, pulse, activeCtuSwapByVehId, activeCtuPt1ByVehId, activeAcrXferByVehId
+    );
+    _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwapSt, activeOpTurn);
+    _update3DKitTraysAndGantries(sc, invSnap);
+    poolOriFull.commit();
+    poolOriRack.commit();
+    poolOriIn.commit();
+    poolOriEmpty.commit();
+    poolAgvBlue.commit();
+    poolGreenTote.commit();
+    poolCarton.commit();
+    poolCellcon.commit();
+    poolKitTray.commit();
+    poolKitCradle.commit();
+    poolKitCw.commit();
+  }
+
+  _update3DDispatchBeams(evalMap, invSnap);
+  _update3DVehiclesAndAttachments(sc, evalMap, filtering, activeCtuSwapByVehId, activeCtuPt1ByVehId, activeAcrXferByVehId);
+  _update3DAuxiliaryAutomation();
   if (followCam.active) {
     stepFollowCam(evalMap, window._lastTickDt || 0.016);
   } else if (videoTour.active) {
@@ -1419,4 +1451,3 @@ function update3D(evalMap, invSnap) {
   update3DLabelsOverlay();
   need3dRender = false;
 }
-
