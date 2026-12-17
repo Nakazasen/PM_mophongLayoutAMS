@@ -32,6 +32,7 @@ for _p in (_ROOT_STR, _DES_STR):
         sys.path.insert(0, _p)
 
 import des_engine as de  # noqa: E402
+import domain_rules as dr  # noqa: E402
 import project_paths as pp  # noqa: E402
 
 DES_DIR = pp.DES_DIR
@@ -186,6 +187,7 @@ def build_replay() -> Path:
         "skus": traces.get("skus", []),
         "sku_sim": sku_sim,
         "sim_net": sim_net,
+        "policy_params": dr.export_js_policy_params(),
         "geometry": geo_payload,
         "scenario_labels": {k: sc.get("label", k) for k, sc in scenarios.items()},
     }

@@ -20,6 +20,7 @@ Automated verification suite for Phase 2 DES v4.0 (2.0 m ControlPoint Network) d
 
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
 import json
@@ -41,6 +42,7 @@ if str(ROOT_DIR) not in sys.path:
 sys.path.insert(0, str(DES_DIR))
 
 import des_engine as de  # noqa: E402
+import domain_rules as dr  # noqa: E402
 import project_paths as pp  # noqa: E402
 
 REPORT_PATH = pp.DES_REPORT_JSON
@@ -625,9 +627,14 @@ class TestReplayHTML(unittest.TestCase):
             f"Replay HTML regressed above 16 MB: {REPLAY_HTML.stat().st_size:,} B",
         )
 
-        # Validate app <script> syntax via Node if installed
+        # Validate each modular replay_src/js/*.js file AND the assembled <script> via Node
         node = shutil.which("node")
+        js_src_files = sorted((DES_DIR / "replay_src" / "js").glob("*.js"))
+        self.assertGreaterEqual(len(js_src_files), 10, "Expected modular replay_src/js/*.js source files")
         if node:
+            for js_file in js_src_files:
+                proc_m = subprocess.run([node, "--check", str(js_file)], capture_output=True, text=True, check=False)
+                self.assertEqual(proc_m.returncode, 0, f"JS syntax error in {js_file.name}: {proc_m.stderr}")
             scripts = re.findall(r"<script>(.*?)</script>", html, re.DOTALL)
             app_js = scripts[-1]
             with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
@@ -2082,6 +2089,114 @@ class TestReplayHTML(unittest.TestCase):
             q7_by_key["pull_box_place_1box"]["stops"]["mean_total"],
             q7_by_key["pull_box_place"]["stops"]["mean_total"] + 1000.0,
         )
+
+    def test_17_domain_rules_and_python_js_pull_policy_parity(self) -> None:
+        """Verify Python domain_rules.py and JS computeSkuPullPolicyJS match 100% across all 488 SKUs x 7 policies."""
+        # 1. Verify policy_params embedded inside replay_des_4lines.html match domain_rules.export_js_policy_params()
+        html = REPLAY_HTML.read_text(encoding="utf-8")
+        m_meta = re.search(r'const DES_TRACES_META_GZ_B64 = "([^"]+)";', html)
+        self.assertIsNotNone(m_meta, "Missing DES_TRACES_META_GZ_B64 in replay HTML")
+        meta = json.loads(gzip.decompress(base64.b64decode(m_meta.group(1))).decode("utf-8"))
+        self.assertEqual(
+            meta.get("policy_params"),
+            dr.export_js_policy_params(),
+            "Embedded JS policy_params drifted from domain_rules.export_js_policy_params()",
+        )
+
+        # 2. Verify Python vs JS computeSkuPullPolicyJS exact numerical parity over all 488 SKUs x 7 modes
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node.js is required to verify Python-JS DES policy parity")
+        js_src = (DES_DIR / "replay_src" / "js" / "10_browser_des.js").read_text(encoding="utf-8")
+        m_fn = re.search(r"(function computeSkuPullPolicyJS\([\s\S]*?\n\})", js_src)
+        self.assertIsNotNone(m_fn, "Missing computeSkuPullPolicyJS in 10_browser_des.js")
+
+        _spec, skus_bom, _stations = de.load_inputs()
+        self.assertEqual(len(skus_bom), 488)
+        mode_map = {"CTU": 0, "AGV": 1, "AMM": 2}
+        combos = [
+            ("box_place", "flexible"),
+            ("box_place", "rigid_3_2"),
+            ("box_place", "three_tier_only"),
+            ("box_place_1box", "flexible"),
+            ("legacy_piece", "flexible"),
+            ("legacy_piece", "rigid_3_2"),
+            ("legacy_piece", "three_tier_only"),
+        ]
+        s_per_m = dr.SEC_PER_METER
+        cases = []
+        expected = []
+        for b in skus_bom:
+            mode_idx = mode_map[b.mode]
+            if b.mode == "CTU":
+                go_s = b.ctu_go_m * s_per_m
+                base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S
+            elif b.mode == "AGV":
+                go_s = max(40.0, b.agv_go_m) * s_per_m
+                base_lt = dr.AGV_BATCH_WINDOW_S + go_s + dr.AGV_LINE_OP_S
+            else:
+                go_s = b.amm_go_m * s_per_m
+                base_lt = go_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
+            sec_per_box = (b.qty_box / b.usage) * dr.TAKT_S
+            for tmode, rpol in combos:
+                py_pol = dr.compute_sku_pull_policy(
+                    mode=b.mode,
+                    usage=b.usage,
+                    qty_box=b.qty_box,
+                    sec_per_box=sec_per_box,
+                    base_lt=base_lt,
+                    takt_s=dr.TAKT_S,
+                    trigger_mode=tmode,
+                    rack_policy=rpol,
+                    acr_cycle_s=dr.ACR_CYCLE_S,
+                    prep_est_s=dr.AGV_BATCH_WINDOW_S,
+                    enable_blocking=True,
+                    ctu_availability=0.95,
+                    delay_margin_takts=dr.DELAY_MARGIN_TAKTS,
+                )
+                cases.append([mode_idx, b.usage, b.qty_box, sec_per_box, base_lt, tmode, rpol])
+                expected.append((py_pol.max_boxes, py_pol.rop, py_pol.init_lo, py_pol.init_hi, py_pol.trig_lt, py_pol.rop_raw))
+
+        runner_js = (
+            m_fn.group(1)
+            + "\nconst fs = require('fs');\n"
+            + "const payload = JSON.parse(fs.readFileSync(0, 'utf8'));\n"
+            + "const optsBase = payload.opts;\n"
+            + "const out = payload.cases.map(([m, u, q, spb, blt, tm, rp]) => {\n"
+            + "  const r = computeSkuPullPolicyJS(m, u, q, spb, blt, { ...optsBase, pullTriggerMode: tm, rackPolicy: rp });\n"
+            + "  return [r.maxB, r.rop, r.initLo, r.initHi, r.trigLt, r.ropRaw];\n"
+            + "});\n"
+            + "process.stdout.write(JSON.stringify(out));\n"
+        )
+        js_payload = json.dumps({
+            "opts": {
+                "taktS": dr.TAKT_S,
+                "delayMarginTakts": dr.DELAY_MARGIN_TAKTS,
+                "acrCycleS": dr.ACR_CYCLE_S,
+                "agvBatchWinS": dr.AGV_BATCH_WINDOW_S,
+                "ctuAvail": 0.95,
+            },
+            "cases": cases,
+        })
+        proc = subprocess.run(
+            [node, "-e", runner_js],
+            input=js_payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"Node parity runner failed: {proc.stderr}")
+        got = json.loads(proc.stdout)
+        self.assertEqual(len(got), len(expected))
+        for idx, (exp_row, got_row) in enumerate(zip(expected, got)):
+            self.assertEqual(got_row[0], exp_row[0], f"maxB mismatch at case {idx}: {got_row} vs {exp_row}")
+            for col_i in range(1, 6):
+                self.assertAlmostEqual(
+                    got_row[col_i],
+                    exp_row[col_i],
+                    places=9,
+                    msg=f"Field {col_i} mismatch at case {idx}: {got_row} vs {exp_row}",
+                )
 
 
 if __name__ == "__main__":

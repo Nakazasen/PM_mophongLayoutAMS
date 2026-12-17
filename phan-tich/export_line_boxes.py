@@ -20,7 +20,6 @@ Agreed threshold formula (aligned 100% with customer Excel + 2 x Takt = 230 s de
 
 from __future__ import annotations
 
-import math
 import re
 import sys
 import warnings
@@ -39,59 +38,54 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+import domain_rules as dr  # noqa: E402
 import project_paths as pp  # noqa: E402
 
-TAKT_S = 115.0
-MACHINES_PER_DAY = 238
-SPEED_M_S = 25.0 / 60.0
-ACR_CYCLE_S = 340.0
-CONV_TOTAL_S = 194.0
-CTU_PICK_S = 13.0
-CTU_SWAP_S = 13.0
-AGV_BATCH_WINDOW_S = 300.0
-AGV_LINE_OP_S = 100.0
-AMM_MAX_BATCH = 5
-AMM_OP_PER_BOX_S = 127.0
-DELAY_MARGIN_S = 2.0 * TAKT_S  # 230.0 s
+TAKT_S = dr.TAKT_S
+MACHINES_PER_DAY = dr.MACHINES_PER_DAY
+SPEED_M_S = dr.SPEED_M_S
+ACR_CYCLE_S = dr.ACR_CYCLE_S
+CONV_TOTAL_S = dr.CONV_TOTAL_S
+CTU_PICK_S = dr.CTU_PICK_S
+CTU_SWAP_S = dr.CTU_SWAP_S
+AGV_BATCH_WINDOW_S = dr.AGV_BATCH_WINDOW_S
+AGV_LINE_OP_S = dr.AGV_LINE_OP_S
+AMM_MAX_BATCH = dr.AMM_MAX_BATCH
+AMM_OP_PER_BOX_S = dr.AMM_OP_PER_BOX_S
+DELAY_MARGIN_S = dr.DELAY_MARGIN_S
 
-UNITS_ORDER = ["FUSER", "CONVEYING ASSY", "DLP", "IMAGE"]
-MODE_CONTAINER_VI = {
-    "AMM": "Cellcon",
-    "CTU": "Oricon / Hancon",
-    "AGV": "Ngoài Oricon",
-}
+UNITS_ORDER = list(dr.UNITS_ORDER)
+MODE_CONTAINER_VI = dict(dr.MODE_CONTAINER_VI)
+
+_ELB_REQUIRED_COLS = (
+    "unit",
+    "part_no",
+    "part_name",
+    "usage",
+    "qty_box",
+    "ctu_flag",
+    "amm_flag",
+    "agv_flag",
+    "k_code",
+    "std",
+    "ctu_go_s",
+    "amm_go_m",
+    "agv_go_m",
+    "amm_op_s",
+)
 
 
 def resolve_data_columns(ws) -> dict[str, int]:
-    """Resolve Data sheet columns by normalized header text."""
-    headers: list[tuple[int, str]] = []
-    for c in range(1, ws.max_column + 1):
-        txt = " ".join(str(ws.cell(1, c).value or "").split()).lower()
-        headers.append((c, txt))
-
-    def _find(*preds: str) -> int:
-        for c, txt in headers:
-            if all(p in txt for p in preds):
-                return c
-        raise ValueError(f"Missing column matching {preds!r} in Data headers")
-
-    return {
-        "unit": _find("unit/sub"),
-        "part_no": _find("mã linh kiện"),
-        "part_name": _find("tên linh kiện"),
-        "usage": _find("số lượng /1 máy"),
-        "qty_box": _find("số lượng/ box"),
-        "ctu_flag": _find("ctu", "oricon"),
-        "amm_flag": _find("amm", "cellcon"),
-        "agv_flag": _find("agv", "oricon"),
-        "k_code": _find("công đoạn"),
-        "std": _find("std棚"),
-        "line_boxes": _find("số lượng thùng trên line"),
-        "ctu_go_s": _find("vị trí ctu lấy", "std"),
-        "amm_go_m": _find("khoảng cách từ gốc amm", "đến std"),
-        "agv_go_m": _find("khoảng cách từ gốc agv", "đến std"),
-        "amm_op_s": _find("1 cellcon", "amm"),
-    }
+    """Resolve Data sheet columns via the shared domain_rules header resolver."""
+    cols = dr.resolve_data_columns(
+        ws,
+        zero_based=False,
+        required_keys=_ELB_REQUIRED_COLS,
+        include_optional_line_boxes=True,
+    )
+    if "line_boxes" not in cols:
+        raise ValueError("Missing column matching ('số lượng thùng trên line',) in Data headers")
+    return cols
 
 
 def compute_all_rows(src_xlsx: Path) -> tuple[list[dict[str, Any]], int]:
@@ -140,14 +134,19 @@ def compute_all_rows(src_xlsx: Path) -> tuple[list[dict[str, Any]], int]:
         else:
             raise ValueError(f"Row {r} ({part_no}) has no active mode flag")
 
-        trig_lt = base_lt + DELAY_MARGIN_S
-        rop_raw = max(usage, math.ceil(trig_lt / TAKT_S) * usage)
-        if rop_raw < qty_box:
-            boxes_on_line = 1
-            rop_eff = min(max(usage, qty_box - usage), rop_raw)
-        else:
-            boxes_on_line = math.ceil(rop_raw / qty_box) + 1
-            rop_eff = min(boxes_on_line * qty_box - usage, rop_raw)
+        pol = dr.compute_sku_pull_policy(
+            mode=mode,
+            usage=usage,
+            qty_box=qty_box,
+            sec_per_box=(qty_box / usage) * TAKT_S,
+            base_lt=base_lt,
+            takt_s=TAKT_S,
+            trigger_mode="box_place",
+            rack_policy="auto",
+        )
+        trig_lt = pol.trig_lt
+        boxes_on_line = pol.max_boxes
+        rop_eff = pol.rop
 
         rows.append({
             "excel_row": r,

@@ -66,6 +66,7 @@ _ROOT_STR = str(Path(__file__).resolve().parent.parent)
 if _ROOT_STR not in sys.path:
     sys.path.insert(0, _ROOT_STR)
 
+import domain_rules as dr  # noqa: E402
 import project_paths as pp  # noqa: E402
 
 DES_DIR = pp.DES_DIR
@@ -85,13 +86,8 @@ OUT_SUMMARY_TXT = pp.DES_SUMMARY_TXT
 MODE_IDX = {"CTU": 0, "AGV": 1, "AMM": 2}
 TRACE_ENCODING_DELTA = "delta_cs_cm_v1"
 
-UNITS_ORDER = ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE")
-CORRIDOR_OF_UNIT = {
-    "FUSER": "UPPER",
-    "CONVEYING ASSY": "UPPER",
-    "DLP": "LOWER",
-    "IMAGE": "LOWER",
-}
+UNITS_ORDER = tuple(dr.UNITS_ORDER)
+CORRIDOR_OF_UNIT = dict(dr.CORRIDOR_OF_UNIT)
 
 FLEXSIM_STATES = (
     "LoadedTravel",
@@ -418,22 +414,20 @@ def run_excel_diff() -> dict[str, Any]:
                 if isinstance(val, str) and val.startswith("#"):
                     err_cells += 1
     all_data_rows = list(wb_v["Data"].iter_rows(values_only=True))
-    hdr_norm = [" ".join(str(v or "").split()).lower() for v in all_data_rows[0]]
-
-    def _col_idx(*preds: str) -> int:
-        for ci, txt in enumerate(hdr_norm):
-            if all(p in txt for p in preds):
-                return ci
-        raise ValueError(f"Missing column matching {preds!r} in Data headers")
-
-    ci_ctu = _col_idx("ctu", "oricon")
-    ci_amm = _col_idx("amm", "cellcon")
-    ci_agv = _col_idx("agv", "oricon")
-    ci_std = _col_idx("std棚")
-    ci_chg = _col_idx("thời gian sạc")
-    ci_agv_go = _col_idx("khoảng cách từ gốc agv", "đến std")
-    ci_agv_bk = _col_idx("khoảng cách từ std", "về gốc agv")
-    ci_amm_op = _col_idx("1 cellcon", "amm")
+    dcols = dr.resolve_data_columns(
+        all_data_rows[0],
+        zero_based=True,
+        required_keys=("ctu_flag", "amm_flag", "agv_flag", "std", "charge_s", "agv_go_m", "agv_back_m", "amm_op_s"),
+        include_optional_line_boxes=False,
+    )
+    ci_ctu = dcols["ctu_flag"]
+    ci_amm = dcols["amm_flag"]
+    ci_agv = dcols["agv_flag"]
+    ci_std = dcols["std"]
+    ci_chg = dcols["charge_s"]
+    ci_agv_go = dcols["agv_go_m"]
+    ci_agv_bk = dcols["agv_back_m"]
+    ci_amm_op = dcols["amm_op_s"]
 
     data_rows = [r for r in all_data_rows[1:] if any(x is not None for x in r[:11])]
     ctu_n = sum(1 for r in data_rows if str(r[ci_ctu] or "").strip().lower() == "o")
@@ -2293,55 +2287,11 @@ def run_integrated_scenario(
         trig_mode = cfg.pull_trigger_mode  # "box_place" (Hanazaki rule) | "box_place_1box" | "legacy_piece"
         live_skus: list[LiveSku] = []
         for b in skus_bom:
+            prep_est = cfg.agv_batch_window_s
             if b.mode == "CTU":
                 go_s = leg_time(b.ctu_go_m, 9.0)
                 back_s = leg_time(b.ctu_back_m, 11.0)
                 base_lt = cfg.acr_cycle_s + cfg.conv_total_s + cfg.ctu_pick_s + go_s + cfg.ctu_swap_s
-                if trig_mode in ("box_place", "box_place_1box"):
-                    # Agreed customer formula (Excel base lead time + 2 x Takt = +230 s for congestion/errors):
-                    #   - Placing a box on workbench starts theoretical stock countdown by Takt 115 s.
-                    #   - Triggers +1 box at rop = ceil((base_lt + 2 * takt_s) / takt_s) * usage.
-                    trig_lt = base_lt + 2.0 * cfg.takt_s
-                    rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
-                    if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
-                        max_b = 1
-                        rop = min(max(b.usage, b.qty_box - b.usage), rop_raw)
-                        rop_lt_use = min(trig_lt, max(cfg.takt_s, b.sec_per_box - cfg.takt_s))
-                        init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
-                    else:
-                        cap_b = 3 if eff_policy == "rigid_3_2" else (6 if eff_policy == "three_tier_only" else 99)
-                        max_b = min(cap_b, math.ceil(rop_raw / b.qty_box) + 1)
-                        rop = min(max_b * b.qty_box - b.usage, rop_raw)
-                        rop_lt_use = min(trig_lt, (max_b - 1) * b.sec_per_box)
-                        hi = min(max_b * b.qty_box, rop + b.qty_box)
-                        lo = max(b.usage, min(rop, hi - b.usage))
-                        init_h = rng.uniform(lo, hi)
-                elif eff_policy == "rigid_3_2":
-                    max_b = 3
-                    rop_lt_use = base_lt
-                    rop = min(max_b * b.qty_box - b.usage, max(b.qty_box, math.ceil(base_lt / cfg.takt_s) * b.usage))
-                    hi = min(max_b * b.qty_box, rop + b.qty_box)
-                    lo = max(b.usage, min(rop, hi - b.usage))
-                    init_h = rng.uniform(lo, hi)
-                else:
-                    track_pad = 450.0 if cfg.enable_blocking else 0.0
-                    avail_pad = 450.0 if cfg.ctu_availability < 0.999 else 0.0
-                    # Real physical Block 2/3 split + narrow-aisle 1-ACR lock adds ~0.5 ACR cycle tail vs pooled queue
-                    design_lt = base_lt + 3.0 * cfg.acr_cycle_s + track_pad + avail_pad
-                    rop_lt = base_lt + 2.0 * cfg.acr_cycle_s + track_pad + avail_pad
-                    rop_lt_use = rop_lt
-                    rop = math.ceil(rop_lt / cfg.takt_s) * b.usage
-                    max_b = max(3, math.ceil(design_lt / b.sec_per_box) + 1)
-                    if rop + b.qty_box > max_b * b.qty_box:
-                        max_b = math.ceil((rop + b.qty_box) / b.qty_box)
-                    if eff_policy == "three_tier_only" and max_b > 6:
-                        max_b = 6
-                        rop = min(max_b * b.qty_box - b.usage, rop)
-                        hi = min(max_b * b.qty_box, rop + b.qty_box)
-                        lo = max(b.usage, min(rop, hi - b.usage))
-                        init_h = rng.uniform(lo, hi)
-                    else:
-                        init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
             elif b.mode == "AGV":
                 go_m = max(40.0, b.agv_go_m - cfg.agv_rt_delta_m / 2.0)
                 bk_m = max(40.0, b.agv_back_m - cfg.agv_rt_delta_m / 2.0)
@@ -2350,46 +2300,6 @@ def run_integrated_scenario(
                 prep_est = cfg.agv_batch_window_s if cfg.agv_max_batch > 1 else cfg.agv_load_per_box_s
                 agv_line_op_s = 2.0 * cfg.agv_xyz_dwell_s + (cfg.agv_under_table_travel_s if cfg.agv_separate_under_table else 0.0)
                 base_lt = prep_est + go_s + agv_line_op_s
-                if trig_mode in ("box_place", "box_place_1box"):
-                    trig_lt = base_lt + 2.0 * cfg.takt_s
-                    rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
-                    if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
-                        max_b = 1
-                        rop = min(max(b.usage, b.qty_box - b.usage), rop_raw)
-                        rop_lt_use = min(trig_lt, max(cfg.takt_s, b.sec_per_box - cfg.takt_s))
-                        init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
-                    else:
-                        cap_b = 2 if eff_policy == "rigid_3_2" else (5 if eff_policy == "three_tier_only" else 99)
-                        max_b = min(cap_b, math.ceil(rop_raw / b.qty_box) + 1)
-                        rop = min(max_b * b.qty_box - b.usage, rop_raw)
-                        rop_lt_use = min(trig_lt, (max_b - 1) * b.sec_per_box)
-                        hi = min(max_b * b.qty_box, rop + b.qty_box)
-                        lo = max(b.usage, min(rop, hi - b.usage))
-                        init_h = rng.uniform(lo, hi)
-                elif eff_policy == "rigid_3_2":
-                    max_b = 2
-                    rop_lt_use = base_lt
-                    rop = min(max_b * b.qty_box - b.usage, max(b.qty_box, math.ceil(base_lt / cfg.takt_s) * b.usage))
-                    hi = min(max_b * b.qty_box, rop + b.qty_box)
-                    lo = max(b.usage, min(rop, hi - b.usage))
-                    init_h = rng.uniform(lo, hi)
-                else:
-                    track_pad_g = 350.0 if cfg.enable_blocking else 0.0
-                    design_lt = base_lt + prep_est + 550.0 + track_pad_g
-                    rop_lt = base_lt + 420.0 + track_pad_g
-                    rop_lt_use = rop_lt
-                    rop = max(b.qty_box, math.ceil(rop_lt / cfg.takt_s) * b.usage)
-                    max_b = max(2, math.ceil(design_lt / b.sec_per_box) + 1)
-                    if rop + b.qty_box > max_b * b.qty_box:
-                        max_b = math.ceil((rop + b.qty_box) / b.qty_box)
-                    if eff_policy == "three_tier_only" and max_b > 5:
-                        max_b = 5
-                        rop = min(max_b * b.qty_box - b.usage, rop)
-                        hi = min(max_b * b.qty_box, rop + b.qty_box)
-                        lo = max(b.usage, min(rop, hi - b.usage))
-                        init_h = rng.uniform(lo, hi)
-                    else:
-                        init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
             else:  # AMM
                 go_s = leg_time(b.amm_go_m, 9.0)
                 back_s = leg_time(b.amm_back_m, 9.0)
@@ -2401,24 +2311,25 @@ def run_integrated_scenario(
                     + cfg.amm_max_batch * (cfg.amm_collect_empty_s + cfg.amm_supply_full_s)
                 )
                 base_lt = go_s + trip_handle_est + cfg.amm_safety_margin_s
-                if trig_mode in ("box_place", "box_place_1box"):
-                    trig_lt = base_lt + 2.0 * cfg.takt_s
-                    rop_raw = max(b.usage, math.ceil(trig_lt / cfg.takt_s) * b.usage)
-                    if trig_mode == "box_place_1box" or rop_raw < b.qty_box:
-                        max_b = 1
-                        rop = min(max(b.usage, b.qty_box - b.usage), rop_raw)
-                        rop_lt_use = min(trig_lt, max(cfg.takt_s, b.sec_per_box - cfg.takt_s))
-                        init_h = rng.uniform(min(b.qty_box, rop + b.usage), b.qty_box)
-                    else:
-                        max_b = math.ceil(rop_raw / b.qty_box) + 1
-                        rop = rop_raw
-                        rop_lt_use = trig_lt
-                        init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
-                else:
-                    rop_lt_use = base_lt + 1200.0
-                    rop = max(b.qty_box, math.ceil(rop_lt_use / cfg.takt_s) * b.usage)
-                    max_b = max(2, math.ceil((rop + b.qty_box) / b.qty_box))
-                    init_h = rng.uniform(rop + 0.05 * b.qty_box, rop + b.qty_box)
+
+            pol = dr.compute_sku_pull_policy(
+                mode=b.mode,
+                usage=b.usage,
+                qty_box=b.qty_box,
+                sec_per_box=b.sec_per_box,
+                base_lt=base_lt,
+                takt_s=cfg.takt_s,
+                trigger_mode=trig_mode,
+                rack_policy=eff_policy,
+                acr_cycle_s=cfg.acr_cycle_s,
+                prep_est_s=prep_est,
+                enable_blocking=cfg.enable_blocking,
+                ctu_availability=cfg.ctu_availability,
+            )
+            max_b = pol.max_boxes
+            rop = pol.rop
+            rop_lt_use = pol.rop_lt_use
+            init_h = rng.uniform(pol.init_lo, pol.init_hi)
 
             if cfg.init_stock_mode == "zero":
                 init_h = 0.0

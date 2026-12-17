@@ -307,19 +307,130 @@ function summarizeBlockingJS(fleetGroups, allCauses, horizonS, nShifts) {
   return { by_fleet: byFleet, by_segment: bySegment };
 }
 
+function computeSkuPullPolicyJS(modeIdx, usage, qtyBox, secPerBox, baseLt, opts) {
+  // Exact 1:1 mirror of domain_rules.compute_sku_pull_policy() (verified by automated parity test)
+  const taktS = opts.taktS;
+  const pullTriggerMode = opts.pullTriggerMode;
+  const rackPolicy = opts.rackPolicy;
+  const delayMarginTakts = opts.delayMarginTakts;
+  const acrCycleS = opts.acrCycleS;
+  const agvBatchWinS = opts.agvBatchWinS;
+  const ctuAvail = opts.ctuAvail;
+
+  const trigLt = baseLt + delayMarginTakts * taktS;
+  const ropRaw = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
+  let maxB = 3, rop = qtyBox, initLo = qtyBox, initHi = qtyBox;
+
+  if (modeIdx === 0) {
+    if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
+      if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
+        maxB = 1;
+        rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
+        initLo = Math.min(qtyBox, rop + usage);
+        initHi = qtyBox;
+      } else {
+        const capB = rackPolicy === 'rigid_3_2' ? 3 : (rackPolicy === 'three_tier_only' ? 6 : 99);
+        maxB = Math.min(capB, Math.ceil(ropRaw / qtyBox) + 1);
+        rop = Math.min(maxB * qtyBox - usage, ropRaw);
+        initHi = Math.min(maxB * qtyBox, rop + qtyBox);
+        initLo = Math.max(usage, Math.min(rop, initHi - usage));
+      }
+    } else if (rackPolicy === 'rigid_3_2') {
+      maxB = 3;
+      rop = Math.min(maxB * qtyBox - usage, Math.max(qtyBox, Math.ceil(baseLt / taktS) * usage));
+      initHi = Math.min(maxB * qtyBox, rop + qtyBox);
+      initLo = Math.max(usage, Math.min(rop, initHi - usage));
+    } else {
+      const availPad = ctuAvail < 0.999 ? 450.0 : 0.0;
+      const designLt = baseLt + 3.0 * acrCycleS + 450.0 + availPad;
+      const ropLt = baseLt + 2.0 * acrCycleS + 450.0 + availPad;
+      rop = Math.ceil(ropLt / taktS) * usage;
+      maxB = Math.max(3, Math.ceil(designLt / secPerBox) + 1);
+      if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
+      if (rackPolicy === 'three_tier_only' && maxB > 6) {
+        maxB = 6;
+        rop = Math.min(maxB * qtyBox - usage, rop);
+        initHi = Math.min(maxB * qtyBox, rop + qtyBox);
+        initLo = Math.max(usage, Math.min(rop, initHi - usage));
+      } else {
+        initLo = rop + 0.05 * qtyBox;
+        initHi = rop + qtyBox;
+      }
+    }
+  } else if (modeIdx === 1) {
+    if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
+      if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
+        maxB = 1;
+        rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
+        initLo = Math.min(qtyBox, rop + usage);
+        initHi = qtyBox;
+      } else {
+        const capB = rackPolicy === 'rigid_3_2' ? 2 : (rackPolicy === 'three_tier_only' ? 5 : 99);
+        maxB = Math.min(capB, Math.ceil(ropRaw / qtyBox) + 1);
+        rop = Math.min(maxB * qtyBox - usage, ropRaw);
+        initHi = Math.min(maxB * qtyBox, rop + qtyBox);
+        initLo = Math.max(usage, Math.min(rop, initHi - usage));
+      }
+    } else if (rackPolicy === 'rigid_3_2') {
+      maxB = 2;
+      rop = Math.min(maxB * qtyBox - usage, Math.max(qtyBox, Math.ceil(baseLt / taktS) * usage));
+      initHi = Math.min(maxB * qtyBox, rop + qtyBox);
+      initLo = Math.max(usage, Math.min(rop, initHi - usage));
+    } else {
+      const designLt = baseLt + agvBatchWinS + 550.0 + 350.0;
+      const ropLt = baseLt + 420.0 + 350.0;
+      rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
+      maxB = Math.max(2, Math.ceil(designLt / secPerBox) + 1);
+      if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
+      if (rackPolicy === 'three_tier_only' && maxB > 5) {
+        maxB = 5;
+        rop = Math.min(maxB * qtyBox - usage, rop);
+        initHi = Math.min(maxB * qtyBox, rop + qtyBox);
+        initLo = Math.max(usage, Math.min(rop, initHi - usage));
+      } else {
+        initLo = rop + 0.05 * qtyBox;
+        initHi = rop + qtyBox;
+      }
+    }
+  } else {
+    if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
+      if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
+        maxB = 1;
+        rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
+        initLo = Math.min(qtyBox, rop + usage);
+        initHi = qtyBox;
+      } else {
+        maxB = Math.ceil(ropRaw / qtyBox) + 1;
+        rop = ropRaw;
+        initLo = rop + 0.05 * qtyBox;
+        initHi = rop + qtyBox;
+      }
+    } else {
+      const ropLt = baseLt + 1200.0;
+      rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
+      maxB = Math.max(2, Math.ceil((rop + qtyBox) / qtyBox));
+      initLo = rop + 0.05 * qtyBox;
+      initHi = rop + qtyBox;
+    }
+  }
+  return { maxB, rop, initLo, initHi, trigLt, ropRaw };
+}
+
 function runBrowserDES(cfg) {
   const tStartMs = performance.now();
   const simNet = DES_TRACES.sim_net;
   const rawSkus = DES_TRACES.skus;
   const skuSim = DES_TRACES.sku_sim;
+  const polP = (DES_TRACES && DES_TRACES.policy_params) || {};
 
   const nAcr = Math.max(1, Math.min(30, Math.round(cfg.n_acr)));
   const nCtu = Math.max(1, Math.min(36, Math.round(cfg.n_ctu)));
   const nAgv = Math.max(1, Math.min(30, Math.round(cfg.n_agv)));
   const nAmm = Math.max(1, Math.min(8, Math.round(cfg.n_amm)));
   const nShifts = cfg.n_shifts >= 5 ? 5 : 1;
-  const taktS = 115.0;
-  const machinesPerShift = 238;
+  const taktS = Number(polP.takt_s ?? 115.0);
+  const delayMarginTakts = Number(polP.delay_margin_takts ?? 2.0);
+  const machinesPerShift = Number(polP.machines_per_day ?? 238);
   const shiftS = machinesPerShift * taktS;
   const horizonS = nShifts * shiftS;
   const totalTicks = nShifts * machinesPerShift;
@@ -327,18 +438,33 @@ function runBrowserDES(cfg) {
   const inboundPerShift = Math.max(0, Number(cfg.inbound || 0));
   const inboundPattern = inboundPerShift >= 450 ? 'two_wave_peak' : 'uniform';
   const ctuAvail = Math.max(0.25, Math.min(1.0, Number(cfg.ctu_avail ?? 0.95)));
-  const ammMaxBatch = Math.max(1, Math.min(6, Math.round(cfg.amm_max_batch ?? 5)));
-  const convTotalS = Math.max(50, Math.min(400, Number(cfg.conv_s ?? 194)));
+  const ammMaxBatch = Math.max(1, Math.min(6, Math.round(cfg.amm_max_batch ?? (polP.amm_max_batch ?? 5))));
+  const convTotalS = Math.max(50, Math.min(400, Number(cfg.conv_s ?? (polP.conv_total_s ?? 194))));
   const convOutCap = 20;
   const initStockMode = cfg.init_stock_mode || 'steady';
   const rackPolicy = cfg.rack_policy || 'flexible';
   const pullTriggerMode = cfg.pull_trigger_mode || 'box_place';
 
   const baseSPerM = 60.0 / 25.0;
-  const acrCycleS = 340.0;
-  const ctuPickS = 13.0, ctuSwapS = 13.0, ctuEmptyDropS = 13.0, ctuChargeS = 20.0, ctuMttrS = 180.0;
-  const agvMaxBatch = 3, agvBatchWinS = 300.0, agvLoadBoxS = 100.0, agvXyzDwellS = 43.0, agvUtTravelS = 14.0, agvChargeS = 20.0;
-  const ammOpenLidS = 12.0, ammCollectS = 35.0, ammSupplyS = 35.0, ammWhLoadS = 35.0, ammWhDropS = 10.0, ammChargeS = 20.0, ammSafetyS = 0.0;
+  const acrCycleS = Number(polP.acr_cycle_s ?? 340.0);
+  const ctuPickS = Number(polP.ctu_pick_s ?? 13.0);
+  const ctuSwapS = Number(polP.ctu_swap_s ?? 13.0);
+  const ctuEmptyDropS = Number(polP.ctu_empty_drop_s ?? 13.0);
+  const ctuChargeS = Number(polP.charge_allow_s ?? 20.0);
+  const ctuMttrS = 180.0;
+  const agvMaxBatch = Number(polP.agv_max_batch ?? 3);
+  const agvBatchWinS = Number(polP.agv_batch_window_s ?? 300.0);
+  const agvLoadBoxS = Number(polP.agv_load_per_box_s ?? 100.0);
+  const agvXyzDwellS = Number(polP.agv_xyz_dwell_s ?? 43.0);
+  const agvUtTravelS = Number(polP.agv_under_table_travel_s ?? 14.0);
+  const agvChargeS = Number(polP.charge_allow_s ?? 20.0);
+  const ammOpenLidS = Number(polP.amm_open_lid_s ?? 12.0);
+  const ammCollectS = Number(polP.amm_collect_empty_s ?? 35.0);
+  const ammSupplyS = Number(polP.amm_supply_full_s ?? 35.0);
+  const ammWhLoadS = Number(polP.amm_wh_load_per_box_s ?? 35.0);
+  const ammWhDropS = Number(polP.amm_wh_drop_per_box_s ?? 10.0);
+  const ammChargeS = Number(polP.charge_allow_s ?? 20.0);
+  const ammSafetyS = 0.0;
   const rng = mulberry32(11);
   const rngUniform = (lo, hi) => lo + rng() * (hi - lo);
 
@@ -641,110 +767,22 @@ function runBrowserDES(cfg) {
     const goS = sm[0] * baseSPerM;
     const backS = sm[1] * baseSPerM;
     const secPerBox = (qtyBox / usage) * taktS;
-    let rop = qtyBox, maxB = 3, initH = qtyBox;
+    let baseLt = 0.0;
     if (modeIdx === 0) {
-      const baseLt = acrCycleS + convTotalS + ctuPickS + goS + ctuSwapS;
-      if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
-        const trigLt = baseLt + 2.0 * taktS;
-        const ropRaw = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
-        if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
-          maxB = 1;
-          rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
-          initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
-        } else {
-          const capB = rackPolicy === 'rigid_3_2' ? 3 : (rackPolicy === 'three_tier_only' ? 6 : 99);
-          maxB = Math.min(capB, Math.ceil(ropRaw / qtyBox) + 1);
-          rop = Math.min(maxB * qtyBox - usage, ropRaw);
-          const hi = Math.min(maxB * qtyBox, rop + qtyBox);
-          const lo = Math.max(usage, Math.min(rop, hi - usage));
-          initH = rngUniform(lo, hi);
-        }
-      } else if (rackPolicy === 'rigid_3_2') {
-        maxB = 3;
-        rop = Math.min(maxB * qtyBox - usage, Math.max(qtyBox, Math.ceil(baseLt / taktS) * usage));
-        const hi = Math.min(maxB * qtyBox, rop + qtyBox);
-        const lo = Math.max(usage, Math.min(rop, hi - usage));
-        initH = rngUniform(lo, hi);
-      } else {
-        const availPad = ctuAvail < 0.999 ? 450.0 : 0.0;
-        const designLt = baseLt + 3.0 * acrCycleS + 450.0 + availPad;
-        const ropLt = baseLt + 2.0 * acrCycleS + 450.0 + availPad;
-        rop = Math.ceil(ropLt / taktS) * usage;
-        maxB = Math.max(3, Math.ceil(designLt / secPerBox) + 1);
-        if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
-        if (rackPolicy === 'three_tier_only' && maxB > 6) {
-          maxB = 6;
-          rop = Math.min(maxB * qtyBox - usage, rop);
-          const hi = Math.min(maxB * qtyBox, rop + qtyBox);
-          const lo = Math.max(usage, Math.min(rop, hi - usage));
-          initH = rngUniform(lo, hi);
-        } else {
-          initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-        }
-      }
+      baseLt = acrCycleS + convTotalS + ctuPickS + goS + ctuSwapS;
     } else if (modeIdx === 1) {
       const agvLineOpS = 2.0 * agvXyzDwellS + agvUtTravelS;
-      const baseLt = agvBatchWinS + goS + agvLineOpS;
-      if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
-        const trigLt = baseLt + 2.0 * taktS;
-        const ropRaw = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
-        if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
-          maxB = 1;
-          rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
-          initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
-        } else {
-          const capB = rackPolicy === 'rigid_3_2' ? 2 : (rackPolicy === 'three_tier_only' ? 5 : 99);
-          maxB = Math.min(capB, Math.ceil(ropRaw / qtyBox) + 1);
-          rop = Math.min(maxB * qtyBox - usage, ropRaw);
-          const hi = Math.min(maxB * qtyBox, rop + qtyBox);
-          const lo = Math.max(usage, Math.min(rop, hi - usage));
-          initH = rngUniform(lo, hi);
-        }
-      } else if (rackPolicy === 'rigid_3_2') {
-        maxB = 2;
-        rop = Math.min(maxB * qtyBox - usage, Math.max(qtyBox, Math.ceil(baseLt / taktS) * usage));
-        const hi = Math.min(maxB * qtyBox, rop + qtyBox);
-        const lo = Math.max(usage, Math.min(rop, hi - usage));
-        initH = rngUniform(lo, hi);
-      } else {
-        const designLt = baseLt + agvBatchWinS + 550.0 + 350.0;
-        const ropLt = baseLt + 420.0 + 350.0;
-        rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
-        maxB = Math.max(2, Math.ceil(designLt / secPerBox) + 1);
-        if (rop + qtyBox > maxB * qtyBox) maxB = Math.ceil((rop + qtyBox) / qtyBox);
-        if (rackPolicy === 'three_tier_only' && maxB > 5) {
-          maxB = 5;
-          rop = Math.min(maxB * qtyBox - usage, rop);
-          const hi = Math.min(maxB * qtyBox, rop + qtyBox);
-          const lo = Math.max(usage, Math.min(rop, hi - usage));
-          initH = rngUniform(lo, hi);
-        } else {
-          initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-        }
-      }
+      baseLt = agvBatchWinS + goS + agvLineOpS;
     } else {
       const tripHandle = ammMaxBatch * (ammWhLoadS + ammWhDropS + ammOpenLidS + ammCollectS + ammSupplyS);
-      const baseLt = goS + tripHandle + ammSafetyS;
-      const ropLt = baseLt + 1200.0;
-      const boxesDay = machinesPerShift * usage / Math.max(1e-6, qtyBox);
-      if (pullTriggerMode === 'box_place' || pullTriggerMode === 'box_place_1box') {
-        const trigLt = baseLt + 2.0 * taktS;
-        const ropRaw = Math.max(usage, Math.ceil(trigLt / taktS) * usage);
-        if (pullTriggerMode === 'box_place_1box' || ropRaw < qtyBox) {
-          maxB = 1;
-          rop = Math.min(Math.max(usage, qtyBox - usage), ropRaw);
-          initH = rngUniform(Math.min(qtyBox, rop + usage), qtyBox);
-        } else {
-          maxB = Math.ceil(ropRaw / qtyBox) + 1;
-          rop = ropRaw;
-          initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-        }
-      } else {
-        rop = Math.max(qtyBox, Math.ceil(ropLt / taktS) * usage);
-        maxB = Math.max(2, Math.ceil((rop + qtyBox) / qtyBox));
-        initH = rngUniform(rop + 0.05 * qtyBox, rop + qtyBox);
-      }
+      baseLt = goS + tripHandle + ammSafetyS;
     }
+    const pol = computeSkuPullPolicyJS(modeIdx, usage, qtyBox, secPerBox, baseLt, {
+      taktS, pullTriggerMode, rackPolicy, delayMarginTakts, acrCycleS, agvBatchWinS, ctuAvail,
+    });
+    const maxB = pol.maxB;
+    const rop = pol.rop;
+    let initH = rngUniform(pol.initLo, pol.initHi);
     if (initStockMode === 'zero') initH = 0.0;
     else if (initStockMode === 'one_box') initH = qtyBox;
     const sk = {

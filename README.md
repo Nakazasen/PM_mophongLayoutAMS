@@ -60,6 +60,7 @@ PM_mophongLayoutAMS/
 ├── .gitignore                                          # Chặn *.mp4, *.zip, 4 thư mục tài liệu nội bộ NAS, ~$*, cache
 ├── README.md                                           # Tài liệu hướng dẫn này
 ├── project_paths.py                                    # Điểm định nghĩa đường dẫn duy nhất cho toàn bộ script & test
+├── domain_rules.py                                     # Nguồn chân lý nghiệp vụ duy nhất (hằng số Takt/thiết bị, định vị cột Excel theo tiêu đề, công thức ngưỡng gọi hàng +2×Takt)
 ├── 20261215 Họp mô phỏng 4 line Iris.xlsx              # Biên bản yêu cầu họp ngày 15/12 (bác Hanazaki & yêu cầu điền cột mới)
 ├── goc_kho.png                                         # Ảnh chụp góc kho AMS trong mô phỏng 3D (15/12)
 ├── goc_line.jfif                                       # Ảnh thực tế trình chiếu mô phỏng 3D tại xưởng (15/12)
@@ -82,8 +83,10 @@ PM_mophongLayoutAMS/
 │   └── luu-tru-cu/ban-do-lien-ket.html                 # Bản v1 cũ (giữ nguyên để đối chiếu)
 ├── mo-phong-des/                                       # Phase 2: Engine DES v4.1 (586 ô ControlPoint 2,0 m, bãi đỗ FIFO CTU/AGV, ngưỡng +2×Takt, AMM max 5)
 │   ├── des_engine.py                                   # Bộ mô phỏng DES v4.1 (586 ô ControlPoint 2,0 m, bãi đỗ tuần tự FIFO CTU/AGV, ACR càng trái, ngưỡng Đường thông + 2×Takt, AMM max 5, 5 ngày × 5 seeds)
-│   ├── build_replay.py                                 # Script đóng gói bao-cao/replay_des_4lines.html (mặc định 5x, 2 góc máy trong Ẩn giao diện, công thức +2×Takt, VI/JP)
-│   ├── test_des_engine.py                              # Bộ test tự động 16 hạng mục (SHA-256 fcd4fbb638b6ad31, 0 đè xe, 0 teleport FIFO, Ẩn giao diện 2 góc máy, công thức +2×Takt, Playwright E2E)
+│   ├── build_replay.py                                 # Trình lắp ráp (~198 dòng) đóng gói mo-phong-des/replay_src/ thành bao-cao/replay_des_4lines.html (mặc định 5x, 3 góc Ẩn giao diện, công thức +2×Takt, VI/JP)
+│   ├── replay_src/                                     # Mã nguồn giao diện tách mô-đun (template.html + 3 tệp styles/*.css + 11 tệp js/*.js kiểm cú pháp độc lập bằng node --check)
+│   ├── record_demo_video.py                            # Trình xuất video demo ngoại tuyến 1280×720 30fps (Playwright + ffmpeg)
+│   ├── test_des_engine.py                              # Bộ test tự động 17 hạng mục (SHA-256 fcd4fbb638b6ad31, 0 đè xe, 0 teleport FIFO, đối xứng 3.416 tổ hợp Python↔JS, node --check từng tệp JS, Playwright E2E)
 │   ├── des_summary.txt                                 # Bảng tóm tắt kết quả DES dạng chữ
 │   ├── des_report.json                                 # Toàn bộ số liệu đầu ra có cấu trúc
 │   └── des_traces.json.gz                              # Dữ liệu nén gzip delta_cs_cm_v1 (lịch sử băng tải, bãi đỗ FIFO CTU/AGV, ACR càng trái & đổi thùng tại 80 trạm)
@@ -163,10 +166,10 @@ python -X utf8 mo-phong-des\build_replay.py
 # 4. Sinh đồng thời cả 2 bộ slide 10 trang tiếng Việt & tiếng Nhật vào bao-cao\
 python -X utf8 phan-tich\build_slides.py
 
-# 5. Chạy toàn bộ 30 bài test tự động (16 test DES + 14 test BOM/HTML v2) & kiểm tra lint
+# 5. Chạy toàn bộ 31 bài test tự động (17 test DES + 14 test BOM/HTML v2) & kiểm tra lint
 python -X utf8 -m unittest discover -s mo-phong-des -p "test_*.py" -v
 python -X utf8 -m unittest discover -s phan-tich -p "test_*.py" -v
-python -X utf8 -m ruff check --select F,E9 project_paths.py assets-3d\generate_assets.py phan-tich\*.py mo-phong-des\*.py
+python -X utf8 -m ruff check --select F,E9 project_paths.py domain_rules.py assets-3d\generate_assets.py phan-tich\*.py mo-phong-des\*.py
 ```
 
 ---

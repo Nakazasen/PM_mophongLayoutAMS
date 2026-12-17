@@ -44,6 +44,7 @@ _ROOT_STR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if _ROOT_STR not in sys.path:
     sys.path.insert(0, _ROOT_STR)
 
+import domain_rules as dr  # noqa: E402
 import project_paths as pp  # noqa: E402
 
 ROOT_DIR = str(pp.ROOT_DIR)
@@ -58,38 +59,33 @@ OUT_XLSX = str(pp.CLEAN_XLSX)
 OUT_JSON = str(pp.VERIF_REPORT_JSON)
 OUT_TXT = str(pp.VERIF_OUTPUT_TXT)
 
-UNITS_ORDER = ["FUSER", "CONVEYING ASSY", "DLP", "IMAGE"]
-CORRIDOR_OF_UNIT = {
-    "FUSER": "UPPER",
-    "CONVEYING ASSY": "UPPER",
-    "DLP": "LOWER",
-    "IMAGE": "LOWER",
-}
+UNITS_ORDER = list(dr.UNITS_ORDER)
+CORRIDOR_OF_UNIT = dict(dr.CORRIDOR_OF_UNIT)
 
-TAKT_S = 115.0
-MACHINES_PER_DAY = 238
-SHIFT_EXACT_S = MACHINES_PER_DAY * TAKT_S  # 27,370 s = 7.602778 h
-SHIFT_NOMINAL_H = 7.6
-SPEED_M_PER_MIN = 25.0
-SEC_PER_METER = 60.0 / SPEED_M_PER_MIN  # 2.4 s/m
+TAKT_S = dr.TAKT_S
+MACHINES_PER_DAY = dr.MACHINES_PER_DAY
+SHIFT_EXACT_S = dr.SHIFT_EXACT_S
+SHIFT_NOMINAL_H = dr.SHIFT_NOMINAL_H
+SPEED_M_PER_MIN = dr.SPEED_M_PER_MIN
+SEC_PER_METER = dr.SEC_PER_METER
 
 # CTU / ACR fixed durations from Data cols L, M, N, O, R, S & điều kiện
-ACR_PICK_S = 340.0
-CONV_TO_EXIT_S = 97.0
-CONV_TO_CTU_S = 97.0
-CTU_PICK_S = 13.0
-CTU_DROP_S = 13.0
-CHARGE_ALLOW_S = 20.0
+ACR_PICK_S = dr.ACR_CYCLE_S
+CONV_TO_EXIT_S = dr.CONV_TO_EXIT_S
+CONV_TO_CTU_S = dr.CONV_TO_CTU_S
+CTU_PICK_S = dr.CTU_PICK_S
+CTU_DROP_S = dr.CTU_SWAP_S
+CHARGE_ALLOW_S = dr.CHARGE_ALLOW_S
 
 # AGV parameters from điều kiện mục 2 & A32 (Excel v2)
-AGV_BATCH_WINDOW_S = 300.0
-AGV_LOAD_PER_BOX_S = 100.0
-AGV_MAX_BATCH = 3
-AGV_DROP_PER_BOX_S = 100.0  # điều kiện A32: Thời gian cấp và thu hồi thùng rỗng là 100s / thùng
+AGV_BATCH_WINDOW_S = dr.AGV_BATCH_WINDOW_S
+AGV_LOAD_PER_BOX_S = dr.AGV_LOAD_PER_BOX_S
+AGV_MAX_BATCH = dr.AGV_MAX_BATCH
+AGV_DROP_PER_BOX_S = dr.AGV_LINE_OP_S  # điều kiện A32: Thời gian cấp và thu hồi thùng rỗng là 100s / thùng
 AGV_LAYOUT_DELTA_RT_M = 0.0  # Excel v2 cols V/W already measured directly from AGV origin 'A'
 
 # AMM parameters from điều kiện A33 & Data col X (Excel v2)
-AMM_ARM_HANDLE_PER_BOX_S = 127.0  # Lấy-đặt-cấp-thu hồi và mở HAN-CON = 127 s / 1 cellcon
+AMM_ARM_HANDLE_PER_BOX_S = dr.AMM_OP_PER_BOX_S  # Lấy-đặt-cấp-thu hồi và mở HAN-CON = 127 s / 1 cellcon
 
 # AMM 2-corridor 1-way crossover penalty (~86 m = 2x40 m corridor + ~6.5 m aisle spacing on Total layout.2)
 AMM_TWO_CORRIDOR_CROSS_S = 207.0
@@ -151,51 +147,8 @@ def parse_std_num(std: str) -> int:
 
 
 def _resolve_data_columns(ws) -> dict[str, int]:
-    """Resolve semantic columns on sheet 'Data' by header text (robust to inserted/reordered columns such as col L)."""
-    headers: list[tuple[int, str]] = []
-    for c in range(1, ws.max_column + 1):
-        val = ws.cell(1, c).value
-        txt = re.sub(r"\s+", " ", str(val or "")).strip().lower()
-        headers.append((c, txt))
-
-    def _find(*predicates: str) -> int:
-        for c, txt in headers:
-            if all(p in txt for p in predicates):
-                return c
-        raise ValueError(f"Missing expected column matching {predicates!r} in Data headers: {headers}")
-
-    cols = {
-        "unit": _find("unit/sub"),
-        "part_no": _find("mã linh kiện"),
-        "part_name": _find("tên linh kiện"),
-        "usage": _find("số lượng /1 máy"),
-        "origin": _find("phân loại lk"),
-        "qty_box": _find("số lượng/ box"),
-        "ctu_flag": _find("ctu", "oricon"),
-        "amm_flag": _find("amm", "cellcon"),
-        "agv_flag": _find("agv", "oricon"),
-        "k_code": _find("công đoạn"),
-        "std": _find("std棚"),
-        "acr_s": _find("acr", "băng tải"),
-        "conv1_s": _find("điểm nhận acr", "cổng xuất"),
-        "conv2_s": _find("cổng xuất", "chờ ctu"),
-        "ctu_pick_s": _find("lấy oricon từ băng tải"),
-        "ctu_go_s": _find("vị trí ctu lấy", "std"),
-        "ctu_drop_s": _find("cấp oricon vào std"),
-        "charge_s": _find("thời gian sạc"),
-        "ctu_back_s": _find("hoàn thành phát", "vị trí gốc"),
-        "amm_go_m": _find("khoảng cách từ gốc amm", "đến std"),
-        "amm_back_m": _find("khoảng cách từ std", "về gốc amm"),
-        "agv_go_m": _find("khoảng cách từ gốc agv", "đến std"),
-        "agv_back_m": _find("khoảng cách từ std", "về gốc agv"),
-        "amm_op_s": _find("1 cellcon", "amm"),
-    }
-    # Optional column L ("Số lượng thùng trên line") added in 2026-12-15 workbook
-    for c, txt in headers:
-        if "số lượng thùng trên line" in txt:
-            cols["line_boxes"] = c
-            break
-    return cols
+    """Resolve semantic columns on sheet 'Data' via shared domain_rules."""
+    return dr.resolve_data_columns(ws, zero_based=False, include_optional_line_boxes=True)
 
 
 # ---------------------------------------------------------------------------
