@@ -621,133 +621,218 @@
     },
     {
       "file": "han_c_rack.glb",
-      "bytes": 178340,
-      "sha256": "40af9b8c3f3a0724",
-      "vertices": 5472,
-      "triangles": 2736,
-      "nodes": 4,
-      "materials": 12,
+      "bytes": 369252,
+      "sha256": "8873768e00b68e87",
+      "vertices": 11684,
+      "triangles": 5860,
+      "nodes": 5,
+      "materials": 15,
       "size_m": {
         "x_width": 7.01,
         "y_height": 2.56,
-        "z_length": 0.914
+        "z_length": 0.942
       },
       "min_y": 0.0,
-      "role": "Giá lưu trữ vỏ HAN-CON rỗng HAN_C棚 dài 7,0 m (PA 2: 1 hàng × 8 tầng trượt trọng lực 1 chiều Tây→Đông, 2 thang nâng PLC đầu vào/ra, 16 cảm biến)",
+      "role": "Giá lưu trữ vỏ HAN-CON rỗng HAN_C棚 dài 7,0 m (PA 2: 1 hàng × 8 tầng trượt trọng lực 1 chiều Tây→Đông, vỏ dồn sát chặn tự động đầu Đông, 2 thang nâng PLC, 16 cảm biến, rào bảo vệ & E-Stop)",
       "capacity": "8 tầng × 1 hàng × 12 thùng xếp ngang (639 × 434 × 183 mm) = 96 vỏ 空HAN-C; đầu Đông cấp ngang cho AMM ở cao độ 600–1.000 mm",
       "reference": "Thông số giá Hancon rỗng.xlsx (33 mục PA 2) · 運搬設備説明資料2026.11.18.pptx Slide 4",
       "animatable_nodes": [
         "west_lift_deck",
-        "east_lift_deck"
+        "east_lift_deck",
+        "han_c_slide_box"
       ],
       "cargo_slots": [
         {
           "name": "tier_1_slot_1",
+          "tier": 1,
+          "queue_idx": 0,
+          "count_in_tier": 12,
           "pos_m": [
-            -1.97,
-            0.51,
+            2.488,
+            0.217,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 1/8"
+          "note": "Vỏ 空HAN-C tầng 1/8 (12/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_1_slot_2",
+          "name": "tier_1_slot_12",
+          "tier": 1,
+          "queue_idx": 11,
+          "count_in_tier": 12,
           "pos_m": [
-            1.86,
-            0.26,
+            -2.43,
+            0.54,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 1/8"
+          "note": "Vỏ 空HAN-C tầng 1/8 (12/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_2_slot_3",
+          "name": "tier_2_slot_1",
+          "tier": 2,
+          "queue_idx": 0,
+          "count_in_tier": 12,
           "pos_m": [
-            -0.11,
-            0.62,
+            2.488,
+            0.452,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 2/8"
+          "note": "Vỏ 空HAN-C tầng 2/8 (12/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_3_slot_4",
+          "name": "tier_2_slot_12",
+          "tier": 2,
+          "queue_idx": 11,
+          "count_in_tier": 12,
           "pos_m": [
-            -1.97,
+            -2.43,
+            0.775,
+            0.0
+          ],
+          "note": "Vỏ 空HAN-C tầng 2/8 (12/12 dồn sát chặn Đông)"
+        },
+        {
+          "name": "tier_3_slot_1",
+          "tier": 3,
+          "queue_idx": 0,
+          "count_in_tier": 11,
+          "pos_m": [
+            2.488,
+            0.687,
+            0.0
+          ],
+          "note": "Vỏ 空HAN-C tầng 3/8 (11/12 dồn sát chặn Đông)"
+        },
+        {
+          "name": "tier_3_slot_11",
+          "tier": 3,
+          "queue_idx": 10,
+          "count_in_tier": 11,
+          "pos_m": [
+            -1.983,
             0.98,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 3/8"
+          "note": "Vỏ 空HAN-C tầng 3/8 (11/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_3_slot_5",
+          "name": "tier_4_slot_1",
+          "tier": 4,
+          "queue_idx": 0,
+          "count_in_tier": 10,
           "pos_m": [
-            1.86,
-            0.73,
+            2.488,
+            0.922,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 3/8"
+          "note": "Vỏ 空HAN-C tầng 4/8 (10/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_4_slot_6",
+          "name": "tier_4_slot_10",
+          "tier": 4,
+          "queue_idx": 9,
+          "count_in_tier": 10,
           "pos_m": [
-            -0.11,
-            1.09,
+            -1.536,
+            1.186,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 4/8"
+          "note": "Vỏ 空HAN-C tầng 4/8 (10/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_5_slot_7",
+          "name": "tier_5_slot_1",
+          "tier": 5,
+          "queue_idx": 0,
+          "count_in_tier": 12,
           "pos_m": [
-            -1.97,
-            1.45,
+            2.488,
+            1.157,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 5/8"
+          "note": "Vỏ 空HAN-C tầng 5/8 (12/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_5_slot_8",
+          "name": "tier_5_slot_12",
+          "tier": 5,
+          "queue_idx": 11,
+          "count_in_tier": 12,
           "pos_m": [
-            1.86,
-            1.2,
+            -2.43,
+            1.48,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 5/8"
+          "note": "Vỏ 空HAN-C tầng 5/8 (12/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_6_slot_9",
+          "name": "tier_6_slot_1",
+          "tier": 6,
+          "queue_idx": 0,
+          "count_in_tier": 12,
           "pos_m": [
-            -0.11,
-            1.56,
+            2.488,
+            1.392,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 6/8"
+          "note": "Vỏ 空HAN-C tầng 6/8 (12/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_7_slot_10",
+          "name": "tier_6_slot_12",
+          "tier": 6,
+          "queue_idx": 11,
+          "count_in_tier": 12,
           "pos_m": [
-            -1.97,
-            1.92,
+            -2.43,
+            1.715,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 7/8"
+          "note": "Vỏ 空HAN-C tầng 6/8 (12/12 dồn sát chặn Đông)"
+        },
+        {
+          "name": "tier_7_slot_1",
+          "tier": 7,
+          "queue_idx": 0,
+          "count_in_tier": 11,
+          "pos_m": [
+            2.488,
+            1.627,
+            0.0
+          ],
+          "note": "Vỏ 空HAN-C tầng 7/8 (11/12 dồn sát chặn Đông)"
         },
         {
           "name": "tier_7_slot_11",
+          "tier": 7,
+          "queue_idx": 10,
+          "count_in_tier": 11,
           "pos_m": [
-            1.86,
-            1.67,
+            -1.983,
+            1.92,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 7/8"
+          "note": "Vỏ 空HAN-C tầng 7/8 (11/12 dồn sát chặn Đông)"
         },
         {
-          "name": "tier_8_slot_12",
+          "name": "tier_8_slot_1",
+          "tier": 8,
+          "queue_idx": 0,
+          "count_in_tier": 8,
           "pos_m": [
-            -0.11,
-            2.03,
+            2.488,
+            1.862,
             0.0
           ],
-          "note": "Vỏ 空HAN-C tầng 8/8"
+          "note": "Vỏ 空HAN-C tầng 8/8 (8/12 dồn sát chặn Đông)"
+        },
+        {
+          "name": "tier_8_slot_8",
+          "tier": 8,
+          "queue_idx": 7,
+          "count_in_tier": 8,
+          "pos_m": [
+            -0.642,
+            2.067,
+            0.0
+          ],
+          "note": "Vỏ 空HAN-C tầng 8/8 (8/12 dồn sát chặn Đông)"
         },
         {
           "name": "west_lift_deck",
@@ -771,10 +856,10 @@
     },
     {
       "file": "cellcon_rack_12tier.glb",
-      "bytes": 150096,
-      "sha256": "ad35f5efe8d0d501",
-      "vertices": 4536,
-      "triangles": 2268,
+      "bytes": 406416,
+      "sha256": "a2875724039893a2",
+      "vertices": 13080,
+      "triangles": 6540,
       "nodes": 6,
       "materials": 10,
       "size_m": {
@@ -796,14 +881,14 @@
     },
     {
       "file": "cell_in_robot.glb",
-      "bytes": 73056,
-      "sha256": "7431cfcf9882fa29",
+      "bytes": 73052,
+      "sha256": "70abe8efd6dd96d2",
       "vertices": 1832,
       "triangles": 976,
       "nodes": 6,
       "materials": 16,
       "size_m": {
-        "x_width": 1.317,
+        "x_width": 1.312,
         "y_height": 1.484,
         "z_length": 3.6
       },
@@ -819,8 +904,8 @@
     },
     {
       "file": "cellcon_sorter.glb",
-      "bytes": 78876,
-      "sha256": "1e84d5569390a3cf",
+      "bytes": 78864,
+      "sha256": "e1cb354382536611",
       "vertices": 2000,
       "triangles": 1060,
       "nodes": 5,

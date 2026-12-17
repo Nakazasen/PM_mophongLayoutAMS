@@ -1825,10 +1825,19 @@ def _add_hancon_empty_tote(
             node.box("oricon_sky", 0.188, 0.012, 0.188, (cx, base_y + 0.156, cz))
 
 
-def _add_lean_cellcon_box(node: SceneNode, cx: float, cy: float, cz: float, mat: str, rot: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
-    """Ultra-lean 190 x 189 x 140 mm Cellcon box for densely stocked 12-tier racks."""
-    node.box(mat, 0.190, 0.124, 0.189, (cx, cy + 0.062, cz), rot=rot)
-    node.box("oricon_sky", 0.194, 0.016, 0.193, (cx, cy + 0.132, cz), rot=rot)
+def _add_lean_cellcon_box(
+    node: SceneNode,
+    base_x: float,
+    base_y: float,
+    cz: float,
+    mat: str,
+    ang: float = 0.0,
+) -> None:
+    """Ultra-lean 190 x 189 x 140 mm Cellcon box resting flush on a sloped rail at angle ang (rad) with crisp inter-box seam."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    rot = (0.0, 0.0, ang)
+    node.box(mat, 0.180, 0.124, 0.184, (base_x - sa * 0.062, base_y + ca * 0.062, cz), rot=rot)
+    node.box("oricon_sky", 0.184, 0.016, 0.188, (base_x - sa * 0.132, base_y + ca * 0.132, cz), rot=rot)
 
 
 def _add_lift_portal(
@@ -1871,17 +1880,21 @@ def _add_lift_portal(
 def build_han_c_rack() -> tuple[SceneNode, dict[str, Any]]:
     """
     7.00 m Empty HAN-CON Gravity Rack (HAN_C棚 — PA 2 Official Spec):
-      - Source: Thông số giá Hancon rỗng.xlsx (33 specs) & 運搬設備説明資料2026.11.18.pptx Slide 4
+      - Source: Thông số giá Hancon rỗng.xlsx (33 specs) & 運搬設備説明資料2026.11.18.pptx Slide 4 (PA 2)
       - Structure: 1 single lane (inner W = 670 mm, outer W = 820 mm) x 8 tiers, ALL sloped 1-way
-        West -> East (3.76 deg, pitch 235 mm, total H = 2.52 m < 2,600 mm)
-      - Capacity: 8 tiers x 12 transverse HAN-CON totes (639 x 434 x 183 mm) = 96 empty HAN-CON
+        West -> East (3.76 deg inside 3-5 deg spec, pitch 235 mm, total H = 2.56 m < 2,600 mm)
+      - Physics: True gravity-flow queuing — every stored empty HAN-CON tote (639 x 434 x 183 mm,
+        transverse) slides downhill and stacks tightly nose-to-tail against the East automatic
+        stopper + shock damper (zero floating gaps mid-slope). Tiers fill sequentially (R17/R18)
+        with AMM priority draw on tiers inside 600-1,000 mm (tiers 3-4) + live sliding tote on tier 8.
+      - Capacity: 8 tiers x 12 transverse HAN-CON totes = 96 empty HAN-CON
       - 2 independent PLC electric lift portals (West feed from purple cross-transfer spur;
-        East delivery deck at y = 0.78 m inside 600-1,000 mm AMM horizontal roller window)
-      - 16 photo-eye sensors (8 full-in West + 8 empty-out East)
+        East delivery deck inside 600-1,000 mm AMM horizontal roller window), side safety rails,
+        Emergency Stop button (R31-R32), and 16 photo-eye sensors (8 West Sensor full + 8 East Sensor empty).
     """
     root = SceneNode("HAN_C_Rack_Root")
     rack = root.child("gravity_rack")
-    x0, x1 = -2.74, 2.74  # 5.48 m sloped storage span (12 x 0.434 = 5.208 m + end stops)
+    x0, x1 = -2.74, 2.74  # 5.48 m sloped storage span (12 x 0.434 = 5.208 m + 14 mm gaps + end stops)
     inner_w = 0.67
     half_z = inner_w * 0.5  # 0.335 m
     rail_z = half_z + 0.022
@@ -1889,18 +1902,25 @@ def build_han_c_rack() -> tuple[SceneNode, dict[str, Any]]:
     dx_span = x1 - x0
     slope_len = math.hypot(dx_span, dy_slope)
     ang = math.atan2(dy_slope, dx_span)
+    ca, sa = math.cos(ang), math.sin(ang)
     pitch_y = 0.235  # 230-240 mm spec
     base_y_west = 0.56
+    box_l = 0.434  # transverse HAN-CON length along rack X
+    step_along = 0.448  # 434 mm tote + 14 mm anti-jam clearance (12 boxes fit cleanly inside 5.492 m)
+    s_front_center = slope_len - 0.036 - box_l * 0.5  # first box rests snugly against East damper/stopper
 
+    # Realistic PA 2 sequential-fill state (~88 stationary + 1 live sliding tote on tier 8 + 2 on lifts = 91/96):
+    #   Tiers 1,2,5,6 full 12/12; Tiers 3,4 (AMM 600-1,000 mm priority draw) 11 & 10; Tiers 7,8 filling 11 & 8.
+    tier_counts = (12, 12, 11, 10, 12, 12, 11, 8)
     cargo_meta: list[dict[str, Any]] = []
     slot_idx = 0
 
-    # 8 1-way sloped gravity lanes (West -> East) + 16 photo-eye sensors
+    # 8 1-way sloped gravity lanes (West -> East) + East automatic stopper/damper + 16 photo-eye sensors
     for tier in range(8):
         y_l = base_y_west + tier * pitch_y
         y_r = y_l + dy_slope
         my = (y_l + y_r) * 0.5
-        # Side guide rails (silver aluminum) + twin roller track strips + East stopper bar
+        # Side guide rails (silver aluminum) + twin gravity roller track strips
         for sz_s in (-1.0, 1.0):
             rack.box("alu_frame", slope_len, 0.042, 0.024, (0.0, my - 0.014, sz_s * rail_z), rot=(0.0, 0.0, ang))
         for rz in (-0.21, 0.21):
@@ -1911,23 +1931,56 @@ def build_han_c_rack() -> tuple[SceneNode, dict[str, Any]]:
             rx = x0 + dx_span * tf
             ry = y_l + dy_slope * tf
             rack.box("steel_dark", 0.022, 0.016, inner_w - 0.03, (rx, ry - 0.014, 0.0))
-        # East mechanical stopper + 16 sensors (8 West full + 8 East empty)
-        rack.box("start_green", 0.018, 0.044, inner_w + 0.04, (x1, y_r - 0.008, 0.0))
-        rack.box("led_amber", 0.024, 0.024, 0.020, (x0 + 0.06, y_l + 0.028, rail_z + 0.020))
-        rack.box("led_cyan", 0.024, 0.024, 0.020, (x1 - 0.06, y_r + 0.028, rail_z + 0.020))
+        # East automatic escapement stopper (green) + rubber shock-damper pad facing West (R18-R20)
+        rack.box("start_green", 0.018, 0.048, inner_w + 0.04, (x1, y_r + 0.008, 0.0))
+        rack.box("rubber_tire", 0.016, 0.040, inner_w - 0.08, (x1 - 0.017, y_r + 0.014, 0.0))
+        # 16 photo-eye sensors (R29-R30): 8 West Sensor-full (lit amber when 12/12 full) + 8 East Sensor-empty (cyan when stocked)
+        n_boxes = tier_counts[tier]
+        west_led = "led_amber" if n_boxes >= 12 else "chassis_dark"
+        rack.box(west_led, 0.026, 0.026, 0.022, (x0 + 0.06, y_l + 0.032, rail_z + 0.022))
+        rack.box("led_cyan", 0.026, 0.026, 0.022, (x1 - 0.06, y_r + 0.032, rail_z + 0.022))
 
-        # Populate representative transverse empty HAN-CON totes directly on rack (merged mesh = ultra-lean GLB)
-        fracs = (0.14, 0.84) if tier % 2 == 0 else (0.48,)
-        for frac in fracs:
+        # Gravity-packed empty HAN-CON totes tightly queued uphill from East stopper (zero mid-slope hovering!)
+        for k in range(n_boxes):
             slot_idx += 1
-            tx = x0 + dx_span * frac
-            ty = y_l + dy_slope * frac
-            # Lean 4-part transverse HAN-CON (639 x 434 x 183 mm, charcoal body + grey rim + white label)
-            rack.box("tote_black", 0.434, 0.153, 0.639, (tx, ty + 0.076, 0.0), rot=(0.0, 0.0, ang))
-            rack.box("tote_lid_grey", 0.444, 0.030, 0.649, (tx, ty + 0.168, 0.0), rot=(0.0, 0.0, ang))
-            rack.box("chassis_dark", 0.398, 0.008, 0.602, (tx, ty + 0.181, 0.0), rot=(0.0, 0.0, ang))
-            rack.box("label_white", 0.004, 0.052, 0.092, (tx + 0.219, ty + 0.088, 0.0), rot=(0.0, 0.0, ang))
-            cargo_meta.append({"name": f"tier_{tier + 1}_slot_{slot_idx}", "pos_m": [round(tx, 2), round(ty, 2), 0.0], "note": f"Vỏ 空HAN-C tầng {tier + 1}/8"})
+            s_pos = s_front_center - k * step_along
+            bx = x0 + ca * s_pos
+            by = y_l + sa * s_pos
+            # Exact normal-aligned empty HAN-CON (639 x 434 x 183 mm, dark hollow top + distinct 18 mm inter-tote seam)
+            rack.box("tote_black", box_l - 0.006, 0.153, 0.635, (bx - sa * 0.0765, by + ca * 0.0765, 0.0), rot=(0.0, 0.0, ang))
+            rack.box("tote_lid_grey", box_l - 0.002, 0.030, 0.642, (bx - sa * 0.168, by + ca * 0.168, 0.0), rot=(0.0, 0.0, ang))
+            rack.box("chassis_dark", box_l - 0.048, 0.006, 0.588, (bx - sa * 0.182, by + ca * 0.182, 0.0), rot=(0.0, 0.0, ang))
+            if k == 0 or k == n_boxes - 1:
+                lx = (box_l - 0.006) * 0.5 + 0.002
+                rack.box(
+                    "label_white",
+                    0.004,
+                    0.052,
+                    0.092,
+                    (bx + ca * lx - sa * 0.088, by + sa * lx + ca * 0.088, 0.0),
+                    rot=(0.0, 0.0, ang),
+                )
+            if k == 0 or k == n_boxes - 1:
+                cargo_meta.append({
+                    "name": f"tier_{tier + 1}_slot_{k + 1}",
+                    "tier": tier + 1,
+                    "queue_idx": k,
+                    "count_in_tier": n_boxes,
+                    "pos_m": [round(bx, 3), round(by, 3), 0.0],
+                    "note": f"Vỏ 空HAN-C tầng {tier + 1}/8 ({n_boxes}/12 dồn sát chặn Đông)",
+                })
+
+    # Live gravity-sliding empty HAN-CON tote on top tier 8 (rests docked behind box #8 at t=0; rolls downhill during playback)
+    top_y_l = base_y_west + 7 * pitch_y
+    s_slide_dock = s_front_center - tier_counts[7] * step_along  # 1.655 m (snug behind box #8!)
+    slide_node = root.child(
+        "han_c_slide_box",
+        translation=(x0 + ca * s_slide_dock, top_y_l + sa * s_slide_dock, 0.0),
+    )
+    slide_node.box("tote_black", box_l - 0.006, 0.153, 0.635, (-sa * 0.0765, ca * 0.0765, 0.0), rot=(0.0, 0.0, ang))
+    slide_node.box("tote_lid_grey", box_l - 0.002, 0.030, 0.642, (-sa * 0.168, ca * 0.168, 0.0), rot=(0.0, 0.0, ang))
+    slide_node.box("chassis_dark", box_l - 0.048, 0.006, 0.588, (-sa * 0.182, ca * 0.182, 0.0), rot=(0.0, 0.0, ang))
+    slide_node.box("label_white", 0.004, 0.052, 0.092, (ca * ((box_l - 0.006) * 0.5 + 0.002) - sa * 0.088, sa * ((box_l - 0.006) * 0.5 + 0.002) + ca * 0.088, 0.0), rot=(0.0, 0.0, ang))
 
     # 4 intermediate upright portal frames along the 5.48 m rack
     upright_h = 2.40
@@ -1941,6 +1994,15 @@ def build_han_c_rack() -> tuple[SceneNode, dict[str, Any]]:
     # West PLC feed portal (x = -3.02) & East AMM delivery portal (x = +3.02, deck at y = 0.78 m, total H = 2.56 m < 2.60 m)
     _add_lift_portal(rack, -3.02, -(rail_z + 0.04), +(rail_z + 0.04), 2.40, 1.97, deck_parent=root, deck_name="west_lift_deck")
     _add_lift_portal(rack, +3.02, -(rail_z + 0.04), +(rail_z + 0.04), 2.40, 0.78, deck_parent=root, deck_name="east_lift_deck")
+
+    # Safety side guard bars protecting West & East lift zones (R31) + Emergency Stop switch on East lift pillar (R32)
+    guard_z = rail_z + 0.055
+    for lx_c in (-3.02, +3.02):
+        for sz_s in (-1.0, 1.0):
+            for gy in (0.55, 1.10, 1.65):
+                rack.box("safety_yellow", 0.52, 0.024, 0.020, (lx_c, gy, sz_s * guard_z))
+    rack.box("safety_yellow", 0.08, 0.11, 0.07, (3.29, 1.15, guard_z + 0.02))
+    rack.cyl("estop_red", 0.024, 0.024, 0.026, (3.29, 1.16, guard_z + 0.06), rot=(math.pi * 0.5, 0.0, 0.0), segments=10)
 
     # Attach empty HAN-CON directly onto each animated lift deck so the tote rides vertically with the lift!
     for deck_node in root.children:
@@ -1963,10 +2025,10 @@ def build_han_c_rack() -> tuple[SceneNode, dict[str, Any]]:
     rack.box("alu_silver", 0.20, 0.02, 0.64, (3.38, 0.77, 0.0))
 
     meta = {
-        "role": "Giá lưu trữ vỏ HAN-CON rỗng HAN_C棚 dài 7,0 m (PA 2: 1 hàng × 8 tầng trượt trọng lực 1 chiều Tây→Đông, 2 thang nâng PLC đầu vào/ra, 16 cảm biến)",
+        "role": "Giá lưu trữ vỏ HAN-CON rỗng HAN_C棚 dài 7,0 m (PA 2: 1 hàng × 8 tầng trượt trọng lực 1 chiều Tây→Đông, vỏ dồn sát chặn tự động đầu Đông, 2 thang nâng PLC, 16 cảm biến, rào bảo vệ & E-Stop)",
         "capacity": "8 tầng × 1 hàng × 12 thùng xếp ngang (639 × 434 × 183 mm) = 96 vỏ 空HAN-C; đầu Đông cấp ngang cho AMM ở cao độ 600–1.000 mm",
         "reference": "Thông số giá Hancon rỗng.xlsx (33 mục PA 2) · 運搬設備説明資料2026.11.18.pptx Slide 4",
-        "animatable_nodes": ["west_lift_deck", "east_lift_deck"],
+        "animatable_nodes": ["west_lift_deck", "east_lift_deck", "han_c_slide_box"],
         "cargo_slots": cargo_meta,
     }
     return root, meta
@@ -1975,11 +2037,13 @@ def build_han_c_rack() -> tuple[SceneNode, dict[str, Any]]:
 def build_cellcon_rack_12tier() -> tuple[SceneNode, dict[str, Any]]:
     """
     1 unit of the 4 parallel CELL-CON RACK gravity flow shelves (North of HAN_C棚):
-      - Source: CELL-CON供給方法報告資料(説明)_2026.08.pptx Slide 7 & Total layout.2 image15.png
+      - Source: CELL-CON供給方法報告資料(説明)_2026.08.pptx Slide 7 & Giá RACK Cellcon.xlsx
       - Dimensions: 2,300 mm rack body + 2 x 300 mm slim end lift towers = 2,900 mm total L
                     x 500 mm W x 2,600 mm rack H (3,050 mm lift tower H)
       - Structure: 3 perforated navy posts/end (2 narrow lanes ~240 mm each) x 12 tiers (pitch 170 mm),
-        all sloped 1-way West -> East, storing 190 x 189 x 140 mm Cellcon boxes
+        all sloped 1-way West -> East (~3.0 deg), storing 190 x 189 x 140 mm Cellcon boxes
+      - Physics: 1 lane = 1 SKU (uniform color per lane), all boxes slid downhill and stacked tightly
+        nose-to-tail against the East pick-stop rail (zero hovering boxes mid-slope).
       - Capacity: 12 tiers x 2 lanes x 12 boxes = 288 Cellcon/rack (4 racks = 96 SKUs / 1,152 boxes)
     """
     root = SceneNode("Cellcon_Rack_12Tier_Root")
@@ -1989,8 +2053,11 @@ def build_cellcon_rack_12tier() -> tuple[SceneNode, dict[str, Any]]:
     dy = -0.12  # ~3.0 deg 1-way West -> East slope
     span = math.hypot(dx, dy)
     ang = math.atan2(dy, dx)
+    ca, sa = math.cos(ang), math.sin(ang)
     rack_h = 2.60
     tower_h = 3.05
+    step_along = 0.194  # 190 mm Cellcon + 4 mm Placon roller clearance (fits up to 11-12 boxes cleanly)
+    s_front_center = span - 0.022 - 0.095  # first Cellcon rests directly against East pick-stop rail
 
     # 3 perforated cobalt-navy vertical uprights per end + center (creating 2 narrow lanes: z = -0.125, +0.125)
     for ux in (-1.15, 0.0, 1.15):
@@ -2002,26 +2069,27 @@ def build_cellcon_rack_12tier() -> tuple[SceneNode, dict[str, Any]]:
     for uz in (-0.24, 0.24):
         rack.box("portal_navy", dx, 0.034, 0.030, (0.0, rack_h - 0.017, uz))
 
-    # 12 sloped tiers (pitch 170 mm) x 2 lanes stocked with 190 x 189 x 140 mm Cellcon boxes
+    # 12 sloped tiers (pitch 170 mm) x 2 lanes stocked downhill against East stopper (1 lane = 1 SKU)
     for tier in range(12):
         y_l = 0.42 + tier * 0.170
         y_r = y_l + dy
         my = (y_l + y_r) * 0.5
-        # Three slender guide rails across 500 mm width + twin roller track strips
+        # Three slender guide rails across 500 mm width + twin Placon roller track strips
         for uz in (-0.23, 0.0, 0.23):
             rack.box("alu_frame", span, 0.022, 0.016, (0.0, my - 0.010, uz), rot=(0.0, 0.0, ang))
         for lz in (-0.120, 0.120):
             rack.box("alu_silver", span - 0.02, 0.010, 0.170, (0.0, my - 0.008, lz), rot=(0.0, 0.0, ang))
-        # East red/green pick-stop rail
-        rack.box("start_green", 0.014, 0.026, 0.48, (x1, y_r, 0.0))
-        # Stock representative Cellcon boxes on every tier (staggered 1-2 per lane -> crisp dense visual, ultra-lean GLB)
+        # East pick-stop rail
+        rack.box("start_green", 0.014, 0.030, 0.48, (x1, y_r + 0.004, 0.0))
+        # Pack 7..11 identical-SKU Cellcon boxes per lane tightly nose-to-tail against East stopper
         for lane_i, lz in enumerate((-0.120, 0.120)):
-            fracs = (0.18, 0.86) if (tier + lane_i) % 2 == 0 else (0.52,)
-            for bi, frac in enumerate(fracs):
-                bx = x0 + dx * frac
-                by = y_l + dy * frac
-                cmat = "cellcon_teal" if (tier + lane_i + bi) % 3 == 0 else ("cellcon_dark" if (tier + bi) % 2 == 0 else "cellcon_clear")
-                _add_lean_cellcon_box(rack, bx, by, lz, cmat, rot=(0.0, 0.0, ang))
+            n_boxes = 7 + ((tier * 3 + lane_i * 5) % 5)  # 7..11 boxes/lane (empty space strictly uphill West)
+            cmat = ("cellcon_teal", "cellcon_dark", "cellcon_clear")[(tier + lane_i) % 3]
+            for k in range(n_boxes):
+                s_pos = s_front_center - k * step_along
+                bx = x0 + ca * s_pos
+                by = y_l + sa * s_pos
+                _add_lean_cellcon_box(rack, bx, by, lz, cmat, ang=ang)
 
     # 2 slim grey/silver vertical mini-lift towers (West x = -1.30, East x = +1.30; 300 mm deep each, 3.05 m H)
     for side_name, tx, lift_y_a, lift_y_b in (
@@ -2884,7 +2952,15 @@ function animate() {{
     const sr = r.getObjectByName('sorter_robot');
     if (sr) sr.rotation.y = Math.sin(phase * 0.95) * 0.45;
     const eld = r.getObjectByName('east_lift_deck');
-    if (eld) eld.position.y = 0.78 + Math.sin(phase * 0.7) * 0.32;
+    if (eld) eld.position.y = 0.78 + Math.sin(phase * 0.7) * 0.16;
+    const hsb = r.getObjectByName('han_c_slide_box');
+    if (hsb) {{
+      const u = (phase * 0.18) % 1.0;
+      const ease = u < 0.78 ? Math.pow(u / 0.78, 1.35) : 1.0;
+      const sPos = 0.26 + ease * (1.656 - 0.26);
+      hsb.position.x = -2.74 + Math.cos(-0.065599) * sPos;
+      hsb.position.y = 2.205 + Math.sin(-0.065599) * sPos;
+    }}
   }}
   controls.update();
   renderer.render(scene, camera);

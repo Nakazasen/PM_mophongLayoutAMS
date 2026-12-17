@@ -442,6 +442,121 @@ body.is-clean-view .stage-card .clean-view-bar:not([hidden]) {
   border-color: #bae6fd;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
+.clean-cam-btn.is-tour-active[aria-pressed="true"] {
+  background: #059669;
+  border-color: #a7f3d0;
+}
+.veh-cam-dock {
+  display: none;
+  position: absolute;
+  inset-block-end: 46px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  align-items: center;
+  flex-wrap: nowrap;
+  inline-size: max-content;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.58);
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.34);
+  user-select: none;
+  max-inline-size: calc(100% - 20px);
+  overflow-x: auto;
+}
+.stage-card .veh-cam-dock:not([hidden]) {
+  display: inline-flex;
+}
+.stage-card:fullscreen .veh-cam-dock:not([hidden]),
+.stage-card.is-fullscreen .veh-cam-dock:not([hidden]) {
+  inset-block-end: 62px;
+}
+body.is-clean-view .stage-card .veh-cam-dock:not([hidden]) {
+  display: inline-flex;
+  inset-block-start: 52px;
+  inset-inline-end: 12px;
+  inset-block-end: auto;
+  inset-inline-start: auto;
+  transform: none;
+}
+.vcam-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.vcam-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: 26px;
+  min-block-size: 26px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.09);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vcam-btn[aria-pressed="true"] {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #bae6fd;
+}
+.vcam-btn[data-vcam-pov="1st"][aria-pressed="true"] {
+  background: #7c3aed;
+  border-color: #ddd6fe;
+}
+.vcam-btn:hover {
+  background: rgba(255, 255, 255, 0.20);
+  color: #ffffff;
+}
+.vcam-btn[aria-pressed="true"]:hover {
+  filter: brightness(1.08);
+}
+.vcam-veh-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+.vcam-state-dot {
+  display: inline-block;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+.vcam-sep {
+  display: inline-block;
+  inline-size: 0;
+  block-size: 15px;
+  border-inline-start: 1px solid rgba(148, 163, 184, 0.42);
+  margin-inline: 2px;
+  flex-shrink: 0;
+}
+.vcam-close {
+  min-inline-size: 26px;
+  padding: 3px 7px;
+  color: #cbd5e1;
+}
+.vcam-close:hover {
+  background: rgba(239, 68, 68, 0.32);
+  color: #ffffff;
+}
 .clean-cam-ic {
   inline-size: 13px;
   block-size: 13px;
@@ -3162,6 +3277,8 @@ details.tech-details[open] summary { margin-block-end: 10px; }
               <button type="button" class="chip-btn" data-cam="lower" aria-pressed="false">DLP và IMAGE</button>
               <button type="button" class="chip-btn" data-cam="hanc" aria-pressed="false">Kệ Cellcon</button>
               <button type="button" class="chip-btn" data-cam="station" aria-pressed="false">Cận cảnh trạm K</button>
+              <button type="button" class="chip-btn" id="btn-hud-tour" aria-pressed="false" title="Mở chế độ quay Tour video 8 phân cảnh tự động bám luồng hàng giống video mẫu (phím 4 khi ẩn giao diện)">▶ Tour video</button>
+              <button type="button" class="chip-btn" id="btn-hud-follow" aria-pressed="false" title="Soi camera góc nhìn thứ 1 / thứ 3 của xe ACR, CTU, AGV, AMM (phím 5 · đổi góc V · đổi xe [ ])">🎥 Theo xe (1/3)</button>
             </div>
             <div class="hud-group" id="std-mode-group" aria-label="Chế độ màu 80 giá STD">
               <button type="button" class="chip-btn" id="btn-std-inv" data-std-mode="inv" aria-pressed="true">Tồn kho trực tiếp</button>
@@ -3215,12 +3332,35 @@ details.tech-details[open] summary { margin-block-end: 10px; }
             <span class="fs-kbd-hint" id="fs-kbd-hint">Space Chạy/Dừng · ←/→ ±5s · Shift ±60s</span>
           </div>
           <div class="clean-view-bar" id="clean-view-bar" role="toolbar" focusgroup="toolbar wrap" aria-label="Chuyển góc máy và hiện giao diện" aria-controls="view-3d" hidden>
-            <div class="clean-cam-group" id="clean-cam-group" role="group" aria-label="Chuyển nhanh 2 góc máy trình chiếu">
+            <div class="clean-cam-group" id="clean-cam-group" role="group" aria-label="Chuyển nhanh 3 góc máy trình chiếu">
               <button type="button" class="clean-cam-btn" id="btn-clean-cam-kho" data-clean-cam="clean_kho" aria-pressed="false" title="Di chuyển mượt sang góc Kho AMS &amp; băng tải (phím 1)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.6 1.5 5v9.4h13V5L8 1.6zm0 1.4 4.8 2.5H3.2L8 3zM3 6.8h10v6.2h-2.2V9.2H5.2V13H3V6.8zm3.6 3.7h2.8V13H6.6v-2.5z"/></svg><span class="btn-lbl">Góc kho AMS</span><kbd class="clean-kbd" aria-hidden="true">1</kbd></button>
               <button type="button" class="clean-cam-btn" id="btn-clean-cam-line" data-clean-cam="clean_line" aria-pressed="false" title="Di chuyển mượt sang góc Line lắp ráp (phím 2)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1.5 3.2h5.2v3.6H1.5V3.2zm7.8 0h5.2v3.6H9.3V3.2zM1.5 9.2h5.2v3.6H1.5V9.2zm7.8 0h5.2v3.6H9.3V9.2zM6.7 4.4h2.6v1.2H6.7V4.4zm0 6h2.6v1.2H6.7v-1.2z"/></svg><span class="btn-lbl">Góc line</span><kbd class="clean-kbd" aria-hidden="true">2</kbd></button>
+              <button type="button" class="clean-cam-btn" id="btn-clean-cam-overview" data-clean-cam="clean_overview" aria-pressed="false" title="Di chuyển mượt sang góc Tổng thể mặt bằng line AMS (phím 3)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1.5 3.2 5.7 1.8l4.6 1.5 4.2-1.4v10.9l-4.2 1.4-4.6-1.5-4.2 1.4V3.2zm4.8-.1v8.7l3.4 1.1V4.2L6.3 3.1zm-3.6 1v8.4l2.4-.8V3.3l-2.4.8zm8.2 8.7 2.4-.8V3.6l-2.4.8v8.4z"/></svg><span class="btn-lbl">Tổng thể mặt bằng line AMS</span><kbd class="clean-kbd" aria-hidden="true">3</kbd></button>
+              <button type="button" class="clean-cam-btn is-tour-active" id="btn-clean-cam-tour" aria-pressed="false" title="Chạy tự động Tour video 8 phân cảnh giống video mẫu AMS FUSER (phím 4)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.2 2.4 13.6 8 3.2 13.6V2.4z"/></svg><span class="btn-lbl">Tour video</span><kbd class="clean-kbd" aria-hidden="true">4</kbd></button>
+              <button type="button" class="clean-cam-btn" id="btn-clean-cam-follow" aria-pressed="false" title="Soi camera góc nhìn thứ 1 / thứ 3 của xe ACR, CTU, AGV, AMM (phím 5 · đổi góc V · đổi xe [ ])"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1.6 4.2h8.4v7.6H1.6V4.2zm9.4 2 3.4-2v7.6l-3.4-2V6.2z"/></svg><span class="btn-lbl">Theo xe</span><kbd class="clean-kbd" aria-hidden="true">5</kbd></button>
             </div>
             <span class="clean-bar-sep" id="clean-bar-sep" role="separator" aria-orientation="vertical"></span>
             <button type="button" class="clean-restore-btn" id="btn-clean-restore" role="switch" aria-checked="true" hidden title="Bật lại toàn bộ giao diện, bảng thông số, nhãn chữ và trạng thái gọi xe (phím H hoặc Esc)"><span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span><span class="btn-lbl">Hiện giao diện</span></button>
+          </div>
+          <div class="veh-cam-dock" id="veh-cam-dock" role="toolbar" aria-label="Điều khiển camera góc nhìn thứ 1 và thứ 3 theo xe" hidden>
+            <div class="vcam-group" role="group" aria-label="Chọn loại xe vận chuyển">
+              <button type="button" class="vcam-btn" data-vcam-fleet="ACR" aria-pressed="false">ACR</button>
+              <button type="button" class="vcam-btn" data-vcam-fleet="CTU" aria-pressed="true">CTU</button>
+              <button type="button" class="vcam-btn" data-vcam-fleet="AGV" aria-pressed="false">AGV</button>
+              <button type="button" class="vcam-btn" data-vcam-fleet="AMM" aria-pressed="false">AMM</button>
+            </div>
+            <span class="vcam-sep" aria-hidden="true"></span>
+            <div class="vcam-group" role="group" aria-label="Đổi xe trong cùng đội">
+              <button type="button" class="vcam-btn" id="btn-vcam-prev" title="Xe trước cùng loại (phím [)">‹</button>
+              <span class="vcam-veh-lbl" id="vcam-veh-label"><span class="vcam-state-dot" id="vcam-state-dot"></span><span id="vcam-veh-text">CTU-01</span></span>
+              <button type="button" class="vcam-btn" id="btn-vcam-next" title="Xe kế tiếp cùng loại (phím ])">›</button>
+            </div>
+            <span class="vcam-sep" aria-hidden="true"></span>
+            <div class="vcam-group" role="group" aria-label="Chọn góc nhìn thứ 3 hoặc thứ 1">
+              <button type="button" class="vcam-btn" id="btn-vcam-3rd" data-vcam-pov="3rd" aria-pressed="true" title="Góc nhìn thứ 3 bám sau xe — kéo chuột để xoay quanh xe (phím V)">Thứ 3</button>
+              <button type="button" class="vcam-btn" id="btn-vcam-1st" data-vcam-pov="1st" aria-pressed="false" title="Góc nhìn thứ 1 từ mũi xe — kéo chuột để liếc trái/phải (phím V)">Thứ 1</button>
+            </div>
+            <button type="button" class="vcam-btn vcam-close" id="btn-vcam-close" aria-label="Thoát chế độ theo xe" title="Thoát bám xe (Esc)">×</button>
           </div>
         </div>
 
@@ -3556,11 +3696,29 @@ const UI_TEXT = {
     btnCleanRestore: 'Hiện giao diện',
     btnCleanRestoreTitle: 'Bật lại toàn bộ giao diện, bảng thông số, nhãn chữ và trạng thái gọi xe (phím H hoặc Esc)',
     cleanBarLabel: 'Chuyển góc máy và hiện giao diện',
-    cleanCamGroupLabel: 'Chuyển nhanh 2 góc máy trình chiếu',
+    cleanCamGroupLabel: 'Chuyển nhanh 3 góc máy trình chiếu',
     btnCleanCamKho: 'Góc kho AMS',
     btnCleanCamKhoTitle: 'Di chuyển mượt sang góc Kho AMS & băng tải (phím 1)',
     btnCleanCamLine: 'Góc line',
     btnCleanCamLineTitle: 'Di chuyển mượt sang góc Line lắp ráp (phím 2)',
+    btnCleanCamTour: 'Tour video',
+    btnCleanCamTourStop: 'Dừng Tour',
+    btnCleanCamTourTitle: 'Chạy tự động Tour video 8 phân cảnh bám hành trình thùng hàng (phím 4)',
+    btnCleanCamFollow: 'Theo xe',
+    btnCleanCamFollowTitle: 'Soi camera góc nhìn thứ 1 / thứ 3 của xe ACR, CTU, AGV, AMM (phím 5 · V · [ ])',
+    btnHudTour: '▶ Tour video',
+    btnHudTourStop: '⏹ Dừng Tour',
+    btnHudFollow: '🎥 Theo xe (1/3)',
+    vcam3rd: 'Thứ 3',
+    vcam1st: 'Thứ 1',
+    vcam3rdTitle: 'Góc nhìn thứ 3 bám sau xe — kéo chuột để xoay quanh xe (phím V)',
+    vcam1stTitle: 'Góc nhìn thứ 1 từ mũi xe — kéo chuột để liếc trái/phải (phím V)',
+    vcamPrevTitle: 'Xe trước cùng loại (phím [)',
+    vcamNextTitle: 'Xe kế tiếp cùng loại (phím ])',
+    vcamCloseTitle: 'Thoát chế độ theo xe (Esc)',
+    vcamDockLabel: 'Điều khiển camera góc nhìn thứ 1 và thứ 3 theo xe',
+    btnCleanCamOverview: 'Tổng thể mặt bằng line AMS',
+    btnCleanCamOverviewTitle: 'Di chuyển mượt sang góc Tổng thể mặt bằng line AMS (phím 3)',
     shiftLbl: i => ['Ngày 1 (T2)', 'Ngày 2 (T3)', 'Ngày 3 (T4)', 'Ngày 4 (T5)', 'Ngày 5 (T6)'][i] || `Ngày ${i + 1}`,
     shiftShort: i => `Ngày ${i + 1}`,
     clockFmt: (sh, m, maxM, rem, hms, sec) => `${['N1(T2)', 'N2(T3)', 'N3(T4)', 'N4(T5)', 'N5(T6)'][sh] || ('N' + (sh + 1))} · Máy ${m}/${maxM} · Takt 115s (còn ${rem}s) · ${hms} [${sec.toFixed(1)} s]`,
@@ -3779,11 +3937,29 @@ const UI_TEXT = {
     btnCleanRestore: 'UIを再表示',
     btnCleanRestoreTitle: '操作パネル・ダッシュボード・ラベル・配車表示を元に戻す（Hキー / Esc）',
     cleanBarLabel: '視点切替とUI再表示',
-    cleanCamGroupLabel: 'プレゼン用2視点クイック移動',
+    cleanCamGroupLabel: 'プレゼン用3視点クイック移動',
     btnCleanCamKho: 'AMS倉庫',
     btnCleanCamKhoTitle: 'AMS倉庫・コンベア視点へ滑らかに移動（1キー）',
     btnCleanCamLine: '組立ライン',
     btnCleanCamLineTitle: '組立ライン視点へ滑らかに移動（2キー）',
+    btnCleanCamTour: '自動ツアー',
+    btnCleanCamTourStop: 'ツアー停止',
+    btnCleanCamTourTitle: 'AMS〜4ラインの8シーン自動カメラツアーを再生（4キー）',
+    btnCleanCamFollow: '車両追従',
+    btnCleanCamFollowTitle: 'ACR・CTU・AGV・AMMの1人称／3人称カメラ切替（5キー · V · [ ]）',
+    btnHudTour: '▶ 自動ツアー',
+    btnHudTourStop: '⏹ ツアー停止',
+    btnHudFollow: '🎥 車両追従 (1/3)',
+    vcam3rd: '3人称',
+    vcam1st: '1人称',
+    vcam3rdTitle: '車両後方からの3人称カメラ（ドラッグで周囲回転・Vキー）',
+    vcam1stTitle: '車両先端からの1人称視点（ドラッグで左右見渡し・Vキー）',
+    vcamPrevTitle: '同じ車種の前の車両（[ キー）',
+    vcamNextTitle: '同じ車種の次の車両（] キー）',
+    vcamCloseTitle: '車両追従カメラを終了（Esc）',
+    vcamDockLabel: '車両1人称・3人称カメラ操作',
+    btnCleanCamOverview: 'AMSライン全体配置',
+    btnCleanCamOverviewTitle: 'AMSライン全体配置視点へ滑らかに移動（3キー）',
     shiftLbl: i => ['1日目(月)', '2日目(火)', '3日目(水)', '4日目(木)', '5日目(金)'][i] || `${i + 1}日目`,
     shiftShort: i => `${i + 1}日目`,
     clockFmt: (sh, m, maxM, rem, hms, sec) => `${['1日目(月)', '2日目(火)', '3日目(水)', '4日目(木)', '5日目(金)'][sh] || ((sh + 1) + '日目')} · ${m}/${maxM}台 · タクト115s (残${rem}s) · ${hms} [${sec.toFixed(1)} s]`,
@@ -4842,6 +5018,8 @@ const stageTipEl = document.getElementById('stage-tip');
 const activateMainTab = wireTablist(document.getElementById('main-tablist'), id => {
   if (id === 'tab-whatif' || id === 'tab-analytics' || id === 'tab-issues' || id === 'tab-guide') {
     if (cleanViewMode) setCleanViewMode(false);
+    if (typeof stopVideoTour === 'function' && videoTour.active) stopVideoTour();
+    if (typeof stopFollowCam === 'function' && followCam.active) stopFollowCam();
     if (typeof hideDonutInspect === 'function') hideDonutInspect();
     activeView = id === 'tab-whatif' ? 'whatif'
       : (id === 'tab-analytics' ? 'analytics'
@@ -5360,7 +5538,7 @@ let auxRackBaseCount = 0;
 let poolOriFull = null, poolOriRack = null, poolOriIn = null, poolOriEmpty = null, poolAgvBlue = null, poolGreenTote = null, poolCarton = null, poolCellcon = null, poolKitTray = null, poolKitCradle = null, poolKitCw = null;
 const kitFlowByUnit = {};
 const kitGantryByUnit = {};
-let animCellInCarriage = null, animCellInRobot = null, animSorterRobot = null, animHanCEastLift = null, animHanCWestLift = null;
+let animCellInCarriage = null, animCellInRobot = null, animSorterRobot = null, animHanCEastLift = null, animHanCWestLift = null, animHanCSlideBox = null;
 const animCellconLifts = [];
 const gateBeaconMats = [];
 const _tmpMat = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
@@ -5442,6 +5620,7 @@ function createInstancedAsset(templateGroup, maxCount, skipCargo = false) {
 const projLabels3d = []; // { el, pos: Vector3, getText, clsName, tier, w, h, dimsDirty }
 const alertLabels3d = []; // pooled dynamic alert pills
 const mateconPickList3d = []; // raycast targets for the 2 Matecon PCs (ACR left, CTU right)
+const chargerGroups3d = []; // DAIHEN D-Broad wireless charger 3D groups (ACR/CTU/AMM/AGV)
 let activeMateconId = null;
 let selectedStationHighlight3d = null;
 let selectedSkuHighlight3d = null;
@@ -5462,8 +5641,68 @@ let cleanViewMode = false;
 let activeCleanCam = null;
 let camAnim = null;
 const CLEAN_CAM_PRESETS = {
-  clean_kho:  { pos: [-52.6, 20.2, 40.0], target: [-70.8, 1.0, 6.5] },
-  clean_line: { pos: [58.2, 9.8, 2.2],    target: [45.8, 0.9, -9.2] },
+  clean_kho:      { pos: [-52.6, 20.2, 40.0], target: [-70.8, 1.0, 6.5] },
+  clean_line:     { pos: [58.2, 9.8, 2.2],    target: [45.8, 0.9, -9.2] },
+  clean_overview: { pos: [52.5, 66.9, 64.3],  target: [16.6, 0.5, 1.2] },
+};
+// 1st-person (FPV front-nose) & 3rd-person (Chase gimbal) camera rigs calibrated to exact manifest.json GLB bounds
+const VEH_CAM_RIGS = {
+  ACR: {
+    fpv:   { fwd: 0.68, y: 1.55, look: 9.0, lookY: 1.25 },
+    chase: { back: 5.8, y: 3.60, side: 1.05, lookFwd: 1.0, lookY: 1.25 },
+  },
+  CTU: {
+    fpv:   { fwd: 0.68, y: 1.22, look: 9.5, lookY: 0.96 },
+    chase: { back: 4.8, y: 2.65, side: 0.85, lookFwd: 1.1, lookY: 0.85 },
+  },
+  AGV: {
+    fpv:   { fwd: 0.88, y: 1.45, look: 9.5, lookY: 1.12 },
+    chase: { back: 5.4, y: 3.05, side: 0.90, lookFwd: 1.1, lookY: 1.05 },
+  },
+  AMM: {
+    fpv:   { fwd: 0.78, y: 1.38, look: 9.5, lookY: 1.08 },
+    chase: { back: 4.9, y: 2.75, side: 0.85, lookFwd: 1.1, lookY: 0.95 },
+  },
+};
+const DEFAULT_CAM_FOV = 42;
+const FPV_CAM_FOV = 58;
+const followCam = {
+  active: false,
+  fleet: 'CTU',
+  vehId: null,
+  pov: '3rd', // '3rd' | '1st'
+  chaseAutoAlign: true,
+  smoothYaw: 0,
+  smoothX: 0,
+  smoothZ: 0,
+  prevX: null,
+  prevZ: null,
+  initialized: false,
+  fpvLookOffset: 0,
+  fpvDragging: false,
+  fpvLastClientX: 0,
+};
+// 8-scene cinematic Video Tour matching AMS_FUSERライン動画.mp4 continuous flow (126 s total)
+const VIDEO_TOUR_SCENES = [
+  { t0: 0,   t1: 10,  speed: 2, kind: 'pan',        p0: [-52.0,  8.2, -11.5], g0: [-61.8, 1.0,  -5.5], p1: [-55.0,  7.6,  -8.5], g1: [-61.8, 1.0,  -5.5] },
+  { t0: 10,  t1: 24,  speed: 2, kind: 'pan',        p0: [-61.5,  9.8,  11.5], g0: [-72.0, 1.4,   2.5], p1: [-62.0,  8.2,  -4.0], g1: [-73.5, 1.4,  -7.5] },
+  { t0: 24,  t1: 38,  speed: 2, kind: 'pan',        p0: [-65.5,  4.4,  25.0], g0: [-62.6, 1.0,  20.6], p1: [-49.5, 10.0,  24.8], g1: [-58.5, 1.2,  15.6] },
+  { t0: 38,  t1: 52,  speed: 2, kind: 'pan',        p0: [-46.5, 12.0,  16.5], g0: [-54.0, 1.0,   8.0], p1: [-53.5,  8.2,  11.5], g1: [-59.5, 1.0,   4.5] },
+  { t0: 52,  t1: 78,  speed: 5, kind: 'follow_ctu', offset: [-4.8, 7.6, 11.4] },
+  { t0: 78,  t1: 98,  speed: 2, kind: 'pan',        p0: [ 42.0,  6.2,  -1.8], g0: [ 46.5, 1.0, -12.0], p1: [ 62.5,  6.5,  -1.5], g1: [ 64.5, 1.0, -12.0] },
+  { t0: 98,  t1: 112, speed: 3, kind: 'pan',        p0: [ -6.5,  8.2,  12.5], g0: [-14.5, 1.0,   3.8], p1: [-24.5, 10.5,  11.5], g1: [-26.0, 1.0,  -2.5] },
+  { t0: 112, t1: 126, speed: 5, kind: 'pan',        p0: [-52.6, 20.2,  40.0], g0: [-70.8, 1.0,   6.5], p1: [ 52.5, 66.9,  64.3], g1: [ 16.6, 0.5,   1.2] },
+];
+const VIDEO_TOUR_DURATION_S = VIDEO_TOUR_SCENES[VIDEO_TOUR_SCENES.length - 1].t1;
+const videoTour = {
+  active: false,
+  elapsedS: 0,
+  lastSceneIdx: -1,
+  followVehId: null,
+  blendFromPos: null,
+  blendFromTgt: null,
+  blendSec: 0,
+  blendDur: 1.8,
 };
 const _projVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 const _raycaster = typeof THREE !== 'undefined' ? new THREE.Raycaster() : null;
@@ -6165,9 +6404,35 @@ function init3D() {
     controls.addEventListener('change', () => { need3dRender = true; update3DLabelsOverlay(); });
     controls.addEventListener('start', () => {
       if (camAnim) cancelCamAnim();
+      if (videoTour.active) stopVideoTour();
+      if (followCam.active && followCam.pov === '3rd') {
+        followCam.chaseAutoAlign = false;
+      }
       if (activeCleanCam !== null) {
         activeCleanCam = null;
         syncCleanCamButtons();
+      }
+    });
+    renderer.domElement.addEventListener('pointerdown', ev => {
+      if (followCam.active && followCam.pov === '1st' && ev.button === 0) {
+        followCam.fpvDragging = true;
+        followCam.fpvLastClientX = ev.clientX;
+      }
+    });
+    window.addEventListener('pointermove', ev => {
+      if (!followCam.fpvDragging) return;
+      if (!followCam.active || followCam.pov !== '1st') { followCam.fpvDragging = false; return; }
+      const dx = ev.clientX - followCam.fpvLastClientX;
+      followCam.fpvLastClientX = ev.clientX;
+      followCam.fpvLookOffset = Math.max(-1.15, Math.min(1.15, followCam.fpvLookOffset - dx * 0.0055));
+      need3dRender = true;
+    });
+    window.addEventListener('pointerup', () => { followCam.fpvDragging = false; });
+    renderer.domElement.addEventListener('dblclick', () => {
+      if (followCam.active) {
+        followCam.fpvLookOffset = 0;
+        followCam.chaseAutoAlign = true;
+        need3dRender = true;
       }
     });
 
@@ -6267,83 +6532,267 @@ function init3D() {
     }
 
     // 3 Official Charging Points from Total layout.2 (Blue C = CTU, Green A = AMM, Yellow A = AGV) + 2 On-line ACR Chargers (Block 3 & Block 2)
+    // Modeled 1:1 from real KDTVN DAIHEN D-Broad wireless inductive chargers (low 4-legged white stand, silver inverter w/ fan & red LED,
+    // vertical side-mounted D-Broad coil pad at vehicle chassis height, thick gray cables, white floor tape square + yellow edge caution tag).
+    chargerGroups3d.length = 0;
     if (Array.isArray(geo.charging_points)) {
-      for (const cp of geo.charging_points) {
-        if (cp.fleet === 'ACR') {
-          const dx = cp.dock_x !== undefined ? cp.dock_x : (cp.x - 0.75);
-          const dz = cp.dock_z !== undefined ? cp.dock_z : cp.z;
-          const pad = new THREE.Mesh(
-            new THREE.CircleGeometry(0.60, 24),
-            new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), roughness: 0.45 })
-          );
-          pad.rotation.x = -Math.PI / 2;
-          pad.position.set(dx, 0.045, dz);
-          scene.add(pad);
-          const ring = new THREE.Mesh(
-            new THREE.RingGeometry(0.61, 0.78, 24),
-            new THREE.MeshBasicMaterial({ color: new THREE.Color(cp.ring || '#dc2626'), side: THREE.DoubleSide })
-          );
-          ring.rotation.x = -Math.PI / 2;
-          ring.position.set(dx, 0.05, dz);
-          scene.add(ring);
-          // Slim wall-mount ACR charger cabinet tucked right beside the West conveyor (zero collision!)
-          const cab = new THREE.Mesh(
-            new THREE.BoxGeometry(0.38, 1.42, 0.56),
-            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.25 })
-          );
-          cab.position.set(cp.x + 0.16, 0.71, cp.z);
-          scene.add(cab);
-          const strip = new THREE.Mesh(
-            new THREE.BoxGeometry(0.06, 0.24, 0.42),
-            new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.6 })
-          );
-          strip.position.set(cp.x - 0.04, 0.32, cp.z);
-          scene.add(strip);
-          const beacon = new THREE.Mesh(
-            new THREE.SphereGeometry(0.16, 14, 10),
-            new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), emissive: new THREE.Color(cp.color), emissiveIntensity: 0.7 })
-          );
-          beacon.position.set(cp.x + 0.16, 1.56, cp.z);
-          scene.add(beacon);
-          addProjectedLabel(
-            new THREE.Vector3(cp.x, 2.35, cp.z),
-            () => (currentLang === 'ja' ? cp.label_ja : cp.label_vi),
-            'is-chg',
-            { background: cp.color, color: '#ffffff' }
-          );
-          continue;
+      const chgWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48, metalness: 0.06 });
+      const chgAluMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.34, metalness: 0.68 });
+      const chgJointMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.30 });
+      const chgBodyMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.38, metalness: 0.42 });
+      const chgDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.25 });
+      const chgCableMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.68, metalness: 0.08 });
+      const chgTapeMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1, side: THREE.DoubleSide });
+      const chgWarnMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+      const chgLedRedMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.95 });
+
+      const buildDBroadPadTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 192;
+        c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#cbd5e1';
+        g.fillRect(0, 0, 192, 128);
+        g.strokeStyle = '#64748b';
+        g.lineWidth = 6;
+        g.strokeRect(5, 5, 182, 118);
+        g.fillStyle = '#e2e8f0';
+        g.fillRect(14, 14, 164, 100);
+        // Subtle inner oval emblem + D-Broad lettering matching real DAIHEN pad
+        g.strokeStyle = '#94a3b8';
+        g.lineWidth = 4;
+        g.beginPath();
+        g.ellipse(96, 64, 64, 38, 0, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = '#1e293b';
+        g.font = '800 26px "Segoe UI", Arial, sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('D-Broad', 96, 59);
+        g.fillStyle = '#475569';
+        g.font = '700 11px "Segoe UI", Arial, sans-serif';
+        g.fillText('DAIHEN WIRELESS', 96, 84);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      };
+      const buildInverterFrontTex = () => {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#d4d8de';
+        g.fillRect(0, 0, 256, 128);
+        g.strokeStyle = '#94a3b8';
+        g.lineWidth = 4;
+        g.strokeRect(2, 2, 252, 124);
+        // Red status LED bar top-left + black rocker switch bottom-left
+        g.fillStyle = '#1e293b';
+        g.fillRect(16, 18, 48, 14);
+        g.fillStyle = '#ef4444';
+        g.fillRect(21, 21, 10, 8);
+        g.fillStyle = '#7f1d1d';
+        g.fillRect(36, 21, 22, 8);
+        g.fillStyle = '#0f172a';
+        g.fillRect(16, 64, 18, 28);
+        g.fillStyle = '#475569';
+        g.fillRect(19, 68, 12, 10);
+        // Center ventilation slots
+        g.fillStyle = '#64748b';
+        for (let r = 0; r < 4; r++) {
+          for (let col = 0; col < 5; col++) {
+            g.fillRect(82 + col * 11, 22 + r * 22, 7, 13);
+          }
         }
-        const disc = new THREE.Mesh(
-          new THREE.CircleGeometry(0.92, 28),
-          new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), roughness: 0.45 })
+        // Right black square cooling fan grille
+        g.fillStyle = '#111827';
+        g.fillRect(154, 18, 86, 86);
+        g.strokeStyle = '#334155';
+        g.lineWidth = 3;
+        g.beginPath(); g.arc(197, 61, 35, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(197, 61, 22, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(197, 61, 10, 0, Math.PI * 2); g.stroke();
+        g.beginPath();
+        g.moveTo(160, 61); g.lineTo(234, 61);
+        g.moveTo(197, 24); g.lineTo(197, 98);
+        g.stroke();
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      };
+      const dbPadFaceMat = new THREE.MeshStandardMaterial({ map: buildDBroadPadTex(), roughness: 0.40, metalness: 0.20 });
+      const invFrontMat = new THREE.MeshStandardMaterial({ map: buildInverterFrontTex(), roughness: 0.42, metalness: 0.25 });
+      const legPipeGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.28, 8);
+      const jointGeo = new THREE.CylinderGeometry(0.021, 0.021, 0.044, 8);
+      const bracketArmGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.14, 8);
+      bracketArmGeo.rotateZ(Math.PI * 0.5);
+      const cableCurve1 = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.18, 0.39, 0.08),
+        new THREE.Vector3(-0.22, 0.35, 0.21),
+        new THREE.Vector3(0.06, 0.27, 0.25),
+        new THREE.Vector3(0.26, 0.23, 0.22),
+        new THREE.Vector3(0.335, 0.23, 0.16),
+      ]);
+      const cableCurve2 = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.18, 0.34, 0.10),
+        new THREE.Vector3(-0.21, 0.29, 0.23),
+        new THREE.Vector3(0.08, 0.20, 0.26),
+        new THREE.Vector3(0.26, 0.15, 0.22),
+        new THREE.Vector3(0.335, 0.15, 0.16),
+      ]);
+      const cableGeo1 = new THREE.TubeGeometry(cableCurve1, 14, 0.011, 6, false);
+      const cableGeo2 = new THREE.TubeGeometry(cableCurve2, 14, 0.011, 6, false);
+
+      for (const cp of geo.charging_points) {
+        const isAcrChg = cp.fleet === 'ACR';
+        const dockX = cp.dock_x !== undefined ? cp.dock_x : cp.x;
+        const dockZ = cp.dock_z !== undefined ? cp.dock_z : cp.z;
+
+        // Subtle flat Total layout.2 floor docking marker strictly under the vehicle stop (zero overlap with charger stand)
+        const innerR = isAcrChg ? 0.44 : 0.52;
+        const outerR = isAcrChg ? 0.55 : 0.64;
+        const dockDisc = new THREE.Mesh(
+          new THREE.CircleGeometry(innerR, 24),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(cp.color), transparent: true, opacity: 0.20, depthWrite: false })
         );
-        disc.rotation.x = -Math.PI / 2;
-        disc.position.set(cp.x, 0.045, cp.z);
-        scene.add(disc);
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.93, 1.18, 28),
-          new THREE.MeshBasicMaterial({ color: new THREE.Color(cp.ring || '#0f2c3f'), side: THREE.DoubleSide })
+        dockDisc.rotation.x = -Math.PI / 2;
+        dockDisc.position.set(dockX, 0.028, dockZ);
+        scene.add(dockDisc);
+        const dockRing = new THREE.Mesh(
+          new THREE.RingGeometry(innerR, outerR, 28),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(cp.color), side: THREE.DoubleSide })
         );
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(cp.x, 0.05, cp.z);
-        scene.add(ring);
-        const postDx = cp.fleet === 'CTU' ? 0.0 : 1.22;
-        const postDz = cp.fleet === 'CTU' ? 1.22 : 0.0;
-        const post = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.15, 0.20, 1.7, 16),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 })
-        );
-        post.position.set(cp.x + postDx, 0.85, cp.z + postDz);
-        scene.add(post);
-        const beacon = new THREE.Mesh(
-          new THREE.SphereGeometry(0.26, 16, 12),
-          new THREE.MeshStandardMaterial({ color: new THREE.Color(cp.color), emissive: new THREE.Color(cp.color), emissiveIntensity: 0.5 })
-        );
-        beacon.position.set(cp.x + postDx, 1.80, cp.z + postDz);
-        scene.add(beacon);
+        dockRing.rotation.x = -Math.PI / 2;
+        dockRing.position.set(dockX, 0.034, dockZ);
+        scene.add(dockRing);
+
+        // Compute low D-Broad charger stand position & facing (+X local points directly toward vehicle bumper)
+        const unitX = cp.unit_x !== undefined ? cp.unit_x : (isAcrChg ? -64.86 : (cp.fleet === 'CTU' ? cp.x : cp.x + 1.06));
+        const unitZ = cp.unit_z !== undefined ? cp.unit_z : (isAcrChg ? dockZ : (cp.fleet === 'CTU' ? cp.z + 1.06 : cp.z));
+        const padDir = cp.pad_dir || (cp.fleet === 'CTU' ? '-Z' : '-X');
+        const rotY = padDir === '-Z' ? Math.PI * 0.5 : (padDir === '+Z' ? -Math.PI * 0.5 : (padDir === '+X' ? 0 : Math.PI));
+
+        const chgGrp = new THREE.Group();
+        chgGrp.userData = { chargerId: cp.id, chargerModel: 'D-Broad', fleet: cp.fleet };
+
+        // 1. White floor tape square (0.78 x 0.76 m) + yellow warning sticker facing vehicle track
+        const tX0 = -0.34, tX1 = 0.44, tZ0 = -0.38, tZ1 = 0.38, tW = 0.044;
+        const tCx = (tX0 + tX1) * 0.5, tLx = tX1 - tX0, tLz = tZ1 - tZ0;
+        for (const [tx, tz, tw, td] of [
+          [tCx, tZ0, tLx + tW, tW],
+          [tCx, tZ1, tLx + tW, tW],
+          [tX0, 0, tW, tLz],
+          [tX1, 0, tW, tLz],
+        ]) {
+          const tape = new THREE.Mesh(new THREE.PlaneGeometry(tw, td), chgTapeMat);
+          tape.rotation.x = -Math.PI * 0.5;
+          tape.position.set(tx, 0.022, tz);
+          chgGrp.add(tape);
+        }
+        const warnTag = new THREE.Mesh(new THREE.PlaneGeometry(0.046, 0.20), chgWarnMat);
+        warnTag.rotation.x = -Math.PI * 0.5;
+        warnTag.position.set(tX1, 0.025, 0.0);
+        chgGrp.add(warnTag);
+
+        // 2. Low 4-legged white-top aluminum tube stand (0.46 x 0.50 m, top y = 0.30 m)
+        for (const lx of [-0.20, 0.20]) {
+          for (const lz of [-0.22, 0.22]) {
+            const leg = new THREE.Mesh(legPipeGeo, chgAluMat);
+            leg.position.set(lx, 0.14, lz);
+            chgGrp.add(leg);
+            const jnt = new THREE.Mesh(jointGeo, chgJointMat);
+            jnt.position.set(lx, 0.265, lz);
+            chgGrp.add(jnt);
+          }
+        }
+        const standTop = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.028, 0.50), chgWhiteMat);
+        standTop.position.set(0, 0.295, 0);
+        chgGrp.add(standTop);
+
+        // 3. Silver/light-gray industrial inverter power box sitting on top of the low stand (y = 0.31..0.49 m)
+        const invBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.36), [
+          chgBodyMat, chgBodyMat, chgBodyMat, chgBodyMat, invFrontMat, invFrontMat,
+        ]);
+        invBox.position.set(-0.02, 0.40, 0);
+        chgGrp.add(invBox);
+        // Glowing red status indicator dot matching real inverter front panel
+        const ledDot = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.008), chgLedRedMat);
+        ledDot.position.set(-0.12, 0.455, 0.182);
+        chgGrp.add(ledDot);
+        // Rating/caution sticker plate on rear (-X) face
+        const specPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.10), chgWhiteMat);
+        specPlate.rotation.y = -Math.PI * 0.5;
+        specPlate.position.set(-0.182, 0.40, -0.02);
+        chgGrp.add(specPlate);
+
+        // 3b. Optional top white control/fan box + conveyor-frame black power strip (ACR chargers, Photo 6)
+        if (cp.has_top_box) {
+          const topCtrl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.095, 0.22), chgWhiteMat);
+          topCtrl.position.set(-0.02, 0.538, 0.0);
+          chgGrp.add(topCtrl);
+          const topFan = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.018, 0.072), chgDarkMat);
+          topFan.position.set(-0.02, 0.592, 0.01);
+          chgGrp.add(topFan);
+          const topSw = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.014, 0.018), chgLedRedMat);
+          topSw.position.set(-0.02, 0.590, -0.06);
+          chgGrp.add(topSw);
+        }
+        if (cp.conveyor_power) {
+          // Aluminum lower mounting rail bolted to West conveyor frame + black power strip & plug (Photo 6)
+          const mountRail = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.045, 0.80), chgAluMat);
+          mountRail.position.set(-0.43, 0.34, 0.0);
+          chgGrp.add(mountRail);
+          for (const mz of [-0.36, 0.36]) {
+            const mLeg = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.70, 0.036), chgAluMat);
+            mLeg.position.set(-0.43, 0.35, mz);
+            chgGrp.add(mLeg);
+          }
+          const pwrStrip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.056, 0.32), chgDarkMat);
+          pwrStrip.position.set(-0.39, 0.34, 0.0);
+          chgGrp.add(pwrStrip);
+          const plugWhite = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.038, 0.044), chgWhiteMat);
+          plugWhite.position.set(-0.355, 0.34, 0.06);
+          chgGrp.add(plugWhite);
+          const acLead = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.19, 6), chgCableMat);
+          acLead.rotation.z = Math.PI * 0.5;
+          acLead.position.set(-0.265, 0.35, 0.06);
+          chgGrp.add(acLead);
+        }
+
+        // 4. Vertical side-mounted D-Broad inductive transmitter pad (+X local, at vehicle bumper height y = 0.10..0.30 m)
+        for (const by of [0.14, 0.24]) {
+          for (const bz of [-0.09, 0.09]) {
+            const arm = new THREE.Mesh(bracketArmGeo, chgAluMat);
+            arm.position.set(0.25, by, bz);
+            chgGrp.add(arm);
+          }
+        }
+        const padLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.14, 8), chgAluMat);
+        padLeg.position.set(0.27, 0.07, 0.0);
+        chgGrp.add(padLeg);
+        const padBody = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.21, 0.30), [
+          dbPadFaceMat, chgAluMat, chgAluMat, chgAluMat, chgAluMat, chgAluMat,
+        ]);
+        padBody.position.set(0.34, 0.195, 0.0);
+        chgGrp.add(padBody);
+        for (const gy of [0.15, 0.23]) {
+          const gland = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.032, 8), chgDarkMat);
+          gland.rotation.x = Math.PI * 0.5;
+          gland.position.set(0.335, gy, 0.16);
+          chgGrp.add(gland);
+        }
+        // Thick gray curved cables from inverter to D-Broad pad
+        chgGrp.add(new THREE.Mesh(cableGeo1, chgCableMat));
+        chgGrp.add(new THREE.Mesh(cableGeo2, chgCableMat));
+
+        chgGrp.position.set(unitX, 0.0, unitZ);
+        chgGrp.rotation.y = rotY;
+        scene.add(chgGrp);
+        chargerGroups3d.push(chgGrp);
+
         const fg = cp.fleet === 'AGV' ? '#0f172a' : '#ffffff';
         addProjectedLabel(
-          new THREE.Vector3(cp.x, 2.55, cp.z + (cp.fleet === 'AMM' ? 1.0 : 0)),
+          new THREE.Vector3(unitX, isAcrChg ? 1.18 : 1.30, unitZ + (cp.fleet === 'AMM' ? 0.55 : 0)),
           () => (currentLang === 'ja' ? cp.label_ja : cp.label_vi),
           'is-chg',
           { background: cp.color, color: fg }
@@ -6408,9 +6857,19 @@ function init3D() {
         top.position.set(mc.x, 0.82, mc.z);
         scene.add(top);
         for (const sx of [-1, 1]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.10, mc.d), convCreamMat);
-          rail.position.set(mc.x + sx * (mc.w * 0.46), 0.81, mc.z);
+          // Stop longitudinal cream rails cleanly before the North (-20.40) & South (+20.40) pop-up transfer bays (zero rail cutting across transfers!)
+          const rZ0 = -20.40;
+          const rZ1 = (mc.x > -63.0 && sx === 1) ? (mc.z + mc.d * 0.5) : 20.40;
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.10, rZ1 - rZ0), convCreamMat);
+          rail.position.set(mc.x + sx * (mc.w * 0.46), 0.81, (rZ0 + rZ1) * 0.5);
           scene.add(rail);
+          // Separate short West rail on East belt's protruding South bay (z = 21.30..zMaxEast) beside Matecon table
+          if (mc.x > -63.0 && sx === -1 && (mc.z + mc.d * 0.5) > 21.5) {
+            const sLen = (mc.z + mc.d * 0.5) - 21.30;
+            const sRail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.10, sLen), convCreamMat);
+            sRail.position.set(mc.x - mc.w * 0.46, 0.81, 21.30 + sLen * 0.5);
+            scene.add(sRail);
+          }
         }
         // Aluminum support legs + clear acrylic side guard posts along belt length (every ~4.2 m)
         const z0 = mc.z - mc.d * 0.5 + 0.6, z1 = mc.z + mc.d * 0.5 - 0.6;
@@ -6423,19 +6882,72 @@ function init3D() {
             leg.position.set(mc.x + sx * (mc.w * 0.44), 0.35, lz);
             scene.add(leg);
           }
-          // Outer acrylic guard upright on East side of East belt (skipping NG / OriconGate1 / Pt1 spur openings)
-          if (mc.x > -63.0 && Math.abs(lz - (-15.2)) > 1.3 && Math.abs(lz - (-5.5)) > 1.3 && Math.abs(lz - 4.0) > 1.3 && Math.abs(lz - 14.0) > 2.2) {
-            const gPost = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.54, 0.032), convAluMat);
-            gPost.position.set(mc.x + mc.w * 0.48, 1.09, lz);
+          // Outer acrylic guard upright on East side of East belt (skipping NG / OriconGate1 / Pt1 / CELL-入庫 / HAN_C棚 spur openings)
+          if (mc.x > -63.0 && Math.abs(lz - (-15.2)) > 1.3 && Math.abs(lz - (-5.5)) > 1.3 && Math.abs(lz - 4.0) > 1.3 && Math.abs(lz - 14.0) > 2.2 && Math.abs(lz - 17.6) > 0.9) {
+            const gPost = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.58, 0.036), convAluMat);
+            gPost.position.set(mc.x + mc.w * 0.48, 1.11, lz);
             scene.add(gPost);
           }
         }
-        // Translucent acrylic guard panels along clear straight spans of East belt
+        // Translucent acrylic guard panels along clear straight spans of East belt (including South bay beside Matecon!)
         if (mc.x > -63.0) {
-          for (const [za, zb] of [[-19.8, -16.4], [-13.8, -6.7], [-4.3, 2.7], [5.3, 11.4]]) {
-            const gp = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.46, zb - za), convGuardMat);
-            gp.position.set(mc.x + mc.w * 0.48, 1.08, (za + zb) * 0.5);
+          const zMaxEast = mc.z + mc.d * 0.5;
+          for (const [za, zb] of [[-19.8, -16.4], [-13.8, -6.7], [-4.3, 2.7], [5.3, 11.4], [18.6, zMaxEast - 0.03]]) {
+            if (zb <= za + 0.1) continue;
+            const gp = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.50, zb - za), convGuardMat);
+            gp.position.set(mc.x + mc.w * 0.48, 1.10, (za + zb) * 0.5);
             scene.add(gp);
+          }
+          // Protruding South-end open aluminum frame bay of East belt right alongside the East edge of Matecon table (Photos 1 & 2)
+          if (zMaxEast > 21.5) {
+            const zBayStart = 21.30;
+            const zBayEnd = zMaxEast;
+            const zBayMid = (zBayStart + zBayEnd) * 0.5;
+            const bayLen = zBayEnd - zBayStart;
+            const xL = mc.x - mc.w * 0.46;
+            const xR = mc.x + mc.w * 0.46;
+            for (const [px, pz] of [[xL, zBayEnd - 0.04], [xR, zBayEnd - 0.04], [xL, zBayStart + 0.02], [xR, zBayStart + 0.02]]) {
+              const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.74, 0.046), convAluMat);
+              bLeg.position.set(px, 0.37, pz);
+              scene.add(bLeg);
+              // Tall double-extrusion acrylic guard corner posts framing South bay (matching Photo 2)
+              const bPost = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.62, 0.044), convAluMat);
+              bPost.position.set(px, 1.11, pz);
+              scene.add(bPost);
+            }
+            // Lower horizontal frame tie-bars around open bay base
+            for (const bx of [xL, xR]) {
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.040, bayLen), convAluMat);
+              bar.position.set(bx, 0.18, zBayMid);
+              scene.add(bar);
+            }
+            const southTie = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.94, 0.040, 0.040), convAluMat);
+            southTie.position.set(mc.x, 0.18, zBayEnd - 0.04);
+            scene.add(southTie);
+            // Individual silver steel rollers inside the protruding South-end bay
+            const bayRollerGeo = new THREE.CylinderGeometry(0.028, 0.028, mc.w * 0.78, 8);
+            bayRollerGeo.rotateZ(Math.PI * 0.5);
+            for (let rz = zBayStart + 0.08; rz < zBayEnd - 0.06; rz += 0.11) {
+              const rMesh = new THREE.Mesh(bayRollerGeo, convTopMat);
+              rMesh.position.set(mc.x, 0.84, rz);
+              scene.add(rMesh);
+            }
+            // Clear acrylic South panel + top rail closing the protruding East bay right beside Matecon
+            const sPanel = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.92, 0.56, 0.014), convGuardMat);
+            sPanel.position.set(mc.x, 1.10, zBayEnd - 0.04);
+            scene.add(sPanel);
+            const sTopRail = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.96, 0.038, 0.038), convAluMat);
+            sTopRail.position.set(mc.x, 1.40, zBayEnd - 0.04);
+            scene.add(sTopRail);
+            const eTopRail = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.038, bayLen), convAluMat);
+            eTopRail.position.set(xR, 1.40, zBayMid);
+            scene.add(eTopRail);
+            const wTopRail = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.038, bayLen), convAluMat);
+            wTopRail.position.set(xL, 1.40, zBayMid);
+            scene.add(wTopRail);
+            const wPanel = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.56, bayLen), convGuardMat);
+            wPanel.position.set(xL, 1.10, zBayMid);
+            scene.add(wPanel);
           }
           // Cream side electrical junction box + yellow door-swing floor semi-circle arc (real Photo 4)
           const sideBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.44, 0.68), convCreamMat);
@@ -6448,12 +6960,88 @@ function init3D() {
           scene.add(arcMesh);
         }
       } else {
-        const base = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.78, mc.d), convFrameMat);
-        base.position.set(mc.x, 0.39, mc.z);
-        scene.add(base);
-        const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.86, 0.08, mc.d * 0.96), convTopMat);
-        top.position.set(mc.x, 0.82, mc.z);
-        scene.add(top);
+        // Open extruded aluminum frame U-turn / 3-lane pop-up right-angle transfer (matching real Photos 1 & 2)
+        const uDeck = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.14, mc.d), convFrameMat);
+        uDeck.position.set(mc.x, 0.72, mc.z);
+        scene.add(uDeck);
+        const uTop = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.94, 0.05, mc.d * 0.86), convTopMat);
+        uTop.position.set(mc.x, 0.81, mc.z);
+        scene.add(uTop);
+        // Open aluminum legs & lower tie-bars across U-turn width
+        const x0 = mc.x - mc.w * 0.5 + 0.06, x1 = mc.x + mc.w * 0.5 - 0.06;
+        const nCols = Math.max(3, Math.round(mc.w / 0.92) + 1);
+        for (let ci = 0; ci < nCols; ci++) {
+          const lx = x0 + (x1 - x0) * (ci / (nCols - 1));
+          for (const sz of [-1, 1]) {
+            const uLeg = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.70, 0.044), convAluMat);
+            uLeg.position.set(lx, 0.35, mc.z + sz * (mc.d * 0.44));
+            scene.add(uLeg);
+          }
+          const crossLow = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.036, mc.d * 0.88), convAluMat);
+          crossLow.position.set(lx, 0.18, mc.z);
+          scene.add(crossLow);
+        }
+        for (const sz of [-1, 1]) {
+          const longLow = new THREE.Mesh(new THREE.BoxGeometry(mc.w * 0.96, 0.036, 0.036), convAluMat);
+          longLow.position.set(mc.x, 0.18, mc.z + sz * (mc.d * 0.44));
+          scene.add(longLow);
+        }
+        // Outer UHMW white guide rail ONLY on the outer closed side (never blocking belt entry/exit!)
+        if (mc.z > 0) {
+          const sRailW = (-62.85) - (mc.x - mc.w * 0.5);
+          const sRailCx = (mc.x - mc.w * 0.5) + sRailW * 0.5;
+          const uRail = new THREE.Mesh(new THREE.BoxGeometry(sRailW, 0.075, 0.055), convCreamMat);
+          uRail.position.set(sRailCx, 0.84, mc.z + mc.d * 0.46);
+          scene.add(uRail);
+        } else {
+          const uRail = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.075, 0.055), convCreamMat);
+          uRail.position.set(mc.x, 0.84, mc.z - mc.d * 0.46);
+          scene.add(uRail);
+        }
+        // South end near Matecon ACR/CTU: 3 inline pop-up right-angle roller transfers (rollers along Z rolling boxes East->West, matching Photo 1 & 2!)
+        if (mc.z > 0) {
+          const popRollGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.62, 8);
+          popRollGeo.rotateX(Math.PI * 0.5);
+          const popSubMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.50, metalness: 0.35 });
+          for (const tx of [-64.88, -64.00, -62.40]) {
+            const popSub = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.046, 0.66), popSubMat);
+            popSub.position.set(tx, 0.825, mc.z);
+            scene.add(popSub);
+            for (let ri = -2; ri <= 2; ri++) {
+              const pr = new THREE.Mesh(popRollGeo, convTopMat);
+              pr.position.set(tx + ri * 0.105, 0.855, mc.z);
+              scene.add(pr);
+            }
+          }
+          // Bridging rollers between the 3 pop-up transfer bays (axis along Z rolling smoothly East->West)
+          for (const gx of [-64.44, -63.50, -63.28, -63.06, -62.84]) {
+            const gr = new THREE.Mesh(popRollGeo, convTopMat);
+            gr.position.set(gx, 0.848, mc.z);
+            scene.add(gr);
+          }
+          // Gray steel vertical end-stop plate on far-West edge (x = -65.31, foreground of Photo 1)
+          const stopPlate = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.16, 0.44), convFrameMat);
+          stopPlate.position.set(mc.x - mc.w * 0.5 + 0.015, 0.89, mc.z);
+          scene.add(stopPlate);
+          // Continuous clear acrylic safety wall in silver aluminum framing behind Matecon chair & desk (z = 21.32, x = -65.34..-62.85)
+          const wallZ = mc.z + mc.d * 0.5 + 0.02;
+          const wallX0 = -65.34, wallX1 = -62.86;
+          const wallMid = (wallX0 + wallX1) * 0.5, wallW = wallX1 - wallX0;
+          const wallGlass = new THREE.Mesh(new THREE.BoxGeometry(wallW, 0.62, 0.014), convGuardMat);
+          wallGlass.position.set(wallMid, 1.08, wallZ);
+          scene.add(wallGlass);
+          const wallTop = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.04, 0.038, 0.038), convAluMat);
+          wallTop.position.set(wallMid, 1.40, wallZ);
+          scene.add(wallTop);
+          const wallBot = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.04, 0.038, 0.038), convAluMat);
+          wallBot.position.set(wallMid, 0.76, wallZ);
+          scene.add(wallBot);
+          for (const px of [wallX0, -64.48, -63.66, wallX1]) {
+            const wPost = new THREE.Mesh(new THREE.BoxGeometry(0.040, 1.38, 0.040), convAluMat);
+            wPost.position.set(px, 0.70, wallZ);
+            scene.add(wPost);
+          }
+        }
       }
     }
     function cloneEmptyConveyorSeg() {
@@ -6465,13 +7053,31 @@ function init3D() {
     }
     for (const fc of (wh.feeder_conveyors || [])) {
       if (fc.kind === 'enter_b3' || fc.kind === 'enter_b2') {
-        // Exact blueprint long parallel North-South accumulating Enter roller buffer flush West of West Conveyor
-        const base = new THREE.Mesh(new THREE.BoxGeometry(fc.w, 0.78, fc.d), convFrameMat);
-        base.position.set(fc.x, 0.39, fc.z);
-        scene.add(base);
-        const top = new THREE.Mesh(new THREE.BoxGeometry(fc.w * 0.84, 0.08, fc.d * 0.98), enterTopMat);
-        top.position.set(fc.x, 0.82, fc.z);
-        scene.add(top);
+        // Open aluminum-framed parallel North-South accumulating Enter roller buffer flush West of West Conveyor (matching Photo 1 & 2)
+        const eDeck = new THREE.Mesh(new THREE.BoxGeometry(fc.w * 0.94, 0.14, fc.d), convFrameMat);
+        eDeck.position.set(fc.x, 0.72, fc.z);
+        scene.add(eDeck);
+        const eTop = new THREE.Mesh(new THREE.BoxGeometry(fc.w * 0.78, 0.055, fc.d * 0.99), convTopMat);
+        eTop.position.set(fc.x, 0.82, fc.z);
+        scene.add(eTop);
+        // Subtle green side rail strips stopping cleanly before South transfer zone (z <= 20.40) so zero rail slices across pop-up transfer
+        const erZ0 = fc.z - fc.d * 0.5;
+        const erZ1 = fc.kind === 'enter_b2' ? Math.min(20.40, fc.z + fc.d * 0.5) : (fc.z + fc.d * 0.5);
+        for (const sx of [-1, 1]) {
+          const eRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, erZ1 - erZ0), enterTopMat);
+          eRail.position.set(fc.x + sx * (fc.w * 0.45), 0.81, (erZ0 + erZ1) * 0.5);
+          scene.add(eRail);
+        }
+        const ez0 = fc.z - fc.d * 0.5 + 0.35, ez1 = fc.z + fc.d * 0.5 - 0.35;
+        const nELegs = Math.max(3, Math.round((ez1 - ez0) / 2.6));
+        for (let li = 0; li <= nELegs; li++) {
+          const lz = ez0 + (ez1 - ez0) * (li / nELegs);
+          for (const sx of [-1, 1]) {
+            const eLeg = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.70, 0.042), convAluMat);
+            eLeg.position.set(fc.x + sx * (fc.w * 0.43), 0.35, lz);
+            scene.add(eLeg);
+          }
+        }
       } else if (fc.kind === 'exit_b3' || fc.kind === 'exit_b2') {
         // Exact blueprint short horizontal East-West Exit handover spur
         const seg = cloneEmptyConveyorSeg();
@@ -6688,43 +7294,95 @@ function init3D() {
         scene.add(pg);
       }
     }
-    // 3b. 2 bộ máy tính Matecon áp sát, quay lưng lại với băng tải kho AMS (mặt Nam cua Nam z=+21.30 m):
-    //     Trái (Tây, x=-63.82): Matecon ACR (YY2_Z151.002.006) | Phải (Đông, x=-62.58): Matecon CTU (YY2_Z152.002.007)
+    // 3b. Bàn máy tính đôi Matecon (ACR trái · CTU phải) áp sát góc L phía Tây-Nam băng tải kho AMS (khớp Ảnh 1 & 2 hiện trường):
+    //     1 bàn khung kem mặt hồng đặt 2 màn hình sát nhau (ACR x=-63.98, CTU x=-63.36, z=21.70), 1 ghế chân trượt bên trái,
+    //     áp sát vách mica trong suốt phía sau (z=21.32) và nhánh nhô đầu Nam băng tải Đông ngay bên phải bàn (x=-62.85..-61.95).
     mateconPickList3d.length = 0;
     const mateconList = (Array.isArray(wh.matecon_pcs) && wh.matecon_pcs.length)
       ? wh.matecon_pcs
       : [
-          { id: 'matecon_acr', role: 'ACR', side: 'left', software: 'YY2_Z151.002.006', x: -63.82, z: 21.68, w: 1.12, d: 0.72, h: 1.48, facing: '+Z', label: 'Matecon ACR' },
-          { id: 'matecon_ctu', role: 'CTU', side: 'right', software: 'YY2_Z152.002.007', x: -62.58, z: 21.68, w: 1.12, d: 0.72, h: 1.48, facing: '+Z', label: 'Matecon CTU' },
+          { id: 'matecon_acr', role: 'ACR', side: 'left', software: 'YY2_Z151.002.006', x: -63.98, z: 21.70, w: 0.56, d: 0.72, h: 1.48, facing: '+Z', label: 'Matecon ACR' },
+          { id: 'matecon_ctu', role: 'CTU', side: 'right', software: 'YY2_Z152.002.007', x: -63.36, z: 21.70, w: 0.56, d: 0.72, h: 1.48, facing: '+Z', label: 'Matecon CTU' },
         ];
     if (mateconList.length) {
-      const mcPadMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.90 });
-      const mcBorderMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55 });
-      const mcFrameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.50, metalness: 0.30 });
-      const mcTopMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45, metalness: 0.08 });
+      const mcFrameMat = new THREE.MeshStandardMaterial({ color: 0xdeded2, roughness: 0.52, metalness: 0.18 });
+      const mcPinkTopMat = new THREE.MeshStandardMaterial({ color: 0xdfa095, roughness: 0.56, metalness: 0.04 });
+      const mcBlueTrayMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 });
       const mcCaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.35 });
       const mcKeyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52 });
-      const mcChairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62 });
+      const mcChairMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+      const mcChromeMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.25, metalness: 0.78 });
       const mcLanMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.42 });
-      const mcLedGreen = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.75 });
-      const minMx = Math.min(...mateconList.map(m => m.x - m.w * 0.5)) - 0.10;
-      const maxMx = Math.max(...mateconList.map(m => m.x + m.w * 0.5)) + 0.10;
-      const minMz = Math.min(...mateconList.map(m => m.z - m.d * 0.5));
-      const maxMz = Math.max(...mateconList.map(m => m.z + m.d * 0.5)) + 0.66;
-      const padW = maxMx - minMx, padD = maxMz - minMz;
-      const padCx = (minMx + maxMx) * 0.5, padCz = (minMz + maxMz) * 0.5;
-      const mcPad = new THREE.Mesh(new THREE.PlaneGeometry(padW, padD), mcPadMat);
-      mcPad.rotation.x = -Math.PI * 0.5;
-      mcPad.position.set(padCx, 0.030, padCz);
-      scene.add(mcPad);
-      for (const [bx, bz, bw, bd] of [
-        [padCx, minMz, padW + 0.05, 0.04], [padCx, maxMz, padW + 0.05, 0.04],
-        [minMx, padCz, 0.04, padD + 0.05], [maxMx, padCz, 0.04, padD + 0.05],
-      ]) {
-        const mb = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.02, bd), mcBorderMat);
-        mb.position.set(bx, 0.034, bz);
-        scene.add(mb);
+      const mcLedGreen = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.90 });
+
+      const minMx = Math.min(...mateconList.map(m => m.x - m.w * 0.5));
+      const maxMx = Math.max(...mateconList.map(m => m.x + m.w * 0.5));
+      const deskW = Math.max(1.16, (maxMx - minMx) + 0.04);
+      const deskD = mateconList[0].d || 0.72;
+      const deskCx = (minMx + maxMx) * 0.5;
+      const deskCz = mateconList[0].z || 21.70;
+      const deskY = 0.76;
+
+      // Unified single Matecon desk (cream 4-legged frame + lower shelf + pink ESD mat top + blue parts bin + 2 PC towers + 1 left sled chair)
+      const deskGrp = new THREE.Group();
+      const legGeo = new THREE.BoxGeometry(0.044, deskY - 0.02, 0.044);
+      for (const lx of [-deskW * 0.46, deskW * 0.46]) {
+        for (const lz of [-deskD * 0.44, deskD * 0.44]) {
+          const leg = new THREE.Mesh(legGeo, mcFrameMat);
+          leg.position.set(lx, (deskY - 0.02) * 0.5, lz);
+          deskGrp.add(leg);
+        }
       }
+      // Lower equipment shelf + side rails holding the 2 black industrial PCs & green-LED UPS units (Photo 2)
+      const lowShelf = new THREE.Mesh(new THREE.BoxGeometry(deskW - 0.06, 0.026, deskD - 0.08), mcFrameMat);
+      lowShelf.position.set(0, 0.16, 0);
+      deskGrp.add(lowShelf);
+      // Pink/salmon ESD tabletop (exact match to Photo 2)
+      const topSlab = new THREE.Mesh(new THREE.BoxGeometry(deskW, 0.036, deskD), mcPinkTopMat);
+      topSlab.position.set(0, deskY, 0);
+      deskGrp.add(topSlab);
+      // Blue under-desk hanging parts tray
+      const blueTray = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.34), mcBlueTrayMat);
+      blueTray.position.set(0.02, deskY - 0.08, 0.04);
+      deskGrp.add(blueTray);
+      // 2 black PC towers + 2 UPS/mini units with glowing bright green LED bars on lower shelf
+      for (const tx of [-0.14, 0.22]) {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.40), mcCaseMat);
+        tower.position.set(tx, 0.38, -0.04);
+        deskGrp.add(tower);
+        const ups = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 0.26), mcCaseMat);
+        ups.position.set(tx - 0.15, 0.26, 0.06);
+        deskGrp.add(ups);
+        const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.085, 0.014), mcLedGreen);
+        ledBar.position.set(tx - 0.15, 0.26, 0.195);
+        deskGrp.add(ledBar);
+      }
+      // 1 compact gray/black office chair with chrome U-sled base on the LEFT (West) side of the desk (Photo 1 & 2)
+      const chGrp = new THREE.Group();
+      for (const cx of [-0.19, 0.19]) {
+        const sledBot = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.44, 6), mcChromeMat);
+        sledBot.rotation.x = Math.PI * 0.5;
+        sledBot.position.set(cx, 0.02, 0);
+        chGrp.add(sledBot);
+        const sledFront = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.44, 6), mcChromeMat);
+        sledFront.position.set(cx, 0.24, -0.20);
+        chGrp.add(sledFront);
+        const sledBack = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.72, 6), mcChromeMat);
+        sledBack.position.set(cx, 0.38, 0.20);
+        chGrp.add(sledBack);
+      }
+      const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.40), mcChairMat);
+      cSeat.position.set(0, 0.46, 0);
+      chGrp.add(cSeat);
+      const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.045), mcChairMat);
+      cBack.position.set(0, 0.70, 0.19);
+      chGrp.add(cBack);
+      chGrp.position.set(-deskW * 0.5 - 0.30, 0, 0.06);
+      chGrp.rotation.y = 0.32;
+      deskGrp.add(chGrp);
+
+      deskGrp.position.set(deskCx, 0.02, deskCz);
+      scene.add(deskGrp);
 
       const buildMateconScreenTex = (mc) => {
         const c = document.createElement('canvas');
@@ -6794,93 +7452,41 @@ function init3D() {
         const isAcr = mc.role === 'ACR';
         const accColor = isAcr ? 0x7c3aed : 0x0284c7;
         const accMat = new THREE.MeshStandardMaterial({ color: accColor, emissive: accColor, emissiveIntensity: 0.28, roughness: 0.35 });
-        const deskY = 0.76;
-        // 4 steel legs + lower crossbars
-        const legGeo = new THREE.BoxGeometry(0.045, deskY - 0.02, 0.045);
-        for (const lx of [-mc.w * 0.45, mc.w * 0.45]) {
-          for (const lz of [-mc.d * 0.44, mc.d * 0.44]) {
-            const leg = new THREE.Mesh(legGeo, mcFrameMat);
-            leg.position.set(lx, (deskY - 0.02) * 0.5, lz);
-            grp.add(leg);
-          }
-        }
-        // Solid rear modesty/back panel (-Z side, flush against South face of AMS conveyor)
-        const backPanel = new THREE.Mesh(new THREE.BoxGeometry(mc.w - 0.06, 0.52, 0.028), mcFrameMat);
-        backPanel.position.set(0, 0.46, -mc.d * 0.46);
-        grp.add(backPanel);
-        // ESD tabletop
-        const top = new THREE.Mesh(new THREE.BoxGeometry(mc.w, 0.04, mc.d), mcTopMat);
-        top.position.set(0, deskY, 0);
-        grp.add(top);
-        const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(mc.w + 0.008, 0.042, 0.018), accMat);
-        frontTrim.position.set(0, deskY, mc.d * 0.5);
-        grp.add(frontTrim);
-        // Under-desk industrial PC tower (front panel & green LED facing +Z South)
-        const tower = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.44, 0.42), mcCaseMat);
-        tower.position.set(mc.w * 0.30, 0.24, -0.06);
-        grp.add(tower);
-        const pwrLed = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.014), mcLedGreen);
-        pwrLed.position.set(mc.w * 0.30 + 0.055, 0.39, 0.155);
-        grp.add(pwrLed);
         // Blue SLMP/LAN conduit from rear (-Z) into the South side of the conveyor
-        const lanCord = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.24, 8), mcLanMat);
+        const lanCord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8), mcLanMat);
         lanCord.rotation.x = Math.PI * 0.5;
-        lanCord.position.set(mc.w * 0.30, 0.36, -mc.d * 0.46 - 0.08);
+        lanCord.position.set(0, 0.36, -deskD * 0.46 - 0.08);
         grp.add(lanCord);
-        // Widescreen 24" monitor near rear (-Z) facing South (+Z), back facing conveyor (-Z)
-        const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.16), mcCaseMat);
-        standBase.position.set(-0.08, deskY + 0.028, -0.18);
+        // Side-by-side 24" widescreen monitor near rear (-Z) facing South (+Z), back flush to acrylic wall
+        const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.016, 0.14), mcCaseMat);
+        standBase.position.set(0, deskY + 0.026, -0.18);
         grp.add(standBase);
-        const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.036), mcCaseMat);
-        standNeck.position.set(-0.08, deskY + 0.15, -0.22);
+        const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.22, 0.032), mcCaseMat);
+        standNeck.position.set(0, deskY + 0.14, -0.21);
         grp.add(standNeck);
-        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.37, 0.042), mcCaseMat);
-        bezel.position.set(-0.08, deskY + 0.36, -0.18);
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.35, 0.038), mcCaseMat);
+        bezel.position.set(0, deskY + 0.35, -0.17);
         grp.add(bezel);
         const scrMat = new THREE.MeshBasicMaterial({ map: buildMateconScreenTex(mc) });
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.32), scrMat);
-        scr.position.set(-0.08, deskY + 0.36, -0.157);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.31), scrMat);
+        scr.position.set(0, deskY + 0.35, -0.149);
         grp.add(scr);
-        // Colored top role bar + rear status pole with green beacon
-        const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.032, 0.048), accMat);
-        topBar.position.set(-0.08, deskY + 0.56, -0.18);
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.024, 0.042), accMat);
+        topBar.position.set(0, deskY + 0.54, -0.17);
         grp.add(topBar);
-        const statusPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.68, 8), mcFrameMat);
-        statusPole.position.set(mc.w * 0.40, deskY + 0.36, -mc.d * 0.40);
-        grp.add(statusPole);
-        const statusLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.075, 10), mcLedGreen);
-        statusLamp.position.set(mc.w * 0.40, deskY + 0.72, -mc.d * 0.40);
-        grp.add(statusLamp);
-        // Keyboard + mousepad + mouse on front (+Z) side of desk
-        const kb = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.022, 0.14), mcKeyMat);
-        kb.position.set(-0.14, deskY + 0.031, 0.14);
+        // Compact keyboard & mouse in front (+Z) of each monitor
+        const kb = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.020, 0.13), mcKeyMat);
+        kb.position.set(-0.04, deskY + 0.028, 0.08);
         grp.add(kb);
-        const mpad = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.008, 0.18), mcFrameMat);
-        mpad.position.set(0.24, deskY + 0.024, 0.14);
-        grp.add(mpad);
-        const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.024, 0.10), mcKeyMat);
-        mouse.position.set(0.24, deskY + 0.036, 0.14);
+        const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.022, 0.095), mcKeyMat);
+        mouse.position.set(0.20, deskY + 0.030, 0.16);
         grp.add(mouse);
-        // Compact black swivel chair on the South front (+Z) facing North toward monitor
-        const chairZ = mc.d * 0.5 + 0.28;
-        const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.04, 10), mcFrameMat);
-        cBase.position.set(-0.08, 0.04, chairZ);
-        grp.add(cBase);
-        const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), mcFrameMat);
-        cStem.position.set(-0.08, 0.25, chairZ);
-        grp.add(cStem);
-        const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.055, 0.40), mcChairMat);
-        cSeat.position.set(-0.08, 0.47, chairZ);
-        grp.add(cSeat);
-        const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.38, 0.05), mcChairMat);
-        cBack.position.set(-0.08, 0.68, chairZ + 0.18);
-        grp.add(cBack);
-        // Invisible click target covering the whole workstation for raycast inspection
+        // Invisible click target covering each monitor/half-desk for raycast inspection
         const hitBox = new THREE.Mesh(
-          new THREE.BoxGeometry(mc.w + 0.06, mc.h + 0.08, mc.d + 0.56),
+          new THREE.BoxGeometry(mc.w + 0.04, mc.h + 0.06, deskD + 0.12),
           new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
         );
-        hitBox.position.set(0, mc.h * 0.5, 0.18);
+        hitBox.position.set(0, mc.h * 0.5, 0);
         hitBox.userData = { mateconId: mc.id };
         grp.add(hitBox);
         mateconPickList3d.push(hitBox);
@@ -6888,7 +7494,7 @@ function init3D() {
         grp.position.set(mc.x, 0.02, mc.z);
         scene.add(grp);
         addProjectedLabel(
-          new THREE.Vector3(mc.x - 0.08, mc.h + 0.32, mc.z - 0.14),
+          new THREE.Vector3(mc.x + (isAcr ? -0.18 : 0.18), mc.h + 0.30, mc.z - 0.10),
           () => (currentLang === 'ja'
             ? (isAcr ? 'マテコン ACR' : 'マテコン CTU')
             : (isAcr ? 'Matecon ACR' : 'Matecon CTU')),
@@ -7077,6 +7683,7 @@ function init3D() {
     scene.add(hanc);
     animHanCEastLift = hanc.getObjectByName('east_lift_deck') || null;
     animHanCWestLift = hanc.getObjectByName('west_lift_deck') || null;
+    animHanCSlideBox = hanc.getObjectByName('han_c_slide_box') || null;
 
     // 6b. System A (North) — 4 parallel CELL-CON RACKs (12 tiers x 2 lanes = 24 SKUs/rack) + grey 6-axis CELL-入庫 robot on 3.6 m linear rail
     animCellconLifts.length = 0;
@@ -8121,10 +8728,415 @@ function cancelCamAnim() {
 }
 
 function syncCleanCamButtons() {
+  const ui = tUI();
   document.querySelectorAll('#clean-cam-group [data-clean-cam]').forEach(btn => {
-    btn.setAttribute('aria-pressed', btn.dataset.cleanCam === activeCleanCam ? 'true' : 'false');
+    btn.setAttribute('aria-pressed', (!videoTour.active && !followCam.active && btn.dataset.cleanCam === activeCleanCam) ? 'true' : 'false');
   });
+  const btnTour = document.getElementById('btn-clean-cam-tour');
+  if (btnTour) {
+    btnTour.setAttribute('aria-pressed', videoTour.active ? 'true' : 'false');
+    const lbl = btnTour.querySelector('.btn-lbl');
+    if (lbl) lbl.textContent = videoTour.active ? ui.btnCleanCamTourStop : ui.btnCleanCamTour;
+  }
+  const btnHudTour = document.getElementById('btn-hud-tour');
+  if (btnHudTour) {
+    btnHudTour.setAttribute('aria-pressed', videoTour.active ? 'true' : 'false');
+    btnHudTour.textContent = videoTour.active ? ui.btnHudTourStop : ui.btnHudTour;
+  }
+  const btnFollow = document.getElementById('btn-clean-cam-follow');
+  if (btnFollow) btnFollow.setAttribute('aria-pressed', followCam.active ? 'true' : 'false');
+  const btnHudFollow = document.getElementById('btn-hud-follow');
+  if (btnHudFollow) btnHudFollow.setAttribute('aria-pressed', followCam.active ? 'true' : 'false');
+  syncVehCamDock();
 }
+
+function setCamFov(fov) {
+  if (!camera || Math.abs(camera.fov - fov) < 0.05) return;
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+}
+
+function pickBestVehicleOfFleet(fleet, preferTransit = false) {
+  if (!DES_TRACES) return null;
+  const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc || !sc.vehicles || !sc.vehicles.length) return null;
+  const list = sc.vehicles.filter(v => v.fleet === fleet);
+  if (!list.length) return null;
+  // Priority: LoadedTravel(0) > LoadUnload(3) > EmptyTravel(1) > Charging(4) > Blocked(2) > Idle(5)
+  const prio = [0, 2, 4, 1, 3, 5];
+  let best = list[0];
+  let bestScore = -1e9;
+  for (const v of list) {
+    const ev = (lastEvalMap && lastEvalMap[v.id]) ? lastEvalMap[v.id] : evalVehicleAt(v, simTime);
+    let score = (10 - (prio[ev.stateIdx] ?? 5)) * 100;
+    if (ev.segFrac > 0.05 && ev.segFrac < 0.95) score += 20;
+    if (fleet === 'ACR' && ev.z >= -16 && ev.z <= 16) score += 35;
+    if (fleet === 'CTU' && ev.x >= -60 && ev.x <= 75 && ev.z >= -14 && ev.z <= 14) score += 30;
+    if (fleet === 'AGV' && ev.x >= 18 && ev.x <= 76 && ev.z >= -18 && ev.z <= 18) score += 30;
+    if (fleet === 'AMM') score += ev.z * 0.5;
+    if (preferTransit && ev.stateIdx === 0) {
+      if (ev.x >= -55 && ev.x <= 42) score += 60;
+      if (ev.z <= 10 && ev.z >= -12) score += 35;
+    }
+    if (score > bestScore) { bestScore = score; best = v; }
+  }
+  return best.id;
+}
+
+function syncVehCamDock() {
+  const dock = document.getElementById('veh-cam-dock');
+  if (!dock) return;
+  const show = Boolean(followCam.active && activeView === '3d' && threeOk);
+  dock.hidden = !show;
+  if (!show) return;
+  dock.querySelectorAll('[data-vcam-fleet]').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.vcamFleet === followCam.fleet ? 'true' : 'false');
+  });
+  dock.querySelectorAll('[data-vcam-pov]').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.vcamPov === followCam.pov ? 'true' : 'false');
+  });
+  const txtEl = document.getElementById('vcam-veh-text');
+  const dotEl = document.getElementById('vcam-state-dot');
+  if (txtEl && followCam.vehId) {
+    const ev = lastEvalMap && lastEvalMap[followCam.vehId];
+    const stName = ev ? (tUI().legendShort[ev.stateIdx] || '') : '';
+    txtEl.textContent = stName ? `${followCam.vehId} · ${stName}` : followCam.vehId;
+    if (dotEl && ev) dotEl.style.background = STATE_COLORS[ev.stateIdx] || '#10b981';
+  }
+}
+
+function startFollowVehicle(fleetOrVehId = null, povMode = null) {
+  if (!DES_TRACES || !threeOk || activeView !== '3d') return;
+  const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc || !sc.vehicles || !sc.vehicles.length) return;
+  if (videoTour.active) stopVideoTour();
+  cancelCamAnim();
+  activeCleanCam = null;
+
+  let targetVeh = null;
+  if (fleetOrVehId && ['ACR', 'CTU', 'AGV', 'AMM'].includes(fleetOrVehId)) {
+    const vid = pickBestVehicleOfFleet(fleetOrVehId, false);
+    targetVeh = sc.vehicles.find(v => v.id === vid) || null;
+  } else if (fleetOrVehId) {
+    targetVeh = sc.vehicles.find(v => v.id === fleetOrVehId) || null;
+  } else if (followCam.vehId) {
+    targetVeh = sc.vehicles.find(v => v.id === followCam.vehId) || null;
+  }
+  if (!targetVeh && selectedVehicleId) {
+    targetVeh = sc.vehicles.find(v => v.id === selectedVehicleId) || null;
+  }
+  if (!targetVeh) {
+    const vid = pickBestVehicleOfFleet(followCam.fleet || 'CTU', false);
+    targetVeh = sc.vehicles.find(v => v.id === vid) || sc.vehicles[0];
+  }
+  if (!targetVeh) return;
+
+  const changedVeh = followCam.vehId !== targetVeh.id || !followCam.active;
+  followCam.active = true;
+  followCam.fleet = targetVeh.fleet;
+  followCam.vehId = targetVeh.id;
+  if (povMode === '1st' || povMode === '3rd') followCam.pov = povMode;
+  followCam.chaseAutoAlign = true;
+  followCam.fpvLookOffset = 0;
+  if (changedVeh) {
+    followCam.initialized = false;
+    followCam.prevX = null;
+    followCam.prevZ = null;
+  }
+  selectedVehicleId = targetVeh.id;
+  if (!visibleFleets.has(targetVeh.fleet)) {
+    visibleFleets.add(targetVeh.fleet);
+    document.querySelectorAll('[data-fleet]').forEach(b => {
+      b.setAttribute('aria-pressed', visibleFleets.has(b.dataset.fleet) ? 'true' : 'false');
+    });
+  }
+  if (controls) controls.enabled = (followCam.pov !== '1st');
+  setCamFov(followCam.pov === '1st' ? FPV_CAM_FOV : DEFAULT_CAM_FOV);
+  document.querySelectorAll('#cam-presets [data-cam]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  syncCleanCamButtons();
+  ganttDirty = true;
+  renderFrame(true);
+}
+
+function stopFollowCam() {
+  if (!followCam.active) return;
+  followCam.active = false;
+  followCam.initialized = false;
+  followCam.fpvDragging = false;
+  followCam.fpvLookOffset = 0;
+  if (controls) controls.enabled = true;
+  setCamFov(DEFAULT_CAM_FOV);
+  syncCleanCamButtons();
+  need3dRender = true;
+}
+
+function cycleFollowVehicle(delta) {
+  if (!DES_TRACES || !followCam.active) return;
+  const sc = DES_TRACES.scenarios[currentKey];
+  if (!sc) return;
+  const list = sc.vehicles.filter(v => v.fleet === followCam.fleet);
+  if (!list.length) return;
+  const curIdx = list.findIndex(v => v.id === followCam.vehId);
+  const nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta + list.length) % list.length;
+  startFollowVehicle(list[nextIdx].id, followCam.pov);
+}
+
+function stepFollowCam(evalMap, dtSec) {
+  if (!followCam.active || !threeOk || !camera || !controls || !evalMap) return;
+  let entry = followCam.vehId ? vehicleMeshes[followCam.vehId] : null;
+  let ev = followCam.vehId ? evalMap[followCam.vehId] : null;
+  if (!entry || !ev) {
+    const rebound = pickBestVehicleOfFleet(followCam.fleet || 'CTU', false);
+    if (!rebound || !vehicleMeshes[rebound] || !evalMap[rebound]) return;
+    followCam.vehId = rebound;
+    followCam.initialized = false;
+    entry = vehicleMeshes[rebound];
+    ev = evalMap[rebound];
+  }
+
+  const vx = entry.holder.position.x;
+  const vz = entry.holder.position.z;
+  const rawYaw = entry.holder.rotation.y;
+  const rigSet = VEH_CAM_RIGS[followCam.fleet] || VEH_CAM_RIGS.CTU;
+  const dt = Math.max(0.001, Math.min(0.12, dtSec || 0.016));
+
+  if (!followCam.initialized) {
+    followCam.smoothYaw = rawYaw;
+    followCam.smoothX = vx;
+    followCam.smoothZ = vz;
+    followCam.prevX = vx;
+    followCam.prevZ = vz;
+  } else {
+    const dYaw = Math.atan2(Math.sin(rawYaw - followCam.smoothYaw), Math.cos(rawYaw - followCam.smoothYaw));
+    const aYaw = 1 - Math.exp(-dt * (followCam.pov === '1st' ? 7.5 : 4.5));
+    const aPos = 1 - Math.exp(-dt * (followCam.pov === '1st' ? 22.0 : 12.0));
+    followCam.smoothYaw += dYaw * aYaw;
+    followCam.smoothX += (vx - followCam.smoothX) * aPos;
+    followCam.smoothZ += (vz - followCam.smoothZ) * aPos;
+  }
+
+  const yaw = followCam.smoothYaw;
+  const fx = Math.sin(yaw);
+  const fz = Math.cos(yaw);
+  const rx = Math.cos(yaw);
+  const rz = -Math.sin(yaw);
+
+  if (followCam.pov === '1st') {
+    const fpv = rigSet.fpv;
+    controls.enabled = false;
+    setCamFov(FPV_CAM_FOV);
+    const camX = followCam.smoothX + fx * fpv.fwd;
+    const camY = fpv.y;
+    const camZ = followCam.smoothZ + fz * fpv.fwd;
+    const lookYaw = yaw + followCam.fpvLookOffset;
+    const tx = camX + Math.sin(lookYaw) * fpv.look;
+    const ty = fpv.lookY;
+    const tz = camZ + Math.cos(lookYaw) * fpv.look;
+    camera.position.set(camX, camY, camZ);
+    controls.target.set(tx, ty, tz);
+    camera.lookAt(tx, ty, tz);
+  } else {
+    const ch = rigSet.chase;
+    controls.enabled = true;
+    setCamFov(DEFAULT_CAM_FOV);
+    if (followCam.chaseAutoAlign || !followCam.initialized) {
+      const nearShutter = Math.abs(vx) < 3.8 && Math.abs(vz) < 4.5;
+      const back = nearShutter ? ch.back * 0.78 : ch.back;
+      const cy = nearShutter ? Math.min(ch.y, 2.35) : ch.y;
+      const side = nearShutter ? ch.side * 0.35 : ch.side;
+      const wantX = followCam.smoothX - fx * back + rx * side;
+      const wantY = cy;
+      const wantZ = followCam.smoothZ - fz * back + rz * side;
+      const tgtX = followCam.smoothX + fx * ch.lookFwd;
+      const tgtY = ch.lookY;
+      const tgtZ = followCam.smoothZ + fz * ch.lookFwd;
+      if (!followCam.initialized) {
+        camera.position.set(wantX, wantY, wantZ);
+        controls.target.set(tgtX, tgtY, tgtZ);
+      } else {
+        const aCam = 1 - Math.exp(-dt * 6.0);
+        camera.position.x += (wantX - camera.position.x) * aCam;
+        camera.position.y += (wantY - camera.position.y) * aCam;
+        camera.position.z += (wantZ - camera.position.z) * aCam;
+        controls.target.x += (tgtX - controls.target.x) * aCam;
+        controls.target.y += (tgtY - controls.target.y) * aCam;
+        controls.target.z += (tgtZ - controls.target.z) * aCam;
+      }
+      const prevDamp = controls.enableDamping;
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = prevDamp;
+    } else if (followCam.prevX !== null && followCam.prevZ !== null) {
+      const dxMove = vx - followCam.prevX;
+      const dzMove = vz - followCam.prevZ;
+      camera.position.x += dxMove;
+      camera.position.z += dzMove;
+      controls.target.x += dxMove;
+      controls.target.z += dzMove;
+      controls.update();
+    }
+  }
+  followCam.prevX = vx;
+  followCam.prevZ = vz;
+  followCam.initialized = true;
+  camera.updateMatrixWorld(true);
+  syncVehCamDock();
+}
+
+function easeInOutCubic(u) {
+  const c = Math.max(0, Math.min(1, u));
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
+function applyVideoTourPose(tourSec, evalMap, isDeterministic = false) {
+  if (!threeOk || !camera || !controls) return;
+  const clamped = Math.max(0, Math.min(VIDEO_TOUR_DURATION_S, tourSec));
+  let sIdx = VIDEO_TOUR_SCENES.length - 1;
+  for (let i = 0; i < VIDEO_TOUR_SCENES.length; i++) {
+    if (clamped < VIDEO_TOUR_SCENES[i].t1 || i === VIDEO_TOUR_SCENES.length - 1) { sIdx = i; break; }
+  }
+  const scDef = VIDEO_TOUR_SCENES[sIdx];
+  const localT = Math.max(0, clamped - scDef.t0);
+  const frac = Math.min(1, localT / Math.max(0.01, scDef.t1 - scDef.t0));
+
+  if (sIdx !== videoTour.lastSceneIdx) {
+    if (!isDeterministic && videoTour.lastSceneIdx >= 0) {
+      videoTour.blendFromPos = camera.position.clone();
+      videoTour.blendFromTgt = controls.target.clone();
+      videoTour.blendSec = 0;
+    } else {
+      videoTour.blendFromPos = null;
+      videoTour.blendFromTgt = null;
+    }
+    videoTour.lastSceneIdx = sIdx;
+    if (scDef.kind === 'follow_ctu') {
+      videoTour.followVehId = pickBestVehicleOfFleet('CTU', true);
+    }
+    // Keep user-selected playback speed in interactive mode; scDef.speed is only read by record_demo_video.py
+  }
+
+  let px, py, pz, tx, ty, tz;
+  if (scDef.kind === 'follow_ctu') {
+    const vid = videoTour.followVehId || pickBestVehicleOfFleet('CTU', true);
+    videoTour.followVehId = vid;
+    const entry = vid ? vehicleMeshes[vid] : null;
+    const ev = (vid && evalMap) ? evalMap[vid] : null;
+    const vx = entry ? entry.holder.position.x : (ev ? ev.x : -20);
+    const vz = entry ? entry.holder.position.z : (ev ? ev.z : 0);
+    const off = scDef.offset || [-4.8, 7.6, 11.4];
+    px = vx + off[0];
+    py = off[1];
+    pz = vz + off[2];
+    tx = vx + 1.5;
+    ty = 1.0;
+    tz = vz;
+  } else {
+    const e = sIdx === VIDEO_TOUR_SCENES.length - 1
+      ? easeInOutCubic(Math.min(1, frac / 0.72))
+      : easeInOutCubic(frac);
+    px = scDef.p0[0] + (scDef.p1[0] - scDef.p0[0]) * e;
+    py = scDef.p0[1] + (scDef.p1[1] - scDef.p0[1]) * e;
+    pz = scDef.p0[2] + (scDef.p1[2] - scDef.p0[2]) * e;
+    tx = scDef.g0[0] + (scDef.g1[0] - scDef.g0[0]) * e;
+    ty = scDef.g0[1] + (scDef.g1[1] - scDef.g0[1]) * e;
+    tz = scDef.g0[2] + (scDef.g1[2] - scDef.g0[2]) * e;
+  }
+
+  // Smooth transition blend when moving from previous scene so there are ZERO jump cuts
+  if (videoTour.blendFromPos && videoTour.blendFromTgt && localT < videoTour.blendDur) {
+    const b = easeInOutCubic(localT / videoTour.blendDur);
+    px = videoTour.blendFromPos.x + (px - videoTour.blendFromPos.x) * b;
+    py = videoTour.blendFromPos.y + (py - videoTour.blendFromPos.y) * b;
+    pz = videoTour.blendFromPos.z + (pz - videoTour.blendFromPos.z) * b;
+    tx = videoTour.blendFromTgt.x + (tx - videoTour.blendFromTgt.x) * b;
+    ty = videoTour.blendFromTgt.y + (ty - videoTour.blendFromTgt.y) * b;
+    tz = videoTour.blendFromTgt.z + (tz - videoTour.blendFromTgt.z) * b;
+  } else if (isDeterministic && sIdx > 0 && localT < 1.6) {
+    const prev = VIDEO_TOUR_SCENES[sIdx - 1];
+    if (prev.kind === 'pan') {
+      const b = easeInOutCubic(localT / 1.6);
+      px = prev.p1[0] + (px - prev.p1[0]) * b;
+      py = prev.p1[1] + (py - prev.p1[1]) * b;
+      pz = prev.p1[2] + (pz - prev.p1[2]) * b;
+      tx = prev.g1[0] + (tx - prev.g1[0]) * b;
+      ty = prev.g1[1] + (ty - prev.g1[1]) * b;
+      tz = prev.g1[2] + (tz - prev.g1[2]) * b;
+    }
+  }
+
+  setCamFov(DEFAULT_CAM_FOV);
+  camera.position.set(px, py, pz);
+  controls.target.set(tx, ty, tz);
+  const prevDamp = controls.enableDamping;
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = prevDamp;
+  camera.updateMatrixWorld(true);
+  need3dRender = true;
+}
+
+function startVideoTour(enterClean = false) {
+  if (!DES_TRACES || !threeOk) return;
+  if (activeView !== '3d') {
+    const t3 = document.getElementById('tab-3d');
+    if (t3) t3.click();
+  }
+  if (followCam.active) stopFollowCam();
+  cancelCamAnim();
+  activeCleanCam = null;
+  if (enterClean && !cleanViewMode) setCleanViewMode(true);
+  videoTour.active = true;
+  videoTour.elapsedS = 0;
+  videoTour.lastSceneIdx = -1;
+  videoTour.followVehId = null;
+  videoTour.blendFromPos = camera ? camera.position.clone() : null;
+  videoTour.blendFromTgt = controls ? controls.target.clone() : null;
+  if (simTime < 1800) {
+    simTime = 3600;
+  }
+  if (!playing) {
+    playing = true;
+    syncPlayButtons();
+  }
+  syncCleanCamButtons();
+  applyVideoTourPose(0, lastEvalMap, false);
+  renderFrame(true);
+}
+
+function stopVideoTour() {
+  if (!videoTour.active) return;
+  videoTour.active = false;
+  videoTour.lastSceneIdx = -1;
+  videoTour.blendFromPos = null;
+  videoTour.blendFromTgt = null;
+  syncCleanCamButtons();
+}
+
+// Public production-renderer hooks (used by mo-phong-des/record_demo_video.py)
+window.VIDEO_TOUR_DURATION_S = VIDEO_TOUR_DURATION_S;
+window.VIDEO_TOUR_SCENES = VIDEO_TOUR_SCENES;
+window.startVideoTour = startVideoTour;
+window.stopVideoTour = stopVideoTour;
+window.stepVideoTourAt = (tourSec) => {
+  videoTour.active = true;
+  videoTour.elapsedS = tourSec;
+  renderFrame(false);
+  applyVideoTourPose(tourSec, lastEvalMap, true);
+  if (threeOk && renderer && scene && camera) renderer.render(scene, camera);
+};
+window.setFollowVehicle = (fleetOrId, povMode = '3rd') => startFollowVehicle(fleetOrId, povMode);
+window.stopFollowCam = stopFollowCam;
+window.getCameraState = () => ({
+  pos: camera ? [camera.position.x, camera.position.y, camera.position.z] : null,
+  target: controls ? [controls.target.x, controls.target.y, controls.target.z] : null,
+  fov: camera ? camera.fov : null,
+  tourActive: videoTour.active,
+  tourSec: videoTour.elapsedS,
+  followActive: followCam.active,
+  followFleet: followCam.fleet,
+  followVehId: followCam.vehId,
+  followPov: followCam.pov,
+});
 
 function stepCamAnim(nowMs) {
   if (!camAnim || !threeOk || !controls || !camera) return false;
@@ -8154,6 +9166,8 @@ function stepCamAnim(nowMs) {
 function flyToCleanCam(camKey, instant = false) {
   const p = CLEAN_CAM_PRESETS[camKey];
   if (!p || !threeOk || !controls || !camera) return;
+  if (videoTour.active) stopVideoTour();
+  if (followCam.active) stopFollowCam();
   activeCleanCam = camKey;
   syncCleanCamButtons();
   document.querySelectorAll('#cam-presets [data-cam]').forEach(b => b.setAttribute('aria-pressed', 'false'));
@@ -8197,6 +9211,8 @@ function focusCameraOn(tx, tz, dy = 16, dz = 18) {
 
 function setCameraPreset(name) {
   if (!controls || !camera) return;
+  if (videoTour.active) stopVideoTour();
+  if (followCam.active) stopFollowCam();
   cancelCamAnim();
   if (activeCleanCam !== null) { activeCleanCam = null; syncCleanCamButtons(); }
   if (name === 'station') {
@@ -9103,13 +10119,27 @@ function update3D(evalMap, invSnap) {
   if (animCellInCarriage) animCellInCarriage.position.z = Math.sin(simTime * 0.22) * 1.25;
   if (animCellInRobot) animCellInRobot.rotation.y = Math.sin(simTime * 0.65) * 0.42;
   if (animSorterRobot) animSorterRobot.rotation.y = Math.sin(simTime * 0.55 + 1.2) * 0.52;
-  if (animHanCEastLift) animHanCEastLift.position.y = 0.78 + Math.sin(simTime * 0.35) * 0.14;
-  if (animHanCWestLift) animHanCWestLift.position.y = 1.45 + Math.sin(simTime * 0.28 + 1.0) * 0.52;
+  if (animHanCEastLift) animHanCEastLift.position.y = 0.78 + Math.sin(simTime * 0.35) * 0.16;
+  if (animHanCWestLift) animHanCWestLift.position.y = 1.46 + Math.sin(simTime * 0.28 + 1.0) * 0.70;
+  if (animHanCSlideBox) {
+    // True gravity-flow downhill roll along top tier 8 (rests docked at tail of East queue s=1.655 m for 60% of cycle; glides smoothly downhill during 40% feed window)
+    const u = (((simTime * 0.08) + 0.62) % 1.0 + 1.0) % 1.0;
+    const ease = u < 0.42 ? Math.pow(u / 0.42, 1.45) : 1.0;
+    const sPos = 0.26 + ease * (1.655 - 0.26);
+    animHanCSlideBox.position.x = -2.74 + Math.cos(-0.065599) * sPos;
+    animHanCSlideBox.position.y = 2.205 + Math.sin(-0.065599) * sPos;
+  }
   for (let li = 0; li < animCellconLifts.length; li++) {
     const lf = animCellconLifts[li];
     lf.node.position.y = Math.max(0.45, Math.min(2.30, lf.baseY + Math.sin(simTime * 0.30 + lf.phase) * 0.48));
   }
-  if (!camAnim) controls.update();
+  if (followCam.active) {
+    stepFollowCam(evalMap, window._lastTickDt || 0.016);
+  } else if (videoTour.active) {
+    applyVideoTourPose(videoTour.elapsedS, evalMap, false);
+  } else if (!camAnim) {
+    controls.update();
+  }
   renderer.render(scene, camera);
   update3DLabelsOverlay();
   need3dRender = false;
@@ -9391,29 +10421,34 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.strokeRect(qx, qy, Math.max(4, qr.w * s), Math.max(2.6, qr.d * s));
   }
   if (Array.isArray(wh.matecon_pcs) && wh.matecon_pcs.length) {
-    let mcMinX = Infinity, mcMaxX = -Infinity, mcMaxY = -Infinity;
+    const mcX0 = Math.min(...wh.matecon_pcs.map(m => m.x - m.w * 0.5)) - 0.02;
+    const mcX1 = Math.max(...wh.matecon_pcs.map(m => m.x + m.w * 0.5)) + 0.02;
+    const mcZ0 = wh.matecon_pcs[0].z - wh.matecon_pcs[0].d * 0.5;
+    const mcZ1 = wh.matecon_pcs[0].z + wh.matecon_pcs[0].d * 0.5;
+    const [dx0, dy0] = worldTo2d(mcX0, mcZ0, cw, ch);
+    const [dx1, dy1] = worldTo2d(mcX1, mcZ1, cw, ch);
+    c.fillStyle = '#f8d7d2';
+    c.strokeStyle = '#64748b';
+    c.lineWidth = 1.0;
+    c.fillRect(dx0, dy0, Math.max(6, dx1 - dx0), Math.max(3.6, dy1 - dy0));
+    c.strokeRect(dx0, dy0, Math.max(6, dx1 - dx0), Math.max(3.6, dy1 - dy0));
+    // Left-side chair indicator
+    c.fillStyle = '#475569';
+    c.fillRect(dx0 - Math.max(2.6, 0.36 * s), dy0 + (dy1 - dy0) * 0.22, Math.max(2.2, 0.30 * s), Math.max(2.2, 0.32 * s));
     for (const mc of wh.matecon_pcs) {
       const isAcr = mc.role === 'ACR';
       const [mx, my] = worldTo2d(mc.x - mc.w / 2, mc.z - mc.d / 2, cw, ch);
-      const mw = Math.max(4.5, mc.w * s), md = Math.max(3.4, mc.d * s);
-      c.fillStyle = isAcr ? '#ede9fe' : '#e0f2fe';
-      c.strokeStyle = isAcr ? '#7c3aed' : '#0284c7';
-      c.lineWidth = 1.05;
-      c.fillRect(mx, my, mw, md);
-      c.strokeRect(mx, my, mw, md);
+      const mw = Math.max(3.0, mc.w * s), md = Math.max(3.4, mc.d * s);
       // Monitor bar along North edge (-Z, facing South +Z)
       c.fillStyle = isAcr ? '#7c3aed' : '#0284c7';
-      c.fillRect(mx + mw * 0.16, my + 0.8, mw * 0.68, Math.max(1.3, md * 0.26));
-      mcMinX = Math.min(mcMinX, mx);
-      mcMaxX = Math.max(mcMaxX, mx + mw);
-      mcMaxY = Math.max(mcMaxY, my + md);
+      c.fillRect(mx + mw * 0.10, my + 0.7, mw * 0.80, Math.max(1.4, md * 0.28));
     }
     if (!cleanViewMode) {
       c.fillStyle = '#0f172a';
       c.font = '700 6.8px ui-monospace, Consolas, monospace';
       c.textAlign = 'center';
       c.textBaseline = 'top';
-      c.fillText('MC: ACR|CTU', (mcMinX + mcMaxX) * 0.5, mcMaxY + 2.2);
+      c.fillText('MC: ACR|CTU', (dx0 + dx1) * 0.5, dy1 + 2.2);
     }
   }
   if (Array.isArray(wh.ng_pallets)) {
@@ -9670,11 +10705,25 @@ function rebuild2DBgCache(cw, ch, dpr) {
   if (Array.isArray(geo.charging_points)) {
     for (const cp of geo.charging_points) {
       const isAcrChg = cp.fleet === 'ACR';
-      const [cpx, cpy] = worldTo2d(isAcrChg && cp.dock_x !== undefined ? cp.dock_x : cp.x, isAcrChg && cp.dock_z !== undefined ? cp.dock_z : cp.z, cw, ch);
-      const r = isAcrChg ? Math.max(4.5, Math.min(6.2, s * 0.85)) : Math.max(7.5, Math.min(10.5, s * 1.65));
+      const dockX = isAcrChg && cp.dock_x !== undefined ? cp.dock_x : cp.x;
+      const dockZ = isAcrChg && cp.dock_z !== undefined ? cp.dock_z : cp.z;
+      const [cpx, cpy] = worldTo2d(dockX, dockZ, cw, ch);
+      const r = isAcrChg ? Math.max(4.5, Math.min(6.2, s * 0.85)) : Math.max(7.2, Math.min(10.0, s * 1.55));
       c.save();
-      c.beginPath(); c.arc(cpx, cpy, r + 2.0, 0, Math.PI * 2); c.strokeStyle = cp.ring || '#dc2626'; c.lineWidth = isAcrChg ? 1.6 : 2.0; c.stroke();
-      c.beginPath(); c.arc(cpx, cpy, r, 0, Math.PI * 2); c.fillStyle = cp.color; c.fill(); c.strokeStyle = '#0f172a'; c.lineWidth = 1.1; c.stroke();
+      // Top-down D-Broad wireless charger stand + inductive pad beside the vehicle stop
+      if (cp.unit_x !== undefined && cp.unit_z !== undefined) {
+        const [ux, uy] = worldTo2d(cp.unit_x, cp.unit_z, cw, ch);
+        const uw = Math.max(3.6, 0.52 * s), uh = Math.max(3.6, 0.52 * s);
+        c.fillStyle = '#f8fafc';
+        c.strokeStyle = '#64748b';
+        c.lineWidth = 0.9;
+        c.fillRect(ux - uw * 0.5, uy - uh * 0.5, uw, uh);
+        c.strokeRect(ux - uw * 0.5, uy - uh * 0.5, uw, uh);
+        c.fillStyle = '#94a3b8';
+        c.fillRect(ux - uw * 0.30, uy - uh * 0.30, uw * 0.60, uh * 0.60);
+      }
+      c.beginPath(); c.arc(cpx, cpy, r + 2.0, 0, Math.PI * 2); c.strokeStyle = cp.ring || '#dc2626'; c.lineWidth = isAcrChg ? 1.5 : 1.8; c.stroke();
+      c.beginPath(); c.arc(cpx, cpy, r, 0, Math.PI * 2); c.fillStyle = cp.color; c.fill(); c.strokeStyle = '#0f172a'; c.lineWidth = 1.0; c.stroke();
       if (!cleanViewMode) {
         c.fillStyle = cp.fleet === 'AGV' ? '#0f172a' : '#ffffff';
         c.font = `800 ${Math.max(6.8, r * 1.02)}px "Segoe UI", sans-serif`;
@@ -10135,6 +11184,7 @@ function scrubGanttFromEvent(e) {
   const rowIdx = Math.floor((e.clientY - r.top - GANTT_TOP_H) / GANTT_ROW_H);
   if (rowIdx >= 0 && rowIdx < ganttVehicles.length && ganttVehicles[rowIdx].id !== selectedVehicleId) {
     selectedVehicleId = ganttVehicles[rowIdx].id;
+    if (followCam.active) startFollowVehicle(selectedVehicleId, followCam.pov);
     ganttDirty = true;
   }
   renderFrame(true);
@@ -11554,6 +12604,7 @@ function renderFrame(forceDom = false) {
 
   const evalMap = {};
   for (const v of sc.vehicles) evalMap[v.id] = evalVehicleAt(v, simTime);
+  lastEvalMap = evalMap;
   const invSnap = getInvSnapshot(sc, simTime);
   if (activeView === '3d') update3D(evalMap, invSnap);
   else if (activeView === '2d') render2D(evalMap, invSnap);
@@ -11566,7 +12617,15 @@ function renderFrame(forceDom = false) {
 function tick(nowMs) {
   const dt = Math.min(0.1, (nowMs - lastFrameMs) / 1000);
   lastFrameMs = nowMs;
+  window._lastTickDt = dt;
   const camAnimating = activeView === '3d' ? stepCamAnim(nowMs) : false;
+  if (videoTour.active && activeView === '3d') {
+    videoTour.elapsedS += dt;
+    if (videoTour.elapsedS >= VIDEO_TOUR_DURATION_S) {
+      videoTour.elapsedS = 0;
+      videoTour.lastSceneIdx = -1;
+    }
+  }
   if (DES_TRACES && playing && (activeView === '3d' || activeView === '2d')) {
     const sc = DES_TRACES.scenarios[currentKey];
     if (!sc) { requestAnimationFrame(tick); return; }
@@ -11578,7 +12637,14 @@ function tick(nowMs) {
     }
     renderFrame(false);
   } else if (threeOk && activeView === '3d') {
-    const moved = camAnimating ? true : controls.update();
+    if (followCam.active && lastEvalMap) {
+      stepFollowCam(lastEvalMap, dt);
+      need3dRender = true;
+    } else if (videoTour.active && lastEvalMap) {
+      applyVideoTourPose(videoTour.elapsedS, lastEvalMap, false);
+      need3dRender = true;
+    }
+    const moved = (camAnimating || followCam.active || videoTour.active) ? true : controls.update();
     if (moved || need3dRender) {
       renderer.render(scene, camera);
       update3DLabelsOverlay();
@@ -11838,7 +12904,9 @@ if (measPresetSel) {
 }
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
-    if (cleanViewMode) { setCleanViewMode(false); ev._popupHandled = true; }
+    if (videoTour.active) { stopVideoTour(); ev._popupHandled = true; }
+    else if (followCam.active) { stopFollowCam(); ev._popupHandled = true; }
+    else if (cleanViewMode) { setCleanViewMode(false); ev._popupHandled = true; }
     else if (measureMode !== 'off') { setMeasureMode('off'); ev._popupHandled = true; }
     else if (stationPopOpen) { closeStationPop(); ev._popupHandled = true; }
     else if (activeMateconId) { closeMateconInspector(); ev._popupHandled = true; }
@@ -11901,7 +12969,13 @@ function syncCleanViewBar() {
     btnOff.hidden = !cleanViewMode;
     btnOff.setAttribute('aria-checked', cleanViewMode ? 'true' : 'false');
   }
-  if (!showCam) cancelCamAnim();
+  if (!showCam) {
+    cancelCamAnim();
+    if (activeView !== '3d') {
+      if (videoTour.active) stopVideoTour();
+      if (followCam.active) stopFollowCam();
+    }
+  }
   syncCleanCamButtons();
 }
 
@@ -11957,6 +13031,56 @@ document.querySelectorAll('#clean-cam-group [data-clean-cam]').forEach(btn => {
     releaseBtnFocusOnPointer(e);
   });
 });
+const btnCleanTour = document.getElementById('btn-clean-cam-tour');
+if (btnCleanTour) {
+  btnCleanTour.addEventListener('click', e => {
+    if (videoTour.active) stopVideoTour();
+    else startVideoTour(false);
+    releaseBtnFocusOnPointer(e);
+  });
+}
+const btnCleanFollow = document.getElementById('btn-clean-cam-follow');
+if (btnCleanFollow) {
+  btnCleanFollow.addEventListener('click', e => {
+    if (followCam.active) stopFollowCam();
+    else startFollowVehicle(null, followCam.pov);
+    releaseBtnFocusOnPointer(e);
+  });
+}
+const btnHudTour = document.getElementById('btn-hud-tour');
+if (btnHudTour) {
+  btnHudTour.addEventListener('click', e => {
+    if (videoTour.active) stopVideoTour();
+    else startVideoTour(true);
+    releaseBtnFocusOnPointer(e);
+  });
+}
+const btnHudFollow = document.getElementById('btn-hud-follow');
+if (btnHudFollow) {
+  btnHudFollow.addEventListener('click', e => {
+    if (followCam.active) stopFollowCam();
+    else startFollowVehicle(null, followCam.pov);
+    releaseBtnFocusOnPointer(e);
+  });
+}
+document.querySelectorAll('#veh-cam-dock [data-vcam-fleet]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    startFollowVehicle(btn.dataset.vcamFleet, followCam.pov);
+    releaseBtnFocusOnPointer(e);
+  });
+});
+document.querySelectorAll('#veh-cam-dock [data-vcam-pov]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    startFollowVehicle(followCam.vehId || followCam.fleet, btn.dataset.vcamPov);
+    releaseBtnFocusOnPointer(e);
+  });
+});
+const btnVcamPrev = document.getElementById('btn-vcam-prev');
+if (btnVcamPrev) btnVcamPrev.addEventListener('click', e => { cycleFollowVehicle(-1); releaseBtnFocusOnPointer(e); });
+const btnVcamNext = document.getElementById('btn-vcam-next');
+if (btnVcamNext) btnVcamNext.addEventListener('click', e => { cycleFollowVehicle(1); releaseBtnFocusOnPointer(e); });
+const btnVcamClose = document.getElementById('btn-vcam-close');
+if (btnVcamClose) btnVcamClose.addEventListener('click', e => { stopFollowCam(); releaseBtnFocusOnPointer(e); });
 // Toolbar roving-tabindex fallback when native focusgroup is unsupported
 const cleanViewBarEl = document.getElementById('clean-view-bar');
 if (cleanViewBarEl && !('focusGroup' in HTMLElement.prototype)) {
@@ -12043,10 +13167,23 @@ window.addEventListener('keydown', e => {
     setCleanViewMode(!cleanViewMode);
     return;
   }
-  if (cleanViewMode && activeView === '3d' && !inTextField && (e.key === '1' || e.key === '2')) {
+  if (cleanViewMode && activeView === '3d' && !inTextField && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' || e.key === '5')) {
     e.preventDefault();
-    flyToCleanCam(e.key === '1' ? 'clean_kho' : 'clean_line', false);
+    if (e.key === '1') flyToCleanCam('clean_kho', false);
+    else if (e.key === '2') flyToCleanCam('clean_line', false);
+    else if (e.key === '3') flyToCleanCam('clean_overview', false);
+    else if (e.key === '4') { if (videoTour.active) stopVideoTour(); else startVideoTour(false); }
+    else if (e.key === '5') { if (followCam.active) stopFollowCam(); else startFollowVehicle(null, followCam.pov); }
     return;
+  }
+  if (followCam.active && activeView === '3d' && !inTextField) {
+    if (e.key === 'v' || e.key === 'V') {
+      e.preventDefault();
+      startFollowVehicle(followCam.vehId || followCam.fleet, followCam.pov === '1st' ? '3rd' : '1st');
+      return;
+    }
+    if (e.key === '[') { e.preventDefault(); cycleFollowVehicle(-1); return; }
+    if (e.key === ']') { e.preventDefault(); cycleFollowVehicle(1); return; }
   }
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inTextField && !inTablist && !inToolbar) {
     e.preventDefault();
@@ -15578,7 +16715,7 @@ function renderGuide() {
           <li><span class="guide-key">1日目(月)～5日目(金)・STD棚在庫</span><span>再生バーで <b>1日目(月)～5日目(金)</b> の全5日間（136,850秒・実稼働7.6h/日）を切替可能。工場時刻 <b>07:45～17:15</b> の休憩（10:00–10:10、昼 11:30–12:30、15:00–15:10）はライン・車両とも同時停止します。<b>リアルタイム在庫</b> では80箇所のSTD棚が在庫状態（緑＝安全、黄＝発注点以下で搬送待ち＋車両への信号線、緑点滅＝供給直後、赤＝欠品）で変化し、棚クリックで品番別在庫と棚在庫の推移グラフを表示します。</span></li>
           <li><span class="guide-key">1日目初期在庫 3パターン</span><span>上部 <b>案の選択</b> および集計表の <b>1日目初期在庫</b> タブで <b>初期在庫=0（488品番空）</b>・<b>各1箱</b>・<b>安定在庫</b> の3パターンを比較できます。</span></li>
           <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>画面の右上：車種ごとの表示 / 非表示を切り替え、特定車種だけを追跡できます。</span></li>
-          <li><span class="guide-key">UI非表示 / UIを再表示</span><span>画面の右上スイッチ（または <b>H</b> キー）：文字ラベル・ボタン・ダッシュボード・配車ラインを全て隠し、車両や箱の動きだけを全画面で観賞できます。右上のコンパクトバーから <b>AMS倉庫（1キー）</b>・<b>組立ライン（2キー）</b> の2視点へ滑らかに移動でき、<b>UIを再表示</b>（または <b>H / Esc</b>）で元に戻せます。</span></li>
+          <li><span class="guide-key">UI非表示 / UIを再表示</span><span>画面の右上スイッチ（または <b>H</b> キー）：文字ラベル・ボタン・ダッシュボード・配車ラインを全て隠し、車両や箱の動きだけを全画面で観賞できます。右上のコンパクトバーから <b>AMS倉庫（1キー）</b>・<b>組立ライン（2キー）</b>・<b>AMSライン全体配置（3キー）</b> の3視点へ滑らかに移動でき、<b>UIを再表示</b>（または <b>H / Esc</b>）で元に戻せます。</span></li>
           <li><span class="guide-key">2D平面図</span><span>車両アイコンをクリックすると、右欄の <b>選択中の車両</b> に座標・積載箱数・現在の作業を表示します。</span></li>
           <li><span class="guide-key">1直平均 / 累計</span><span>円グラフ横のボタン：1直全体の平均稼働率と、07:45から現在時刻までの累計稼働率を切り替えます。</span></li>
           <li><span class="guide-key">停止時点へ</span><span>赤いボタンは欠品停止がある案（例：ACR 1 + CTU 1）のみ有効です。押すと初回停止時刻へ移動します。</span></li>
@@ -15652,7 +16789,7 @@ function renderGuide() {
         <li><span class="guide-key">Chọn Ngày 1 (T2)–Ngày 5 (T6) &amp; Tồn kho STD</span><span>Chọn <b>Ngày 1 (T2)</b> đến <b>Ngày 5 (T6)</b> ngay trên thanh phát (đủ 5 ngày = 136.850 s, đồng hồ khớp lịch xưởng <b>07:45–17:15</b>; các khung nghỉ 10:00–10:10, trưa 11:30–12:30, 15:00–15:10 dây chuyền và xe cùng tạm dừng). Chế độ <b>Tồn kho trực tiếp</b> tô màu 80 giá STD theo tồn thực tế (xanh an toàn, vàng chờ cấp kèm tia nối tới đúng xe đang chạy tới, chớp xanh vừa giao +1 thùng, đỏ cạn tồn); bấm vào bất kỳ giá STD nào để xem từng mã linh kiện và biểu đồ tồn kho trên giá.</span></li>
         <li><span class="guide-key">3 kịch bản tồn đầu Ngày 1</span><span>Chọn ngay ở ô <b>Phương án</b> hoặc tab <b>Tồn đầu Ngày 1</b> trong Bảng số liệu để so sánh <b>Đầu Ngày 1 = 0</b> (trống 488 mã, đo thời gian chờ khởi động), <b>Sẵn 1 thùng/mã</b> và <b>Đủ tồn kho ban đầu</b>.</span></li>
         <li><span class="guide-key">ACR / CTU / AGV / AMM</span><span>Nằm góc trên bên phải: bấm để ẩn hoặc hiện từng loại xe khi muốn soi riêng một đội.</span></li>
-        <li><span class="guide-key">Ẩn giao diện / Hiện giao diện</span><span>Công tắc góc trên bên phải (hoặc phím <b>H</b>): tắt toàn bộ chữ, nút, bảng thông số, thẻ và dây gọi xe để chỉ nhìn vật thể di chuyển toàn màn hình; giữ lại thanh gọn ở góc trên bên phải để chuyển mượt giữa 2 góc trình chiếu <b>Góc kho AMS (phím 1)</b> · <b>Góc line (phím 2)</b> và nút <b>Hiện giao diện</b> (hoặc bấm <b>H / Esc</b>) để bật lại giao diện.</span></li>
+        <li><span class="guide-key">Ẩn giao diện / Hiện giao diện</span><span>Công tắc góc trên bên phải (hoặc phím <b>H</b>): tắt toàn bộ chữ, nút, bảng thông số, thẻ và dây gọi xe để chỉ nhìn vật thể di chuyển toàn màn hình; giữ lại thanh gọn ở góc trên bên phải để chuyển mượt giữa 3 góc trình chiếu <b>Góc kho AMS (phím 1)</b> · <b>Góc line (phím 2)</b> · <b>Tổng thể mặt bằng line AMS (phím 3)</b> và nút <b>Hiện giao diện</b> (hoặc bấm <b>H / Esc</b>) để bật lại giao diện.</span></li>
         <li><span class="guide-key">Sơ đồ 2D</span><span>Bấm trực tiếp vào một hình tròn xe bất kỳ để xem tọa độ, số thùng đầy/rỗng và việc xe đang làm ở khung <b>Xe đang chọn</b>.</span></li>
         <li><span class="guide-key">Cả ngày / Từ đầu ngày</span><span>Nút cạnh 4 biểu đồ tròn: chuyển đổi giữa tỷ lệ chạy tính cho cả ngày 7,6 giờ và tỷ lệ tính dồn từ 07:45 đến đúng giờ hiện tại.</span></li>
         <li><span class="guide-key">Đến lúc dừng line</span><span>Nút màu đỏ chỉ sáng ở phương án có xảy ra thiếu hàng (ví dụ: thử giảm số CTU trong <b>Thử chỉnh số xe</b> hoặc chọn <b>Đầu Ngày 1 = sẵn 1 thùng/mã</b>). Bấm vào sẽ nhảy thẳng tới đúng giây dây chuyền dừng đầu tiên.</span></li>
@@ -15786,6 +16923,40 @@ function applyLanguage(lang, rerender = true) {
     if (lbl) lbl.textContent = ui.btnCleanCamLine;
     btnLine.title = ui.btnCleanCamLineTitle;
   }
+  const btnOverview = document.getElementById('btn-clean-cam-overview');
+  if (btnOverview) {
+    const lbl = btnOverview.querySelector('.btn-lbl');
+    if (lbl) lbl.textContent = ui.btnCleanCamOverview;
+    btnOverview.title = ui.btnCleanCamOverviewTitle;
+  }
+  const btnCleanTourEl = document.getElementById('btn-clean-cam-tour');
+  if (btnCleanTourEl) btnCleanTourEl.title = ui.btnCleanCamTourTitle;
+  const btnCleanFollowEl = document.getElementById('btn-clean-cam-follow');
+  if (btnCleanFollowEl) {
+    const lbl = btnCleanFollowEl.querySelector('.btn-lbl');
+    if (lbl) lbl.textContent = ui.btnCleanCamFollow;
+    btnCleanFollowEl.title = ui.btnCleanCamFollowTitle;
+  }
+  const btnHudTourEl = document.getElementById('btn-hud-tour');
+  if (btnHudTourEl) btnHudTourEl.title = ui.btnCleanCamTourTitle;
+  const btnHudFollowEl = document.getElementById('btn-hud-follow');
+  if (btnHudFollowEl) {
+    btnHudFollowEl.textContent = ui.btnHudFollow;
+    btnHudFollowEl.title = ui.btnCleanCamFollowTitle;
+  }
+  const vcamDock = document.getElementById('veh-cam-dock');
+  if (vcamDock) vcamDock.setAttribute('aria-label', ui.vcamDockLabel);
+  const vcam3 = document.getElementById('btn-vcam-3rd');
+  if (vcam3) { vcam3.textContent = ui.vcam3rd; vcam3.title = ui.vcam3rdTitle; }
+  const vcam1 = document.getElementById('btn-vcam-1st');
+  if (vcam1) { vcam1.textContent = ui.vcam1st; vcam1.title = ui.vcam1stTitle; }
+  const vcamP = document.getElementById('btn-vcam-prev');
+  if (vcamP) vcamP.title = ui.vcamPrevTitle;
+  const vcamN = document.getElementById('btn-vcam-next');
+  if (vcamN) vcamN.title = ui.vcamNextTitle;
+  const vcamC = document.getElementById('btn-vcam-close');
+  if (vcamC) vcamC.title = ui.vcamCloseTitle;
+  syncCleanCamButtons();
   const fsBtn = document.getElementById('btn-fullscreen');
   const isFs = Boolean(document.fullscreenElement === stageCardEl || stageCardEl.classList.contains('is-fullscreen'));
   if (fsBtn) fsBtn.textContent = isFs ? ui.btnExitFullscreen : ui.btnFullscreen;
@@ -15972,7 +17143,10 @@ def build_replay() -> Path:
     fresh_geo = de.build_geometry_payload(_stations, skus_bom)
     geo_payload = dict(traces["geometry"])
     geo_payload["stations"] = fresh_geo["stations"]
+    geo_payload["charging_points"] = fresh_geo["charging_points"]
     wh_payload = dict(geo_payload.get("warehouse", {}))
+    wh_payload["main_conveyors"] = fresh_geo["warehouse"]["main_conveyors"]
+    wh_payload["feeder_conveyors"] = fresh_geo["warehouse"]["feeder_conveyors"]
     wh_payload["matecon_pcs"] = fresh_geo["warehouse"]["matecon_pcs"]
     geo_payload["warehouse"] = wh_payload
 

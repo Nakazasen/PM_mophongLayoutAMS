@@ -944,8 +944,19 @@ class TestReplayHTML(unittest.TestCase):
             self.assertTrue(page.locator("#measure-bar").is_hidden())
             self.assertTrue(page.evaluate("() => controls.enableRotate"))
 
-            # Verify 2 Matecon PCs (ACR left, CTU right) & live inspector popup
+            # Verify 2 Matecon PCs (ACR left, CTU right), live inspector popup & 5 low DAIHEN D-Broad wireless chargers
             self.assertEqual(page.evaluate("() => mateconPickList3d.length"), 2)
+            chg_chk = page.evaluate(
+                """() => chargerGroups3d.map(g => {
+                    g.updateMatrixWorld(true);
+                    const b = new THREE.Box3().setFromObject(g);
+                    return { id: g.userData.chargerId, model: g.userData.chargerModel, maxY: +b.max.y.toFixed(3) };
+                })"""
+            )
+            self.assertEqual(len(chg_chk), 5, f"Expected 5 D-Broad chargers, got: {chg_chk}")
+            for ch in chg_chk:
+                self.assertEqual(ch["model"], "D-Broad")
+                self.assertLessEqual(ch["maxY"], 0.70, f"Charger {ch['id']} too tall (must be low D-Broad stand): {ch}")
             page.evaluate("() => openMateconInspector('matecon_acr')")
             self.assertFalse(page.locator("#matecon-pop").is_hidden())
             self.assertIn("YY2_Z151.002.006", page.locator("#matecon-pop").text_content() or "")
@@ -1595,6 +1606,7 @@ class TestReplayHTML(unittest.TestCase):
             self.assertFalse(page.locator("#clean-view-bar").is_hidden(), "Compact Clean View toolbar must stay visible")
             self.assertFalse(page.locator("#btn-clean-cam-kho").is_hidden(), "Warehouse camera button must stay visible in Clean View 3D")
             self.assertFalse(page.locator("#btn-clean-cam-line").is_hidden(), "Line camera button must stay visible in Clean View 3D")
+            self.assertFalse(page.locator("#btn-clean-cam-overview").is_hidden(), "Overview camera button must stay visible in Clean View 3D")
             self.assertFalse(page.locator("#btn-clean-restore").is_hidden(), "Restore switch must stay visible in Clean View")
             self.assertIn("Hiện giao diện", page.locator("#btn-clean-restore").text_content() or "")
             clean_3d_chk = page.evaluate("""() => {
@@ -1624,14 +1636,22 @@ class TestReplayHTML(unittest.TestCase):
             self.assertEqual(clean_3d_chk["visHalos"], 0, f"Vehicle status halos must be hidden in Clean View: {clean_3d_chk}")
             self.assertEqual(
                 clean_3d_chk["visBtns"],
-                ["btn-clean-cam-kho", "btn-clean-cam-line", "btn-clean-restore"],
-                f"Only Clean View 2-camera switcher + restore may remain visible in 3D: {clean_3d_chk}",
+                [
+                    "btn-clean-cam-kho",
+                    "btn-clean-cam-line",
+                    "btn-clean-cam-overview",
+                    "btn-clean-cam-tour",
+                    "btn-clean-cam-follow",
+                    "btn-clean-restore",
+                ],
+                f"Only Clean View 5-button camera/tour/follow switcher + restore may remain visible in 3D: {clean_3d_chk}",
             )
-            # Clicking Góc kho AMS & Góc line + pressing keys 1/2 smoothly glides camera to exact calibrated targets
+            # Clicking Góc kho AMS, Góc line & Tổng thể mặt bằng line AMS + pressing keys 1/2/3 smoothly glides camera to calibrated targets
             page.click("#btn-clean-cam-kho")
             page.wait_for_function("() => !camAnim", timeout=15000)
             self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "true")
             self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "false")
+            self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "false")
             kho_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
             self.assertFalse(kho_pos["anim"])
             self.assertAlmostEqual(kho_pos["p"][0], -52.6, places=1)
@@ -1642,12 +1662,107 @@ class TestReplayHTML(unittest.TestCase):
             page.wait_for_function("() => !camAnim", timeout=15000)
             self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "true")
             self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "false")
+            self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "false")
             line_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
             self.assertFalse(line_pos["anim"])
             self.assertAlmostEqual(line_pos["p"][0], 58.2, places=1)
             self.assertAlmostEqual(line_pos["t"][0], 45.8, places=1)
+            page.keyboard.press("3")
+            page.wait_for_function("() => !camAnim", timeout=15000)
+            self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "true")
+            self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "false")
+            self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "false")
+            ov_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
+            self.assertFalse(ov_pos["anim"])
+            self.assertAlmostEqual(ov_pos["p"][0], 52.5, places=1)
+            self.assertAlmostEqual(ov_pos["t"][0], 16.6, places=1)
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "09_clean_view_3d.png"), full_page=False)
+            # Pressing key 4 starts the 8-scene Video Tour; interactive playback preserves user speed (e.g. 5x) across scenes and into Follow mode
+            page.evaluate("() => setSpeed(5)")
+            page.keyboard.press("4")
+            page.wait_for_timeout(140)
+            self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "true")
+            tour_spd = page.evaluate("""() => {
+                // Step interactively across scenes (2x, 2x, 5x, 3x in offline VIDEO_TOUR_SCENES) and confirm UI speed stays 5x
+                for (const t of [0.5, 15.0, 60.0, 102.0]) {
+                    applyVideoTourPose(t, lastEvalMap, false);
+                }
+                const pressed = Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed));
+                const sceneSpeeds = (window.VIDEO_TOUR_SCENES || []).map(s => s.speed);
+                return { speed, pressed, sceneSpeeds };
+            }""")
+            self.assertEqual(tour_spd["speed"], 5)
+            self.assertEqual(tour_spd["pressed"], [5, 5], "Both playback bar and fullscreen bar must keep 5x pressed during Video Tour")
+            self.assertEqual(tour_spd["sceneSpeeds"], [2, 2, 2, 2, 5, 2, 3, 5], "Offline recorder scene speeds remain intact")
+            tour_mid = page.evaluate("""() => {
+                window.stepVideoTourAt(60.0);
+                const sc = VIDEO_TOUR_SCENES[videoTour.lastSceneIdx];
+                return { kind: sc ? sc.kind : null, vehicleId: videoTour.followVehId, cam: window.getCameraState() };
+            }""")
+            self.assertIsNotNone(tour_mid)
+            self.assertEqual(tour_mid["kind"], "follow_ctu")
+            self.assertTrue(tour_mid["vehicleId"])
+            # Switching directly from active Video Tour -> Follow (key 5) must also preserve speed 5x
+            page.keyboard.press("5")
+            page.wait_for_timeout(140)
+            self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "false")
+            self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "true")
+            follow_spd = page.evaluate("""() => ({
+                speed,
+                pressed: Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed)),
+            })""")
+            self.assertEqual(follow_spd["speed"], 5)
+            self.assertEqual(follow_spd["pressed"], [5, 5], "Switching directly from Tour -> Follow must keep 5x pressed")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(120)
+            self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "false")
+            # Re-verify Escape stops active Video Tour without exiting Clean View and preserves custom speed (e.g. 10x)
+            page.evaluate("() => setSpeed(10)")
+            page.keyboard.press("4")
+            page.wait_for_timeout(120)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(120)
+            self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "false")
+            self.assertTrue(page.evaluate("() => cleanViewMode"), "First Escape stops Video Tour without exiting Clean View")
+            self.assertEqual(page.evaluate("() => speed"), 10)
+            self.assertEqual(
+                page.evaluate("""() => Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed))"""),
+                [10, 10],
+            )
+            page.evaluate("() => setSpeed(5)")
+
+            # Pressing key 5 opens 1st/3rd-person Vehicle Follow Camera dock across all 4 fleets (ACR, CTU, AGV, AMM)
+            page.keyboard.press("5")
+            page.wait_for_timeout(140)
+            self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "true")
+            self.assertFalse(page.locator("#veh-cam-dock").is_hidden())
+            for fleet_name in ("ACR", "CTU", "AGV", "AMM"):
+                page.click(f'#veh-cam-dock button[data-vcam-fleet="{fleet_name}"]')
+                page.wait_for_timeout(100)
+                st3 = page.evaluate("() => ({ active: followCam.active, fleet: followCam.fleet, id: followCam.vehId, pov: followCam.pov, fov: Math.round(camera.fov) })")
+                self.assertTrue(st3["active"], f"Follow-cam must be active for {fleet_name}")
+                self.assertEqual(st3["fleet"], fleet_name)
+                self.assertTrue(
+                    st3["id"].startswith(f"{fleet_name}_") or st3["id"].startswith(f"{fleet_name}-"),
+                    f"Unexpected vehicle ID for {fleet_name}: {st3}",
+                )
+                self.assertEqual(st3["pov"], "3rd")
+                self.assertEqual(st3["fov"], 42)
+                page.keyboard.press("v")
+                page.wait_for_timeout(80)
+                st1 = page.evaluate("() => ({ pov: followCam.pov, fov: Math.round(camera.fov), ctrl: controls.enabled })")
+                self.assertEqual(st1["pov"], "1st")
+                self.assertEqual(st1["fov"], 58)
+                self.assertFalse(st1["ctrl"])
+                page.keyboard.press("v")
+                page.wait_for_timeout(80)
+            page.click("#btn-vcam-close")
+            page.wait_for_timeout(100)
+            self.assertTrue(page.locator("#veh-cam-dock").is_hidden())
+            self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "false")
+            self.assertEqual(round(page.evaluate("() => camera.fov")), 42)
+
             # Clicking #btn-clean-restore brings back all UI, labels & overlays cleanly
             page.click("#btn-clean-restore")
             page.wait_for_timeout(160)
@@ -1669,6 +1784,9 @@ class TestReplayHTML(unittest.TestCase):
             self.assertFalse(page.locator("#btn-clean-restore").is_hidden())
             self.assertTrue(page.locator("#btn-clean-cam-kho").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
             self.assertTrue(page.locator("#btn-clean-cam-line").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
+            self.assertTrue(page.locator("#btn-clean-cam-overview").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
+            self.assertTrue(page.locator("#btn-clean-cam-tour").is_hidden(), "3D tour button must stay hidden in Clean View 2D")
+            self.assertTrue(page.locator("#btn-clean-cam-follow").is_hidden(), "3D follow button must stay hidden in Clean View 2D")
             self.assertTrue(page.locator("header.topbar").is_hidden())
             if save_shots:
                 page.screenshot(path=str(Path(save_shots) / "10_clean_view_2d.png"), full_page=False)
@@ -1692,6 +1810,11 @@ class TestReplayHTML(unittest.TestCase):
             self.assertIn("UIを再表示", page.locator("#btn-clean-restore").text_content() or "")
             self.assertIn("AMS倉庫", page.locator("#btn-clean-cam-kho").text_content() or "")
             self.assertIn("組立ライン", page.locator("#btn-clean-cam-line").text_content() or "")
+            self.assertIn("AMSライン全体配置", page.locator("#btn-clean-cam-overview").text_content() or "")
+            self.assertIn("自動ツアー", page.locator("#btn-clean-cam-tour").text_content() or "")
+            self.assertIn("車両追従", page.locator("#btn-clean-cam-follow").text_content() or "")
+            self.assertIn("3人称", page.locator("#btn-vcam-3rd").text_content() or "")
+            self.assertIn("1人称", page.locator("#btn-vcam-1st").text_content() or "")
             self.assertIn("タクト115s", page.locator("#clock-readout").text_content() or "")
             page.click("#btn-lang-vi")
             page.wait_for_timeout(80)
@@ -1840,6 +1963,15 @@ class TestReplayHTML(unittest.TestCase):
             for cx, cz in homes["CTU"]:
                 self.assertGreater(math.hypot(ax - cx, az - cz), 1.8, f"AMM home ({ax}, {az}) overlaps CTU home ({cx}, {cz})")
 
+        # 10. Gravity-flow physics on han_c_rack.glb: every tier's front tote rests against East stopper (x >= +2.40 m), zero floating gaps
+        manifest = json.loads((pp.ASSETS_DIR / "manifest.json").read_text(encoding="utf-8"))
+        hanc_asset = next(a for a in manifest["environment"] if a["file"] == "han_c_rack.glb")
+        self.assertIn("han_c_slide_box", hanc_asset.get("animatable_nodes", []))
+        front_slots = [s for s in hanc_asset.get("cargo_slots", []) if s.get("queue_idx") == 0]
+        self.assertEqual(len(front_slots), 8, f"Expected 8 East-stopper front totes (1 per tier), got {len(front_slots)}")
+        for fs in front_slots:
+            self.assertGreaterEqual(fs["pos_m"][0], 2.40, f"Tier {fs.get('tier')} front tote hovering away from East stopper: {fs}")
+
     def test_16_four_line_detail_layout_orthogonal_entry_and_sync_breaks(self) -> None:
         """Verify orthogonal LO_IN West entry, synced 4-line break schedule, K10 East inversion, and FUSER-only special props."""
         net = de.ControlPointNetwork(enable_blocking=True)
@@ -1908,7 +2040,17 @@ class TestReplayHTML(unittest.TestCase):
             self.assertGreaterEqual(north_edge, 21.30, f"{mc['id']} clips South U-turn conveyor (z=21.30): {north_edge}")
             self.assertLessEqual(north_edge, 21.40, f"{mc['id']} not flush against South U-turn conveyor: {north_edge}")
             self.assertGreaterEqual(mc["x"] - mc["w"] * 0.5, -64.45, f"{mc['id']} protrudes West past conveyor edge (-64.45)")
-            self.assertLessEqual(mc["x"] + mc["w"] * 0.5, -61.95, f"{mc['id']} protrudes East past conveyor edge (-61.95)")
+            self.assertLessEqual(mc["x"] + mc["w"] * 0.5, -62.85, f"{mc['id']} clips protruding East conveyor South bay (-62.85)")
+        # 5b. South conveyor L-nook & 5 low DAIHEN D-Broad wireless chargers
+        east_belt = next(m for m in wh["main_conveyors"] if abs(m["x"] - (-62.4)) < 0.05 and m["dir"] == "NS")
+        self.assertGreaterEqual(east_belt["z"] + east_belt["d"] * 0.5, 22.0, "East belt must protrude South beside Matecon table")
+        enter_b2 = next(fc for fc in wh["feeder_conveyors"] if fc.get("kind") == "enter_b2")
+        self.assertGreaterEqual(enter_b2["z"] + enter_b2["d"] * 0.5, 21.25, "VirtualEnterBlock2 must join flush into South transfer")
+        self.assertEqual(len(geo["charging_points"]), 5)
+        for cp in geo["charging_points"]:
+            self.assertEqual(cp.get("model"), "D-Broad", f"Charger {cp.get('id')} must use D-Broad model")
+            self.assertIn("unit_x", cp)
+            self.assertIn("unit_z", cp)
         # 6. Dynamic 80-station rear rack sizing (1..3 tiers max) & mixed ORI+NON_ORI supply modes + Q6 11-item policy verification
         tier_set = {s["rear_tiers"] for s in geo["stations"]}
         self.assertEqual(tier_set, {1, 2, 3}, f"Stations must dynamically span 1..3 rear tiers based on shift demand: {tier_set}")
