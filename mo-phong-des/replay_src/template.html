@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng cấp linh kiện 4 line AMS (3D, 2D và Bảng số liệu)</title>
+<style>
+__STYLE_CSS__
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1 id="brand-title">Mô phỏng 4 line AMS</h1>
+    <span id="brand-sub">Chạy ngoại tuyến: 4 loại xe và 80 giá STD</span>
+  </div>
+  <div class="scenario-picker">
+    <label for="scenario-select" id="lbl-scenario">Phương án:</label>
+    <select id="scenario-select"></select>
+  </div>
+  <div class="tablist" role="tablist" aria-label="Chế độ xem" id="main-tablist">
+    <button type="button" role="tab" id="tab-3d" aria-selected="true" tabindex="0">Xem 3D</button>
+    <button type="button" role="tab" id="tab-2d" aria-selected="false" tabindex="-1">Sơ đồ 2D</button>
+    <button type="button" role="tab" id="tab-whatif" aria-selected="false" tabindex="-1">Thử chỉnh số xe</button>
+    <button type="button" role="tab" id="tab-analytics" aria-selected="false" tabindex="-1">Bảng số liệu</button>
+    <button type="button" role="tab" id="tab-issues" aria-selected="false" tabindex="-1">Điểm vấn đề</button>
+    <button type="button" role="tab" id="tab-guide" aria-selected="false" tabindex="-1">Hướng dẫn dùng</button>
+  </div>
+  <div class="lang-switch" role="group" aria-label="Ngôn ngữ / 言語">
+    <button type="button" class="chip-btn" id="btn-lang-vi" data-lang="vi" aria-pressed="true">VI</button>
+    <button type="button" class="chip-btn" id="btn-lang-ja" data-lang="ja" aria-pressed="false">日本語</button>
+  </div>
+</header>
+
+<main class="main-grid">
+  <section class="main-panel" role="tabpanel" id="panel-sim" aria-labelledby="tab-3d">
+    <div class="panel-inner-sim">
+      <div class="sim-workspace">
+        <div class="stage-card" id="stage-card" tabindex="-1">
+          <div id="view-3d" aria-label="Khung nhìn mô phỏng 3D">
+            <div id="labels-3d" class="labels-3d-layer" aria-hidden="true"></div>
+            <div id="measure-labels-3d" class="labels-3d-layer" aria-hidden="true"></div>
+          </div>
+          <div id="view-2d" class="stage-hidden" aria-label="Sơ đồ 2D nhìn từ trên xuống">
+            <canvas id="canvas-2d"></canvas>
+          </div>
+          <div class="webgl-fallback" id="webgl-fallback" hidden>
+            <strong id="fb-title">Trình duyệt này chưa bật đồ họa 3D.</strong>
+            <span id="fb-desc">Bấm nút bên dưới để chuyển sang <b>Sơ đồ 2D</b>. Mọi xe, màu tải 80 giá STD và lịch trình vẫn hiển thị đầy đủ.</span>
+            <button type="button" class="play-btn" id="btn-switch-2d">Mở Sơ đồ 2D</button>
+          </div>
+          <div class="hud-top">
+            <div class="hud-group" id="cam-presets" aria-label="Chọn góc nhìn 3D">
+              <button type="button" class="chip-btn" data-cam="overview" aria-pressed="true">Toàn xưởng</button>
+              <button type="button" class="chip-btn" data-cam="warehouse" aria-pressed="false">Kho &amp; băng tải</button>
+              <button type="button" class="chip-btn" data-cam="upper" aria-pressed="false">FUSER và CONV</button>
+              <button type="button" class="chip-btn" data-cam="lower" aria-pressed="false">DLP và IMAGE</button>
+              <button type="button" class="chip-btn" data-cam="hanc" aria-pressed="false">Kệ Cellcon</button>
+              <button type="button" class="chip-btn" data-cam="station" aria-pressed="false">Cận cảnh trạm K</button>
+              <button type="button" class="chip-btn" id="btn-hud-tour" aria-pressed="false" title="Mở chế độ quay Tour video 8 phân cảnh tự động bám luồng hàng giống video mẫu (phím 4 khi ẩn giao diện)">▶ Tour video</button>
+              <button type="button" class="chip-btn" id="btn-hud-follow" aria-pressed="false" title="Soi camera góc nhìn thứ 1 / thứ 3 của xe ACR, CTU, AGV, AMM (phím 5 · đổi góc V · đổi xe [ ])">🎥 Theo xe (1/3)</button>
+            </div>
+            <div class="hud-group" id="std-mode-group" aria-label="Chế độ màu 80 giá STD">
+              <button type="button" class="chip-btn" id="btn-std-inv" data-std-mode="inv" aria-pressed="true">Tồn kho trực tiếp</button>
+              <button type="button" class="chip-btn" id="btn-std-heat" data-std-mode="heat" aria-pressed="false">Tải thùng/ngày</button>
+              <button type="button" class="chip-btn" id="btn-toggle-alerts" aria-pressed="true" title="Bật hoặc tắt các hộp báo gọi xe trên mô hình 3D">Nhãn gọi xe</button>
+              <button type="button" class="chip-btn" id="btn-measure" aria-pressed="false" title="Kéo đo chiều dài (m) và diện tích (m²) tỷ lệ thật 1:1 trên 3D và 2D">Đo kích thước</button>
+            </div>
+            <div class="hud-group hud-group-right" id="fleet-filters" aria-label="Ẩn hoặc hiện từng loại xe">
+              <button type="button" class="chip-btn" data-fleet="ACR" aria-pressed="true" title="Bấm để ẩn hoặc hiện xe ACR">ACR</button>
+              <button type="button" class="chip-btn" data-fleet="CTU" aria-pressed="true" title="Bấm để ẩn hoặc hiện xe CTU">CTU</button>
+              <button type="button" class="chip-btn" data-fleet="AGV" aria-pressed="true" title="Bấm để ẩn hoặc hiện xe AGV">AGV</button>
+              <button type="button" class="chip-btn" data-fleet="AMM" aria-pressed="true" title="Bấm để ẩn hoặc hiện xe AMM">AMM</button>
+              <button type="button" class="chip-btn clean-toggle-btn" id="btn-clean-view" role="switch" aria-checked="false" aria-pressed="false" title="Tắt toàn bộ nút, bảng thông số, thẻ, nhãn chữ và dây gọi xe để chỉ xem vật thể di chuyển (phím H)"><span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span><span class="btn-lbl">Ẩn giao diện</span></button>
+              <button type="button" class="chip-btn" id="btn-fullscreen" aria-pressed="false" title="Mở rộng toàn màn hình">Toàn màn hình</button>
+            </div>
+            <div class="hud-group measure-bar" id="measure-bar" hidden aria-label="Công cụ đo kích thước tỷ lệ 1:1">
+              <button type="button" class="chip-btn" id="btn-meas-len" data-meas="len" aria-pressed="true">Đo dài (m)</button>
+              <button type="button" class="chip-btn" id="btn-meas-area" data-meas="area" aria-pressed="false">Đo diện tích (m²)</button>
+              <select id="measure-preset" class="measure-select" aria-label="Xem nhanh diện tích khu vực"></select>
+              <button type="button" class="chip-btn" id="btn-meas-undo" title="Xóa đoạn đo gần nhất (Ctrl+Z)" disabled>↩ Xóa cuối</button>
+              <button type="button" class="chip-btn" id="btn-meas-clear">Xóa hết</button>
+              <span class="measure-total" id="measure-total" hidden role="status" aria-live="polite"></span>
+              <span class="measure-hint" id="measure-hint">Giữ chuột trái kéo trên sàn để đo (1:1 m) · Esc thoát</span>
+            </div>
+          </div>
+          <div class="matecon-pop" id="matecon-pop" hidden role="dialog" aria-label="Thông tin máy Matecon"></div>
+          <div class="station-pop" id="station-pop" hidden role="dialog" aria-label="Danh sách linh kiện công đoạn"></div>
+          <div class="hud-bottom">
+            <span class="hud-badge" id="hud-activity">Đang mở mô hình 3D...</span>
+            <span class="hud-badge" id="hud-door">Cửa cuốn: đang tính...</span>
+          </div>
+          <div class="stage-seek-toast" id="stage-seek-toast" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="fs-playback-bar" id="fs-playback-bar" role="region" aria-label="Điều khiển chạy mô phỏng toàn màn hình">
+            <button type="button" class="play-btn" id="fs-btn-play" title="Bấm phím Space để chạy hoặc tạm dừng">Chạy</button>
+            <button type="button" class="play-btn secondary seek-btn" id="fs-btn-rew" title="Tua lùi 5 giây mô phỏng (phím ← · giữ Shift: -60 s)">-5s</button>
+            <button type="button" class="play-btn secondary seek-btn" id="fs-btn-fwd" title="Tua tiến 5 giây mô phỏng (phím → · giữ Shift: +60 s)">+5s</button>
+            <div class="fs-speed-group" aria-label="Tốc độ tua toàn màn hình">
+              <button type="button" class="chip-btn" data-speed="1" aria-pressed="false">1x</button>
+              <button type="button" class="chip-btn" data-speed="5" aria-pressed="true">5x</button>
+              <button type="button" class="chip-btn" data-speed="10" aria-pressed="false">10x</button>
+              <button type="button" class="chip-btn" data-speed="30" aria-pressed="false">30x</button>
+              <button type="button" class="chip-btn" data-speed="60" aria-pressed="false">60x</button>
+              <button type="button" class="chip-btn" data-speed="180" aria-pressed="false">180x</button>
+              <button type="button" class="chip-btn" data-speed="600" aria-pressed="false">600x</button>
+            </div>
+            <div class="fs-scrubber-wrap">
+              <input type="range" id="fs-time-scrubber" min="0" max="27370" step="1" value="0" aria-label="Thanh kéo chọn giờ trong ngày toàn màn hình">
+              <div class="stop-marker" id="fs-stop-marker" hidden></div>
+            </div>
+            <div class="fs-clock-readout" id="fs-clock-readout">07:45:00 [0.0 s]</div>
+            <span class="fs-kbd-hint" id="fs-kbd-hint">Space Chạy/Dừng · ←/→ ±5s · Shift ±60s</span>
+          </div>
+          <div class="clean-view-bar" id="clean-view-bar" role="toolbar" focusgroup="toolbar wrap" aria-label="Chuyển góc máy và hiện giao diện" aria-controls="view-3d" hidden>
+            <div class="clean-cam-group" id="clean-cam-group" role="group" aria-label="Chuyển nhanh 3 góc máy trình chiếu">
+              <button type="button" class="clean-cam-btn" id="btn-clean-cam-kho" data-clean-cam="clean_kho" aria-pressed="false" title="Di chuyển mượt sang góc Kho AMS &amp; băng tải (phím 1)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.6 1.5 5v9.4h13V5L8 1.6zm0 1.4 4.8 2.5H3.2L8 3zM3 6.8h10v6.2h-2.2V9.2H5.2V13H3V6.8zm3.6 3.7h2.8V13H6.6v-2.5z"/></svg><span class="btn-lbl">Góc kho AMS</span><kbd class="clean-kbd" aria-hidden="true">1</kbd></button>
+              <button type="button" class="clean-cam-btn" id="btn-clean-cam-line" data-clean-cam="clean_line" aria-pressed="false" title="Di chuyển mượt sang góc Line lắp ráp (phím 2)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1.5 3.2h5.2v3.6H1.5V3.2zm7.8 0h5.2v3.6H9.3V3.2zM1.5 9.2h5.2v3.6H1.5V9.2zm7.8 0h5.2v3.6H9.3V9.2zM6.7 4.4h2.6v1.2H6.7V4.4zm0 6h2.6v1.2H6.7v-1.2z"/></svg><span class="btn-lbl">Góc line</span><kbd class="clean-kbd" aria-hidden="true">2</kbd></button>
+              <button type="button" class="clean-cam-btn" id="btn-clean-cam-overview" data-clean-cam="clean_overview" aria-pressed="false" title="Di chuyển mượt sang góc Tổng thể mặt bằng line AMS (phím 3)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1.5 3.2 5.7 1.8l4.6 1.5 4.2-1.4v10.9l-4.2 1.4-4.6-1.5-4.2 1.4V3.2zm4.8-.1v8.7l3.4 1.1V4.2L6.3 3.1zm-3.6 1v8.4l2.4-.8V3.3l-2.4.8zm8.2 8.7 2.4-.8V3.6l-2.4.8v8.4z"/></svg><span class="btn-lbl">Tổng thể mặt bằng line AMS</span><kbd class="clean-kbd" aria-hidden="true">3</kbd></button>
+              <button type="button" class="clean-cam-btn is-tour-active" id="btn-clean-cam-tour" aria-pressed="false" title="Chạy tự động Tour video 8 phân cảnh giống video mẫu AMS FUSER (phím 4)"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3.2 2.4 13.6 8 3.2 13.6V2.4z"/></svg><span class="btn-lbl">Tour video</span><kbd class="clean-kbd" aria-hidden="true">4</kbd></button>
+              <button type="button" class="clean-cam-btn" id="btn-clean-cam-follow" aria-pressed="false" title="Soi camera góc nhìn thứ 1 / thứ 3 của xe ACR, CTU, AGV, AMM (phím 5 · đổi góc V · đổi xe [ ])"><svg class="clean-cam-ic" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1.6 4.2h8.4v7.6H1.6V4.2zm9.4 2 3.4-2v7.6l-3.4-2V6.2z"/></svg><span class="btn-lbl">Theo xe</span><kbd class="clean-kbd" aria-hidden="true">5</kbd></button>
+            </div>
+            <span class="clean-bar-sep" id="clean-bar-sep" role="separator" aria-orientation="vertical"></span>
+            <button type="button" class="clean-restore-btn" id="btn-clean-restore" role="switch" aria-checked="true" hidden title="Bật lại toàn bộ giao diện, bảng thông số, nhãn chữ và trạng thái gọi xe (phím H hoặc Esc)"><span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span><span class="btn-lbl">Hiện giao diện</span></button>
+          </div>
+          <div class="veh-cam-dock" id="veh-cam-dock" role="toolbar" aria-label="Điều khiển camera góc nhìn thứ 1 và thứ 3 theo xe" hidden>
+            <div class="vcam-group" role="group" aria-label="Chọn loại xe vận chuyển">
+              <button type="button" class="vcam-btn" data-vcam-fleet="ACR" aria-pressed="false">ACR</button>
+              <button type="button" class="vcam-btn" data-vcam-fleet="CTU" aria-pressed="true">CTU</button>
+              <button type="button" class="vcam-btn" data-vcam-fleet="AGV" aria-pressed="false">AGV</button>
+              <button type="button" class="vcam-btn" data-vcam-fleet="AMM" aria-pressed="false">AMM</button>
+            </div>
+            <span class="vcam-sep" aria-hidden="true"></span>
+            <div class="vcam-group" role="group" aria-label="Đổi xe trong cùng đội">
+              <button type="button" class="vcam-btn" id="btn-vcam-prev" title="Xe trước cùng loại (phím [)">‹</button>
+              <span class="vcam-veh-lbl" id="vcam-veh-label"><span class="vcam-state-dot" id="vcam-state-dot"></span><span id="vcam-veh-text">CTU-01</span></span>
+              <button type="button" class="vcam-btn" id="btn-vcam-next" title="Xe kế tiếp cùng loại (phím ])">›</button>
+            </div>
+            <span class="vcam-sep" aria-hidden="true"></span>
+            <div class="vcam-group" role="group" aria-label="Chọn góc nhìn thứ 3 hoặc thứ 1">
+              <button type="button" class="vcam-btn" id="btn-vcam-3rd" data-vcam-pov="3rd" aria-pressed="true" title="Góc nhìn thứ 3 bám sau xe — kéo chuột để xoay quanh xe (phím V)">Thứ 3</button>
+              <button type="button" class="vcam-btn" id="btn-vcam-1st" data-vcam-pov="1st" aria-pressed="false" title="Góc nhìn thứ 1 từ mũi xe — kéo chuột để liếc trái/phải (phím V)">Thứ 1</button>
+            </div>
+            <button type="button" class="vcam-btn vcam-close" id="btn-vcam-close" aria-label="Thoát chế độ theo xe" title="Thoát bám xe (Esc)">×</button>
+          </div>
+        </div>
+
+        <aside class="side-panel" aria-label="Thông số xe và tình trạng line">
+          <div class="kpi-strip">
+            <div class="kpi-box">
+              <div class="kpi-label" id="lbl-kpi-total">Tổng số xe</div>
+              <div class="kpi-val" id="kpi-total">-</div>
+              <div class="kpi-sub" id="kpi-split">-</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label" id="lbl-kpi-stop">Tình trạng line (ca 1)</div>
+              <div class="kpi-val" id="kpi-stop">-</div>
+              <div class="kpi-sub" id="kpi-stop-sub">-</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label" id="lbl-kpi-door">Qua cửa cuốn (2 chiều)</div>
+              <div class="kpi-val" id="kpi-door">-</div>
+              <div class="kpi-sub" id="kpi-door-sub">-</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label" id="lbl-kpi-moving">Xe đang chạy lúc này</div>
+              <div class="kpi-val" id="kpi-moving">-</div>
+              <div class="kpi-sub" id="kpi-blocked-now">-</div>
+            </div>
+          </div>
+
+          <div class="startup-box" id="startup-box" hidden></div>
+
+          <div class="section-hdr">
+            <h2 id="hdr-util">Tỷ lệ xe hoạt động</h2>
+            <button type="button" class="chip-btn" id="btn-donut-mode" aria-pressed="false" title="Đổi giữa trung bình cả ngày và tính từ đầu ngày đến giờ hiện tại">Cả ngày</button>
+          </div>
+          <div class="donut-grid" id="donut-grid"></div>
+          <div class="donut-hint" id="donut-hint">Chạm từng màu trên vòng tròn để xem % · Tích trạng thái bên dưới để hiện cố định</div>
+
+          <div class="section-hdr">
+            <h2 id="hdr-legend">Ý nghĩa màu sắc (tích để lọc &amp; hiện %)</h2>
+            <button type="button" class="chip-btn" id="btn-state-all" hidden>Hiện tất cả</button>
+          </div>
+          <div class="legend-grid" id="legend-grid">
+            <label class="legend-item" data-state-idx="0"><input type="checkbox" data-state-idx="0"><span class="swatch" style="background:var(--st-loaded)"></span><span>Đang chở hàng</span></label>
+            <label class="legend-item" data-state-idx="1"><input type="checkbox" data-state-idx="1"><span class="swatch" style="background:var(--st-empty)"></span><span>Chạy không tải</span></label>
+            <label class="legend-item" data-state-idx="2"><input type="checkbox" data-state-idx="2"><span class="swatch" style="background:var(--st-blocked)"></span><span>Chờ đường / kẹt</span></label>
+            <label class="legend-item" data-state-idx="3"><input type="checkbox" data-state-idx="3"><span class="swatch" style="background:var(--st-load)"></span><span>Lấy / giao thùng</span></label>
+            <label class="legend-item" data-state-idx="4"><input type="checkbox" data-state-idx="4"><span class="swatch" style="background:var(--st-charge)"></span><span>Đang sạc (20 s)</span></label>
+            <label class="legend-item" data-state-idx="5"><input type="checkbox" data-state-idx="5"><span class="swatch" style="background:var(--st-idle)"></span><span>Nghỉ tại bãi</span></label>
+          </div>
+
+          <div class="section-hdr">
+            <h2 id="hdr-watchlist">Sắp chạm ngưỡng / Đang chờ xe</h2>
+            <span class="mono-note" id="wl-count">-</span>
+          </div>
+          <div class="watchlist-box" id="watchlist-box"></div>
+
+          <div class="section-hdr">
+            <h2 id="hdr-std-insp">Tồn kho giá STD đang chọn</h2>
+            <button type="button" class="chip-btn" id="btn-saw-scope" aria-pressed="false">Ngày này</button>
+          </div>
+          <div class="std-insp-box" id="std-insp-box">
+            Bấm vào 1 giá STD trên 3D/2D hoặc 1 mã ở danh sách trên để xem tồn kho theo pcs &amp; biểu đồ tồn kho trên giá.
+          </div>
+
+          <div class="section-hdr"><h2 id="hdr-blocking">Chi tiết chờ đường / kẹt (TB 5 ngày)</h2></div>
+          <div class="blk-box" id="blocking-box"></div>
+
+          <div class="section-hdr"><h2 id="hdr-inspector">Xe đang chọn</h2></div>
+          <div class="inspector-box" id="inspector-box">
+            Bấm vào 1 xe trên Sơ đồ 2D hoặc 1 dòng trên lịch trình bên dưới để xem xe đang làm gì.
+          </div>
+        </aside>
+      </div>
+
+      <div class="playback-bar" role="region" aria-label="Điều khiển chạy mô phỏng">
+        <div class="shift-group" id="shift-group" role="group" aria-label="Chọn ngày làm việc">
+          <button type="button" class="chip-btn" data-shift="0" aria-pressed="true">Ngày 1 (T2)</button>
+          <button type="button" class="chip-btn" data-shift="1" aria-pressed="false">Ngày 2 (T3)</button>
+          <button type="button" class="chip-btn" data-shift="2" aria-pressed="false">Ngày 3 (T4)</button>
+          <button type="button" class="chip-btn" data-shift="3" aria-pressed="false">Ngày 4 (T5)</button>
+          <button type="button" class="chip-btn" data-shift="4" aria-pressed="false">Ngày 5 (T6)</button>
+        </div>
+        <button type="button" class="play-btn" id="btn-play" title="Bấm phím Space để chạy hoặc tạm dừng">Chạy</button>
+        <button type="button" class="play-btn secondary seek-btn" id="btn-rew" title="Tua lùi 5 giây mô phỏng (phím ← · giữ Shift: -60 s)">-5s</button>
+        <button type="button" class="play-btn secondary seek-btn" id="btn-fwd" title="Tua tiến 5 giây mô phỏng (phím → · giữ Shift: +60 s)">+5s</button>
+        <button type="button" class="play-btn secondary" id="btn-reset">Về đầu ngày</button>
+        <button type="button" class="play-btn danger" id="btn-jump-stop" disabled title="Chỉ bật ở phương án có xảy ra dừng line">Đến lúc dừng line</button>
+        <div class="speed-group" aria-label="Tốc độ tua">
+          <button type="button" class="chip-btn" data-speed="1" aria-pressed="false">1x</button>
+          <button type="button" class="chip-btn" data-speed="5" aria-pressed="true">5x</button>
+          <button type="button" class="chip-btn" data-speed="10" aria-pressed="false">10x</button>
+          <button type="button" class="chip-btn" data-speed="30" aria-pressed="false">30x</button>
+          <button type="button" class="chip-btn" data-speed="60" aria-pressed="false">60x</button>
+          <button type="button" class="chip-btn" data-speed="180" aria-pressed="false">180x</button>
+          <button type="button" class="chip-btn" data-speed="600" aria-pressed="false">600x</button>
+        </div>
+        <div class="scrubber-wrap">
+          <input type="range" id="time-scrubber" min="0" max="27370" step="1" value="0" aria-label="Thanh kéo chọn giờ trong ngày">
+          <div class="stop-marker" id="stop-marker" hidden></div>
+        </div>
+        <div class="clock-readout" id="clock-readout">07:45:00 [0.0 s]</div>
+      </div>
+
+      <section class="gantt-card" aria-label="Lịch trình hoạt động từng xe trong ngày 1">
+        <div class="section-hdr">
+          <h2 id="hdr-gantt">Lịch trình từng xe trong ngày 1 (bấm hoặc kéo để tua giờ, rê chuột xem chi tiết)</h2>
+          <span class="stage-tip" id="stage-tip">3D: kéo trái xoay, kéo phải dịch, cuộn chuột phóng to.</span>
+          <span class="mono-note" id="gantt-meta">-</span>
+        </div>
+        <div class="gantt-scroll" id="gantt-scroll">
+          <canvas id="canvas-gantt"></canvas>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section class="main-panel" role="tabpanel" id="panel-whatif" aria-labelledby="tab-whatif" hidden="until-found">
+    <div class="analytics-inner" id="whatif-inner"></div>
+  </section>
+
+  <section class="main-panel" role="tabpanel" id="panel-analytics" aria-labelledby="tab-analytics" hidden="until-found">
+    <div class="analytics-inner">
+      <div class="card" id="card-packages"></div>
+      <div class="card">
+        <h2 id="hdr-sens">2. Thử thay đổi từng điều kiện để xem số xe đổi ra sao</h2>
+        <p class="lead" id="lead-sens">Chọn từng thẻ bên dưới. Mỗi dòng là kết quả máy chạy thử 5 lượt độc lập (mỗi lượt 5 ngày liên tiếp = 136.850 giây) cho cả 4 line đi chung 1 cửa cuốn.</p>
+        <div class="tablist" role="tablist" aria-label="Chọn nhóm điều kiện so sánh" id="sens-tablist">
+          <button type="button" role="tab" id="stab-grids" aria-selected="true" tabindex="0">Tăng giảm từng loại xe</button>
+          <button type="button" role="tab" id="stab-q1" aria-selected="false" tabindex="-1">Nhập kho ACR</button>
+          <button type="button" role="tab" id="stab-q2" aria-selected="false" tabindex="-1">Băng tải 97 s hay 194 s</button>
+          <button type="button" role="tab" id="stab-q3" aria-selected="false" tabindex="-1">Cách gom AGV và bãi đỗ</button>
+          <button type="button" role="tab" id="stab-q4" aria-selected="false" tabindex="-1">Tỷ lệ lỗi và sạc CTU</button>
+          <button type="button" role="tab" id="stab-amm" aria-selected="false" tabindex="-1">Thao tác tay gắp AMM</button>
+          <button type="button" role="tab" id="stab-init" aria-selected="false" tabindex="-1">Tồn đầu Ngày 1</button>
+        </div>
+        <div class="sub-panels" id="sens-panels"></div>
+      </div>
+      <div class="card" id="card-calibration"></div>
+      <div class="card" id="card-diff"></div>
+    </div>
+  </section>
+
+  <section class="main-panel" role="tabpanel" id="panel-issues" aria-labelledby="tab-issues" hidden="until-found">
+    <div class="analytics-inner" id="issues-inner"></div>
+  </section>
+
+  <section class="main-panel" role="tabpanel" id="panel-guide" aria-labelledby="tab-guide" hidden="until-found">
+    <div class="analytics-inner" id="guide-inner"></div>
+  </section>
+</main>
+
+<div class="floating-tip" id="floating-tip" hidden></div>
+<div class="donut-tip" id="donut-tip" role="tooltip" hidden></div>
+
+<script>__THREE_JS__</script>
+<script>__ORBIT_JS__</script>
+<script>
+__APP_JS__
+</script>
+</body>
+</html>
