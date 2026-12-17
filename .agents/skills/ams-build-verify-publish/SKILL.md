@@ -1,7 +1,7 @@
 ---
 name: ams-build-verify-publish
 description: >-
-  Runbook xây dựng, kiểm chứng 30 test, chụp ảnh QA trực quan bằng Playwright (Windows)
+  Runbook xây dựng, kiểm chứng 40 test, chụp ảnh QA trực quan bằng Playwright (Windows)
   và đồng bộ phát hành GitHub + Google Drive cho dự án PM_mophongLayoutAMS. Kích hoạt
   khi cần dựng lại GLB, chạy lại DES, đóng gói replay_des_4lines.html / ban-do-lien-ket-v2.html /
   slide PPTX hoặc commit, push và tải thành phẩm lên Google Drive.
@@ -32,13 +32,13 @@ description: >-
    py -X utf8 phan-tich/build_slides.py
    ```
 
-## 3. Kiểm thử tự động (Lint + 30 Unit/E2E Tests)
+## 3. Kiểm thử tự động (Lint + 40 Unit/E2E Tests)
 ```powershell
-py -X utf8 -m ruff check --select F,E9 project_paths.py assets-3d\generate_assets.py phan-tich\*.py mo-phong-des\*.py
+py -X utf8 -m ruff check --select F,E9 project_paths.py domain_rules.py assets-3d\generate_assets.py phan-tich\*.py mo-phong-des\*.py mo-phong-des\des\*.py
 py -X utf8 -m unittest discover -s phan-tich -p "test_*.py" -v
 py -X utf8 -m unittest discover -s mo-phong-des -p "test_*.py" -v
 ```
-Yêu cầu: `ruff` pass sạch, `phan-tich` **14/14 OK**, `mo-phong-des` **16/16 OK**.
+Yêu cầu: `ruff` pass sạch, `phan-tich` **14/14 OK**, `mo-phong-des` **26/26 OK**.
 
 ## 4. Chụp ảnh kiểm chứng trực quan bằng Playwright (bắt buộc khi sửa 3D/2D/SVG)
 - **Tự tìm Chromium cục bộ** (tránh lỗi thiếu `chrome-headless-shell` trên Windows):

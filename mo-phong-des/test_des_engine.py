@@ -592,6 +592,46 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         r2, _ = de.run_integrated_scenario(skus, cfg)
         self.assertEqual(r1, r2)
 
+    def test_des_package_facade_and_windows_worker_pickle(self) -> None:
+        """Verify des_engine.py Facade exports match des/* and Windows ProcessPoolExecutor spawn works cleanly."""
+        import pickle
+        from concurrent.futures import ProcessPoolExecutor
+        import des.calibration as des_cal
+        import des.config as des_cfg
+        import des.data_loader as des_dl
+        import des.geometry as des_geo
+        import des.network as des_net
+        import des.payloads as des_pay
+        import des.runner as des_run
+        import des.simulator as des_sim
+        import des.tracking as des_trk
+
+        self.assertIs(de.SimConfig, des_cfg.SimConfig)
+        self.assertIs(de.BomSku, des_cfg.BomSku)
+        self.assertIs(de.StationMeta, des_cfg.StationMeta)
+        self.assertIs(de.ControlPointNetwork, des_net.ControlPointNetwork)
+        self.assertIs(de.DepotQueueManager, des_net.DepotQueueManager)
+        self.assertIs(de.ProductionCalendar, des_trk.ProductionCalendar)
+        self.assertIs(de.load_inputs, des_dl.load_inputs)
+        self.assertIs(de.build_geometry_payload, des_pay.build_geometry_payload)
+        self.assertIs(de.run_integrated_scenario, des_sim.run_integrated_scenario)
+        self.assertIs(de.run_fuser23_calibration, des_cal.run_fuser23_calibration)
+        self.assertIs(de._eval_cfg_worker, des_run._eval_cfg_worker)
+        self.assertEqual(de.CORRIDOR_EAST_X, 82.0)
+        self.assertEqual(des_geo.CORRIDOR_EAST_X, 82.0)
+
+        _spec, skus, _stations = de.load_inputs()
+        c1 = de.SimConfig("spawn_t1", n_acr=8, n_ctu=24, n_agv=16, n_amm=2, n_shifts=1, seeds=(11,), record_trace_shift1=False)
+        c2 = de.SimConfig("spawn_t2", n_acr=10, n_ctu=26, n_agv=17, n_amm=2, n_shifts=1, seeds=(22,), record_trace_shift1=False)
+        self.assertEqual(pickle.loads(pickle.dumps(c1)), c1)
+        self.assertIs(pickle.loads(pickle.dumps(des_run._eval_cfg_worker)), des_run._eval_cfg_worker)
+        with ProcessPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(des_run._eval_cfg_worker, [(skus, c1), (skus, c2)]))
+        self.assertEqual(len(results), 2)
+        for res, tr in results:
+            self.assertIsNone(tr)
+            self.assertEqual(res["invariants"]["max_state_error_s"], 0.0)
+
 
 class TestReplayHTML(unittest.TestCase):
     def test_static_hygiene_assets_and_js_syntax(self) -> None:
@@ -646,1190 +686,6 @@ class TestReplayHTML(unittest.TestCase):
             finally:
                 os.unlink(tmp_path)
 
-    def test_playwright_e2e_render_and_interactions(self) -> None:
-        from playwright.sync_api import sync_playwright
-
-        exe = find_chromium_executable()
-        save_shots = os.environ.get("SAVE_SHOTS", "")
-        url = "file:///" + str(REPLAY_HTML).replace("\\", "/")
-        console_errs: list[str] = []
-        page_errs: list[str] = []
-
-        with sync_playwright() as p:
-            launch_kw: dict = {
-                "headless": True,
-                "args": [
-                    "--use-gl=angle",
-                    "--use-angle=swiftshader",
-                    "--enable-unsafe-swiftshader",
-                    "--ignore-gpu-blocklist",
-                ],
-            }
-            if exe:
-                launch_kw["executable_path"] = exe
-            browser = p.chromium.launch(**launch_kw)
-            page = browser.new_page(viewport={"width": 1440, "height": 900})
-            page.on("console", lambda m: console_errs.append(m.text) if m.type == "error" else None)
-            page.on("pageerror", lambda e: page_errs.append(str(e)))
-            page.goto(url, wait_until="load")
-            page.wait_for_selector("#donut-grid svg", timeout=15000)
-            page.wait_for_timeout(300)
-
-            # Verify 5x speed button exists and is selected by default on both playback bars
-            self.assertEqual(page.evaluate("() => speed"), 5, "Default playback speed must be 5x")
-            self.assertEqual(page.locator('.playback-bar button[data-speed="5"]').get_attribute("aria-pressed"), "true")
-            self.assertEqual(page.locator('#fs-playback-bar button[data-speed="5"]').get_attribute("aria-pressed"), "true")
-            self.assertEqual(page.locator('.playback-bar button[data-speed="30"]').get_attribute("aria-pressed"), "false")
-
-            # Zero horizontal overflow across 375, 768, 1024, 1440px (also exercises ResizeObserver!)
-            for vw, vh in ((375, 812), (768, 1024), (1024, 768), (1440, 900)):
-                page.set_viewport_size({"width": vw, "height": vh})
-                page.wait_for_timeout(120)
-                ov = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
-                self.assertLessEqual(ov, 2, f"Horizontal overflow at {vw}px: {ov}px")
-
-            # Verify crisp HTML-projected 3D labels (full unclipped CONVEYING ASSY), zero pairwise overlap across camera views, & 4 donuts
-            lbl_texts = page.locator("#labels-3d .lbl-3d.is-line").all_text_contents()
-            self.assertTrue(any("CONVEYING ASSY" in t for t in lbl_texts), f"Missing crisp 3D CONVEYING ASSY label: {lbl_texts}")
-            self.assertEqual(page.locator("#donut-grid svg").count(), 4)
-            for cam_name in ("overview", "warehouse", "upper", "lower", "station", "overview"):
-                page.click(f'button[data-cam="{cam_name}"]')
-                page.wait_for_timeout(120)
-                overlaps = page.evaluate("""() => {
-                  const els = Array.from(document.querySelectorAll('#labels-3d .lbl-3d')).filter(el => el.style.display !== 'none');
-                  const rects = els.map(el => ({ t: el.textContent, r: el.getBoundingClientRect() }));
-                  const hits = [];
-                  for (let i = 0; i < rects.length; i++) {
-                    for (let j = i + 1; j < rects.length; j++) {
-                      const a = rects[i].r, b = rects[j].r;
-                      if (!(a.right <= b.left - 1 || b.right <= a.left - 1 || a.bottom <= b.top - 1 || b.bottom <= a.top - 1)) {
-                        hits.push([rects[i].t, rects[j].t]);
-                      }
-                    }
-                  }
-                  return hits;
-                }""")
-                self.assertEqual(overlaps, [], f"3D label overlap in cam={cam_name}: {overlaps}")
-            # Verify #btn-toggle-alerts hides/shows alert pills cleanly
-            page.click("#btn-toggle-alerts")
-            page.wait_for_timeout(80)
-            self.assertEqual(page.locator("#btn-toggle-alerts").get_attribute("aria-pressed"), "false")
-            vis_alerts_off = page.evaluate("() => Array.from(document.querySelectorAll('#labels-3d .lbl-3d.is-alert')).filter(e => e.style.display !== 'none').length")
-            self.assertEqual(vis_alerts_off, 0)
-            page.click("#btn-toggle-alerts")
-            page.wait_for_timeout(80)
-            self.assertEqual(page.locator("#btn-toggle-alerts").get_attribute("aria-pressed"), "true")
-            # Verify live watchlist + STD inventory sawtooth chart rendered
-            self.assertGreater(page.locator("#watchlist-box .wl-row").count(), 0)
-            self.assertEqual(page.locator("#std-insp-box svg.sawtooth-svg").count(), 1)
-            # Verify Day switching (Ngày 2 -> Ngày 5 -> Ngày 1) & break-mapped wall clock (07:45-16:41)
-            page.click('#shift-group button[data-shift="1"]')
-            page.wait_for_timeout(120)
-            self.assertIn("N2(T3)", page.locator("#clock-readout").text_content() or "")
-            page.click('#shift-group button[data-shift="4"]')
-            page.wait_for_timeout(120)
-            self.assertIn("N5(T6)", page.locator("#clock-readout").text_content() or "")
-            page.click('#shift-group button[data-shift="0"]')
-            page.wait_for_timeout(120)
-            page.locator("#time-scrubber").fill("14000")
-            page.locator("#time-scrubber").dispatch_event("input")
-            clk_txt = page.locator("#clock-readout").text_content() or ""
-            self.assertIn("14000.0 s", clk_txt)
-            self.assertIn("12:48:20", clk_txt)
-            self.assertIn("Takt", clk_txt)
-            # Verify Day-1 init=0 scenario starts at 07:45 (0.0 s) & displays startup-box (lazy chunk load)
-            page.select_option("#scenario-select", "4line_rec_init0")
-            page.wait_for_function("() => currentKey === '4line_rec_init0' && Boolean(DES_TRACES.scenarios['4line_rec_init0'])", timeout=30000)
-            page.wait_for_timeout(120)
-            self.assertIn("07:45:00", page.locator("#clock-readout").text_content() or "")
-            self.assertFalse(page.locator("#startup-box").is_hidden())
-            self.assertTrue(page.locator("#startup-box").evaluate("el => el.classList.contains('is-crit')"))
-            page.select_option("#scenario-select", "4line_recommended")
-            page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=30000)
-            page.wait_for_timeout(120)
-            self.assertFalse(page.locator("#startup-box").evaluate("el => el.classList.contains('is-crit')"))
-            # Verify STD color mode toggle (inv <-> heat)
-            page.click("#btn-std-heat")
-            self.assertEqual(page.locator("#btn-std-heat").get_attribute("aria-pressed"), "true")
-            page.click("#btn-std-inv")
-            self.assertEqual(page.locator("#btn-std-inv").get_attribute("aria-pressed"), "true")
-            # Verify Warehouse & Close-up K-Station camera presets + zero box overlap on 1-way clockwise conveyor ring
-            page.click('button[data-cam="warehouse"]')
-            page.wait_for_timeout(120)
-            self.assertEqual(page.locator('button[data-cam="warehouse"]').get_attribute("aria-pressed"), "true")
-            conv_min_d = page.evaluate("""() => {
-              let minD = 999, badYaw = 0;
-              for (let t = 600; t <= 12000; t += 180) {
-                const st = evalConveyorState(currentVisIdx, t);
-                for (const b of st.boxes) {
-                  if (Math.abs(b.yaw) > 1e-4) badYaw++;
-                }
-                const ring = st.boxes.filter(b => !b.isEmpty && b.x >= -64.45 && b.x <= -61.95);
-                for (let i = 0; i < ring.length; i++) {
-                  for (let j = i + 1; j < ring.length; j++) {
-                    const d = Math.hypot(ring[i].x - ring[j].x, ring[i].z - ring[j].z);
-                    if (d < minD) minD = d;
-                  }
-                }
-              }
-              return { minD, badYaw };
-            }""")
-            self.assertEqual(conv_min_d["badYaw"], 0, f"Conveyor Oricon box rotated sideways (yaw!=0): {conv_min_d}")
-            self.assertGreaterEqual(conv_min_d["minD"], 0.65, f"Conveyor ring box overlap detected: min_dist={conv_min_d['minD']:.3f} m")
-
-            # Verify 3D ACR Left-Hand-Only fork (+X local):
-            #   1) Conveyor port (@Exit/@Enter): straight SOUTH (yaw=0, ZERO 180° spin) + forkX > 0 (+X East onto conveyor)
-            #   2) LEFT-side rack (rx < x, East face): straight NORTH (yaw=PI, 1-pass) + forkX > 0 (-X West into left rack)
-            #   3) RIGHT-side rack (rx > x, West face): facing SOUTH (yaw=0, Pass 2) + forkX > 0 (+X East into right rack)
-            acr_3d_chk = page.evaluate("""() => {
-              const sc = DES_TRACES.scenarios[currentKey];
-              const rkXs = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_rack_xs)
-                || [-90.35, -87.50, -84.65, -81.80, -77.50, -74.65, -71.80, -68.95];
-              let convSample = null, leftRackSample = null, rightRackSample = null;
-              for (const v of sc.vehicles) {
-                if (v.fleet !== 'ACR') continue;
-                for (const s of v.segs) {
-                  if (s[2] !== 3 || (s[1] - s[0]) < 10) continue;
-                  const note = noteText(s[6]);
-                  const px = s[3][0], pz = s[3][1];
-                  if (!convSample && Math.abs(px - (-65.80)) < 0.45 && Math.abs(pz) < 20.5 && /@(Exit|Enter)/.test(note)) {
-                    convSample = { v, tMid: (s[0] + s[1]) * 0.5, note };
-                  }
-                  const m = note.match(/\\bR(\\d+)\\b/);
-                  if (m && Math.abs(pz) < 22.0) {
-                    const rx = rkXs[parseInt(m[1], 10) - 1];
-                    if (!leftRackSample && rx < px) leftRackSample = { v, tMid: (s[0] + s[1]) * 0.5, note, rx, px };
-                    if (!rightRackSample && rx > px) rightRackSample = { v, tMid: (s[0] + s[1]) * 0.5, note, rx, px };
-                  }
-                  if (convSample && leftRackSample && rightRackSample) break;
-                }
-                if (convSample && leftRackSample && rightRackSample) break;
-              }
-              const prevT = simTime;
-              const inspect = samp => {
-                if (!samp) return null;
-                simTime = samp.tMid;
-                renderFrame(true);
-                const e = vehicleMeshes[samp.v.id];
-                return {
-                  note: samp.note,
-                  yaw: e ? e.holder.rotation.y : null,
-                  forkX: (e && e.acrFork) ? e.acrFork.position.x : null,
-                };
-              };
-              const out = {
-                conv: inspect(convSample),
-                leftRack: inspect(leftRackSample),
-                rightRack: inspect(rightRackSample),
-              };
-              simTime = prevT;
-              renderFrame(true);
-              return out;
-            }""")
-            self.assertIsNotNone(acr_3d_chk["conv"], "No ACR conveyor port handover found")
-            self.assertAlmostEqual(acr_3d_chk["conv"]["yaw"], 0.0, places=3, msg=f"ACR spun at conveyor port (must stay straight SOUTH yaw=0): {acr_3d_chk['conv']}")
-            self.assertGreater(acr_3d_chk["conv"]["forkX"], 0.30, f"ACR conveyor left-hand fork (+X) did not extend East: {acr_3d_chk['conv']}")
-            self.assertIsNotNone(acr_3d_chk["leftRack"], "No ACR left-of-aisle (East face) pick/put found")
-            self.assertAlmostEqual(acr_3d_chk["leftRack"]["yaw"], math.pi, places=3, msg=f"ACR on LEFT-side rack must head NORTH (yaw=PI, 1-pass): {acr_3d_chk['leftRack']}")
-            self.assertGreater(acr_3d_chk["leftRack"]["forkX"], 0.30, f"ACR left-hand fork (+X) did not extend West into left rack: {acr_3d_chk['leftRack']}")
-            self.assertIsNotNone(acr_3d_chk["rightRack"], "No ACR right-of-aisle (West face) pick/put found")
-            self.assertAlmostEqual(acr_3d_chk["rightRack"]["yaw"], 0.0, places=3, msg=f"ACR on RIGHT-side rack must face SOUTH (yaw=0, Pass 2): {acr_3d_chk['rightRack']}")
-            self.assertGreater(acr_3d_chk["rightRack"]["forkX"], 0.30, f"ACR left-hand fork (+X) did not extend East into right rack: {acr_3d_chk['rightRack']}")
-
-            page.click('button[data-cam="station"]')
-            page.wait_for_timeout(120)
-            self.assertEqual(page.locator('button[data-cam="station"]').get_attribute("aria-pressed"), "true")
-            # Verify CTU simultaneous dual-arm (upper + lower) extension & counter-moving swap at STD midpoint
-            ctu_dual_chk = page.evaluate("""() => {
-              const sc = DES_TRACES.scenarios[currentKey];
-              const sw = currentVisIdx.vRaw.find(r => r[0] === 0 && (r[2] - r[1]) >= 80);
-              if (!sw) return { found: false };
-              const vObj = sc.vehicles[sw[4]];
-              const midT = ((sw[1] + sw[2]) * 0.5) / 10.0;
-              const prevT = simTime;
-              simTime = midT;
-              renderFrame(true);
-              const entry = vehicleMeshes[vObj.id];
-              const res = {
-                found: true,
-                veh: vObj.id,
-                upperX: entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : 0,
-                lowerX: entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : 0,
-                staticFullVis: entry ? entry.cargoNodes.full.some(n => n.visible) : true,
-                staticEmptyVis: entry ? entry.cargoNodes.empty.some(n => n.visible) : true,
-              };
-              simTime = (sw[2] + 50) / 10.0;
-              renderFrame(true);
-              res.afterUpperX = entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : -1;
-              res.afterLowerX = entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : -1;
-              simTime = prevT;
-              renderFrame(true);
-              return res;
-            }""")
-            self.assertTrue(ctu_dual_chk["found"], "No CTU swap event found in trace")
-            self.assertGreater(abs(ctu_dual_chk["upperX"]), 0.50, f"CTU upper arm did not extend: {ctu_dual_chk}")
-            self.assertAlmostEqual(ctu_dual_chk["upperX"], ctu_dual_chk["lowerX"], places=4, msg=f"CTU arms not simultaneous: {ctu_dual_chk}")
-            self.assertFalse(ctu_dual_chk["staticFullVis"], "Static CTU full box should hide during active swap")
-            self.assertFalse(ctu_dual_chk["staticEmptyVis"], "Static CTU empty box should hide during active swap")
-
-            # Verify CTU at Point 1 (Cửa xuất CTU) docks strictly orthogonally (NORTH, yaw=PI) clear of Pt1 conveyor
-            ctu_pt1_chk = page.evaluate("""() => {
-              const sc = DES_TRACES.scenarios[currentKey];
-              let found = null;
-              for (const v of sc.vehicles) {
-                if (v.fleet !== 'CTU') continue;
-                for (const s of v.segs) {
-                  if (s[2] === 3 && s[3].length === 2 && Math.abs(s[3][0] - (-59.90)) < 0.5 && Math.abs(s[3][1] - 4.0) < 0.5 && (s[1] - s[0]) >= 8) {
-                    found = { v, tMid: (s[0] + s[1]) * 0.5 };
-                    break;
-                  }
-                }
-                if (found) break;
-              }
-              if (!found) return { found: false };
-              const prevT = simTime;
-              simTime = found.tMid;
-              renderFrame(true);
-              const ev = evalVehicleAt(found.v, found.tMid);
-              const entry = vehicleMeshes[found.v.id];
-              const res = {
-                found: true,
-                x: ev.x,
-                z: ev.z,
-                yaw: ev.yaw,
-                upperX: entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : 0,
-                lowerX: entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : 0,
-              };
-              simTime = prevT;
-              renderFrame(true);
-              return res;
-            }""")
-            self.assertTrue(ctu_pt1_chk["found"], "No CTU Point-1 pickup dwell found in trace")
-            self.assertGreater(ctu_pt1_chk["x"] - 0.40, -60.49, f"CTU clips VirtualExit (Pt1): {ctu_pt1_chk}")
-            self.assertAlmostEqual(abs(ctu_pt1_chk["yaw"]), math.pi, places=3, msg=f"CTU not straight NORTH at Pt1: {ctu_pt1_chk}")
-            self.assertGreater(ctu_pt1_chk["upperX"], 0.40, f"CTU upper left-side arm did not extend at Pt1: {ctu_pt1_chk}")
-            self.assertAlmostEqual(ctu_pt1_chk["lowerX"], 0.0, places=4, msg=f"CTU lower arm should stay retracted at Pt1: {ctu_pt1_chk}")
-            self.assertEqual(ctu_dual_chk["afterUpperX"], 0)
-            self.assertEqual(ctu_dual_chk["afterLowerX"], 0)
-
-            # Verify Detail layout 4-line 3D fidelity: AGV bay behind Giá Ori (not operator), K10 inverted East, FUSER-only special props, Takt 115s
-            st_chk = page.evaluate("""() => {
-              const all = stationList3d;
-              const k10East = all.filter(s => s.std_num === 10 && s.stdSide === 'E' && s.stdX > s.wbX).length;
-              const agvBehindOp = all.filter(s => Math.abs(s.agvX - s.opX) < 0.65).length;
-              const agvOnStdCol = all.filter(s => Math.abs(s.agvX - s.rearX) <= 0.14 && Math.abs(s.agvX - s.stdX) <= 0.28).length;
-              const fuserSpec = all.filter(s => s.unit === 'FUSER' && s.specEquip).map(s => s.specEquip).sort();
-              const otherSpec = all.filter(s => s.unit !== 'FUSER' && s.specEquip).length;
-              return { total: all.length, k10East, agvBehindOp, agvOnStdCol, fuserSpec, otherSpec };
-            }""")
-            self.assertEqual(st_chk["total"], 80)
-            self.assertEqual(st_chk["k10East"], 4, f"All 4 K10 stations must invert STD to East: {st_chk}")
-            self.assertEqual(st_chk["agvBehindOp"], 0, f"AGV bay must never sit behind operator heels: {st_chk}")
-            self.assertEqual(st_chk["agvOnStdCol"], 80, f"AGV bay must align with STD/Giá Ori column: {st_chk}")
-            self.assertEqual(
-                st_chk["fuserSpec"],
-                ["k17_press_chk", "k19_unit_clean", "k20_final_chk", "k7_clean_glue", "k9_glue"],
-            )
-            self.assertEqual(st_chk["otherSpec"], 0, f"Special FUSER machines must not appear on other 3 lines: {st_chk}")
-            self.assertIn("Takt 115s", page.locator("#clock-readout").text_content() or "")
-
-            # Verify 1:1 Executive Measurement Tool (3D preset area + 2D drag length + clear + Esc restore)
-            page.click("#btn-measure")
-            page.wait_for_timeout(80)
-            self.assertEqual(page.locator("#btn-measure").get_attribute("aria-pressed"), "true")
-            self.assertFalse(page.locator("#measure-bar").is_hidden())
-            self.assertFalse(page.evaluate("() => controls.enableRotate"))
-            page.select_option("#measure-preset", "line_fuser")
-            page.wait_for_timeout(120)
-            meas_txt = page.locator("#measure-labels-3d").text_content() or ""
-            self.assertIn("101,40 m²", meas_txt, f"Expected exact 19.5x5.2=101.40 m2 label, got: {meas_txt!r}")
-            self.assertEqual(page.evaluate("() => measureItems.length"), 1)
-            page.click("#btn-meas-clear")
-            self.assertEqual(page.evaluate("() => measureItems.length"), 0)
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(80)
-            self.assertTrue(page.locator("#measure-bar").is_hidden())
-            self.assertTrue(page.evaluate("() => controls.enableRotate"))
-
-            # Verify 2 Matecon PCs (ACR left, CTU right), live inspector popup & 5 low DAIHEN D-Broad wireless chargers
-            self.assertEqual(page.evaluate("() => mateconPickList3d.length"), 2)
-            chg_chk = page.evaluate(
-                """() => chargerGroups3d.map(g => {
-                    g.updateMatrixWorld(true);
-                    const b = new THREE.Box3().setFromObject(g);
-                    return { id: g.userData.chargerId, model: g.userData.chargerModel, maxY: +b.max.y.toFixed(3) };
-                })"""
-            )
-            self.assertEqual(len(chg_chk), 5, f"Expected 5 D-Broad chargers, got: {chg_chk}")
-            for ch in chg_chk:
-                self.assertEqual(ch["model"], "D-Broad")
-                self.assertLessEqual(ch["maxY"], 0.70, f"Charger {ch['id']} too tall (must be low D-Broad stand): {ch}")
-            page.evaluate("() => openMateconInspector('matecon_acr')")
-            self.assertFalse(page.locator("#matecon-pop").is_hidden())
-            self.assertIn("YY2_Z151.002.006", page.locator("#matecon-pop").text_content() or "")
-            page.click("#btn-mc-switch")
-            self.assertIn("YY2_Z152.002.007", page.locator("#matecon-pop").text_content() or "")
-            page.keyboard.press("Escape")
-            self.assertTrue(page.locator("#matecon-pop").is_hidden())
-
-            page.click('button[data-cam="overview"]')
-            page.wait_for_timeout(100)
-            if save_shots:
-                Path(save_shots).mkdir(parents=True, exist_ok=True)
-                page.screenshot(path=str(Path(save_shots) / "01_replay_3d.png"), full_page=False)
-
-            # Switch to 2D Top-Down tab & verify visible canvas with no fallback overlay
-            page.click("#tab-2d")
-            page.wait_for_timeout(150)
-            self.assertEqual(page.locator("#tab-2d").get_attribute("aria-selected"), "true")
-            self.assertFalse(page.locator("#view-2d").evaluate("el => el.classList.contains('stage-hidden')"))
-            self.assertTrue(page.locator("#webgl-fallback").is_hidden(), "WebGL fallback obscured 2D canvas")
-            if save_shots:
-                page.screenshot(path=str(Path(save_shots) / "02_replay_2d.png"), full_page=False)
-
-            # Verify dropdown has only 4-line options (no confusing fuser23 entries) & jump-to-stop on init1
-            opt_vals = page.locator("#scenario-select option").evaluate_all("els => els.map(e => e.value)")
-            self.assertNotIn("fuser23_1x1", opt_vals)
-            self.assertNotIn("fuser23_3x5", opt_vals)
-            page.select_option("#scenario-select", "4line_rec_init1")
-            page.wait_for_function("() => currentKey === '4line_rec_init1' && Boolean(DES_TRACES.scenarios['4line_rec_init1'])", timeout=30000)
-            page.wait_for_timeout(100)
-            self.assertFalse(page.locator("#btn-jump-stop").is_disabled())
-            page.click("#btn-jump-stop")
-            exp_stop = page.evaluate("() => DES_TRACES.scenarios['4line_rec_init1'].first_stop_s.toFixed(1) + ' s'")
-            self.assertIn(exp_stop, page.locator("#clock-readout").text_content() or "")
-            self.assertIn("Dừng line", page.locator("#card-calibration").text_content() or "")
-
-            # Verify pure-JS in-browser What-If simulator: bump CTU 27 -> 32, switch straight to 3D, & verify 0 depot teleport + FIFO shifts
-            page.click("#tab-whatif")
-            page.wait_for_selector("#btn-apply-3d", timeout=10000)
-            self.assertNotIn("serve_interactive", page.locator("#whatif-inner").text_content() or "")
-            for _ in range(5):
-                page.click('button[data-step-key="n_ctu"][data-step-dir="1"]')
-            page.wait_for_function("() => Boolean(browserSimSnapshot && browserSimSnapshot.summary.fleet.CTU === 32)", timeout=15000)
-            page.click("#tab-3d")
-            page.wait_for_function("() => currentKey === 'custom_live' && activeView === '3d'", timeout=15000)
-            page.wait_for_timeout(150)
-            self.assertEqual(page.locator("#kpi-total").text_content(), "64 xe")
-            self.assertIn("14 ACR, 32 CTU, 16 AGV, 2 AMM", page.locator("#kpi-split").text_content() or "")
-            js_depot_chk = page.evaluate("""() => {
-              const sc = DES_TRACES.scenarios.custom_live;
-              if (!sc || !sc.vehicles) return { ok: false };
-              let maxJump = 0, ctuShifts = 0, agvShifts = 0, ctuEntries = 0, agvEntries = 0;
-              for (const v of sc.vehicles) {
-                if (v.fleet !== 'CTU' && v.fleet !== 'AGV') continue;
-                let px = v.home[0], pz = v.home[1];
-                for (const sg of v.segs) {
-                  const pts = sg[3];
-                  const d = Math.hypot(pts[0] - px, pts[1] - pz);
-                  if (d > maxJump) maxJump = d;
-                  px = pts[pts.length - 2]; pz = pts[pts.length - 1];
-                  const nt = String(noteText(sg[6]) || '');
-                  if (nt.includes('dồn hàng bãi')) {
-                    if (v.fleet === 'CTU') ctuShifts++; else agvShifts++;
-                  } else if (nt.includes('→Bãi chờ')) {
-                    if (v.fleet === 'CTU') ctuEntries++; else agvEntries++;
-                  }
-                }
-              }
-              return { ok: true, maxJump, ctuShifts, agvShifts, ctuEntries, agvEntries };
-            }""")
-            self.assertTrue(js_depot_chk["ok"])
-            self.assertLessEqual(js_depot_chk["maxJump"], 0.25, f"In-browser JS DES depot teleport detected: {js_depot_chk}")
-            self.assertGreater(js_depot_chk["ctuEntries"], 50, f"In-browser JS DES CTU must re-enter depot sequentially: {js_depot_chk}")
-            self.assertGreater(js_depot_chk["ctuShifts"], 50, f"In-browser JS DES CTU must shift forward sequentially: {js_depot_chk}")
-            self.assertGreater(js_depot_chk["agvEntries"], 20, f"In-browser JS DES AGV must re-enter depot sequentially: {js_depot_chk}")
-            self.assertGreater(js_depot_chk["agvShifts"], 20, f"In-browser JS DES AGV must shift forward sequentially: {js_depot_chk}")
-
-            # Switch to Analytics & Sensitivity tab & cycle sub-tabs
-            page.click("#tab-analytics")
-            page.wait_for_timeout(150)
-            self.assertIn("fcd4fbb638b6ad31", page.locator("#card-diff").text_content() or "")
-            for tid in ("stab-q1", "stab-q2", "stab-q3", "stab-q4", "stab-amm", "stab-init", "stab-grids"):
-                page.click(f"#{tid}")
-                self.assertEqual(page.locator(f"#{tid}").get_attribute("aria-selected"), "true")
-            page.click("#stab-init")
-            self.assertIn("PULL", page.locator("#spanel-init").text_content() or "")
-            page.click("#stab-grids")
-            if save_shots:
-                page.screenshot(path=str(Path(save_shots) / "03_analytics.png"), full_page=False)
-
-            # Switch back to 2D Top-Down on Phương án B (59 xe) & verify interactive donut tooltips + state selector + blocking breakdown
-            page.click("#tab-2d")
-            page.select_option("#scenario-select", "4line_recommended")
-            page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=10000)
-            page.wait_for_timeout(120)
-            # Default: no hardcoded Chờ/Giao text under donuts when 0 states are selected
-            ctu_meta_default = (page.locator('.donut-card[data-fleet="CTU"] .donut-meta').text_content() or "").strip()
-            self.assertEqual(ctu_meta_default, "", f"Expected clean empty default donut-meta, got {ctu_meta_default!r}")
-            # Hovering / focusing a specific CTU arc opens #donut-tip with exact % and previews in center
-            ctu_loaded_arc = page.locator('.donut-arc[data-fleet="CTU"][data-state-idx="0"]')
-            ctu_loaded_arc.scroll_into_view_if_needed()
-            ctu_loaded_pct = ctu_loaded_arc.get_attribute("data-pct") or ""
-            ctu_loaded_arc.focus()
-            page.wait_for_timeout(100)
-            self.assertFalse(page.locator("#donut-tip").is_hidden())
-            tip_txt = page.locator("#donut-tip").text_content() or ""
-            self.assertIn("CTU", tip_txt)
-            self.assertIn(f"{ctu_loaded_pct}%", tip_txt)
-            self.assertEqual(
-                (page.locator('.donut-card[data-fleet="CTU"] .donut-center-val').text_content() or "").strip(),
-                f"{ctu_loaded_pct}%",
-            )
-            tip_box = page.locator("#donut-tip").bounding_box()
-            vp_w = page.evaluate("() => window.innerWidth")
-            self.assertIsNotNone(tip_box)
-            self.assertGreaterEqual(tip_box["x"], 0)
-            self.assertLessEqual(tip_box["x"] + tip_box["width"], vp_w + 1)
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(80)
-            self.assertTrue(page.locator("#donut-tip").is_hidden())
-            # Checking states in legend displays selected state % chips under all 4 donuts
-            blk_cb = page.locator('#legend-grid input[data-state-idx="2"]')
-            blk_cb.scroll_into_view_if_needed()
-            blk_cb.check()
-            page.locator('#legend-grid input[data-state-idx="0"]').check()
-            page.wait_for_timeout(120)
-            self.assertFalse(page.locator("#btn-state-all").is_hidden())
-            self.assertEqual(page.locator('#donut-grid .donut-chip').count(), 8)
-            self.assertTrue(page.locator("#blocking-box").evaluate("el => el.classList.contains('is-focus')"))
-            blk_txt = page.locator("#blocking-box").text_content() or ""
-            self.assertIn("DLP", blk_txt)
-            page.click("#btn-state-all")
-            page.wait_for_timeout(80)
-            self.assertTrue(page.locator("#btn-state-all").is_hidden())
-            self.assertEqual(page.locator('#donut-grid .donut-chip').count(), 0)
-
-            # Verify Issues & Discussion tab (live 7 fast parts under +2xTakt formula, live DES_REPORT metrics, zero typos/jargon, VI/JA, jump to 3D)
-            page.click("#tab-issues")
-            page.wait_for_timeout(120)
-            self.assertEqual(page.locator("#tab-issues").get_attribute("aria-selected"), "true")
-            issues_txt_vi = page.locator("#issues-inner").text_content() or ""
-            expected_fast_codes_b = (
-                "3V2L700140", "3V2ND29010", "3V2ND00080", "3V2ND29040",
-                "3V2XC29011", "3V2L712010", "3V2L711100",
-            )
-            for code in expected_fast_codes_b:
-                self.assertIn(code, issues_txt_vi, f"Missing PA B fast part {code} in Issues tab")
-            # Compute live DES_REPORT tokens dynamically so Issues tab stays strictly synced to des_report.json
-            rep_live = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
-            pkg_b_live = next(p for p in rep_live["packages"] if p.get("key") == "4line_recommended")
-            q6_rigid_live = next(r for r in rep_live["sensitivity"]["q6_fast11_racks"] if r.get("key") == "fast11_rigid")
-            q4_85_live = next(r for r in rep_live["sensitivity"]["q4_ctu_availability"] if abs(r["params"]["ctu_availability"] - 0.85) < 0.01)
-
-            def _fmt1_vi(val: float) -> str:
-                return f"{val:.1f}".replace(".", ",")
-
-            def _fmt1_ja(val: float) -> str:
-                return f"{val:.1f}"
-
-            live_nums = (
-                float(q6_rigid_live["stops"]["mean_total"]),
-                float(pkg_b_live["doorway"]["peak_passages_per_h"]),
-                float(q4_85_live["stops"]["mean_total"]),
-                float(pkg_b_live["blocked_by_segment"]["LOWER_DLP"]["total_min_per_shift"]),
-                float(pkg_b_live["blocked_by_segment"]["UPPER_CONVEYING"]["total_min_per_shift"]),
-            )
-            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
-            for live_tok in (*(_fmt1_vi(v) for v in live_nums), "camera đơn sắc", "2×Takt"):
-                self.assertIn(live_tok, issues_txt_vi, f"Issues tab missing live synced metric/text {live_tok!r}")
-            for banned in ("PTHTCT", "KDC", "WG-5", "ControlPoint", "ROP", "SKU", "điểm mù", "Điểm mù", "Excel khách hàng", "ngàymera", "tải ngàyo", "396,2", "230,4", "1.294", "846,5", "1,15 × P95", "trigger"):
-                self.assertNotIn(banned, issues_txt_vi, f"Forbidden jargon/stale text {banned!r} in Issues tab (VI)")
-            # Expandable glossary box inside Issues tab should toggle open and stay legible
-            self.assertFalse(page.locator("#issues-glossary-box").evaluate("el => el.open"))
-            page.click("#issues-glossary-box summary")
-            page.wait_for_timeout(80)
-            self.assertTrue(page.locator("#issues-glossary-box").evaluate("el => el.open"))
-            self.assertGreaterEqual(page.locator("#issues-glossary-box .glossary-item").count(), 8)
-            page.click("#issues-glossary-box summary")
-            page.wait_for_timeout(60)
-            page.click('#issues-inner [data-fast-mode="CTU"]')
-            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 4)
-            page.click('#issues-inner [data-fast-mode="AGV"]')
-            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 3)
-            page.click('#issues-inner [data-fast-mode="all"]')
-            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
-            # Verify PA A and PA C plan toggles match exact +2xTakt formula counts (7 parts across A/B/C)
-            page.click('#issues-inner [data-fast-plan="A"]')
-            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
-            page.click('#issues-inner [data-fast-plan="C"]')
-            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
-            page.click('#issues-inner [data-fast-plan="B"]')
-            self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
-            # Check JP language in Issues tab
-            page.click("#btn-lang-ja")
-            page.wait_for_timeout(120)
-            issues_txt_ja = page.locator("#issues-inner").text_content() or ""
-            self.assertIn("検討課題", page.locator("#tab-issues").text_content() or "")
-            self.assertIn("3V2L700140", issues_txt_ja)
-            self.assertIn("3V2XC29011", issues_txt_ja)
-            for live_ja in (*(_fmt1_ja(v) for v in live_nums), "2×タクト"):
-                self.assertIn(live_ja, issues_txt_ja, f"Issues tab (JA) missing live synced metric {live_ja!r}")
-            for banned in ("PTHTCT", "KDC", "WG-5", "ControlPoint", "ROP", "SKU", "盲点", "顧客Excel", "396.2", "230.4", "1,294", "846.5", "1.15×P95"):
-                self.assertNotIn(banned, issues_txt_ja, f"Forbidden jargon/stale text {banned!r} in Issues tab (JA)")
-            page.click("#btn-lang-vi")
-            page.wait_for_timeout(80)
-            # Jump directly from first fast part (3V2L700140 @ CONVEYING ASSY|STD6) to 3D inspector
-            page.click('#issues-inner [data-jump-st="CONVEYING ASSY|STD6"]')
-            page.wait_for_timeout(140)
-            self.assertEqual(page.locator("#tab-3d").get_attribute("aria-selected"), "true")
-            std6_txt = page.locator("#std-insp-box").text_content() or ""
-            self.assertIn("3V2L700140", std6_txt)
-            self.assertIn("ORI + 非ORI", std6_txt)
-            self.assertIn("3 tầng", std6_txt)
-
-            # Verify clicking ANY K bay (including yellow K8 floor badge at z=st.z+dir*2.42) opens live #station-pop with threshold indicators
-            self.assertFalse(page.locator("#station-pop").is_hidden(), "Soi 3D jump should open floating #station-pop")
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(80)
-            self.assertTrue(page.locator("#station-pop").is_hidden(), "Escape must close #station-pop")
-            self.assertFalse(page.evaluate("() => Boolean(selectedStationHighlight3d && selectedStationHighlight3d.visible)"))
-
-            # Project CONVEYING ASSY K8 yellow floor badge (z = st.z + dir*2.42) to screen px & click via real mouse
-            k8_pt = page.evaluate("""() => {
-              const st = stationByKey['CONVEYING ASSY|STD8'];
-              focusCameraOn(st.x + 1.0, st.z + 1.2, 10.5, 11.5);
-              camera.updateMatrixWorld(true);
-              const v = new THREE.Vector3(st.wbX, 0.09, st.z + st.dir * 2.42);
-              v.project(camera);
-              const r = renderer.domElement.getBoundingClientRect();
-              return {
-                x: r.left + (v.x * 0.5 + 0.5) * r.width,
-                y: r.top + (-v.y * 0.5 + 0.5) * r.height,
-                nSkus: (currentInvIdx.byStation['CONVEYING ASSY|STD8'] || []).length,
-              };
-            }""")
-            page.mouse.click(k8_pt["x"], k8_pt["y"])
-            page.wait_for_timeout(160)
-            self.assertFalse(page.locator("#station-pop").is_hidden(), "Clicking yellow K8 floor badge must open #station-pop")
-            pop_k8_txt = page.locator("#station-pop").text_content() or ""
-            self.assertIn("K8", pop_k8_txt)
-            self.assertIn("CONVEYING ASSY", pop_k8_txt)
-            self.assertEqual(page.locator("#station-pop .st-part-card").count(), k8_pt["nSkus"])
-            self.assertEqual(page.locator("#station-pop .st-bar-thresh").count(), k8_pt["nSkus"])
-            self.assertTrue(page.evaluate("() => Boolean(selectedStationHighlight3d && selectedStationHighlight3d.visible)"))
-            for banned in ("ROP", "SKU", "ControlPoint", "PTHTCT", "KDC", "WG-5"):
-                self.assertNotIn(banned, pop_k8_txt, f"Forbidden jargon {banned!r} in #station-pop (VI)")
-
-            # Step K8 -> K9 via next button & verify threshold filter at a moment when a K9/K8 part reaches threshold
-            page.click('#station-pop [data-st-act="next"]')
-            page.wait_for_timeout(120)
-            pop_k9_txt = page.locator("#station-pop").text_content() or ""
-            self.assertIn("K9", pop_k9_txt)
-            self.assertIn("STD9", pop_k9_txt)
-            # Jump to first order timestamp of any part on K9 so at least 1 part is visibly at/below threshold
-            has_thresh = page.evaluate("""() => {
-              const ids = currentInvIdx.byStation['CONVEYING ASSY|STD9'] || [];
-              let bestT = null;
-              for (const id of ids) {
-                const ords = currentInvIdx.ordersBySku[id] || [];
-                if (ords.length && (bestT === null || ords[0] < bestT)) bestT = ords[0];
-              }
-              if (bestT !== null) { simTime = bestT + 5; renderFrame(true); return true; }
-              return false;
-            }""")
-            if has_thresh:
-                page.wait_for_timeout(120)
-                self.assertGreaterEqual(page.locator("#station-pop .st-part-card.st-s1, #station-pop .st-part-card.st-s2").count(), 1)
-                page.click('#station-pop [data-st-filter="thresh"]')
-                page.wait_for_timeout(80)
-                self.assertGreaterEqual(page.locator("#station-pop .st-part-card").count(), 1)
-                page.click('#station-pop [data-st-filter="all"]')
-                page.wait_for_timeout(80)
-            # Verify JA translation inside #station-pop has zero banned jargon
-            page.click("#btn-lang-ja")
-            page.wait_for_timeout(100)
-            pop_ja_txt = page.locator("#station-pop").text_content() or ""
-            self.assertIn("発注点", pop_ja_txt)
-            for banned in ("ROP", "SKU", "ControlPoint", "PTHTCT", "KDC", "WG-5"):
-                self.assertNotIn(banned, pop_ja_txt, f"Forbidden jargon {banned!r} in #station-pop (JA)")
-            page.click("#btn-lang-vi")
-            page.wait_for_timeout(80)
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(80)
-            self.assertTrue(page.locator("#station-pop").is_hidden())
-
-            # Verify 3D dynamic rear racks (1T/2T/3T + 12 aux racks), 72 inter-station KIT bridges, 8 overhead KIT pulley gantries, 80 gliding KIT trays & dark-green totes
-            rack3d_chk = page.evaluate("""() => {
-              const prevT = simTime;
-              simTime = 50; renderFrame(true);
-              const kitCnt = poolKitTray ? poolKitTray.parts[0].im.count : -1;
-              const m50 = new THREE.Matrix4();
-              poolKitTray.parts[0].im.getMatrixAt(4, m50);
-              const x50 = new THREE.Vector3().setFromMatrixPosition(m50).x;
-              simTime = 109.0; renderFrame(true);
-              const m109k10 = new THREE.Matrix4(), m109k20 = new THREE.Matrix4();
-              poolKitTray.parts[0].im.getMatrixAt(9, m109k10);
-              poolKitTray.parts[0].im.getMatrixAt(19, m109k20);
-              const k10OverheadY = new THREE.Vector3().setFromMatrixPosition(m109k10).y;
-              const k20OverheadY = new THREE.Vector3().setFromMatrixPosition(m109k20).y;
-              const kitCradleCnt = poolKitCradle ? poolKitCradle.parts[0].im.count : -1;
-              const kitCwCnt = poolKitCw ? poolKitCw.parts[0].im.count : -1;
-              simTime = 111; renderFrame(true);
-              const m111 = new THREE.Matrix4();
-              poolKitTray.parts[0].im.getMatrixAt(4, m111);
-              const x111 = new THREE.Vector3().setFromMatrixPosition(m111).x;
-              const grnCnt = poolGreenTote ? poolGreenTote.parts[0].im.count : -1;
-              simTime = prevT; renderFrame(true);
-              return {
-                r1: instRear1T ? instRear1T.parts[0].im.count : -1,
-                r2: instRear2T ? instRear2T.parts[0].im.count : -1,
-                r3: instRear3T ? instRear3T.parts[0].im.count : -1,
-                aux: instAuxRack ? instAuxRack.parts[0].im.count : -1,
-                auxBase: auxRackBaseCount,
-                kitBr: instKitBridge ? instKitBridge.parts[0].im.count : -1,
-                kitStub: instKitStub ? instKitStub.parts[0].im.count : -1,
-                kitGantry: instKitGantry ? instKitGantry.parts[0].im.count : -1,
-                kitCradleCnt,
-                kitCwCnt,
-                k10OverheadY,
-                k20OverheadY,
-                kitCnt,
-                kitDx: Math.abs(x111 - x50),
-                grnCnt,
-                k8OriYaw: Math.abs(stationByKey['CONVEYING ASSY|STD8'].oriLongYaw),
-                k8GiaStepDx: Math.abs(stationByKey['CONVEYING ASSY|STD8'].giaStepX - stationByKey['CONVEYING ASSY|STD8'].giaX),
-              };
-            }""")
-            self.assertEqual(rack3d_chk["r1"] + rack3d_chk["r2"] + rack3d_chk["r3"], 78, f"Expected 78 rear racks (80 - K7/K20): {rack3d_chk}")
-            self.assertEqual(rack3d_chk["aux"], 3, f"Expected 3 lean aux racks (3 ultra-fast >=4 box stations under +2xTakt): {rack3d_chk}")
-            self.assertEqual(rack3d_chk["kitBr"], 72, f"Expected 72 inter-station KIT bridges (18 x 4 lines): {rack3d_chk}")
-            self.assertEqual(rack3d_chk["kitStub"], 16, f"Expected 16 end KIT feeder stubs (4 corners x 4 lines): {rack3d_chk}")
-            self.assertEqual(rack3d_chk["kitGantry"], 8, f"Expected 8 overhead KIT pulley gantries (2 ends x 4 lines): {rack3d_chk}")
-            self.assertEqual(rack3d_chk["kitCradleCnt"], 16, f"Expected 16 animated pulley roller cradles: {rack3d_chk}")
-            self.assertEqual(rack3d_chk["kitCwCnt"], 16, f"Expected 16 animated pulley counterweights: {rack3d_chk}")
-            self.assertGreaterEqual(rack3d_chk["k10OverheadY"], 2.35, f"K10->K11 KIT tray must cross OVERHEAD above corridor at t=109s: {rack3d_chk}")
-            self.assertGreaterEqual(rack3d_chk["k20OverheadY"], 2.35, f"K20->K1 KIT tray must return OVERHEAD above corridor at t=109s: {rack3d_chk}")
-            self.assertEqual(rack3d_chk["kitCnt"], 80, f"Expected 80 KIT trays across 4 lines: {rack3d_chk}")
-            self.assertGreater(rack3d_chk["kitDx"], 0.60, f"KIT tray did not glide along bridge between t=50s and t=111s: {rack3d_chk}")
-            self.assertGreater(rack3d_chk["grnCnt"], 0, f"Expected dark-green crates under workbenches / 2T racks: {rack3d_chk}")
-            self.assertAlmostEqual(rack3d_chk["k8OriYaw"], 1.5707963, places=3, msg="STD Oricon must orient longitudinally (pi/2)")
-            self.assertGreater(rack3d_chk["k8GiaStepDx"], 0.35, "L-stepped middle rack must provide lateral lower step slot")
-
-            page.click("#tab-issues")
-            page.wait_for_timeout(100)
-            self.assertEqual(page.locator("#issues-inner [data-run-fast11]").count(), 6)
-            # Verify Unified Takt-115s Countdown PULL (1.15 x P95 LT): ~476 SKUs keep 1 box; only ~12 ultra-fast SKUs keep multi-box buffers
-            bp_chk = page.evaluate("""() => {
-              const skus = currentInvIdx ? currentInvIdx.skus : [];
-              let oneBoxCnt = 0, oneBoxBadRop = 0;
-              let multiCnt = 0, multiBadMax = 0, maxBuf = 0;
-              for (const sk of skus) {
-                if (sk.max_boxes === 1) {
-                  oneBoxCnt++;
-                  if (sk.rop >= sk.qty_box - 1e-6) oneBoxBadRop++;
-                } else {
-                  multiCnt++;
-                  if (sk.rop < sk.qty_box - 1e-6) multiBadMax++;
-                  if (sk.max_boxes > maxBuf) maxBuf = sk.max_boxes;
-                }
-              }
-              return { total: skus.length, oneBoxCnt, oneBoxBadRop, multiCnt, multiBadMax, maxBuf };
-            }""")
-            self.assertEqual(bp_chk["total"], 488)
-            self.assertEqual(bp_chk["oneBoxCnt"], 481, f"Exactly 481 SKUs must hold only 1 box on station under +2xTakt: {bp_chk}")
-            self.assertEqual(bp_chk["oneBoxBadRop"], 0, f"1-box SKUs must have rop < qty_box: {bp_chk}")
-            self.assertEqual(bp_chk["multiCnt"], 7, f"Exactly 7 ultra-fast SKUs must keep multi-box buffers under +2xTakt: {bp_chk}")
-            self.assertEqual(bp_chk["multiBadMax"], 0, f"Multi-box SKUs must have rop >= qty_box: {bp_chk}")
-            self.assertEqual(bp_chk["maxBuf"], 5, f"Fastest SKU (3V2L700140) buffer must be 5 boxes under +2xTakt: {bp_chk}")
-
-            # Verify 1-click strict 1-box-only scenario: ALL 488 SKUs strictly <= 1 box (max_boxes=1, init<=qty_box), rapid stops on fast SKUs & K6 popup clean
-            page.click('#issues-inner [data-run-fast11="pull_box_place_1box"]')
-            page.wait_for_function("() => currentKey === 'pull_box_place_1box'", timeout=30000)
-            self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.pull_box_place_1box.first_stop_s"))
-            self.assertFalse(page.locator("#station-pop").is_hidden())
-            strict1b_chk = page.evaluate("""() => {
-              const skus = currentInvIdx ? currentInvIdx.skus : [];
-              let badMax = 0, badInit = 0, washer = null;
-              for (const sk of skus) {
-                if (sk.max_boxes !== 1) badMax++;
-                if (sk.init_hand > sk.qty_box + 1e-6) badInit++;
-                if (sk.part_no === '3V2HG12310') {
-                  const ev = evalSkuAt(currentInvIdx, sk.idx, simTime);
-                  washer = { maxB: sk.max_boxes, initB: sk.init_hand / sk.qty_box, curB: ev.boxes, rop: sk.rop };
-                }
-              }
-              return { total: skus.length, badMax, badInit, washer };
-            }""")
-            self.assertEqual(strict1b_chk["total"], 488)
-            self.assertEqual(strict1b_chk["badMax"], 0, f"pull_box_place_1box must enforce max_boxes===1 across all 488 SKUs: {strict1b_chk}")
-            self.assertEqual(strict1b_chk["badInit"], 0, f"pull_box_place_1box must never init > 1.0 box on any SKU: {strict1b_chk}")
-            self.assertIsNotNone(strict1b_chk["washer"])
-            self.assertLessEqual(strict1b_chk["washer"]["curB"], 1.001, f"Slow AMM SKU 3V2HG12310 must stay <= 1.0 box in 1-box mode: {strict1b_chk['washer']}")
-            k6_1b_txt = page.locator("#station-pop").text_content() or ""
-            self.assertIn("Ép 1 thùng", k6_1b_txt)
-            self.assertNotIn("Dự phòng (", k6_1b_txt, f"Strict 1-box mode must never mislabel any SKU as Dự phòng: {k6_1b_txt}")
-            if save_shots:
-                page.evaluate("() => window.scrollTo(0, 0)")
-                page.wait_for_timeout(80)
-                page.screenshot(path=str(Path(save_shots) / "07_k6_1box_strict_fix.png"), full_page=False)
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(80)
-
-            page.click("#tab-issues")
-            page.wait_for_timeout(100)
-            page.click('#issues-inner [data-run-fast11="fast11_three_tier"]')
-            page.wait_for_function("() => currentKey === 'fast11_three_tier'", timeout=30000)
-            self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 0, "Aux racks must hide in three_tier_only mode")
-
-            page.click("#tab-issues")
-            page.wait_for_timeout(100)
-            page.click('#issues-inner [data-run-fast11="fast11_rigid"]')
-            page.wait_for_function("() => currentKey === 'fast11_rigid'", timeout=30000)
-            self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.fast11_rigid.first_stop_s"))
-
-            # Restore default PA B flexible scenario & confirm lean aux racks return + verify K1 lean PULL, call-time formula & 3D SKU box highlight
-            page.select_option("#scenario-select", "4line_recommended")
-            page.wait_for_function("() => currentKey === '4line_recommended'", timeout=30000)
-            self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 3)
-
-            page.evaluate("() => { window.scrollTo(0, 0); playing = false; syncPlayButtons(); simTime = 1440; openStationPop('CONVEYING ASSY|STD1', null, null, true); }")
-            page.wait_for_timeout(160)
-            k1_txt = page.locator("#station-pop").text_content() or ""
-            self.assertIn("Giá sau: 2 tầng", k1_txt, f"K1 CONVEYING ASSY should drop to compact 2-tier rear rack: {k1_txt}")
-            self.assertIn("Gọi bù 1 thùng", k1_txt, "K1 SKUs must display plain 1-box replenishment tag")
-            self.assertIn("Công thức tính ngưỡng gọi hàng", k1_txt, "Station popup must show transparent threshold formula")
-            self.assertIn("Thời gian gọi xe kế tiếp", k1_txt, "Station popup must show transparent call-time formula")
-            self.assertIn("Đường thông + 2×Takt", k1_txt, "Station popup formula must show agreed +2xTakt rule")
-            self.assertNotIn("P95", k1_txt, "Station popup should avoid bare P95 jargon")
-            self.assertNotIn("(LT ", k1_txt, "Station popup should avoid cryptic LT abbreviation")
-            formula_metrics = page.evaluate("""() => {
-              const pop = document.getElementById('station-pop');
-              const box = pop ? pop.querySelector('.st-formula-box') : null;
-              const code = box ? box.querySelector('code') : null;
-              return {
-                popW: pop ? pop.getBoundingClientRect().width : 0,
-                boxFs: box ? parseFloat(getComputedStyle(box).fontSize) : 0,
-                codeFs: code ? parseFloat(getComputedStyle(code).fontSize) : 0,
-              };
-            }""")
-            self.assertGreaterEqual(formula_metrics["popW"], 500.0, f"Station popup should be wide & readable: {formula_metrics}")
-            self.assertGreaterEqual(formula_metrics["boxFs"], 12.0, f"Formula box font must be >=12px: {formula_metrics}")
-            self.assertGreaterEqual(formula_metrics["codeFs"], 12.0, f"Formula code font must be >=12px: {formula_metrics}")
-            # Verify substituted threshold formula for fast CTU (K6 3V2L700140), fast AGV (K18 3V2XC29011), normal AGV (302K900300), and AMM (3V2A806250)
-            page.evaluate("() => { openStationPop('CONVEYING ASSY|STD6', null, null, true); const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2L700140'); if (idx >= 0) { selectedSkuIdx = idx; renderStationPop(DES_TRACES.scenarios[currentKey]); } }")
-            page.wait_for_timeout(120)
-            k6_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
-            for tok in ("3V2L700140", "160,0m", "944s", "2×Takt(230s)", "1.174s", "11 pcs", "5 thùng", "pcs/máy", "pcs/thùng"):
-                self.assertIn(tok, k6_form_txt, f"K6 3V2L700140 threshold formula missing {tok!r}: {k6_form_txt}")
-            self.assertNotIn("% th", k6_form_txt, f"K6 formula must use unified box units (not % th): {k6_form_txt}")
-            page.evaluate("() => { openStationPop('CONVEYING ASSY|STD18', null, null, true); const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2XC29011'); if (idx >= 0) { selectedSkuIdx = idx; renderStationPop(DES_TRACES.scenarios[currentKey]); } }")
-            page.wait_for_timeout(120)
-            k18_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
-            for tok in ("3V2XC29011", "104,0m", "Cấp & thu vỏ 100s", "650s", "2×Takt(230s)", "880s", "8 pcs", "4 thùng", "pcs/máy", "pcs/thùng"):
-                self.assertIn(tok, k18_form_txt, f"K18 3V2XC29011 threshold formula missing {tok!r}: {k18_form_txt}")
-            for banned_agv in ("Cấp 43s", "Trạm trước"):
-                self.assertNotIn(banned_agv, k18_form_txt, f"AGV formula must not include {banned_agv!r}: {k18_form_txt}")
-            page.evaluate("() => { const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2A806250'); if (idx >= 0) { const sk = currentInvIdx.skus[idx]; openStationPop(sk.stKey, idx, null, true); } }")
-            page.wait_for_timeout(120)
-            amm_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
-            for tok in ("3V2A806250", "152,0m", "5×127s(635s)", "1.000s", "2×Takt(230s)", "1.230s", "88 pcs", "1 thùng"):
-                self.assertIn(tok, amm_form_txt, f"AMM 3V2A806250 threshold formula missing {tok!r}: {amm_form_txt}")
-            for banned_amm in ("Dự phòng 900s", "1.200s", "6×127s"):
-                self.assertNotIn(banned_amm, amm_form_txt, f"AMM formula must not include {banned_amm!r}: {amm_form_txt}")
-            # Verify slow/1-box SKU (302L711060: 4pcs/máy · 70pcs/thùng) uses unified 'th' units on both stock & threshold (no '% th')
-            page.evaluate("() => { const idx = currentInvIdx.skus.findIndex(s => s.part_no === '302L711060'); if (idx >= 0) { const sk = currentInvIdx.skus[idx]; openStationPop(sk.stKey, idx, null, true); } }")
-            page.wait_for_timeout(120)
-            roller_pop_txt = page.locator("#station-pop").text_content() or ""
-            for tok in ("4pcs/máy · 70pcs/thùng", "32 pcs (0,5 th)", "70pcs/thùng"):
-                self.assertIn(tok, roller_pop_txt, f"302L711060 popup missing unified unit {tok!r}: {roller_pop_txt[:500]}")
-            self.assertNotIn("% th", roller_pop_txt, f"302L711060 popup must not mix % th with decimal th: {roller_pop_txt[:500]}")
-            self.assertNotIn("chiếc", roller_pop_txt, f"302L711060 popup must use pcs instead of chiếc: {roller_pop_txt[:500]}")
-            # Restore K1 for screenshot / 3D SKU box check
-            page.evaluate("() => { openStationPop('CONVEYING ASSY|STD1', null, null, true); }")
-            page.wait_for_timeout(120)
-            self.assertTrue(page.evaluate("() => Boolean(selectedSkuHighlight3d && selectedSkuHighlight3d.visible)"), "Selected SKU 3D box highlight must be visible")
-            self.assertTrue(page.evaluate("() => Boolean(selectedSkuPin3d && selectedSkuPin3d.active)"), "Selected SKU 3D pin label must be active")
-            if save_shots:
-                page.screenshot(path=str(Path(save_shots) / "06_k1_lean_pull_sku_box.png"), full_page=False)
-                # Capture Block 2 warehouse close-up showing Left-hand ACR + zero-spin conveyor port
-                page.keyboard.press("Escape")
-                page.wait_for_timeout(80)
-                page.evaluate("""() => {
-                  const sc = DES_TRACES.scenarios[currentKey];
-                  let tShow = 2400;
-                  for (const v of sc.vehicles) {
-                    if (v.fleet !== 'ACR') continue;
-                    const s = v.segs.find(sg => sg[2] === 3 && Math.abs(sg[3][0] - (-65.80)) < 0.45 && sg[3][1] > 1.0 && sg[3][1] < 19.0 && /@(Exit|Enter)/.test(noteText(sg[6])));
-                    if (s) { tShow = (s[0] + s[1]) * 0.5; break; }
-                  }
-                  simTime = tShow;
-                  focusCameraOn(-72.0, 10.5, 16.0, 18.0);
-                  renderFrame(true);
-                }""")
-                page.wait_for_timeout(140)
-                page.screenshot(path=str(Path(save_shots) / "05_acr_left_hand_closeup.png"), full_page=False)
-            else:
-                page.keyboard.press("Escape")
-                page.wait_for_timeout(80)
-
-            # Verify fullscreen floating playback bar + Space play/pause (zero focus trap) + ArrowLeft/ArrowRight ±5s & Shift ±60s
-            page.evaluate("() => { playing = false; syncPlayButtons(); simTime = 1200; renderFrame(true); }")
-            self.assertTrue(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen bar must stay hidden in normal view")
-            page.click("#btn-fullscreen")
-            page.wait_for_timeout(150)
-            self.assertTrue(page.evaluate("() => isStageFullscreen()"), "Clicking #btn-fullscreen must enter fullscreen")
-            self.assertFalse(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen playback bar must appear in fullscreen")
-            fs_box = page.locator("#fs-playback-bar").bounding_box()
-            hud_bot_box = page.locator(".hud-bottom").bounding_box()
-            self.assertIsNotNone(fs_box)
-            self.assertIsNotNone(hud_bot_box)
-            self.assertLessEqual(
-                hud_bot_box["y"] + hud_bot_box["height"],
-                fs_box["y"] + 1,
-                f"hud-bottom overlaps #fs-playback-bar in fullscreen: hud={hud_bot_box}, fs={fs_box}",
-            )
-            # Pressing Space immediately after clicking #btn-fullscreen must toggle play/pause (NOT exit fullscreen)
-            page.keyboard.press("Space")
-            page.wait_for_timeout(80)
-            self.assertTrue(page.evaluate("() => isStageFullscreen()"), "Space must not accidentally exit fullscreen")
-            self.assertTrue(page.evaluate("() => playing"), "Space in fullscreen must start playback")
-            self.assertEqual(page.locator("#fs-btn-play").text_content(), "Tạm dừng")
-            self.assertEqual(page.locator("#btn-play").text_content(), "Tạm dừng")
-            page.keyboard.press("Space")
-            page.wait_for_timeout(80)
-            self.assertFalse(page.evaluate("() => playing"), "Second Space in fullscreen must pause playback")
-            self.assertEqual(page.locator("#fs-btn-play").text_content(), "Chạy")
-            # ArrowRight (+5s), ArrowLeft (-5s), Shift+ArrowRight (+60s), Shift+ArrowLeft (-60s)
-            page.evaluate("() => { simTime = 1200; renderFrame(true); }")
-            page.keyboard.press("ArrowRight")
-            page.wait_for_timeout(60)
-            self.assertAlmostEqual(page.evaluate("() => simTime"), 1205.0, places=2)
-            self.assertIn("1205.0 s", page.locator("#fs-clock-readout").text_content() or "")
-            self.assertEqual(page.locator("#stage-seek-toast").get_attribute("data-show"), "true")
-            page.keyboard.press("ArrowLeft")
-            page.wait_for_timeout(60)
-            self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
-            page.keyboard.press("Shift+ArrowRight")
-            page.wait_for_timeout(60)
-            self.assertAlmostEqual(page.evaluate("() => simTime"), 1260.0, places=2)
-            page.keyboard.press("Shift+ArrowLeft")
-            page.wait_for_timeout(60)
-            self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
-            # Clicking fullscreen -5s/+5s and speed syncs with main bar and keeps Space working
-            page.click("#fs-btn-fwd")
-            page.wait_for_timeout(60)
-            self.assertAlmostEqual(page.evaluate("() => simTime"), 1205.0, places=2)
-            page.click("#fs-btn-rew")
-            page.wait_for_timeout(60)
-            self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
-            page.click('#fs-playback-bar button[data-speed="60"]')
-            page.wait_for_timeout(60)
-            self.assertEqual(page.evaluate("() => speed"), 60)
-            self.assertEqual(page.locator('.playback-bar button[data-speed="60"]').get_attribute("aria-pressed"), "true")
-            page.keyboard.press("Space")
-            page.wait_for_timeout(60)
-            self.assertTrue(page.evaluate("() => playing"), "Space after clicking speed button in fullscreen must still toggle playback")
-            page.keyboard.press("Space")
-            page.wait_for_timeout(60)
-            self.assertFalse(page.evaluate("() => playing"))
-            # Zero 3D label overlap in fullscreen too
-            fs_lbl_overlaps = page.evaluate("""() => {
-              const els = Array.from(document.querySelectorAll('#labels-3d .lbl-3d')).filter(el => el.style.display !== 'none');
-              const rects = els.map(el => ({ t: el.textContent, r: el.getBoundingClientRect() }));
-              const fsR = document.getElementById('fs-playback-bar').getBoundingClientRect();
-              const hits = [];
-              for (const it of rects) {
-                const a = it.r;
-                if (!(a.right <= fsR.left || fsR.right <= a.left || a.bottom <= fsR.top || fsR.bottom <= a.top)) {
-                  hits.push(['FS_BAR', it.t]);
-                }
-              }
-              return hits;
-            }""")
-            self.assertEqual(fs_lbl_overlaps, [], f"3D label overlapped fullscreen playback bar: {fs_lbl_overlaps}")
-            if save_shots:
-                page.screenshot(path=str(Path(save_shots) / "04_fullscreen_playback.png"), full_page=False)
-            # Exit fullscreen cleanly
-            page.click("#btn-fullscreen")
-            page.wait_for_timeout(120)
-            self.assertFalse(page.evaluate("() => isStageFullscreen()"), "Clicking #btn-fullscreen again must exit fullscreen")
-            self.assertTrue(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen bar must hide after exiting fullscreen")
-
-            # Verify cumulative multi-segment measurement auto-sum, 3D floor total badge & undo button
-            page.click("#btn-measure")
-            page.wait_for_timeout(80)
-            self.assertFalse(page.locator("#measure-bar").is_hidden())
-            page.evaluate("""() => {
-              measureItems.push(
-                { id: 1, kind: 'len', x1: -20.0, z1: -6.0, x2: -10.0, z2: -6.0 },
-                { id: 2, kind: 'len', x1: -10.0, z1: -6.0, x2: -10.0, z2: 0.0 },
-                { id: 3, kind: 'len', x1: -10.0, z1: 0.0, x2: 14.0, z2: 0.0 },
-              );
-              focusCameraOn(-2.0, -3.0, 26.0, 26.0);
-              updateMeasureHint();
-              rebuildMeasure3D();
-              renderer.render(scene, camera);
-            }""")
-            page.wait_for_timeout(120)
-            meas_tot_txt = page.locator("#measure-total").text_content() or ""
-            self.assertFalse(page.locator("#measure-total").is_hidden())
-            self.assertIn("Tổng 3 đoạn: 40,00 m", meas_tot_txt)
-            self.assertIn("96 s", meas_tot_txt)
-            floor_tot_txt = page.locator("#measure-labels-3d .lbl-3d.is-meas-total").text_content() or ""
-            self.assertIn("Tổng 3 đoạn: 40,00 m", floor_tot_txt)
-            if save_shots:
-                page.evaluate("() => window.scrollTo(0, 0)")
-                page.wait_for_timeout(80)
-                page.screenshot(path=str(Path(save_shots) / "08_measure_cumulative_sum.png"), full_page=False)
-            page.click("#btn-meas-undo")
-            page.wait_for_timeout(80)
-            self.assertIn("Tổng 2 đoạn: 16,00 m", page.locator("#measure-total").text_content() or "")
-            page.click("#btn-meas-clear")
-            page.wait_for_timeout(60)
-            self.assertTrue(page.locator("#measure-total").is_hidden())
-            page.click("#btn-measure")
-            page.wait_for_timeout(80)
-            self.assertTrue(page.locator("#measure-bar").is_hidden())
-
-            # Verify Clean View toggle switch (hides all textboxes, buttons, dashboard, cards, status pads/halos & dispatch beams; keeps compact camera switcher + restore toggle)
-            page.evaluate("() => { playing = false; syncPlayButtons(); simTime = 3600; setCameraPreset('overview'); renderFrame(true); }")
-            page.wait_for_timeout(120)
-            self.assertFalse(page.locator("#btn-clean-view").is_hidden())
-            self.assertTrue(page.locator("#clean-view-bar").is_hidden())
-            self.assertTrue(page.locator("#btn-clean-restore").is_hidden())
-            self.assertIn("Ẩn giao diện", page.locator("#btn-clean-view").text_content() or "")
-            page.click("#btn-clean-view")
-            page.wait_for_timeout(160)
-            self.assertTrue(page.evaluate("() => cleanViewMode && document.body.classList.contains('is-clean-view')"))
-            self.assertTrue(page.evaluate("() => playing"), "Entering Clean View while paused should auto-start moving simulation")
-            for hidden_sel in (
-                "header.topbar",
-                "aside.side-panel",
-                ".playback-bar",
-                ".gantt-card",
-                ".hud-top",
-                ".hud-bottom",
-                "#fs-playback-bar",
-                "#labels-3d",
-                "#measure-labels-3d",
-                "#station-pop",
-                "#matecon-pop",
-            ):
-                self.assertTrue(
-                    page.locator(hidden_sel).is_hidden(),
-                    f"Element {hidden_sel!r} must be hidden in Clean View",
-                )
-            self.assertFalse(page.locator("#clean-view-bar").is_hidden(), "Compact Clean View toolbar must stay visible")
-            self.assertFalse(page.locator("#btn-clean-cam-kho").is_hidden(), "Warehouse camera button must stay visible in Clean View 3D")
-            self.assertFalse(page.locator("#btn-clean-cam-line").is_hidden(), "Line camera button must stay visible in Clean View 3D")
-            self.assertFalse(page.locator("#btn-clean-cam-overview").is_hidden(), "Overview camera button must stay visible in Clean View 3D")
-            self.assertFalse(page.locator("#btn-clean-restore").is_hidden(), "Restore switch must stay visible in Clean View")
-            self.assertIn("Hiện giao diện", page.locator("#btn-clean-restore").text_content() or "")
-            clean_3d_chk = page.evaluate("""() => {
-              const stageR = document.getElementById('stage-card').getBoundingClientRect();
-              const visBeams = beamPool3d.filter(b => b.line && b.line.visible).length;
-              const visPads = Object.values(stationMeshes3d).filter(r => r.mesh && r.mesh.visible).length;
-              const visHalos = Object.values(vehicleMeshes).filter(v => v.halo && v.halo.visible).length;
-              const visBtns = Array.from(document.querySelectorAll('button')).filter(b => {
-                const r = b.getBoundingClientRect();
-                return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden';
-              }).map(b => b.id || b.textContent.trim());
-              return {
-                w: stageR.width,
-                h: stageR.height,
-                vw: window.innerWidth,
-                vh: window.innerHeight,
-                visBeams,
-                visPads,
-                visHalos,
-                visBtns,
-              };
-            }""")
-            self.assertGreaterEqual(clean_3d_chk["w"], clean_3d_chk["vw"] - 2)
-            self.assertGreaterEqual(clean_3d_chk["h"], clean_3d_chk["vh"] - 2)
-            self.assertEqual(clean_3d_chk["visBeams"], 0, f"Dispatch beams must be hidden in Clean View: {clean_3d_chk}")
-            self.assertEqual(clean_3d_chk["visPads"], 0, f"STD status pads must be hidden in Clean View: {clean_3d_chk}")
-            self.assertEqual(clean_3d_chk["visHalos"], 0, f"Vehicle status halos must be hidden in Clean View: {clean_3d_chk}")
-            self.assertEqual(
-                clean_3d_chk["visBtns"],
-                [
-                    "btn-clean-cam-kho",
-                    "btn-clean-cam-line",
-                    "btn-clean-cam-overview",
-                    "btn-clean-cam-tour",
-                    "btn-clean-cam-follow",
-                    "btn-clean-restore",
-                ],
-                f"Only Clean View 5-button camera/tour/follow switcher + restore may remain visible in 3D: {clean_3d_chk}",
-            )
-            # Clicking Góc kho AMS, Góc line & Tổng thể mặt bằng line AMS + pressing keys 1/2/3 smoothly glides camera to calibrated targets
-            page.click("#btn-clean-cam-kho")
-            page.wait_for_function("() => !camAnim", timeout=15000)
-            self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "true")
-            self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "false")
-            self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "false")
-            kho_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
-            self.assertFalse(kho_pos["anim"])
-            self.assertAlmostEqual(kho_pos["p"][0], -52.6, places=1)
-            self.assertAlmostEqual(kho_pos["t"][0], -70.8, places=1)
-            if save_shots:
-                page.screenshot(path=str(Path(save_shots) / "09_clean_view_3d_kho.png"), full_page=False)
-            page.keyboard.press("2")
-            page.wait_for_function("() => !camAnim", timeout=15000)
-            self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "true")
-            self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "false")
-            self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "false")
-            line_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
-            self.assertFalse(line_pos["anim"])
-            self.assertAlmostEqual(line_pos["p"][0], 58.2, places=1)
-            self.assertAlmostEqual(line_pos["t"][0], 45.8, places=1)
-            page.keyboard.press("3")
-            page.wait_for_function("() => !camAnim", timeout=15000)
-            self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "true")
-            self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "false")
-            self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "false")
-            ov_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
-            self.assertFalse(ov_pos["anim"])
-            self.assertAlmostEqual(ov_pos["p"][0], 52.5, places=1)
-            self.assertAlmostEqual(ov_pos["t"][0], 16.6, places=1)
-            if save_shots:
-                page.screenshot(path=str(Path(save_shots) / "09_clean_view_3d.png"), full_page=False)
-            # Pressing key 4 starts the 8-scene Video Tour; interactive playback preserves user speed (e.g. 5x) across scenes and into Follow mode
-            page.evaluate("() => setSpeed(5)")
-            page.keyboard.press("4")
-            page.wait_for_timeout(140)
-            self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "true")
-            tour_spd = page.evaluate("""() => {
-                // Step interactively across scenes (2x, 2x, 5x, 3x in offline VIDEO_TOUR_SCENES) and confirm UI speed stays 5x
-                for (const t of [0.5, 15.0, 60.0, 102.0]) {
-                    applyVideoTourPose(t, lastEvalMap, false);
-                }
-                const pressed = Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed));
-                const sceneSpeeds = (window.VIDEO_TOUR_SCENES || []).map(s => s.speed);
-                return { speed, pressed, sceneSpeeds };
-            }""")
-            self.assertEqual(tour_spd["speed"], 5)
-            self.assertEqual(tour_spd["pressed"], [5, 5], "Both playback bar and fullscreen bar must keep 5x pressed during Video Tour")
-            self.assertEqual(tour_spd["sceneSpeeds"], [2, 2, 2, 2, 5, 2, 3, 5], "Offline recorder scene speeds remain intact")
-            tour_mid = page.evaluate("""() => {
-                window.stepVideoTourAt(60.0);
-                const sc = VIDEO_TOUR_SCENES[videoTour.lastSceneIdx];
-                return { kind: sc ? sc.kind : null, vehicleId: videoTour.followVehId, cam: window.getCameraState() };
-            }""")
-            self.assertIsNotNone(tour_mid)
-            self.assertEqual(tour_mid["kind"], "follow_ctu")
-            self.assertTrue(tour_mid["vehicleId"])
-            # Switching directly from active Video Tour -> Follow (key 5) must also preserve speed 5x
-            page.keyboard.press("5")
-            page.wait_for_timeout(140)
-            self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "false")
-            self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "true")
-            follow_spd = page.evaluate("""() => ({
-                speed,
-                pressed: Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed)),
-            })""")
-            self.assertEqual(follow_spd["speed"], 5)
-            self.assertEqual(follow_spd["pressed"], [5, 5], "Switching directly from Tour -> Follow must keep 5x pressed")
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(120)
-            self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "false")
-            # Re-verify Escape stops active Video Tour without exiting Clean View and preserves custom speed (e.g. 10x)
-            page.evaluate("() => setSpeed(10)")
-            page.keyboard.press("4")
-            page.wait_for_timeout(120)
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(120)
-            self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "false")
-            self.assertTrue(page.evaluate("() => cleanViewMode"), "First Escape stops Video Tour without exiting Clean View")
-            self.assertEqual(page.evaluate("() => speed"), 10)
-            self.assertEqual(
-                page.evaluate("""() => Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed))"""),
-                [10, 10],
-            )
-            page.evaluate("() => setSpeed(5)")
-
-            # Pressing key 5 opens 1st/3rd-person Vehicle Follow Camera dock across all 4 fleets (ACR, CTU, AGV, AMM)
-            page.keyboard.press("5")
-            page.wait_for_timeout(140)
-            self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "true")
-            self.assertFalse(page.locator("#veh-cam-dock").is_hidden())
-            for fleet_name in ("ACR", "CTU", "AGV", "AMM"):
-                page.click(f'#veh-cam-dock button[data-vcam-fleet="{fleet_name}"]')
-                page.wait_for_timeout(100)
-                st3 = page.evaluate("() => ({ active: followCam.active, fleet: followCam.fleet, id: followCam.vehId, pov: followCam.pov, fov: Math.round(camera.fov) })")
-                self.assertTrue(st3["active"], f"Follow-cam must be active for {fleet_name}")
-                self.assertEqual(st3["fleet"], fleet_name)
-                self.assertTrue(
-                    st3["id"].startswith(f"{fleet_name}_") or st3["id"].startswith(f"{fleet_name}-"),
-                    f"Unexpected vehicle ID for {fleet_name}: {st3}",
-                )
-                self.assertEqual(st3["pov"], "3rd")
-                self.assertEqual(st3["fov"], 42)
-                page.keyboard.press("v")
-                page.wait_for_timeout(80)
-                st1 = page.evaluate("() => ({ pov: followCam.pov, fov: Math.round(camera.fov), ctrl: controls.enabled })")
-                self.assertEqual(st1["pov"], "1st")
-                self.assertEqual(st1["fov"], 58)
-                self.assertFalse(st1["ctrl"])
-                page.keyboard.press("v")
-                page.wait_for_timeout(80)
-            page.click("#btn-vcam-close")
-            page.wait_for_timeout(100)
-            self.assertTrue(page.locator("#veh-cam-dock").is_hidden())
-            self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "false")
-            self.assertEqual(round(page.evaluate("() => camera.fov")), 42)
-
-            # Clicking #btn-clean-restore brings back all UI, labels & overlays cleanly
-            page.click("#btn-clean-restore")
-            page.wait_for_timeout(160)
-            self.assertFalse(page.evaluate("() => cleanViewMode || document.body.classList.contains('is-clean-view')"))
-            self.assertTrue(page.locator("#clean-view-bar").is_hidden())
-            self.assertTrue(page.locator("#btn-clean-restore").is_hidden())
-            self.assertFalse(page.locator("header.topbar").is_hidden())
-            self.assertFalse(page.locator("aside.side-panel").is_hidden())
-            self.assertFalse(page.locator(".hud-top").is_hidden())
-            self.assertFalse(page.locator("#labels-3d").is_hidden())
-            self.assertGreater(page.evaluate("() => Object.values(stationMeshes3d).filter(r => r.mesh && r.mesh.visible).length"), 0)
-            self.assertGreater(page.evaluate("() => Object.values(vehicleMeshes).filter(v => v.halo && v.halo.visible).length"), 0)
-            # Also verify Clean View works cleanly in 2D mode (hides 3D camera buttons) & toggles via H / Escape + JA labels
-            page.click("#tab-2d")
-            page.wait_for_timeout(120)
-            page.keyboard.press("h")
-            page.wait_for_timeout(140)
-            self.assertTrue(page.evaluate("() => cleanViewMode"))
-            self.assertFalse(page.locator("#btn-clean-restore").is_hidden())
-            self.assertTrue(page.locator("#btn-clean-cam-kho").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
-            self.assertTrue(page.locator("#btn-clean-cam-line").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
-            self.assertTrue(page.locator("#btn-clean-cam-overview").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
-            self.assertTrue(page.locator("#btn-clean-cam-tour").is_hidden(), "3D tour button must stay hidden in Clean View 2D")
-            self.assertTrue(page.locator("#btn-clean-cam-follow").is_hidden(), "3D follow button must stay hidden in Clean View 2D")
-            self.assertTrue(page.locator("header.topbar").is_hidden())
-            if save_shots:
-                page.screenshot(path=str(Path(save_shots) / "10_clean_view_2d.png"), full_page=False)
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(120)
-            self.assertFalse(page.evaluate("() => cleanViewMode"))
-            self.assertTrue(page.locator("#btn-clean-restore").is_hidden())
-            page.evaluate("() => { playing = false; syncPlayButtons(); }")
-            page.click("#tab-3d")
-            page.wait_for_timeout(100)
-
-            # Verify guide tab & Japanese language switch
-            page.click("#tab-guide")
-            page.wait_for_timeout(100)
-            self.assertIn("59 xe", page.locator("#guide-inner").text_content() or "")
-            page.click("#btn-lang-ja")
-            page.wait_for_timeout(120)
-            self.assertEqual(page.locator("#btn-lang-ja").get_attribute("aria-pressed"), "true")
-            self.assertIn("59台", page.locator("#guide-inner").text_content() or "")
-            self.assertIn("UI非表示", page.locator("#btn-clean-view").text_content() or "")
-            self.assertIn("UIを再表示", page.locator("#btn-clean-restore").text_content() or "")
-            self.assertIn("AMS倉庫", page.locator("#btn-clean-cam-kho").text_content() or "")
-            self.assertIn("組立ライン", page.locator("#btn-clean-cam-line").text_content() or "")
-            self.assertIn("AMSライン全体配置", page.locator("#btn-clean-cam-overview").text_content() or "")
-            self.assertIn("自動ツアー", page.locator("#btn-clean-cam-tour").text_content() or "")
-            self.assertIn("車両追従", page.locator("#btn-clean-cam-follow").text_content() or "")
-            self.assertIn("3人称", page.locator("#btn-vcam-3rd").text_content() or "")
-            self.assertIn("1人称", page.locator("#btn-vcam-1st").text_content() or "")
-            self.assertIn("タクト115s", page.locator("#clock-readout").text_content() or "")
-            page.click("#btn-lang-vi")
-            page.wait_for_timeout(80)
-
-            browser.close()
-
-        self.assertEqual(console_errs, [], f"Console errors: {console_errs}")
-        self.assertEqual(page_errs, [], f"Page errors: {page_errs}")
 
     def test_14_ctu_track_conveyor_clearance_and_orthogonal_pt1_docking(self) -> None:
         """Zero CTU/AMM/AGV track segments may enter the AMS conveyor loop or clip VirtualExit (Pt1); Pt1 & Charge C must be orthogonal."""
@@ -2197,6 +1053,1316 @@ class TestReplayHTML(unittest.TestCase):
                     places=9,
                     msg=f"Field {col_i} mismatch at case {idx}: {got_row} vs {exp_row}",
                 )
+
+
+
+class TestReplayPlaywrightE2E(unittest.TestCase):
+    """Modular Playwright WebGL E2E suite sharing a single Chromium session for fast isolated testing."""
+
+    _pw = None
+    _browser = None
+    page = None
+    save_shots: str = ""
+    console_errs: list[str] = []
+    page_errs: list[str] = []
+    _fresh_boot: bool = True
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from playwright.sync_api import sync_playwright
+
+        exe = find_chromium_executable()
+        cls.save_shots = os.environ.get("SAVE_SHOTS", "")
+        url = "file:///" + str(REPLAY_HTML).replace("\\", "/")
+        cls.console_errs = []
+        cls.page_errs = []
+        cls._fresh_boot = True
+        cls._pw = sync_playwright().start()
+        launch_kw: dict = {
+            "headless": True,
+            "args": [
+                "--use-gl=angle",
+                "--use-angle=swiftshader",
+                "--enable-unsafe-swiftshader",
+                "--ignore-gpu-blocklist",
+            ],
+        }
+        if exe:
+            launch_kw["executable_path"] = exe
+        cls._browser = cls._pw.chromium.launch(**launch_kw)
+        cls.page = cls._browser.new_page(viewport={"width": 1440, "height": 900})
+        cls.page.on("console", lambda m: cls.console_errs.append(m.text) if m.type == "error" else None)
+        cls.page.on("pageerror", lambda e: cls.page_errs.append(str(e)))
+        cls.page.goto(url, wait_until="load")
+        cls.page.wait_for_selector("#donut-grid svg", timeout=15000)
+        cls.page.wait_for_timeout(300)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if cls._browser is not None:
+            cls._browser.close()
+            cls._browser = None
+        if cls._pw is not None:
+            cls._pw.stop()
+            cls._pw = None
+
+    def setUp(self) -> None:
+        self._err_c0 = len(self.console_errs)
+        self._err_p0 = len(self.page_errs)
+        # Keep untouched initial boot state for the very first test when it checks fresh boot defaults
+        if self._fresh_boot and self._testMethodName == "test_e2e_01_boot_responsive_labels_and_days":
+            type(self)._fresh_boot = False
+            return
+        type(self)._fresh_boot = False
+        self._reset_replay_ui_state()
+
+    def tearDown(self) -> None:
+        new_c = self.console_errs[self._err_c0 :]
+        new_p = self.page_errs[self._err_p0 :]
+        self.assertEqual(new_c, [], f"Console errors in {self._testMethodName}: {new_c}")
+        self.assertEqual(new_p, [], f"Page errors in {self._testMethodName}: {new_p}")
+
+    def _reset_replay_ui_state(self) -> None:
+        """Restore deterministic baseline UI state (1440x900, VI, 3D, default PA B, speed 5x, paused)."""
+        page = self.page
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.evaluate(
+            """() => {
+              if (typeof stopVideoTour === 'function' && videoTour && videoTour.active) stopVideoTour();
+              if (typeof stopFollowCam === 'function' && followCam && followCam.active) stopFollowCam();
+              if (typeof setCleanViewMode === 'function' && cleanViewMode) setCleanViewMode(false);
+              if (typeof isStageFullscreen === 'function' && isStageFullscreen()) {
+                if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
+                if (stageCardEl) stageCardEl.classList.remove('is-fullscreen');
+                if (typeof syncFullscreenBtn === 'function') syncFullscreenBtn();
+              }
+              if (typeof setMeasureMode === 'function') setMeasureMode('off');
+              if (typeof clearMeasurements === 'function') clearMeasurements();
+              const stPop = document.getElementById('station-pop');
+              if (stPop && !stPop.hidden && typeof closeStationPop === 'function') closeStationPop();
+              const mcPop = document.getElementById('matecon-pop');
+              if (mcPop && !mcPop.hidden && typeof closeMateconInspector === 'function') closeMateconInspector();
+              if (typeof selectedStates !== 'undefined' && selectedStates.size) {
+                selectedStates.clear();
+                if (typeof syncLegendFilterUI === 'function') syncLegendFilterUI();
+              }
+              if (typeof currentLang !== 'undefined' && currentLang !== 'vi') {
+                const viBtn = document.getElementById('btn-lang-vi');
+                if (viBtn) viBtn.click();
+              }
+              const tab3d = document.getElementById('tab-3d');
+              if (tab3d && tab3d.getAttribute('aria-selected') !== 'true') tab3d.click();
+              const stdInv = document.getElementById('btn-std-inv');
+              if (stdInv && stdInv.getAttribute('aria-pressed') !== 'true') stdInv.click();
+              if (typeof setSpeed === 'function') setSpeed(5);
+              playing = false;
+              if (typeof syncPlayButtons === 'function') syncPlayButtons();
+            }"""
+        )
+        cur_key = page.evaluate('() => currentKey')
+        if cur_key != "4line_recommended":
+            page.select_option("#scenario-select", "4line_recommended")
+            page.wait_for_timeout(180)
+        page.evaluate("() => { setCameraPreset('overview'); renderFrame(true); }")
+        page.wait_for_timeout(80)
+
+    def test_e2e_01_boot_responsive_labels_and_days(self) -> None:
+        """Verify 5x default speed, responsive widths 375-1440px, 0-overlap 3D labels, watchlist, day switching, init=0 & inv/heat toggle."""
+        page = self.page
+        # Verify 5x speed button exists and is selected by default on both playback bars
+        self.assertEqual(page.evaluate("() => speed"), 5, "Default playback speed must be 5x")
+        self.assertEqual(page.locator('.playback-bar button[data-speed="5"]').get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.locator('#fs-playback-bar button[data-speed="5"]').get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.locator('.playback-bar button[data-speed="30"]').get_attribute("aria-pressed"), "false")
+
+        # Zero horizontal overflow across 375, 768, 1024, 1440px (also exercises ResizeObserver!)
+        for vw, vh in ((375, 812), (768, 1024), (1024, 768), (1440, 900)):
+            page.set_viewport_size({"width": vw, "height": vh})
+            page.wait_for_timeout(120)
+            ov = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            self.assertLessEqual(ov, 2, f"Horizontal overflow at {vw}px: {ov}px")
+
+        # Verify crisp HTML-projected 3D labels (full unclipped CONVEYING ASSY), zero pairwise overlap across camera views, & 4 donuts
+        lbl_texts = page.locator("#labels-3d .lbl-3d.is-line").all_text_contents()
+        self.assertTrue(any("CONVEYING ASSY" in t for t in lbl_texts), f"Missing crisp 3D CONVEYING ASSY label: {lbl_texts}")
+        self.assertEqual(page.locator("#donut-grid svg").count(), 4)
+        for cam_name in ("overview", "warehouse", "upper", "lower", "station", "overview"):
+            page.click(f'button[data-cam="{cam_name}"]')
+            page.wait_for_timeout(120)
+            overlaps = page.evaluate("""() => {
+              const els = Array.from(document.querySelectorAll('#labels-3d .lbl-3d')).filter(el => el.style.display !== 'none');
+              const rects = els.map(el => ({ t: el.textContent, r: el.getBoundingClientRect() }));
+              const hits = [];
+              for (let i = 0; i < rects.length; i++) {
+                for (let j = i + 1; j < rects.length; j++) {
+                  const a = rects[i].r, b = rects[j].r;
+                  if (!(a.right <= b.left - 1 || b.right <= a.left - 1 || a.bottom <= b.top - 1 || b.bottom <= a.top - 1)) {
+                    hits.push([rects[i].t, rects[j].t]);
+                  }
+                }
+              }
+              return hits;
+            }""")
+            self.assertEqual(overlaps, [], f"3D label overlap in cam={cam_name}: {overlaps}")
+        # Verify #btn-toggle-alerts hides/shows alert pills cleanly
+        page.click("#btn-toggle-alerts")
+        page.wait_for_timeout(80)
+        self.assertEqual(page.locator("#btn-toggle-alerts").get_attribute("aria-pressed"), "false")
+        vis_alerts_off = page.evaluate("() => Array.from(document.querySelectorAll('#labels-3d .lbl-3d.is-alert')).filter(e => e.style.display !== 'none').length")
+        self.assertEqual(vis_alerts_off, 0)
+        page.click("#btn-toggle-alerts")
+        page.wait_for_timeout(80)
+        self.assertEqual(page.locator("#btn-toggle-alerts").get_attribute("aria-pressed"), "true")
+        # Verify live watchlist + STD inventory sawtooth chart rendered
+        self.assertGreater(page.locator("#watchlist-box .wl-row").count(), 0)
+        self.assertEqual(page.locator("#std-insp-box svg.sawtooth-svg").count(), 1)
+        # Verify Day switching (Ngày 2 -> Ngày 5 -> Ngày 1) & break-mapped wall clock (07:45-16:41)
+        page.click('#shift-group button[data-shift="1"]')
+        page.wait_for_timeout(120)
+        self.assertIn("N2(T3)", page.locator("#clock-readout").text_content() or "")
+        page.click('#shift-group button[data-shift="4"]')
+        page.wait_for_timeout(120)
+        self.assertIn("N5(T6)", page.locator("#clock-readout").text_content() or "")
+        page.click('#shift-group button[data-shift="0"]')
+        page.wait_for_timeout(120)
+        page.locator("#time-scrubber").fill("14000")
+        page.locator("#time-scrubber").dispatch_event("input")
+        clk_txt = page.locator("#clock-readout").text_content() or ""
+        self.assertIn("14000.0 s", clk_txt)
+        self.assertIn("12:48:20", clk_txt)
+        self.assertIn("Takt", clk_txt)
+        # Verify Day-1 init=0 scenario starts at 07:45 (0.0 s) & displays startup-box (lazy chunk load)
+        page.select_option("#scenario-select", "4line_rec_init0")
+        page.wait_for_function("() => currentKey === '4line_rec_init0' && Boolean(DES_TRACES.scenarios['4line_rec_init0'])", timeout=30000)
+        page.wait_for_timeout(120)
+        self.assertIn("07:45:00", page.locator("#clock-readout").text_content() or "")
+        self.assertFalse(page.locator("#startup-box").is_hidden())
+        self.assertTrue(page.locator("#startup-box").evaluate("el => el.classList.contains('is-crit')"))
+        page.select_option("#scenario-select", "4line_recommended")
+        page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=30000)
+        page.wait_for_timeout(120)
+        self.assertFalse(page.locator("#startup-box").evaluate("el => el.classList.contains('is-crit')"))
+        # Verify STD color mode toggle (inv <-> heat)
+        page.click("#btn-std-heat")
+        self.assertEqual(page.locator("#btn-std-heat").get_attribute("aria-pressed"), "true")
+        page.click("#btn-std-inv")
+        self.assertEqual(page.locator("#btn-std-inv").get_attribute("aria-pressed"), "true")
+
+    def test_e2e_02_3d_mechanical_fidelity_and_equipment(self) -> None:
+        """Verify 1-way conveyor, ACR left-hand fork 3 cases, CTU simultaneous dual-arm swap, Pt1 orthogonal docking, 4-line Detail layout, Matecon & D-Broad chargers."""
+        page = self.page
+        save_shots = self.save_shots
+        # Verify Warehouse & Close-up K-Station camera presets + zero box overlap on 1-way clockwise conveyor ring
+        page.click('button[data-cam="warehouse"]')
+        page.wait_for_timeout(120)
+        self.assertEqual(page.locator('button[data-cam="warehouse"]').get_attribute("aria-pressed"), "true")
+        conv_min_d = page.evaluate("""() => {
+          let minD = 999, badYaw = 0;
+          for (let t = 600; t <= 12000; t += 180) {
+            const st = evalConveyorState(currentVisIdx, t);
+            for (const b of st.boxes) {
+              if (Math.abs(b.yaw) > 1e-4) badYaw++;
+            }
+            const ring = st.boxes.filter(b => !b.isEmpty && b.x >= -64.45 && b.x <= -61.95);
+            for (let i = 0; i < ring.length; i++) {
+              for (let j = i + 1; j < ring.length; j++) {
+                const d = Math.hypot(ring[i].x - ring[j].x, ring[i].z - ring[j].z);
+                if (d < minD) minD = d;
+              }
+            }
+          }
+          return { minD, badYaw };
+        }""")
+        self.assertEqual(conv_min_d["badYaw"], 0, f"Conveyor Oricon box rotated sideways (yaw!=0): {conv_min_d}")
+        self.assertGreaterEqual(conv_min_d["minD"], 0.65, f"Conveyor ring box overlap detected: min_dist={conv_min_d['minD']:.3f} m")
+
+        # Verify 3D ACR Left-Hand-Only fork (+X local):
+        #   1) Conveyor port (@Exit/@Enter): straight SOUTH (yaw=0, ZERO 180° spin) + forkX > 0 (+X East onto conveyor)
+        #   2) LEFT-side rack (rx < x, East face): straight NORTH (yaw=PI, 1-pass) + forkX > 0 (-X West into left rack)
+        #   3) RIGHT-side rack (rx > x, West face): facing SOUTH (yaw=0, Pass 2) + forkX > 0 (+X East into right rack)
+        acr_3d_chk = page.evaluate("""() => {
+          const sc = DES_TRACES.scenarios[currentKey];
+          const rkXs = (DES_TRACES.geometry.warehouse && DES_TRACES.geometry.warehouse.ams_rack_xs)
+            || [-90.35, -87.50, -84.65, -81.80, -77.50, -74.65, -71.80, -68.95];
+          let convSample = null, leftRackSample = null, rightRackSample = null;
+          for (const v of sc.vehicles) {
+            if (v.fleet !== 'ACR') continue;
+            for (const s of v.segs) {
+              if (s[2] !== 3 || (s[1] - s[0]) < 10) continue;
+              const note = noteText(s[6]);
+              const px = s[3][0], pz = s[3][1];
+              if (!convSample && Math.abs(px - (-65.80)) < 0.45 && Math.abs(pz) < 20.5 && /@(Exit|Enter)/.test(note)) {
+                convSample = { v, tMid: (s[0] + s[1]) * 0.5, note };
+              }
+              const m = note.match(/\\bR(\\d+)\\b/);
+              if (m && Math.abs(pz) < 22.0) {
+                const rx = rkXs[parseInt(m[1], 10) - 1];
+                if (!leftRackSample && rx < px) leftRackSample = { v, tMid: (s[0] + s[1]) * 0.5, note, rx, px };
+                if (!rightRackSample && rx > px) rightRackSample = { v, tMid: (s[0] + s[1]) * 0.5, note, rx, px };
+              }
+              if (convSample && leftRackSample && rightRackSample) break;
+            }
+            if (convSample && leftRackSample && rightRackSample) break;
+          }
+          const prevT = simTime;
+          const inspect = samp => {
+            if (!samp) return null;
+            simTime = samp.tMid;
+            renderFrame(true);
+            const e = vehicleMeshes[samp.v.id];
+            return {
+              note: samp.note,
+              yaw: e ? e.holder.rotation.y : null,
+              forkX: (e && e.acrFork) ? e.acrFork.position.x : null,
+            };
+          };
+          const out = {
+            conv: inspect(convSample),
+            leftRack: inspect(leftRackSample),
+            rightRack: inspect(rightRackSample),
+          };
+          simTime = prevT;
+          renderFrame(true);
+          return out;
+        }""")
+        self.assertIsNotNone(acr_3d_chk["conv"], "No ACR conveyor port handover found")
+        self.assertAlmostEqual(acr_3d_chk["conv"]["yaw"], 0.0, places=3, msg=f"ACR spun at conveyor port (must stay straight SOUTH yaw=0): {acr_3d_chk['conv']}")
+        self.assertGreater(acr_3d_chk["conv"]["forkX"], 0.30, f"ACR conveyor left-hand fork (+X) did not extend East: {acr_3d_chk['conv']}")
+        self.assertIsNotNone(acr_3d_chk["leftRack"], "No ACR left-of-aisle (East face) pick/put found")
+        self.assertAlmostEqual(acr_3d_chk["leftRack"]["yaw"], math.pi, places=3, msg=f"ACR on LEFT-side rack must head NORTH (yaw=PI, 1-pass): {acr_3d_chk['leftRack']}")
+        self.assertGreater(acr_3d_chk["leftRack"]["forkX"], 0.30, f"ACR left-hand fork (+X) did not extend West into left rack: {acr_3d_chk['leftRack']}")
+        self.assertIsNotNone(acr_3d_chk["rightRack"], "No ACR right-of-aisle (West face) pick/put found")
+        self.assertAlmostEqual(acr_3d_chk["rightRack"]["yaw"], 0.0, places=3, msg=f"ACR on RIGHT-side rack must face SOUTH (yaw=0, Pass 2): {acr_3d_chk['rightRack']}")
+        self.assertGreater(acr_3d_chk["rightRack"]["forkX"], 0.30, f"ACR left-hand fork (+X) did not extend East into right rack: {acr_3d_chk['rightRack']}")
+
+        page.click('button[data-cam="station"]')
+        page.wait_for_timeout(120)
+        self.assertEqual(page.locator('button[data-cam="station"]').get_attribute("aria-pressed"), "true")
+        # Verify CTU simultaneous dual-arm (upper + lower) extension & counter-moving swap at STD midpoint
+        ctu_dual_chk = page.evaluate("""() => {
+          const sc = DES_TRACES.scenarios[currentKey];
+          const sw = currentVisIdx.vRaw.find(r => r[0] === 0 && (r[2] - r[1]) >= 80);
+          if (!sw) return { found: false };
+          const vObj = sc.vehicles[sw[4]];
+          const midT = ((sw[1] + sw[2]) * 0.5) / 10.0;
+          const prevT = simTime;
+          simTime = midT;
+          renderFrame(true);
+          const entry = vehicleMeshes[vObj.id];
+          const res = {
+            found: true,
+            veh: vObj.id,
+            upperX: entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : 0,
+            lowerX: entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : 0,
+            staticFullVis: entry ? entry.cargoNodes.full.some(n => n.visible) : true,
+            staticEmptyVis: entry ? entry.cargoNodes.empty.some(n => n.visible) : true,
+          };
+          simTime = (sw[2] + 50) / 10.0;
+          renderFrame(true);
+          res.afterUpperX = entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : -1;
+          res.afterLowerX = entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : -1;
+          simTime = prevT;
+          renderFrame(true);
+          return res;
+        }""")
+        self.assertTrue(ctu_dual_chk["found"], "No CTU swap event found in trace")
+        self.assertGreater(abs(ctu_dual_chk["upperX"]), 0.50, f"CTU upper arm did not extend: {ctu_dual_chk}")
+        self.assertAlmostEqual(ctu_dual_chk["upperX"], ctu_dual_chk["lowerX"], places=4, msg=f"CTU arms not simultaneous: {ctu_dual_chk}")
+        self.assertFalse(ctu_dual_chk["staticFullVis"], "Static CTU full box should hide during active swap")
+        self.assertFalse(ctu_dual_chk["staticEmptyVis"], "Static CTU empty box should hide during active swap")
+
+        # Verify CTU at Point 1 (Cửa xuất CTU) docks strictly orthogonally (NORTH, yaw=PI) clear of Pt1 conveyor
+        ctu_pt1_chk = page.evaluate("""() => {
+          const sc = DES_TRACES.scenarios[currentKey];
+          let found = null;
+          for (const v of sc.vehicles) {
+            if (v.fleet !== 'CTU') continue;
+            for (const s of v.segs) {
+              if (s[2] === 3 && s[3].length === 2 && Math.abs(s[3][0] - (-59.90)) < 0.5 && Math.abs(s[3][1] - 4.0) < 0.5 && (s[1] - s[0]) >= 8) {
+                found = { v, tMid: (s[0] + s[1]) * 0.5 };
+                break;
+              }
+            }
+            if (found) break;
+          }
+          if (!found) return { found: false };
+          const prevT = simTime;
+          simTime = found.tMid;
+          renderFrame(true);
+          const ev = evalVehicleAt(found.v, found.tMid);
+          const entry = vehicleMeshes[found.v.id];
+          const res = {
+            found: true,
+            x: ev.x,
+            z: ev.z,
+            yaw: ev.yaw,
+            upperX: entry && entry.ctuUpperFork ? entry.ctuUpperFork.position.x : 0,
+            lowerX: entry && entry.ctuLowerFork ? entry.ctuLowerFork.position.x : 0,
+          };
+          simTime = prevT;
+          renderFrame(true);
+          return res;
+        }""")
+        self.assertTrue(ctu_pt1_chk["found"], "No CTU Point-1 pickup dwell found in trace")
+        self.assertGreater(ctu_pt1_chk["x"] - 0.40, -60.49, f"CTU clips VirtualExit (Pt1): {ctu_pt1_chk}")
+        self.assertAlmostEqual(abs(ctu_pt1_chk["yaw"]), math.pi, places=3, msg=f"CTU not straight NORTH at Pt1: {ctu_pt1_chk}")
+        self.assertGreater(ctu_pt1_chk["upperX"], 0.40, f"CTU upper left-side arm did not extend at Pt1: {ctu_pt1_chk}")
+        self.assertAlmostEqual(ctu_pt1_chk["lowerX"], 0.0, places=4, msg=f"CTU lower arm should stay retracted at Pt1: {ctu_pt1_chk}")
+        self.assertEqual(ctu_dual_chk["afterUpperX"], 0)
+        self.assertEqual(ctu_dual_chk["afterLowerX"], 0)
+
+        # Verify Detail layout 4-line 3D fidelity: AGV bay behind Giá Ori (not operator), K10 inverted East, FUSER-only special props, Takt 115s
+        st_chk = page.evaluate("""() => {
+          const all = stationList3d;
+          const k10East = all.filter(s => s.std_num === 10 && s.stdSide === 'E' && s.stdX > s.wbX).length;
+          const agvBehindOp = all.filter(s => Math.abs(s.agvX - s.opX) < 0.65).length;
+          const agvOnStdCol = all.filter(s => Math.abs(s.agvX - s.rearX) <= 0.14 && Math.abs(s.agvX - s.stdX) <= 0.28).length;
+          const fuserSpec = all.filter(s => s.unit === 'FUSER' && s.specEquip).map(s => s.specEquip).sort();
+          const otherSpec = all.filter(s => s.unit !== 'FUSER' && s.specEquip).length;
+          return { total: all.length, k10East, agvBehindOp, agvOnStdCol, fuserSpec, otherSpec };
+        }""")
+        self.assertEqual(st_chk["total"], 80)
+        self.assertEqual(st_chk["k10East"], 4, f"All 4 K10 stations must invert STD to East: {st_chk}")
+        self.assertEqual(st_chk["agvBehindOp"], 0, f"AGV bay must never sit behind operator heels: {st_chk}")
+        self.assertEqual(st_chk["agvOnStdCol"], 80, f"AGV bay must align with STD/Giá Ori column: {st_chk}")
+        self.assertEqual(
+            st_chk["fuserSpec"],
+            ["k17_press_chk", "k19_unit_clean", "k20_final_chk", "k7_clean_glue", "k9_glue"],
+        )
+        self.assertEqual(st_chk["otherSpec"], 0, f"Special FUSER machines must not appear on other 3 lines: {st_chk}")
+        self.assertIn("Takt 115s", page.locator("#clock-readout").text_content() or "")
+
+
+        # Verify 2 Matecon PCs (ACR left, CTU right), live inspector popup & 5 low DAIHEN D-Broad wireless chargers
+        self.assertEqual(page.evaluate("() => mateconPickList3d.length"), 2)
+        chg_chk = page.evaluate(
+            """() => chargerGroups3d.map(g => {
+                g.updateMatrixWorld(true);
+                const b = new THREE.Box3().setFromObject(g);
+                return { id: g.userData.chargerId, model: g.userData.chargerModel, maxY: +b.max.y.toFixed(3) };
+            })"""
+        )
+        self.assertEqual(len(chg_chk), 5, f"Expected 5 D-Broad chargers, got: {chg_chk}")
+        for ch in chg_chk:
+            self.assertEqual(ch["model"], "D-Broad")
+            self.assertLessEqual(ch["maxY"], 0.70, f"Charger {ch['id']} too tall (must be low D-Broad stand): {ch}")
+        page.evaluate("() => openMateconInspector('matecon_acr')")
+        self.assertFalse(page.locator("#matecon-pop").is_hidden())
+        self.assertIn("YY2_Z151.002.006", page.locator("#matecon-pop").text_content() or "")
+        page.click("#btn-mc-switch")
+        self.assertIn("YY2_Z152.002.007", page.locator("#matecon-pop").text_content() or "")
+        page.keyboard.press("Escape")
+        self.assertTrue(page.locator("#matecon-pop").is_hidden())
+
+        page.click('button[data-cam="overview"]')
+        page.wait_for_timeout(100)
+        if save_shots:
+            Path(save_shots).mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(Path(save_shots) / "01_replay_3d.png"), full_page=False)
+
+
+    def test_e2e_03_2d_canvas_whatif_and_analytics(self) -> None:
+        """Verify 2D top-down canvas, 4-line dropdown, pure-JS What-If simulator (0 depot teleport), Analytics sub-tabs & SVG donut tooltips/filters."""
+        page = self.page
+        save_shots = self.save_shots
+        # Switch to 2D Top-Down tab & verify visible canvas with no fallback overlay
+        page.click("#tab-2d")
+        page.wait_for_timeout(150)
+        self.assertEqual(page.locator("#tab-2d").get_attribute("aria-selected"), "true")
+        self.assertFalse(page.locator("#view-2d").evaluate("el => el.classList.contains('stage-hidden')"))
+        self.assertTrue(page.locator("#webgl-fallback").is_hidden(), "WebGL fallback obscured 2D canvas")
+        if save_shots:
+            page.screenshot(path=str(Path(save_shots) / "02_replay_2d.png"), full_page=False)
+
+        # Verify dropdown has only 4-line options (no confusing fuser23 entries) & jump-to-stop on init1
+        opt_vals = page.locator("#scenario-select option").evaluate_all("els => els.map(e => e.value)")
+        self.assertNotIn("fuser23_1x1", opt_vals)
+        self.assertNotIn("fuser23_3x5", opt_vals)
+        page.select_option("#scenario-select", "4line_rec_init1")
+        page.wait_for_function("() => currentKey === '4line_rec_init1' && Boolean(DES_TRACES.scenarios['4line_rec_init1'])", timeout=30000)
+        page.wait_for_timeout(100)
+        self.assertFalse(page.locator("#btn-jump-stop").is_disabled())
+        page.click("#btn-jump-stop")
+        exp_stop = page.evaluate("() => DES_TRACES.scenarios['4line_rec_init1'].first_stop_s.toFixed(1) + ' s'")
+        self.assertIn(exp_stop, page.locator("#clock-readout").text_content() or "")
+        self.assertIn("Dừng line", page.locator("#card-calibration").text_content() or "")
+
+        # Verify pure-JS in-browser What-If simulator: bump CTU 27 -> 32, switch straight to 3D, & verify 0 depot teleport + FIFO shifts
+        page.click("#tab-whatif")
+        page.wait_for_selector("#btn-apply-3d", timeout=10000)
+        self.assertNotIn("serve_interactive", page.locator("#whatif-inner").text_content() or "")
+        for _ in range(5):
+            page.click('button[data-step-key="n_ctu"][data-step-dir="1"]')
+        page.wait_for_function("() => Boolean(browserSimSnapshot && browserSimSnapshot.summary.fleet.CTU === 32)", timeout=15000)
+        page.click("#tab-3d")
+        page.wait_for_function("() => currentKey === 'custom_live' && activeView === '3d'", timeout=15000)
+        page.wait_for_timeout(150)
+        self.assertEqual(page.locator("#kpi-total").text_content(), "64 xe")
+        self.assertIn("14 ACR, 32 CTU, 16 AGV, 2 AMM", page.locator("#kpi-split").text_content() or "")
+        js_depot_chk = page.evaluate("""() => {
+          const sc = DES_TRACES.scenarios.custom_live;
+          if (!sc || !sc.vehicles) return { ok: false };
+          let maxJump = 0, ctuShifts = 0, agvShifts = 0, ctuEntries = 0, agvEntries = 0;
+          for (const v of sc.vehicles) {
+            if (v.fleet !== 'CTU' && v.fleet !== 'AGV') continue;
+            let px = v.home[0], pz = v.home[1];
+            for (const sg of v.segs) {
+              const pts = sg[3];
+              const d = Math.hypot(pts[0] - px, pts[1] - pz);
+              if (d > maxJump) maxJump = d;
+              px = pts[pts.length - 2]; pz = pts[pts.length - 1];
+              const nt = String(noteText(sg[6]) || '');
+              if (nt.includes('dồn hàng bãi')) {
+                if (v.fleet === 'CTU') ctuShifts++; else agvShifts++;
+              } else if (nt.includes('→Bãi chờ')) {
+                if (v.fleet === 'CTU') ctuEntries++; else agvEntries++;
+              }
+            }
+          }
+          return { ok: true, maxJump, ctuShifts, agvShifts, ctuEntries, agvEntries };
+        }""")
+        self.assertTrue(js_depot_chk["ok"])
+        self.assertLessEqual(js_depot_chk["maxJump"], 0.25, f"In-browser JS DES depot teleport detected: {js_depot_chk}")
+        self.assertGreater(js_depot_chk["ctuEntries"], 50, f"In-browser JS DES CTU must re-enter depot sequentially: {js_depot_chk}")
+        self.assertGreater(js_depot_chk["ctuShifts"], 50, f"In-browser JS DES CTU must shift forward sequentially: {js_depot_chk}")
+        self.assertGreater(js_depot_chk["agvEntries"], 20, f"In-browser JS DES AGV must re-enter depot sequentially: {js_depot_chk}")
+        self.assertGreater(js_depot_chk["agvShifts"], 20, f"In-browser JS DES AGV must shift forward sequentially: {js_depot_chk}")
+
+        # Switch to Analytics & Sensitivity tab & cycle sub-tabs
+        page.click("#tab-analytics")
+        page.wait_for_timeout(150)
+        self.assertIn("fcd4fbb638b6ad31", page.locator("#card-diff").text_content() or "")
+        for tid in ("stab-q1", "stab-q2", "stab-q3", "stab-q4", "stab-amm", "stab-init", "stab-grids"):
+            page.click(f"#{tid}")
+            self.assertEqual(page.locator(f"#{tid}").get_attribute("aria-selected"), "true")
+        page.click("#stab-init")
+        self.assertIn("PULL", page.locator("#spanel-init").text_content() or "")
+        page.click("#stab-grids")
+        if save_shots:
+            page.screenshot(path=str(Path(save_shots) / "03_analytics.png"), full_page=False)
+
+        # Switch back to 2D Top-Down on Phương án B (59 xe) & verify interactive donut tooltips + state selector + blocking breakdown
+        page.click("#tab-2d")
+        page.select_option("#scenario-select", "4line_recommended")
+        page.wait_for_function("() => currentKey === '4line_recommended' && Boolean(DES_TRACES.scenarios['4line_recommended'])", timeout=10000)
+        page.wait_for_timeout(120)
+        # Default: no hardcoded Chờ/Giao text under donuts when 0 states are selected
+        ctu_meta_default = (page.locator('.donut-card[data-fleet="CTU"] .donut-meta').text_content() or "").strip()
+        self.assertEqual(ctu_meta_default, "", f"Expected clean empty default donut-meta, got {ctu_meta_default!r}")
+        # Hovering / focusing a specific CTU arc opens #donut-tip with exact % and previews in center
+        ctu_loaded_arc = page.locator('.donut-arc[data-fleet="CTU"][data-state-idx="0"]')
+        ctu_loaded_arc.scroll_into_view_if_needed()
+        ctu_loaded_pct = ctu_loaded_arc.get_attribute("data-pct") or ""
+        ctu_loaded_arc.focus()
+        page.wait_for_timeout(100)
+        self.assertFalse(page.locator("#donut-tip").is_hidden())
+        tip_txt = page.locator("#donut-tip").text_content() or ""
+        self.assertIn("CTU", tip_txt)
+        self.assertIn(f"{ctu_loaded_pct}%", tip_txt)
+        self.assertEqual(
+            (page.locator('.donut-card[data-fleet="CTU"] .donut-center-val').text_content() or "").strip(),
+            f"{ctu_loaded_pct}%",
+        )
+        tip_box = page.locator("#donut-tip").bounding_box()
+        vp_w = page.evaluate("() => window.innerWidth")
+        self.assertIsNotNone(tip_box)
+        self.assertGreaterEqual(tip_box["x"], 0)
+        self.assertLessEqual(tip_box["x"] + tip_box["width"], vp_w + 1)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(80)
+        self.assertTrue(page.locator("#donut-tip").is_hidden())
+        # Checking states in legend displays selected state % chips under all 4 donuts
+        blk_cb = page.locator('#legend-grid input[data-state-idx="2"]')
+        blk_cb.scroll_into_view_if_needed()
+        blk_cb.check()
+        page.locator('#legend-grid input[data-state-idx="0"]').check()
+        page.wait_for_timeout(120)
+        self.assertFalse(page.locator("#btn-state-all").is_hidden())
+        self.assertEqual(page.locator('#donut-grid .donut-chip').count(), 8)
+        self.assertTrue(page.locator("#blocking-box").evaluate("el => el.classList.contains('is-focus')"))
+        blk_txt = page.locator("#blocking-box").text_content() or ""
+        self.assertIn("DLP", blk_txt)
+        page.click("#btn-state-all")
+        page.wait_for_timeout(80)
+        self.assertTrue(page.locator("#btn-state-all").is_hidden())
+        self.assertEqual(page.locator('#donut-grid .donut-chip').count(), 0)
+
+
+    def test_e2e_04_issues_tab_bilingual_and_fast_jump(self) -> None:
+        """Verify Issues & Discussion tab live metrics, glossary, PA A/B/C counts, JP wording hygiene & Soi 3D jump to #station-pop."""
+        page = self.page
+        # Verify Issues & Discussion tab (live 7 fast parts under +2xTakt formula, live DES_REPORT metrics, zero typos/jargon, VI/JA, jump to 3D)
+        page.click("#tab-issues")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.locator("#tab-issues").get_attribute("aria-selected"), "true")
+        issues_txt_vi = page.locator("#issues-inner").text_content() or ""
+        expected_fast_codes_b = (
+            "3V2L700140", "3V2ND29010", "3V2ND00080", "3V2ND29040",
+            "3V2XC29011", "3V2L712010", "3V2L711100",
+        )
+        for code in expected_fast_codes_b:
+            self.assertIn(code, issues_txt_vi, f"Missing PA B fast part {code} in Issues tab")
+        # Compute live DES_REPORT tokens dynamically so Issues tab stays strictly synced to des_report.json
+        rep_live = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+        pkg_b_live = next(p for p in rep_live["packages"] if p.get("key") == "4line_recommended")
+        q6_rigid_live = next(r for r in rep_live["sensitivity"]["q6_fast11_racks"] if r.get("key") == "fast11_rigid")
+        q4_85_live = next(r for r in rep_live["sensitivity"]["q4_ctu_availability"] if abs(r["params"]["ctu_availability"] - 0.85) < 0.01)
+
+        def _fmt1_vi(val: float) -> str:
+            return f"{val:.1f}".replace(".", ",")
+
+        def _fmt1_ja(val: float) -> str:
+            return f"{val:.1f}"
+
+        live_nums = (
+            float(q6_rigid_live["stops"]["mean_total"]),
+            float(pkg_b_live["doorway"]["peak_passages_per_h"]),
+            float(q4_85_live["stops"]["mean_total"]),
+            float(pkg_b_live["blocked_by_segment"]["LOWER_DLP"]["total_min_per_shift"]),
+            float(pkg_b_live["blocked_by_segment"]["UPPER_CONVEYING"]["total_min_per_shift"]),
+        )
+        self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
+        for live_tok in (*(_fmt1_vi(v) for v in live_nums), "camera đơn sắc", "2×Takt"):
+            self.assertIn(live_tok, issues_txt_vi, f"Issues tab missing live synced metric/text {live_tok!r}")
+        for banned in ("PTHTCT", "KDC", "WG-5", "ControlPoint", "ROP", "SKU", "điểm mù", "Điểm mù", "Excel khách hàng", "ngàymera", "tải ngàyo", "396,2", "230,4", "1.294", "846,5", "1,15 × P95", "trigger"):
+            self.assertNotIn(banned, issues_txt_vi, f"Forbidden jargon/stale text {banned!r} in Issues tab (VI)")
+        # Expandable glossary box inside Issues tab should toggle open and stay legible
+        self.assertFalse(page.locator("#issues-glossary-box").evaluate("el => el.open"))
+        page.click("#issues-glossary-box summary")
+        page.wait_for_timeout(80)
+        self.assertTrue(page.locator("#issues-glossary-box").evaluate("el => el.open"))
+        self.assertGreaterEqual(page.locator("#issues-glossary-box .glossary-item").count(), 8)
+        page.click("#issues-glossary-box summary")
+        page.wait_for_timeout(60)
+        page.click('#issues-inner [data-fast-mode="CTU"]')
+        self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 4)
+        page.click('#issues-inner [data-fast-mode="AGV"]')
+        self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 3)
+        page.click('#issues-inner [data-fast-mode="all"]')
+        self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
+        # Verify PA A and PA C plan toggles match exact +2xTakt formula counts (7 parts across A/B/C)
+        page.click('#issues-inner [data-fast-plan="A"]')
+        self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
+        page.click('#issues-inner [data-fast-plan="C"]')
+        self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
+        page.click('#issues-inner [data-fast-plan="B"]')
+        self.assertEqual(page.locator("#issues-inner .fast-table tbody tr").count(), 7)
+        # Check JP language in Issues tab
+        page.click("#btn-lang-ja")
+        page.wait_for_timeout(120)
+        issues_txt_ja = page.locator("#issues-inner").text_content() or ""
+        self.assertIn("検討課題", page.locator("#tab-issues").text_content() or "")
+        self.assertIn("3V2L700140", issues_txt_ja)
+        self.assertIn("3V2XC29011", issues_txt_ja)
+        for live_ja in (*(_fmt1_ja(v) for v in live_nums), "2×タクト"):
+            self.assertIn(live_ja, issues_txt_ja, f"Issues tab (JA) missing live synced metric {live_ja!r}")
+        for banned in ("PTHTCT", "KDC", "WG-5", "ControlPoint", "ROP", "SKU", "盲点", "顧客Excel", "396.2", "230.4", "1,294", "846.5", "1.15×P95"):
+            self.assertNotIn(banned, issues_txt_ja, f"Forbidden jargon/stale text {banned!r} in Issues tab (JA)")
+        page.click("#btn-lang-vi")
+        page.wait_for_timeout(80)
+        # Jump directly from first fast part (3V2L700140 @ CONVEYING ASSY|STD6) to 3D inspector
+        page.click('#issues-inner [data-jump-st="CONVEYING ASSY|STD6"]')
+        page.wait_for_timeout(140)
+        self.assertEqual(page.locator("#tab-3d").get_attribute("aria-selected"), "true")
+        std6_txt = page.locator("#std-insp-box").text_content() or ""
+        self.assertIn("3V2L700140", std6_txt)
+        self.assertIn("ORI + 非ORI", std6_txt)
+        self.assertIn("3 tầng", std6_txt)
+
+        # Verify clicking ANY K bay (including yellow K8 floor badge at z=st.z+dir*2.42) opens live #station-pop with threshold indicators
+        self.assertFalse(page.locator("#station-pop").is_hidden(), "Soi 3D jump should open floating #station-pop")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(80)
+        self.assertTrue(page.locator("#station-pop").is_hidden(), "Escape must close #station-pop")
+        self.assertFalse(page.evaluate("() => Boolean(selectedStationHighlight3d && selectedStationHighlight3d.visible)"))
+
+
+    def test_e2e_05_station_popup_rear_racks_and_pull_modes(self) -> None:
+        """Verify K8 floor badge click -> #station-pop, K8->K9 filter, dynamic 1T-3T/aux racks, 72 KIT bridges, 8 gantries, 1-box PULL & 3D SKU beacon."""
+        page = self.page
+        save_shots = self.save_shots
+        # Project CONVEYING ASSY K8 yellow floor badge (z = st.z + dir*2.42) to screen px & click via real mouse
+        k8_pt = page.evaluate("""() => {
+          const st = stationByKey['CONVEYING ASSY|STD8'];
+          focusCameraOn(st.x + 1.0, st.z + 1.2, 10.5, 11.5);
+          camera.updateMatrixWorld(true);
+          const v = new THREE.Vector3(st.wbX, 0.09, st.z + st.dir * 2.42);
+          v.project(camera);
+          const r = renderer.domElement.getBoundingClientRect();
+          return {
+            x: r.left + (v.x * 0.5 + 0.5) * r.width,
+            y: r.top + (-v.y * 0.5 + 0.5) * r.height,
+            nSkus: (currentInvIdx.byStation['CONVEYING ASSY|STD8'] || []).length,
+          };
+        }""")
+        page.mouse.click(k8_pt["x"], k8_pt["y"])
+        page.wait_for_timeout(160)
+        self.assertFalse(page.locator("#station-pop").is_hidden(), "Clicking yellow K8 floor badge must open #station-pop")
+        pop_k8_txt = page.locator("#station-pop").text_content() or ""
+        self.assertIn("K8", pop_k8_txt)
+        self.assertIn("CONVEYING ASSY", pop_k8_txt)
+        self.assertEqual(page.locator("#station-pop .st-part-card").count(), k8_pt["nSkus"])
+        self.assertEqual(page.locator("#station-pop .st-bar-thresh").count(), k8_pt["nSkus"])
+        self.assertTrue(page.evaluate("() => Boolean(selectedStationHighlight3d && selectedStationHighlight3d.visible)"))
+        for banned in ("ROP", "SKU", "ControlPoint", "PTHTCT", "KDC", "WG-5"):
+            self.assertNotIn(banned, pop_k8_txt, f"Forbidden jargon {banned!r} in #station-pop (VI)")
+
+        # Step K8 -> K9 via next button & verify threshold filter at a moment when a K9/K8 part reaches threshold
+        page.click('#station-pop [data-st-act="next"]')
+        page.wait_for_timeout(120)
+        pop_k9_txt = page.locator("#station-pop").text_content() or ""
+        self.assertIn("K9", pop_k9_txt)
+        self.assertIn("STD9", pop_k9_txt)
+        # Jump to first order timestamp of any part on K9 so at least 1 part is visibly at/below threshold
+        has_thresh = page.evaluate("""() => {
+          const ids = currentInvIdx.byStation['CONVEYING ASSY|STD9'] || [];
+          let bestT = null;
+          for (const id of ids) {
+            const ords = currentInvIdx.ordersBySku[id] || [];
+            if (ords.length && (bestT === null || ords[0] < bestT)) bestT = ords[0];
+          }
+          if (bestT !== null) { simTime = bestT + 5; renderFrame(true); return true; }
+          return false;
+        }""")
+        if has_thresh:
+            page.wait_for_timeout(120)
+            self.assertGreaterEqual(page.locator("#station-pop .st-part-card.st-s1, #station-pop .st-part-card.st-s2").count(), 1)
+            page.click('#station-pop [data-st-filter="thresh"]')
+            page.wait_for_timeout(80)
+            self.assertGreaterEqual(page.locator("#station-pop .st-part-card").count(), 1)
+            page.click('#station-pop [data-st-filter="all"]')
+            page.wait_for_timeout(80)
+        # Verify JA translation inside #station-pop has zero banned jargon
+        page.click("#btn-lang-ja")
+        page.wait_for_timeout(100)
+        pop_ja_txt = page.locator("#station-pop").text_content() or ""
+        self.assertIn("発注点", pop_ja_txt)
+        for banned in ("ROP", "SKU", "ControlPoint", "PTHTCT", "KDC", "WG-5"):
+            self.assertNotIn(banned, pop_ja_txt, f"Forbidden jargon {banned!r} in #station-pop (JA)")
+        page.click("#btn-lang-vi")
+        page.wait_for_timeout(80)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(80)
+        self.assertTrue(page.locator("#station-pop").is_hidden())
+
+        # Verify 3D dynamic rear racks (1T/2T/3T + 12 aux racks), 72 inter-station KIT bridges, 8 overhead KIT pulley gantries, 80 gliding KIT trays & dark-green totes
+        rack3d_chk = page.evaluate("""() => {
+          const prevT = simTime;
+          simTime = 50; renderFrame(true);
+          const kitCnt = poolKitTray ? poolKitTray.parts[0].im.count : -1;
+          const m50 = new THREE.Matrix4();
+          poolKitTray.parts[0].im.getMatrixAt(4, m50);
+          const x50 = new THREE.Vector3().setFromMatrixPosition(m50).x;
+          simTime = 109.0; renderFrame(true);
+          const m109k10 = new THREE.Matrix4(), m109k20 = new THREE.Matrix4();
+          poolKitTray.parts[0].im.getMatrixAt(9, m109k10);
+          poolKitTray.parts[0].im.getMatrixAt(19, m109k20);
+          const k10OverheadY = new THREE.Vector3().setFromMatrixPosition(m109k10).y;
+          const k20OverheadY = new THREE.Vector3().setFromMatrixPosition(m109k20).y;
+          const kitCradleCnt = poolKitCradle ? poolKitCradle.parts[0].im.count : -1;
+          const kitCwCnt = poolKitCw ? poolKitCw.parts[0].im.count : -1;
+          simTime = 111; renderFrame(true);
+          const m111 = new THREE.Matrix4();
+          poolKitTray.parts[0].im.getMatrixAt(4, m111);
+          const x111 = new THREE.Vector3().setFromMatrixPosition(m111).x;
+          const grnCnt = poolGreenTote ? poolGreenTote.parts[0].im.count : -1;
+          simTime = prevT; renderFrame(true);
+          return {
+            r1: instRear1T ? instRear1T.parts[0].im.count : -1,
+            r2: instRear2T ? instRear2T.parts[0].im.count : -1,
+            r3: instRear3T ? instRear3T.parts[0].im.count : -1,
+            aux: instAuxRack ? instAuxRack.parts[0].im.count : -1,
+            auxBase: auxRackBaseCount,
+            kitBr: instKitBridge ? instKitBridge.parts[0].im.count : -1,
+            kitStub: instKitStub ? instKitStub.parts[0].im.count : -1,
+            kitGantry: instKitGantry ? instKitGantry.parts[0].im.count : -1,
+            kitCradleCnt,
+            kitCwCnt,
+            k10OverheadY,
+            k20OverheadY,
+            kitCnt,
+            kitDx: Math.abs(x111 - x50),
+            grnCnt,
+            k8OriYaw: Math.abs(stationByKey['CONVEYING ASSY|STD8'].oriLongYaw),
+            k8GiaStepDx: Math.abs(stationByKey['CONVEYING ASSY|STD8'].giaStepX - stationByKey['CONVEYING ASSY|STD8'].giaX),
+          };
+        }""")
+        self.assertEqual(rack3d_chk["r1"] + rack3d_chk["r2"] + rack3d_chk["r3"], 78, f"Expected 78 rear racks (80 - K7/K20): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["aux"], 3, f"Expected 3 lean aux racks (3 ultra-fast >=4 box stations under +2xTakt): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["kitBr"], 72, f"Expected 72 inter-station KIT bridges (18 x 4 lines): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["kitStub"], 16, f"Expected 16 end KIT feeder stubs (4 corners x 4 lines): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["kitGantry"], 8, f"Expected 8 overhead KIT pulley gantries (2 ends x 4 lines): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["kitCradleCnt"], 16, f"Expected 16 animated pulley roller cradles: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["kitCwCnt"], 16, f"Expected 16 animated pulley counterweights: {rack3d_chk}")
+        self.assertGreaterEqual(rack3d_chk["k10OverheadY"], 2.35, f"K10->K11 KIT tray must cross OVERHEAD above corridor at t=109s: {rack3d_chk}")
+        self.assertGreaterEqual(rack3d_chk["k20OverheadY"], 2.35, f"K20->K1 KIT tray must return OVERHEAD above corridor at t=109s: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["kitCnt"], 80, f"Expected 80 KIT trays across 4 lines: {rack3d_chk}")
+        self.assertGreater(rack3d_chk["kitDx"], 0.60, f"KIT tray did not glide along bridge between t=50s and t=111s: {rack3d_chk}")
+        self.assertGreater(rack3d_chk["grnCnt"], 0, f"Expected dark-green crates under workbenches / 2T racks: {rack3d_chk}")
+        self.assertAlmostEqual(rack3d_chk["k8OriYaw"], 1.5707963, places=3, msg="STD Oricon must orient longitudinally (pi/2)")
+        self.assertGreater(rack3d_chk["k8GiaStepDx"], 0.35, "L-stepped middle rack must provide lateral lower step slot")
+
+        page.click("#tab-issues")
+        page.wait_for_timeout(100)
+        self.assertEqual(page.locator("#issues-inner [data-run-fast11]").count(), 6)
+        # Verify Unified Takt-115s Countdown PULL (1.15 x P95 LT): ~476 SKUs keep 1 box; only ~12 ultra-fast SKUs keep multi-box buffers
+        bp_chk = page.evaluate("""() => {
+          const skus = currentInvIdx ? currentInvIdx.skus : [];
+          let oneBoxCnt = 0, oneBoxBadRop = 0;
+          let multiCnt = 0, multiBadMax = 0, maxBuf = 0;
+          for (const sk of skus) {
+            if (sk.max_boxes === 1) {
+              oneBoxCnt++;
+              if (sk.rop >= sk.qty_box - 1e-6) oneBoxBadRop++;
+            } else {
+              multiCnt++;
+              if (sk.rop < sk.qty_box - 1e-6) multiBadMax++;
+              if (sk.max_boxes > maxBuf) maxBuf = sk.max_boxes;
+            }
+          }
+          return { total: skus.length, oneBoxCnt, oneBoxBadRop, multiCnt, multiBadMax, maxBuf };
+        }""")
+        self.assertEqual(bp_chk["total"], 488)
+        self.assertEqual(bp_chk["oneBoxCnt"], 481, f"Exactly 481 SKUs must hold only 1 box on station under +2xTakt: {bp_chk}")
+        self.assertEqual(bp_chk["oneBoxBadRop"], 0, f"1-box SKUs must have rop < qty_box: {bp_chk}")
+        self.assertEqual(bp_chk["multiCnt"], 7, f"Exactly 7 ultra-fast SKUs must keep multi-box buffers under +2xTakt: {bp_chk}")
+        self.assertEqual(bp_chk["multiBadMax"], 0, f"Multi-box SKUs must have rop >= qty_box: {bp_chk}")
+        self.assertEqual(bp_chk["maxBuf"], 5, f"Fastest SKU (3V2L700140) buffer must be 5 boxes under +2xTakt: {bp_chk}")
+
+        # Verify 1-click strict 1-box-only scenario: ALL 488 SKUs strictly <= 1 box (max_boxes=1, init<=qty_box), rapid stops on fast SKUs & K6 popup clean
+        page.click('#issues-inner [data-run-fast11="pull_box_place_1box"]')
+        page.wait_for_function("() => currentKey === 'pull_box_place_1box'", timeout=30000)
+        self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.pull_box_place_1box.first_stop_s"))
+        self.assertFalse(page.locator("#station-pop").is_hidden())
+        strict1b_chk = page.evaluate("""() => {
+          const skus = currentInvIdx ? currentInvIdx.skus : [];
+          let badMax = 0, badInit = 0, washer = null;
+          for (const sk of skus) {
+            if (sk.max_boxes !== 1) badMax++;
+            if (sk.init_hand > sk.qty_box + 1e-6) badInit++;
+            if (sk.part_no === '3V2HG12310') {
+              const ev = evalSkuAt(currentInvIdx, sk.idx, simTime);
+              washer = { maxB: sk.max_boxes, initB: sk.init_hand / sk.qty_box, curB: ev.boxes, rop: sk.rop };
+            }
+          }
+          return { total: skus.length, badMax, badInit, washer };
+        }""")
+        self.assertEqual(strict1b_chk["total"], 488)
+        self.assertEqual(strict1b_chk["badMax"], 0, f"pull_box_place_1box must enforce max_boxes===1 across all 488 SKUs: {strict1b_chk}")
+        self.assertEqual(strict1b_chk["badInit"], 0, f"pull_box_place_1box must never init > 1.0 box on any SKU: {strict1b_chk}")
+        self.assertIsNotNone(strict1b_chk["washer"])
+        self.assertLessEqual(strict1b_chk["washer"]["curB"], 1.001, f"Slow AMM SKU 3V2HG12310 must stay <= 1.0 box in 1-box mode: {strict1b_chk['washer']}")
+        k6_1b_txt = page.locator("#station-pop").text_content() or ""
+        self.assertIn("Ép 1 thùng", k6_1b_txt)
+        self.assertNotIn("Dự phòng (", k6_1b_txt, f"Strict 1-box mode must never mislabel any SKU as Dự phòng: {k6_1b_txt}")
+        if save_shots:
+            page.evaluate("() => window.scrollTo(0, 0)")
+            page.wait_for_timeout(80)
+            page.screenshot(path=str(Path(save_shots) / "07_k6_1box_strict_fix.png"), full_page=False)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(80)
+
+        page.click("#tab-issues")
+        page.wait_for_timeout(100)
+        page.click('#issues-inner [data-run-fast11="fast11_three_tier"]')
+        page.wait_for_function("() => currentKey === 'fast11_three_tier'", timeout=30000)
+        self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 0, "Aux racks must hide in three_tier_only mode")
+
+        page.click("#tab-issues")
+        page.wait_for_timeout(100)
+        page.click('#issues-inner [data-run-fast11="fast11_rigid"]')
+        page.wait_for_function("() => currentKey === 'fast11_rigid'", timeout=30000)
+        self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.fast11_rigid.first_stop_s"))
+
+        # Restore default PA B flexible scenario & confirm lean aux racks return + verify K1 lean PULL, call-time formula & 3D SKU box highlight
+        page.select_option("#scenario-select", "4line_recommended")
+        page.wait_for_function("() => currentKey === '4line_recommended'", timeout=30000)
+        self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 3)
+
+        page.evaluate("() => { window.scrollTo(0, 0); playing = false; syncPlayButtons(); simTime = 1440; openStationPop('CONVEYING ASSY|STD1', null, null, true); }")
+        page.wait_for_timeout(160)
+        k1_txt = page.locator("#station-pop").text_content() or ""
+        self.assertIn("Giá sau: 2 tầng", k1_txt, f"K1 CONVEYING ASSY should drop to compact 2-tier rear rack: {k1_txt}")
+        self.assertIn("Gọi bù 1 thùng", k1_txt, "K1 SKUs must display plain 1-box replenishment tag")
+        self.assertIn("Công thức tính ngưỡng gọi hàng", k1_txt, "Station popup must show transparent threshold formula")
+        self.assertIn("Thời gian gọi xe kế tiếp", k1_txt, "Station popup must show transparent call-time formula")
+        self.assertIn("Đường thông + 2×Takt", k1_txt, "Station popup formula must show agreed +2xTakt rule")
+        self.assertNotIn("P95", k1_txt, "Station popup should avoid bare P95 jargon")
+        self.assertNotIn("(LT ", k1_txt, "Station popup should avoid cryptic LT abbreviation")
+        formula_metrics = page.evaluate("""() => {
+          const pop = document.getElementById('station-pop');
+          const box = pop ? pop.querySelector('.st-formula-box') : null;
+          const code = box ? box.querySelector('code') : null;
+          return {
+            popW: pop ? pop.getBoundingClientRect().width : 0,
+            boxFs: box ? parseFloat(getComputedStyle(box).fontSize) : 0,
+            codeFs: code ? parseFloat(getComputedStyle(code).fontSize) : 0,
+          };
+        }""")
+        self.assertGreaterEqual(formula_metrics["popW"], 500.0, f"Station popup should be wide & readable: {formula_metrics}")
+        self.assertGreaterEqual(formula_metrics["boxFs"], 12.0, f"Formula box font must be >=12px: {formula_metrics}")
+        self.assertGreaterEqual(formula_metrics["codeFs"], 12.0, f"Formula code font must be >=12px: {formula_metrics}")
+        # Verify substituted threshold formula for fast CTU (K6 3V2L700140), fast AGV (K18 3V2XC29011), normal AGV (302K900300), and AMM (3V2A806250)
+        page.evaluate("() => { openStationPop('CONVEYING ASSY|STD6', null, null, true); const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2L700140'); if (idx >= 0) { selectedSkuIdx = idx; renderStationPop(DES_TRACES.scenarios[currentKey]); } }")
+        page.wait_for_timeout(120)
+        k6_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
+        for tok in ("3V2L700140", "160,0m", "944s", "2×Takt(230s)", "1.174s", "11 pcs", "5 thùng", "pcs/máy", "pcs/thùng"):
+            self.assertIn(tok, k6_form_txt, f"K6 3V2L700140 threshold formula missing {tok!r}: {k6_form_txt}")
+        self.assertNotIn("% th", k6_form_txt, f"K6 formula must use unified box units (not % th): {k6_form_txt}")
+        page.evaluate("() => { openStationPop('CONVEYING ASSY|STD18', null, null, true); const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2XC29011'); if (idx >= 0) { selectedSkuIdx = idx; renderStationPop(DES_TRACES.scenarios[currentKey]); } }")
+        page.wait_for_timeout(120)
+        k18_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
+        for tok in ("3V2XC29011", "104,0m", "Cấp & thu vỏ 100s", "650s", "2×Takt(230s)", "880s", "8 pcs", "4 thùng", "pcs/máy", "pcs/thùng"):
+            self.assertIn(tok, k18_form_txt, f"K18 3V2XC29011 threshold formula missing {tok!r}: {k18_form_txt}")
+        for banned_agv in ("Cấp 43s", "Trạm trước"):
+            self.assertNotIn(banned_agv, k18_form_txt, f"AGV formula must not include {banned_agv!r}: {k18_form_txt}")
+        page.evaluate("() => { const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2A806250'); if (idx >= 0) { const sk = currentInvIdx.skus[idx]; openStationPop(sk.stKey, idx, null, true); } }")
+        page.wait_for_timeout(120)
+        amm_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
+        for tok in ("3V2A806250", "152,0m", "5×127s(635s)", "1.000s", "2×Takt(230s)", "1.230s", "88 pcs", "1 thùng"):
+            self.assertIn(tok, amm_form_txt, f"AMM 3V2A806250 threshold formula missing {tok!r}: {amm_form_txt}")
+        for banned_amm in ("Dự phòng 900s", "1.200s", "6×127s"):
+            self.assertNotIn(banned_amm, amm_form_txt, f"AMM formula must not include {banned_amm!r}: {amm_form_txt}")
+        # Verify slow/1-box SKU (302L711060: 4pcs/máy · 70pcs/thùng) uses unified 'th' units on both stock & threshold (no '% th')
+        page.evaluate("() => { const idx = currentInvIdx.skus.findIndex(s => s.part_no === '302L711060'); if (idx >= 0) { const sk = currentInvIdx.skus[idx]; openStationPop(sk.stKey, idx, null, true); } }")
+        page.wait_for_timeout(120)
+        roller_pop_txt = page.locator("#station-pop").text_content() or ""
+        for tok in ("4pcs/máy · 70pcs/thùng", "32 pcs (0,5 th)", "70pcs/thùng"):
+            self.assertIn(tok, roller_pop_txt, f"302L711060 popup missing unified unit {tok!r}: {roller_pop_txt[:500]}")
+        self.assertNotIn("% th", roller_pop_txt, f"302L711060 popup must not mix % th with decimal th: {roller_pop_txt[:500]}")
+        self.assertNotIn("chiếc", roller_pop_txt, f"302L711060 popup must use pcs instead of chiếc: {roller_pop_txt[:500]}")
+        # Restore K1 for screenshot / 3D SKU box check
+        page.evaluate("() => { openStationPop('CONVEYING ASSY|STD1', null, null, true); }")
+        page.wait_for_timeout(120)
+        self.assertTrue(page.evaluate("() => Boolean(selectedSkuHighlight3d && selectedSkuHighlight3d.visible)"), "Selected SKU 3D box highlight must be visible")
+        self.assertTrue(page.evaluate("() => Boolean(selectedSkuPin3d && selectedSkuPin3d.active)"), "Selected SKU 3D pin label must be active")
+        if save_shots:
+            page.screenshot(path=str(Path(save_shots) / "06_k1_lean_pull_sku_box.png"), full_page=False)
+            # Capture Block 2 warehouse close-up showing Left-hand ACR + zero-spin conveyor port
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(80)
+            page.evaluate("""() => {
+              const sc = DES_TRACES.scenarios[currentKey];
+              let tShow = 2400;
+              for (const v of sc.vehicles) {
+                if (v.fleet !== 'ACR') continue;
+                const s = v.segs.find(sg => sg[2] === 3 && Math.abs(sg[3][0] - (-65.80)) < 0.45 && sg[3][1] > 1.0 && sg[3][1] < 19.0 && /@(Exit|Enter)/.test(noteText(sg[6])));
+                if (s) { tShow = (s[0] + s[1]) * 0.5; break; }
+              }
+              simTime = tShow;
+              focusCameraOn(-72.0, 10.5, 16.0, 18.0);
+              renderFrame(true);
+            }""")
+            page.wait_for_timeout(140)
+            page.screenshot(path=str(Path(save_shots) / "05_acr_left_hand_closeup.png"), full_page=False)
+        else:
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(80)
+
+
+    def test_e2e_06_fullscreen_playback_and_keyboard_shortcuts(self) -> None:
+        """Verify fullscreen floating bar, Space zero focus trap, Arrow +/-5s & Shift +/-60s, speed sync & 0 label overlap in fullscreen."""
+        page = self.page
+        save_shots = self.save_shots
+        # Verify fullscreen floating playback bar + Space play/pause (zero focus trap) + ArrowLeft/ArrowRight ±5s & Shift ±60s
+        page.evaluate("() => { playing = false; syncPlayButtons(); simTime = 1200; renderFrame(true); }")
+        self.assertTrue(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen bar must stay hidden in normal view")
+        page.click("#btn-fullscreen")
+        page.wait_for_timeout(150)
+        self.assertTrue(page.evaluate("() => isStageFullscreen()"), "Clicking #btn-fullscreen must enter fullscreen")
+        self.assertFalse(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen playback bar must appear in fullscreen")
+        fs_box = page.locator("#fs-playback-bar").bounding_box()
+        hud_bot_box = page.locator(".hud-bottom").bounding_box()
+        self.assertIsNotNone(fs_box)
+        self.assertIsNotNone(hud_bot_box)
+        self.assertLessEqual(
+            hud_bot_box["y"] + hud_bot_box["height"],
+            fs_box["y"] + 1,
+            f"hud-bottom overlaps #fs-playback-bar in fullscreen: hud={hud_bot_box}, fs={fs_box}",
+        )
+        # Pressing Space immediately after clicking #btn-fullscreen must toggle play/pause (NOT exit fullscreen)
+        page.keyboard.press("Space")
+        page.wait_for_timeout(80)
+        self.assertTrue(page.evaluate("() => isStageFullscreen()"), "Space must not accidentally exit fullscreen")
+        self.assertTrue(page.evaluate("() => playing"), "Space in fullscreen must start playback")
+        self.assertEqual(page.locator("#fs-btn-play").text_content(), "Tạm dừng")
+        self.assertEqual(page.locator("#btn-play").text_content(), "Tạm dừng")
+        page.keyboard.press("Space")
+        page.wait_for_timeout(80)
+        self.assertFalse(page.evaluate("() => playing"), "Second Space in fullscreen must pause playback")
+        self.assertEqual(page.locator("#fs-btn-play").text_content(), "Chạy")
+        # ArrowRight (+5s), ArrowLeft (-5s), Shift+ArrowRight (+60s), Shift+ArrowLeft (-60s)
+        page.evaluate("() => { simTime = 1200; renderFrame(true); }")
+        page.keyboard.press("ArrowRight")
+        ar_state = page.evaluate("""() => ({
+          simTime,
+          clock: (document.getElementById('fs-clock-readout') || {}).textContent || '',
+          toastShow: (document.getElementById('stage-seek-toast') || { getAttribute: () => null }).getAttribute('data-show'),
+        })""")
+        self.assertAlmostEqual(ar_state["simTime"], 1205.0, places=2)
+        self.assertIn("1205.0 s", ar_state["clock"])
+        self.assertEqual(ar_state["toastShow"], "true")
+        page.keyboard.press("ArrowLeft")
+        page.wait_for_timeout(60)
+        self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
+        page.keyboard.press("Shift+ArrowRight")
+        page.wait_for_timeout(60)
+        self.assertAlmostEqual(page.evaluate("() => simTime"), 1260.0, places=2)
+        page.keyboard.press("Shift+ArrowLeft")
+        page.wait_for_timeout(60)
+        self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
+        # Clicking fullscreen -5s/+5s and speed syncs with main bar and keeps Space working
+        page.click("#fs-btn-fwd")
+        page.wait_for_timeout(60)
+        self.assertAlmostEqual(page.evaluate("() => simTime"), 1205.0, places=2)
+        page.click("#fs-btn-rew")
+        page.wait_for_timeout(60)
+        self.assertAlmostEqual(page.evaluate("() => simTime"), 1200.0, places=2)
+        page.click('#fs-playback-bar button[data-speed="60"]')
+        page.wait_for_timeout(60)
+        self.assertEqual(page.evaluate("() => speed"), 60)
+        self.assertEqual(page.locator('.playback-bar button[data-speed="60"]').get_attribute("aria-pressed"), "true")
+        page.keyboard.press("Space")
+        page.wait_for_timeout(60)
+        self.assertTrue(page.evaluate("() => playing"), "Space after clicking speed button in fullscreen must still toggle playback")
+        page.keyboard.press("Space")
+        page.wait_for_timeout(60)
+        self.assertFalse(page.evaluate("() => playing"))
+        # Zero 3D label overlap in fullscreen too
+        fs_lbl_overlaps = page.evaluate("""() => {
+          const els = Array.from(document.querySelectorAll('#labels-3d .lbl-3d')).filter(el => el.style.display !== 'none');
+          const rects = els.map(el => ({ t: el.textContent, r: el.getBoundingClientRect() }));
+          const fsR = document.getElementById('fs-playback-bar').getBoundingClientRect();
+          const hits = [];
+          for (const it of rects) {
+            const a = it.r;
+            if (!(a.right <= fsR.left || fsR.right <= a.left || a.bottom <= fsR.top || fsR.bottom <= a.top)) {
+              hits.push(['FS_BAR', it.t]);
+            }
+          }
+          return hits;
+        }""")
+        self.assertEqual(fs_lbl_overlaps, [], f"3D label overlapped fullscreen playback bar: {fs_lbl_overlaps}")
+        if save_shots:
+            page.screenshot(path=str(Path(save_shots) / "04_fullscreen_playback.png"), full_page=False)
+        # Exit fullscreen cleanly
+        page.click("#btn-fullscreen")
+        page.wait_for_timeout(120)
+        self.assertFalse(page.evaluate("() => isStageFullscreen()"), "Clicking #btn-fullscreen again must exit fullscreen")
+        self.assertTrue(page.locator("#fs-playback-bar").is_hidden(), "Fullscreen bar must hide after exiting fullscreen")
+
+
+    def test_e2e_07_measurement_tool_3d_and_2d(self) -> None:
+        """Verify 1:1 Executive Measurement Tool (3D preset area, 2D drag, cumulative multi-segment auto-sum, 3D floor badge, undo, clear & Esc)."""
+        page = self.page
+        save_shots = self.save_shots
+        # Verify 1:1 Executive Measurement Tool (3D preset area + 2D drag length + clear + Esc restore)
+        page.click("#btn-measure")
+        page.wait_for_timeout(80)
+        self.assertEqual(page.locator("#btn-measure").get_attribute("aria-pressed"), "true")
+        self.assertFalse(page.locator("#measure-bar").is_hidden())
+        self.assertFalse(page.evaluate("() => controls.enableRotate"))
+        page.select_option("#measure-preset", "line_fuser")
+        page.wait_for_timeout(120)
+        meas_txt = page.locator("#measure-labels-3d").text_content() or ""
+        self.assertIn("101,40 m²", meas_txt, f"Expected exact 19.5x5.2=101.40 m2 label, got: {meas_txt!r}")
+        self.assertEqual(page.evaluate("() => measureItems.length"), 1)
+        page.click("#btn-meas-clear")
+        self.assertEqual(page.evaluate("() => measureItems.length"), 0)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(80)
+        self.assertTrue(page.locator("#measure-bar").is_hidden())
+        self.assertTrue(page.evaluate("() => controls.enableRotate"))
+
+
+        # Verify cumulative multi-segment measurement auto-sum, 3D floor total badge & undo button
+        page.click("#btn-measure")
+        page.wait_for_timeout(80)
+        self.assertFalse(page.locator("#measure-bar").is_hidden())
+        page.evaluate("""() => {
+          measureItems.push(
+            { id: 1, kind: 'len', x1: -20.0, z1: -6.0, x2: -10.0, z2: -6.0 },
+            { id: 2, kind: 'len', x1: -10.0, z1: -6.0, x2: -10.0, z2: 0.0 },
+            { id: 3, kind: 'len', x1: -10.0, z1: 0.0, x2: 14.0, z2: 0.0 },
+          );
+          focusCameraOn(-2.0, -3.0, 26.0, 26.0);
+          updateMeasureHint();
+          rebuildMeasure3D();
+          renderer.render(scene, camera);
+        }""")
+        page.wait_for_timeout(120)
+        meas_tot_txt = page.locator("#measure-total").text_content() or ""
+        self.assertFalse(page.locator("#measure-total").is_hidden())
+        self.assertIn("Tổng 3 đoạn: 40,00 m", meas_tot_txt)
+        self.assertIn("96 s", meas_tot_txt)
+        floor_tot_txt = page.locator("#measure-labels-3d .lbl-3d.is-meas-total").text_content() or ""
+        self.assertIn("Tổng 3 đoạn: 40,00 m", floor_tot_txt)
+        if save_shots:
+            page.evaluate("() => window.scrollTo(0, 0)")
+            page.wait_for_timeout(80)
+            page.screenshot(path=str(Path(save_shots) / "08_measure_cumulative_sum.png"), full_page=False)
+        page.click("#btn-meas-undo")
+        page.wait_for_timeout(80)
+        self.assertIn("Tổng 2 đoạn: 16,00 m", page.locator("#measure-total").text_content() or "")
+        page.click("#btn-meas-clear")
+        page.wait_for_timeout(60)
+        self.assertTrue(page.locator("#measure-total").is_hidden())
+        page.click("#btn-measure")
+        page.wait_for_timeout(80)
+        self.assertTrue(page.locator("#measure-bar").is_hidden())
+
+
+    def test_e2e_08_clean_view_video_tour_and_follow_cam(self) -> None:
+        """Verify Clean View (H), 3 calibrated camera angles (1/2/3), 8-scene Video Tour (4) keeping speed 5x/10x, Follow Cam (5) 1st/3rd & 2D Clean View."""
+        page = self.page
+        save_shots = self.save_shots
+        # Verify Clean View toggle switch (hides all textboxes, buttons, dashboard, cards, status pads/halos & dispatch beams; keeps compact camera switcher + restore toggle)
+        page.evaluate("() => { playing = false; syncPlayButtons(); simTime = 3600; setCameraPreset('overview'); renderFrame(true); }")
+        page.wait_for_timeout(120)
+        self.assertFalse(page.locator("#btn-clean-view").is_hidden())
+        self.assertTrue(page.locator("#clean-view-bar").is_hidden())
+        self.assertTrue(page.locator("#btn-clean-restore").is_hidden())
+        self.assertIn("Ẩn giao diện", page.locator("#btn-clean-view").text_content() or "")
+        page.click("#btn-clean-view")
+        page.wait_for_timeout(160)
+        self.assertTrue(page.evaluate("() => cleanViewMode && document.body.classList.contains('is-clean-view')"))
+        self.assertTrue(page.evaluate("() => playing"), "Entering Clean View while paused should auto-start moving simulation")
+        for hidden_sel in (
+            "header.topbar",
+            "aside.side-panel",
+            ".playback-bar",
+            ".gantt-card",
+            ".hud-top",
+            ".hud-bottom",
+            "#fs-playback-bar",
+            "#labels-3d",
+            "#measure-labels-3d",
+            "#station-pop",
+            "#matecon-pop",
+        ):
+            self.assertTrue(
+                page.locator(hidden_sel).is_hidden(),
+                f"Element {hidden_sel!r} must be hidden in Clean View",
+            )
+        self.assertFalse(page.locator("#clean-view-bar").is_hidden(), "Compact Clean View toolbar must stay visible")
+        self.assertFalse(page.locator("#btn-clean-cam-kho").is_hidden(), "Warehouse camera button must stay visible in Clean View 3D")
+        self.assertFalse(page.locator("#btn-clean-cam-line").is_hidden(), "Line camera button must stay visible in Clean View 3D")
+        self.assertFalse(page.locator("#btn-clean-cam-overview").is_hidden(), "Overview camera button must stay visible in Clean View 3D")
+        self.assertFalse(page.locator("#btn-clean-restore").is_hidden(), "Restore switch must stay visible in Clean View")
+        self.assertIn("Hiện giao diện", page.locator("#btn-clean-restore").text_content() or "")
+        clean_3d_chk = page.evaluate("""() => {
+          const stageR = document.getElementById('stage-card').getBoundingClientRect();
+          const visBeams = beamPool3d.filter(b => b.line && b.line.visible).length;
+          const visPads = Object.values(stationMeshes3d).filter(r => r.mesh && r.mesh.visible).length;
+          const visHalos = Object.values(vehicleMeshes).filter(v => v.halo && v.halo.visible).length;
+          const visBtns = Array.from(document.querySelectorAll('button')).filter(b => {
+            const r = b.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden';
+          }).map(b => b.id || b.textContent.trim());
+          return {
+            w: stageR.width,
+            h: stageR.height,
+            vw: window.innerWidth,
+            vh: window.innerHeight,
+            visBeams,
+            visPads,
+            visHalos,
+            visBtns,
+          };
+        }""")
+        self.assertGreaterEqual(clean_3d_chk["w"], clean_3d_chk["vw"] - 2)
+        self.assertGreaterEqual(clean_3d_chk["h"], clean_3d_chk["vh"] - 2)
+        self.assertEqual(clean_3d_chk["visBeams"], 0, f"Dispatch beams must be hidden in Clean View: {clean_3d_chk}")
+        self.assertEqual(clean_3d_chk["visPads"], 0, f"STD status pads must be hidden in Clean View: {clean_3d_chk}")
+        self.assertEqual(clean_3d_chk["visHalos"], 0, f"Vehicle status halos must be hidden in Clean View: {clean_3d_chk}")
+        self.assertEqual(
+            clean_3d_chk["visBtns"],
+            [
+                "btn-clean-cam-kho",
+                "btn-clean-cam-line",
+                "btn-clean-cam-overview",
+                "btn-clean-cam-tour",
+                "btn-clean-cam-follow",
+                "btn-clean-restore",
+            ],
+            f"Only Clean View 5-button camera/tour/follow switcher + restore may remain visible in 3D: {clean_3d_chk}",
+        )
+        # Clicking Góc kho AMS, Góc line & Tổng thể mặt bằng line AMS + pressing keys 1/2/3 smoothly glides camera to calibrated targets
+        page.click("#btn-clean-cam-kho")
+        page.wait_for_function("() => !camAnim", timeout=15000)
+        self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "false")
+        self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "false")
+        kho_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
+        self.assertFalse(kho_pos["anim"])
+        self.assertAlmostEqual(kho_pos["p"][0], -52.6, places=1)
+        self.assertAlmostEqual(kho_pos["t"][0], -70.8, places=1)
+        if save_shots:
+            page.screenshot(path=str(Path(save_shots) / "09_clean_view_3d_kho.png"), full_page=False)
+        page.keyboard.press("2")
+        page.wait_for_function("() => !camAnim", timeout=15000)
+        self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "false")
+        self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "false")
+        line_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
+        self.assertFalse(line_pos["anim"])
+        self.assertAlmostEqual(line_pos["p"][0], 58.2, places=1)
+        self.assertAlmostEqual(line_pos["t"][0], 45.8, places=1)
+        page.keyboard.press("3")
+        page.wait_for_function("() => !camAnim", timeout=15000)
+        self.assertEqual(page.locator("#btn-clean-cam-overview").get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.locator("#btn-clean-cam-kho").get_attribute("aria-pressed"), "false")
+        self.assertEqual(page.locator("#btn-clean-cam-line").get_attribute("aria-pressed"), "false")
+        ov_pos = page.evaluate("() => ({ p: [camera.position.x, camera.position.y, camera.position.z], t: [controls.target.x, controls.target.y, controls.target.z], anim: Boolean(camAnim) })")
+        self.assertFalse(ov_pos["anim"])
+        self.assertAlmostEqual(ov_pos["p"][0], 52.5, places=1)
+        self.assertAlmostEqual(ov_pos["t"][0], 16.6, places=1)
+        if save_shots:
+            page.screenshot(path=str(Path(save_shots) / "09_clean_view_3d.png"), full_page=False)
+        # Pressing key 4 starts the 8-scene Video Tour; interactive playback preserves user speed (e.g. 5x) across scenes and into Follow mode
+        page.evaluate("() => setSpeed(5)")
+        page.keyboard.press("4")
+        page.wait_for_timeout(140)
+        self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "true")
+        tour_spd = page.evaluate("""() => {
+            // Step interactively across scenes (2x, 2x, 5x, 3x in offline VIDEO_TOUR_SCENES) and confirm UI speed stays 5x
+            for (const t of [0.5, 15.0, 60.0, 102.0]) {
+                applyVideoTourPose(t, lastEvalMap, false);
+            }
+            const pressed = Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed));
+            const sceneSpeeds = (window.VIDEO_TOUR_SCENES || []).map(s => s.speed);
+            return { speed, pressed, sceneSpeeds };
+        }""")
+        self.assertEqual(tour_spd["speed"], 5)
+        self.assertEqual(tour_spd["pressed"], [5, 5], "Both playback bar and fullscreen bar must keep 5x pressed during Video Tour")
+        self.assertEqual(tour_spd["sceneSpeeds"], [2, 2, 2, 2, 5, 2, 3, 5], "Offline recorder scene speeds remain intact")
+        tour_mid = page.evaluate("""() => {
+            window.stepVideoTourAt(60.0);
+            const sc = VIDEO_TOUR_SCENES[videoTour.lastSceneIdx];
+            return { kind: sc ? sc.kind : null, vehicleId: videoTour.followVehId, cam: window.getCameraState() };
+        }""")
+        self.assertIsNotNone(tour_mid)
+        self.assertEqual(tour_mid["kind"], "follow_ctu")
+        self.assertTrue(tour_mid["vehicleId"])
+        # Switching directly from active Video Tour -> Follow (key 5) must also preserve speed 5x
+        page.keyboard.press("5")
+        page.wait_for_timeout(140)
+        self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "false")
+        self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "true")
+        follow_spd = page.evaluate("""() => ({
+            speed,
+            pressed: Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed)),
+        })""")
+        self.assertEqual(follow_spd["speed"], 5)
+        self.assertEqual(follow_spd["pressed"], [5, 5], "Switching directly from Tour -> Follow must keep 5x pressed")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "false")
+        # Re-verify Escape stops active Video Tour without exiting Clean View and preserves custom speed (e.g. 10x)
+        page.evaluate("() => setSpeed(10)")
+        page.keyboard.press("4")
+        page.wait_for_timeout(120)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.locator("#btn-clean-cam-tour").get_attribute("aria-pressed"), "false")
+        self.assertTrue(page.evaluate("() => cleanViewMode"), "First Escape stops Video Tour without exiting Clean View")
+        self.assertEqual(page.evaluate("() => speed"), 10)
+        self.assertEqual(
+            page.evaluate("""() => Array.from(document.querySelectorAll('[data-speed][aria-pressed="true"]')).map(b => Number(b.dataset.speed))"""),
+            [10, 10],
+        )
+        page.evaluate("() => setSpeed(5)")
+
+        # Pressing key 5 opens 1st/3rd-person Vehicle Follow Camera dock across all 4 fleets (ACR, CTU, AGV, AMM)
+        page.keyboard.press("5")
+        page.wait_for_timeout(140)
+        self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "true")
+        self.assertFalse(page.locator("#veh-cam-dock").is_hidden())
+        for fleet_name in ("ACR", "CTU", "AGV", "AMM"):
+            page.click(f'#veh-cam-dock button[data-vcam-fleet="{fleet_name}"]')
+            page.wait_for_timeout(100)
+            st3 = page.evaluate("() => ({ active: followCam.active, fleet: followCam.fleet, id: followCam.vehId, pov: followCam.pov, fov: Math.round(camera.fov) })")
+            self.assertTrue(st3["active"], f"Follow-cam must be active for {fleet_name}")
+            self.assertEqual(st3["fleet"], fleet_name)
+            self.assertTrue(
+                st3["id"].startswith(f"{fleet_name}_") or st3["id"].startswith(f"{fleet_name}-"),
+                f"Unexpected vehicle ID for {fleet_name}: {st3}",
+            )
+            self.assertEqual(st3["pov"], "3rd")
+            self.assertEqual(st3["fov"], 42)
+            page.keyboard.press("v")
+            page.wait_for_timeout(80)
+            st1 = page.evaluate("() => ({ pov: followCam.pov, fov: Math.round(camera.fov), ctrl: controls.enabled })")
+            self.assertEqual(st1["pov"], "1st")
+            self.assertEqual(st1["fov"], 58)
+            self.assertFalse(st1["ctrl"])
+            page.keyboard.press("v")
+            page.wait_for_timeout(80)
+        page.click("#btn-vcam-close")
+        page.wait_for_timeout(100)
+        self.assertTrue(page.locator("#veh-cam-dock").is_hidden())
+        self.assertEqual(page.locator("#btn-clean-cam-follow").get_attribute("aria-pressed"), "false")
+        self.assertEqual(round(page.evaluate("() => camera.fov")), 42)
+
+        # Clicking #btn-clean-restore brings back all UI, labels & overlays cleanly
+        page.click("#btn-clean-restore")
+        page.wait_for_timeout(160)
+        self.assertFalse(page.evaluate("() => cleanViewMode || document.body.classList.contains('is-clean-view')"))
+        self.assertTrue(page.locator("#clean-view-bar").is_hidden())
+        self.assertTrue(page.locator("#btn-clean-restore").is_hidden())
+        self.assertFalse(page.locator("header.topbar").is_hidden())
+        self.assertFalse(page.locator("aside.side-panel").is_hidden())
+        self.assertFalse(page.locator(".hud-top").is_hidden())
+        self.assertFalse(page.locator("#labels-3d").is_hidden())
+        self.assertGreater(page.evaluate("() => Object.values(stationMeshes3d).filter(r => r.mesh && r.mesh.visible).length"), 0)
+        self.assertGreater(page.evaluate("() => Object.values(vehicleMeshes).filter(v => v.halo && v.halo.visible).length"), 0)
+        # Also verify Clean View works cleanly in 2D mode (hides 3D camera buttons) & toggles via H / Escape + JA labels
+        page.click("#tab-2d")
+        page.wait_for_timeout(120)
+        page.keyboard.press("h")
+        page.wait_for_timeout(140)
+        self.assertTrue(page.evaluate("() => cleanViewMode"))
+        self.assertFalse(page.locator("#btn-clean-restore").is_hidden())
+        self.assertTrue(page.locator("#btn-clean-cam-kho").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
+        self.assertTrue(page.locator("#btn-clean-cam-line").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
+        self.assertTrue(page.locator("#btn-clean-cam-overview").is_hidden(), "3D camera switcher must stay hidden in Clean View 2D")
+        self.assertTrue(page.locator("#btn-clean-cam-tour").is_hidden(), "3D tour button must stay hidden in Clean View 2D")
+        self.assertTrue(page.locator("#btn-clean-cam-follow").is_hidden(), "3D follow button must stay hidden in Clean View 2D")
+        self.assertTrue(page.locator("header.topbar").is_hidden())
+        if save_shots:
+            page.screenshot(path=str(Path(save_shots) / "10_clean_view_2d.png"), full_page=False)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(120)
+        self.assertFalse(page.evaluate("() => cleanViewMode"))
+        self.assertTrue(page.locator("#btn-clean-restore").is_hidden())
+        page.evaluate("() => { playing = false; syncPlayButtons(); }")
+        page.click("#tab-3d")
+        page.wait_for_timeout(100)
+
+
+    def test_e2e_09_guide_tab_and_japanese_switch(self) -> None:
+        """Verify Guide tab and global Japanese language switch across all controls and labels."""
+        page = self.page
+        # Verify guide tab & Japanese language switch
+        page.click("#tab-guide")
+        page.wait_for_timeout(100)
+        self.assertIn("59 xe", page.locator("#guide-inner").text_content() or "")
+        page.click("#btn-lang-ja")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.locator("#btn-lang-ja").get_attribute("aria-pressed"), "true")
+        self.assertIn("59台", page.locator("#guide-inner").text_content() or "")
+        self.assertIn("UI非表示", page.locator("#btn-clean-view").text_content() or "")
+        self.assertIn("UIを再表示", page.locator("#btn-clean-restore").text_content() or "")
+        self.assertIn("AMS倉庫", page.locator("#btn-clean-cam-kho").text_content() or "")
+        self.assertIn("組立ライン", page.locator("#btn-clean-cam-line").text_content() or "")
+        self.assertIn("AMSライン全体配置", page.locator("#btn-clean-cam-overview").text_content() or "")
+        self.assertIn("自動ツアー", page.locator("#btn-clean-cam-tour").text_content() or "")
+        self.assertIn("車両追従", page.locator("#btn-clean-cam-follow").text_content() or "")
+        self.assertIn("3人称", page.locator("#btn-vcam-3rd").text_content() or "")
+        self.assertIn("1人称", page.locator("#btn-vcam-1st").text_content() or "")
+        self.assertIn("タクト115s", page.locator("#clock-readout").text_content() or "")
+        page.click("#btn-lang-vi")
+        page.wait_for_timeout(80)
 
 
 if __name__ == "__main__":
