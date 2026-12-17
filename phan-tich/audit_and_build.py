@@ -154,11 +154,7 @@ def _resolve_data_columns(ws) -> dict[str, int]:
 # ---------------------------------------------------------------------------
 # Step 1: Load & Audit Raw Excel
 # ---------------------------------------------------------------------------
-def load_and_audit(log: io.StringIO) -> dict[str, Any]:
-    log.write("=" * 80 + "\n")
-    log.write("AMS 4-LINE SIMULATION DATA AUDIT & VERIFICATION RECORD\n")
-    log.write("=" * 80 + "\n\n")
-
+def _read_workbook_meta_and_rows(log: io.StringIO) -> dict[str, Any]:
     wb_f = openpyxl.load_workbook(SRC_EXCEL, data_only=False)
     wb_v = openpyxl.load_workbook(SRC_EXCEL, data_only=True)
 
@@ -375,6 +371,28 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             "notes": notes,
         })
 
+    return {
+        "sheets_meta": sheets_meta,
+        "defined_names_total": len(wb_f.defined_names),
+        "defined_names_ref_err": ref_err_names,
+        "external_links": ext_links,
+        "total_sheet": total_sheet,
+        "conditions_lines": conditions_lines,
+        "raw_rows": raw_rows,
+        "change_log": change_log,
+        "non_int_f_rows": non_int_f_rows,
+        "raw_counts": {
+            "raw_ctu": raw_ctu_count, "raw_amm": raw_amm_count, "raw_agv": raw_agv_count,
+            "overlap": overlap_count, "vlookup": vlookup_count, "sdt19": sdt19_count,
+            "q_non_ctu_324": q_non_ctu_324, "u_non_ctu_0": u_non_ctu_0,
+            "s_all_20": s_all_20, "amm_x_127": amm_x_127,
+        },
+    }
+
+
+def _build_station_distance_map(
+    raw_rows: list[dict[str, Any]], change_log: list[dict[str, Any]]
+) -> tuple[dict[str, dict[str, Any]], dict[tuple[str, str], dict[str, Any]], list[dict[str, Any]]]:
     # Step 2: Raw fleet distance audit before station-matrix assembly
     ctu_rows_raw = [x for x in raw_rows if x["mode"] == "CTU"]
     amm_rows_raw = [x for x in raw_rows if x["mode"] == "AMM"]
@@ -481,7 +499,7 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
     full_dist_map: dict[tuple[str, str], dict[str, Any]] = {}
     interpolated_stations = []
     for unit in UNITS_ORDER:
-        for branch_name, kr in [("BOTTOM_1_10", range(1, 11)), ("TOP_11_20", range(11, 21))]:
+        for _branch_name, kr in [("BOTTOM_1_10", range(1, 11)), ("TOP_11_20", range(11, 21))]:
             ctu_excl = (19,) if unit == "CONVEYING ASSY" else ((12,) if unit == "DLP" else ())
             amm_excl = (18,) if unit == "IMAGE" else ()
             sc_p, ic_p, sc_t, ic_t = _fit_branch(ctu_meas, unit, kr, ctu_excl)
@@ -533,7 +551,15 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
 
     assert len(full_dist_map) == 80
     assert len(interpolated_stations) == 25
+    return ctu_dist_by_unit, full_dist_map, interpolated_stations
 
+
+def _enrich_bom_and_build_summaries(
+    raw_rows: list[dict[str, Any]],
+    full_dist_map: dict[tuple[str, str], dict[str, Any]],
+    total_sheet: dict[str, Any],
+    raw_counts: dict[str, int],
+) -> dict[str, Any]:
     # Attach cleaned distances, lead times, thresholds, and risk tiers to every row
     for row in raw_rows:
         dm = full_dist_map[(row["unit"], row["clean_std"])]
@@ -593,11 +619,11 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
     # Step 4: Hard assertions matching Total纏め & Excel v2 cleanliness gates
     assert len(raw_rows) == 488
     assert len({x["part_no"] for x in raw_rows}) == 488, "Duplicate part codes detected"
-    assert sdt19_count == 0
-    assert vlookup_count == 0
-    assert overlap_count == 0
-    assert s_all_20 == 488
-    assert amm_x_127 == 75
+    assert raw_counts["sdt19"] == 0
+    assert raw_counts["vlookup"] == 0
+    assert raw_counts["overlap"] == 0
+    assert raw_counts["s_all_20"] == 488
+    assert raw_counts["amm_x_127"] == 75
 
     mode_summary = {}
     for m in ["CTU", "AMM", "AGV"]:
@@ -745,8 +771,30 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
         })
 
     flex_total_boxes_day = round(flex_rate_per_mach * MACHINES_PER_DAY, 4)
+    return {
+        "mode_summary": mode_summary,
+        "total_boxes": total_boxes,
+        "unit_summary": unit_summary,
+        "std_80": std_80,
+        "std_80_ranked": std_80_ranked,
+        "v1_wrong_std": v1_wrong_std,
+        "flexsim_cmp": flexsim_cmp,
+        "flex_total_boxes_day": flex_total_boxes_day,
+    }
 
-    # Write concise verification log
+
+def _write_audit_verification_log(
+    log: io.StringIO,
+    raw_rows: list[dict[str, Any]],
+    total_boxes: float,
+    mode_summary: dict[str, Any],
+    raw_counts: dict[str, int],
+    non_int_f_rows: list[dict[str, Any]],
+    ctu_dist_by_unit: dict[str, Any],
+    std_80_ranked: list[dict[str, Any]],
+    flexsim_cmp: list[dict[str, Any]],
+    flex_total_boxes_day: float,
+) -> None:
     log.write("CLEANED BOM TOTALS (ALL HARD ASSERTIONS PASSED):\n")
     log.write(f"  Total items  : {len(raw_rows)} (unique codes: {len({x['part_no'] for x in raw_rows})})\n")
     log.write(f"  Total boxes/d: {total_boxes:.4f} (at 238 mach/shift, Takt=115s, 27,370s = 7.6028h)\n")
@@ -758,12 +806,12 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
             f"{ms['boxes_h_exact_27370s']:6.2f} boxes/h (@27370s) | origins={ms['origins']}\n"
         )
     log.write("\nDATA CLEANING COUNTS:\n")
-    log.write(f"  - Raw flags (G, H, I)         : ({raw_ctu_count}, {raw_amm_count}, {raw_agv_count})\n")
-    log.write(f"  - Duplicate CTU+AGV (IMAGE)   : {overlap_count} rows -> cleared col I (kept CTU)\n")
-    log.write(f"  - External VLOOKUP (CONVEYING): {vlookup_count} rows (206.38 boxes/d = 39.98% of CTU) -> frozen 'o'\n")
-    log.write(f"  - SDT19 typo (DLP K19)        : {sdt19_count} rows -> STD19\n")
-    log.write(f"  - Non-CTU mixed unit Q=324s   : {q_non_ctu_324}/299 rows (and U=0 on {u_non_ctu_0}/299 rows)\n")
-    log.write(f"  - Col S = 20s populated       : {s_all_20}/488 rows\n")
+    log.write(f"  - Raw flags (G, H, I)         : ({raw_counts['raw_ctu']}, {raw_counts['raw_amm']}, {raw_counts['raw_agv']})\n")
+    log.write(f"  - Duplicate CTU+AGV (IMAGE)   : {raw_counts['overlap']} rows -> cleared col I (kept CTU)\n")
+    log.write(f"  - External VLOOKUP (CONVEYING): {raw_counts['vlookup']} rows (206.38 boxes/d = 39.98% of CTU) -> frozen 'o'\n")
+    log.write(f"  - SDT19 typo (DLP K19)        : {raw_counts['sdt19']} rows -> STD19\n")
+    log.write(f"  - Non-CTU mixed unit Q=324s   : {raw_counts['q_non_ctu_324']}/299 rows (and U=0 on {raw_counts['u_non_ctu_0']}/299 rows)\n")
+    log.write(f"  - Col S = 20s populated       : {raw_counts['s_all_20']}/488 rows\n")
     log.write("  - CTU rows with P > 0 formula : 189/189 (0 blank rows!)\n")
     log.write(f"  - Intra-line dist conflicts   : {len(CONFLICT_RESOLUTIONS)} resolved (DLP STD10, DLP STD16, FUSER STD11)\n")
     log.write("  - (UNIT, STD) measured/interp : 55 measured + 25 branch-interpolated = 80 stations\n")
@@ -794,32 +842,53 @@ def load_and_audit(log: io.StringIO) -> dict[str, Any]:
     )
     log.write(f"  - Matched in Excel            : {sum(1 for x in flexsim_cmp if x['status']!='MISSING_IN_EXCEL')}/23 (1 missing: 3V2XC25160; {param_diffs_only}/22 differ in mode/入数/usage; {sum(1 for x in flexsim_cmp if x['status']=='DIFF')}/22 incl. K/STD shift)\n\n")
 
+
+def load_and_audit(log: io.StringIO) -> dict[str, Any]:
+    log.write("=" * 80 + "\n")
+    log.write("AMS 4-LINE SIMULATION DATA AUDIT & VERIFICATION RECORD\n")
+    log.write("=" * 80 + "\n\n")
+
+    parsed = _read_workbook_meta_and_rows(log)
+    raw_rows = parsed["raw_rows"]
+    change_log = parsed["change_log"]
+    non_int_f_rows = parsed["non_int_f_rows"]
+    raw_counts = parsed["raw_counts"]
+
+    ctu_dist_by_unit, full_dist_map, interpolated_stations = _build_station_distance_map(raw_rows, change_log)
+    summaries = _enrich_bom_and_build_summaries(raw_rows, full_dist_map, parsed["total_sheet"], raw_counts)
+
+    _write_audit_verification_log(
+        log, raw_rows, summaries["total_boxes"], summaries["mode_summary"], raw_counts,
+        non_int_f_rows, ctu_dist_by_unit, summaries["std_80_ranked"],
+        summaries["flexsim_cmp"], summaries["flex_total_boxes_day"],
+    )
+
     return {
-        "sheets_meta": sheets_meta,
-        "defined_names_total": len(wb_f.defined_names),
-        "defined_names_ref_err": ref_err_names,
-        "external_links": ext_links,
-        "total_sheet": total_sheet,
-        "conditions_lines": conditions_lines,
+        "sheets_meta": parsed["sheets_meta"],
+        "defined_names_total": parsed["defined_names_total"],
+        "defined_names_ref_err": parsed["defined_names_ref_err"],
+        "external_links": parsed["external_links"],
+        "total_sheet": parsed["total_sheet"],
+        "conditions_lines": parsed["conditions_lines"],
         "rows": raw_rows,
         "change_log": change_log,
         "non_int_f_rows": non_int_f_rows,
         "ctu_dist_by_unit": ctu_dist_by_unit,
-        "mode_summary": mode_summary,
-        "total_boxes_day": round(total_boxes, 4),
-        "unit_summary": unit_summary,
-        "std_80": std_80,
-        "std_80_ranked": std_80_ranked,
-        "v1_wrong_std": v1_wrong_std,
+        "mode_summary": summaries["mode_summary"],
+        "total_boxes_day": round(summaries["total_boxes"], 4),
+        "unit_summary": summaries["unit_summary"],
+        "std_80": summaries["std_80"],
+        "std_80_ranked": summaries["std_80_ranked"],
+        "v1_wrong_std": summaries["v1_wrong_std"],
         "interpolated_stations": interpolated_stations,
-        "flexsim_cmp": flexsim_cmp,
-        "flex_total_boxes_day": flex_total_boxes_day,
+        "flexsim_cmp": summaries["flexsim_cmp"],
+        "flex_total_boxes_day": summaries["flex_total_boxes_day"],
         "counts": {
-            "raw_ctu": raw_ctu_count, "raw_amm": raw_amm_count, "raw_agv": raw_agv_count,
-            "overlap": overlap_count, "vlookup": vlookup_count, "sdt19": sdt19_count,
+            "raw_ctu": raw_counts["raw_ctu"], "raw_amm": raw_counts["raw_amm"], "raw_agv": raw_counts["raw_agv"],
+            "overlap": raw_counts["overlap"], "vlookup": raw_counts["vlookup"], "sdt19": raw_counts["sdt19"],
             "vlookup_boxes_day": round(sum(x["boxes_day"] for x in raw_rows if x["is_vlookup"]), 2),
             "overlap_boxes_day": round(sum(x["boxes_day"] for x in raw_rows if x["is_overlap"]), 2),
-            "q_non_ctu_324": q_non_ctu_324, "u_non_ctu_0": u_non_ctu_0, "s_all_20": s_all_20,
+            "q_non_ctu_324": raw_counts["q_non_ctu_324"], "u_non_ctu_0": raw_counts["u_non_ctu_0"], "s_all_20": raw_counts["s_all_20"],
             "non_int_f": len(non_int_f_rows), "conflicts": len(CONFLICT_RESOLUTIONS),
             "measured_std": 55, "interpolated_std": 25,
         },
@@ -1772,73 +1841,74 @@ def _patch_xlsx_cached_values(
     return patched
 
 
-def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
-    wb = openpyxl.Workbook()
-    wb.calculation.fullCalcOnLoad = True
-    # Track exact cached values for every formula cell: sheet_1based_index -> {coord: (val, is_str)}
-    cache: dict[int, dict[str, tuple[Any, bool]]] = {1: {}, 2: {}, 3: {}, 4: {}}
-    # Styles
-    f_title = Font(name="Calibri", size=14, bold=True, color="0F172A")
-    f_sub = Font(name="Calibri", size=10, italic=True, color="475569")
-    f_sec = Font(name="Calibri", size=11, bold=True, color="1E3A8A")
-    f_hdr = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
-    f_body = Font(name="Calibri", size=9.5, color="0F172A")
-    f_bold = Font(name="Calibri", size=9.5, bold=True, color="0F172A")
-    f_crit = Font(name="Calibri", size=9.5, bold=True, color="991B1B")
-    f_high = Font(name="Calibri", size=9.5, bold=True, color="92400E")
-    f_ok = Font(name="Calibri", size=9.5, bold=True, color="065F46")
-
-    fill_hdr = PatternFill("solid", fgColor="1E293B")
-    fill_hdr_blue = PatternFill("solid", fgColor="1D4ED8")
-    fill_hdr_gray = PatternFill("solid", fgColor="475569")
-    fill_tot = PatternFill("solid", fgColor="E2E8F0")
-    fill_zebra = PatternFill("solid", fgColor="F8FAFC")
-    fill_yellow = PatternFill("solid", fgColor="FEF08A")
-    fill_crit = PatternFill("solid", fgColor="FEE2E2")
-    fill_high = PatternFill("solid", fgColor="FEF3C7")
-    fill_ok = PatternFill("solid", fgColor="D1FAE5")
-    fill_interp = PatternFill("solid", fgColor="E0F2FE")
-    fill_conf = PatternFill("solid", fgColor="EDE9FE")
-
+def _create_excel_styles() -> dict[str, Any]:
     thin = Side(style="thin", color="CBD5E1")
     med = Side(style="medium", color="334155")
-    brd = Border(left=thin, right=thin, top=thin, bottom=thin)
-    brd_tot = Border(left=thin, right=thin, top=med, bottom=med)
+    return {
+        "f_title": Font(name="Calibri", size=14, bold=True, color="0F172A"),
+        "f_sub": Font(name="Calibri", size=10, italic=True, color="475569"),
+        "f_sec": Font(name="Calibri", size=11, bold=True, color="1E3A8A"),
+        "f_hdr": Font(name="Calibri", size=10, bold=True, color="FFFFFF"),
+        "f_body": Font(name="Calibri", size=9.5, color="0F172A"),
+        "f_bold": Font(name="Calibri", size=9.5, bold=True, color="0F172A"),
+        "f_crit": Font(name="Calibri", size=9.5, bold=True, color="991B1B"),
+        "f_high": Font(name="Calibri", size=9.5, bold=True, color="92400E"),
+        "f_ok": Font(name="Calibri", size=9.5, bold=True, color="065F46"),
+        "fill_hdr": PatternFill("solid", fgColor="1E293B"),
+        "fill_hdr_blue": PatternFill("solid", fgColor="1D4ED8"),
+        "fill_hdr_gray": PatternFill("solid", fgColor="475569"),
+        "fill_tot": PatternFill("solid", fgColor="E2E8F0"),
+        "fill_zebra": PatternFill("solid", fgColor="F8FAFC"),
+        "fill_yellow": PatternFill("solid", fgColor="FEF08A"),
+        "fill_crit": PatternFill("solid", fgColor="FEE2E2"),
+        "fill_high": PatternFill("solid", fgColor="FEF3C7"),
+        "fill_ok": PatternFill("solid", fgColor="D1FAE5"),
+        "fill_interp": PatternFill("solid", fgColor="E0F2FE"),
+        "fill_conf": PatternFill("solid", fgColor="EDE9FE"),
+        "brd": Border(left=thin, right=thin, top=thin, bottom=thin),
+        "brd_tot": Border(left=thin, right=thin, top=med, bottom=med),
+        "al_l": Alignment(horizontal="left", vertical="center", wrap_text=True),
+        "al_c": Alignment(horizontal="center", vertical="center", wrap_text=True),
+        "al_r": Alignment(horizontal="right", vertical="center"),
+    }
 
-    al_l = Alignment(horizontal="left", vertical="center", wrap_text=True)
-    al_c = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    al_r = Alignment(horizontal="right", vertical="center")
 
-    def style_header_row(ws, row_idx: int, col_count: int, fill=fill_hdr, height: float = 28):
-        ws.row_dimensions[row_idx].height = height
-        for c in range(1, col_count + 1):
-            cell = ws.cell(row_idx, c)
-            cell.font = f_hdr
-            cell.fill = fill
-            cell.alignment = al_c
-            cell.border = brd
+def _style_excel_header_row(ws, row_idx: int, col_count: int, st: dict[str, Any], fill=None, height: float = 28) -> None:
+    ws.row_dimensions[row_idx].height = height
+    hdr_fill = st["fill_hdr"] if fill is None else fill
+    for c in range(1, col_count + 1):
+        cell = ws.cell(row_idx, c)
+        cell.font = st["f_hdr"]
+        cell.fill = hdr_fill
+        cell.alignment = st["al_c"]
+        cell.border = st["brd"]
 
-    def setup_print(ws, landscape: bool = True):
-        ws.views.sheetView[0].showGridLines = True
-        ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE if landscape else ws.ORIENTATION_PORTRAIT
-        ws.page_setup.paperSize = ws.PAPERSIZE_A4
-        ws.sheet_properties.pageSetUpPr.fitToPage = True
-        ws.page_setup.fitToWidth = 1
-        ws.page_setup.fitToHeight = 0
 
-    # =========================================================================
-    # Sheet 1: Executive_Summary
-    # =========================================================================
+def _setup_excel_print(ws, landscape: bool = True) -> None:
+    ws.views.sheetView[0].showGridLines = True
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE if landscape else ws.ORIENTATION_PORTRAIT
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+
+
+def _write_sheet_executive_summary(
+    wb: openpyxl.Workbook,
+    audit: dict[str, Any],
+    cache: dict[int, dict[str, tuple[Any, bool]]],
+    st: dict[str, Any],
+) -> float:
     ws_ex = wb.active
     ws_ex.title = "Executive_Summary"
     ws_ex["A1"] = "AMS 4-LINE SIMULATION — DỮ LIỆU BOM CHUẨN HÓA"
-    ws_ex["A1"].font = f_title
+    ws_ex["A1"].font = st["f_title"]
     ws_ex["A2"] = "Nguồn gốc: Dữ liệu mô phỏng 4 line 1 (2).xlsx (không sửa đè file gốc) · 4 line chữ U độc lập lưới 2×2 · 80 nhân công · 80 giá STD · Takt = 115 s · 238 cụm/ca (7,6 h)"
-    ws_ex["A2"].font = f_sub
+    ws_ex["A2"].font = st["f_sub"]
 
     # Parameters block (referenced by live formulas across sheets!)
     ws_ex["A4"] = "1. Tham số mô phỏng chuẩn hóa (dùng cho công thức động toàn workbook)"
-    ws_ex["A4"].font = f_sec
+    ws_ex["A4"].font = st["f_sec"]
     params = [
         ("Takt Time (s/máy)", TAKT_S, "s"),
         ("Sản lượng mỗi line / ca", MACHINES_PER_DAY, "cụm/ca"),
@@ -1858,34 +1928,37 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
     ws_ex.append([])
     for c, h in enumerate(["Tham số", "Giá trị", "Đơn vị / Ghi chú"], 1):
         ws_ex.cell(5, c, h)
-    style_header_row(ws_ex, 5, 3, fill=fill_hdr_blue, height=22)
+    _style_excel_header_row(ws_ex, 5, 3, st, fill=st["fill_hdr_blue"], height=22)
     for idx, (k, v, u) in enumerate(params, 6):
-        ws_ex.cell(idx, 1, k).alignment = al_l
+        ws_ex.cell(idx, 1, k).alignment = st["al_l"]
         cval = ws_ex.cell(idx, 2, v)
-        cval.alignment = al_r
-        cval.fill = fill_yellow if not (isinstance(v, str) and v.startswith("=")) else fill_zebra
-        cval.font = f_bold
+        cval.alignment = st["al_r"]
+        cval.fill = st["fill_yellow"] if not (isinstance(v, str) and v.startswith("=")) else st["fill_zebra"]
+        cval.font = st["f_bold"]
         cval.number_format = "#,##0.##"
-        ws_ex.cell(idx, 3, u).alignment = al_l
+        ws_ex.cell(idx, 3, u).alignment = st["al_l"]
         for cc in range(1, 4):
-            ws_ex.cell(idx, cc).border = brd
+            ws_ex.cell(idx, cc).border = st["brd"]
     cache[1]["B8"] = (TAKT_S * MACHINES_PER_DAY, False)
 
     # KPI reconciliation using live COUNTIFS / SUMIFS
     ws_ex["E4"] = "2. Tổng hợp đối chiếu sau làm sạch (công thức động từ Cleaned_BOM)"
-    ws_ex["E4"].font = f_sec
+    ws_ex["E4"].font = st["f_sec"]
     for c, h in enumerate(["Phương thức", "Số mã", "Thùng/ngày", "Thùng/giờ (7,6h)", "Tỷ trọng (%)", "Số mã VN", "Số mã HK", "Số mã JP"], 5):
         ws_ex.cell(5, c, h)
     for c in range(5, 13):
         cell = ws_ex.cell(5, c)
-        cell.font = f_hdr; cell.fill = fill_hdr; cell.alignment = al_c; cell.border = brd
+        cell.font = st["f_hdr"]
+        cell.fill = st["fill_hdr"]
+        cell.alignment = st["al_c"]
+        cell.border = st["brd"]
 
     exact_total_b = sum(MACHINES_PER_DAY * r["usage"] / r["qty_box"] for r in audit["rows"])
     for i, m in enumerate(["CTU", "AMM", "AGV"], 6):
         sub_m = [r for r in audit["rows"] if r["mode"] == m]
         mb_sum = sum(MACHINES_PER_DAY * r["usage"] / r["qty_box"] for r in sub_m)
-        ws_ex.cell(i, 5, m).font = f_bold
-        ws_ex.cell(i, 5).alignment = al_c
+        ws_ex.cell(i, 5, m).font = st["f_bold"]
+        ws_ex.cell(i, 5).alignment = st["al_c"]
         ws_ex.cell(i, 6, f'=COUNTIF(Cleaned_BOM!$L$2:$L$489,"{m}")').number_format = "#,##0"
         ws_ex.cell(i, 7, f'=SUMIF(Cleaned_BOM!$L$2:$L$489,"{m}",Cleaned_BOM!$P$2:$P$489)').number_format = "#,##0.00"
         ws_ex.cell(i, 8, f'=G{i}/$B$9').number_format = "#,##0.00"
@@ -1901,11 +1974,11 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         cache[1][f"K{i}"] = (sum(1 for r in sub_m if r["origin"] == "HK"), False)
         cache[1][f"L{i}"] = (sum(1 for r in sub_m if r["origin"] == "JP"), False)
         for c in range(5, 13):
-            ws_ex.cell(i, c).border = brd
+            ws_ex.cell(i, c).border = st["brd"]
             if c >= 6:
-                ws_ex.cell(i, c).alignment = al_r
+                ws_ex.cell(i, c).alignment = st["al_r"]
 
-    ws_ex.cell(9, 5, "TỔNG CỘNG").alignment = al_c
+    ws_ex.cell(9, 5, "TỔNG CỘNG").alignment = st["al_c"]
     ws_ex.cell(9, 6, "=SUM(F6:F8)").number_format = "#,##0"
     ws_ex.cell(9, 7, "=SUM(G6:G8)").number_format = "#,##0.00"
     ws_ex.cell(9, 8, "=SUM(H6:H8)").number_format = "#,##0.00"
@@ -1922,20 +1995,28 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
     cache[1]["L9"] = (sum(1 for r in audit["rows"] if r["origin"] == "JP"), False)
     for c in range(5, 13):
         cell = ws_ex.cell(9, c)
-        cell.font = f_bold; cell.fill = fill_tot; cell.border = brd_tot
+        cell.font = st["f_bold"]
+        cell.fill = st["fill_tot"]
+        cell.border = st["brd_tot"]
         if c >= 6:
-            cell.alignment = al_r
+            cell.alignment = st["al_r"]
 
     # Audit checklist (write each header to the EXACT top-left anchor of its merged range!)
     ws_ex["E11"] = "3. Danh mục lỗi dữ liệu đã xử lý (Raw → Cleaned)"
-    ws_ex["E11"].font = f_sec
-    ws_ex.merge_cells("E12:G12"); ws_ex.merge_cells("H12:I12"); ws_ex.merge_cells("J12:K12")
+    ws_ex["E11"].font = st["f_sec"]
+    ws_ex.merge_cells("E12:G12")
+    ws_ex.merge_cells("H12:I12")
+    ws_ex.merge_cells("J12:K12")
     ws_ex.cell(12, 5, "Hạng mục kiểm toán")
     ws_ex.cell(12, 8, "Trước làm sạch")
     ws_ex.cell(12, 10, "Sau làm sạch")
     ws_ex.cell(12, 12, "Trạng thái")
     for c in range(5, 13):
-        cell = ws_ex.cell(12, c); cell.font = f_hdr; cell.fill = fill_hdr_gray; cell.alignment = al_c; cell.border = brd
+        cell = ws_ex.cell(12, c)
+        cell.font = st["f_hdr"]
+        cell.fill = st["fill_hdr_gray"]
+        cell.alignment = st["al_c"]
+        cell.border = st["brd"]
 
     checks = [
         ("Trùng cờ CTU + AGV tại IMAGE", "0 dòng trùng trong file (2)", "Khớp Total纏め (189 CTU / 75 AMM / 224 AGV)", "PASS"),
@@ -1947,37 +2028,49 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         ("Vùng in Total layout.1 / Total layout.2", "Đã gỡ PrintArea khóa cũ", "Xem toàn bộ mặt bằng kho & 4 line", "PASS"),
         ("Quy cách đóng gói 入数 lẻ (cột F)", "10 dòng (4 DLP + 6 FUSER)", "Giữ nguyên & gắn cờ kiểm tra", "FLAGGED"),
     ]
-    for idx, (cat, bef, aft, st) in enumerate(checks, 13):
+    for idx, (cat, bef, aft, status) in enumerate(checks, 13):
         ws_ex.merge_cells(start_row=idx, start_column=5, end_row=idx, end_column=7)
         ws_ex.merge_cells(start_row=idx, start_column=8, end_row=idx, end_column=9)
         ws_ex.merge_cells(start_row=idx, start_column=10, end_row=idx, end_column=11)
-        ws_ex.cell(idx, 5, cat).alignment = al_l
-        ws_ex.cell(idx, 8, bef).alignment = al_l
-        ws_ex.cell(idx, 10, aft).alignment = al_l
-        cs = ws_ex.cell(idx, 12, st)
-        cs.alignment = al_c
-        cs.fill = fill_ok if st == "PASS" else fill_high
-        cs.font = f_ok if st == "PASS" else f_high
+        ws_ex.cell(idx, 5, cat).alignment = st["al_l"]
+        ws_ex.cell(idx, 8, bef).alignment = st["al_l"]
+        ws_ex.cell(idx, 10, aft).alignment = st["al_l"]
+        cs = ws_ex.cell(idx, 12, status)
+        cs.alignment = st["al_c"]
+        cs.fill = st["fill_ok"] if status == "PASS" else st["fill_high"]
+        cs.font = st["f_ok"] if status == "PASS" else st["f_high"]
         for c in range(5, 13):
-            ws_ex.cell(idx, c).border = brd
+            ws_ex.cell(idx, c).border = st["brd"]
 
     for col_l, w in [("A", 32), ("B", 13), ("C", 20), ("D", 3), ("E", 14), ("F", 10), ("G", 13), ("H", 15), ("I", 12), ("J", 11), ("K", 11), ("L", 11)]:
         ws_ex.column_dimensions[col_l].width = w
-    setup_print(ws_ex)
+    _setup_excel_print(ws_ex)
+    return exact_total_b
 
-    # =========================================================================
-    # Sheet 2: Total_Summary_Dynamic (rebuilt Total纏め with LIVE formulas!)
-    # =========================================================================
+
+def _write_sheet_total_summary(
+    wb: openpyxl.Workbook,
+    audit: dict[str, Any],
+    cache: dict[int, dict[str, tuple[Any, bool]]],
+    st: dict[str, Any],
+) -> None:
     ws_ts = wb.create_sheet("Total_Summary_Dynamic")
     ws_ts["A1"] = "工程別部品一覧表 — Total纏め ĐỘNG (Khắc phục lỗi gõ tay cột B & D)"
-    ws_ts["A1"].font = f_title
+    ws_ts["A1"].font = st["f_title"]
     ws_ts["A2"] = "Mọi số lượng mã đều dùng COUNTIFS/SUMIFS trỏ về Cleaned_BOM. Hai ô vàng E3/F3 là tỷ lệ phân loại lý thuyết trên nhóm VN品."
-    ws_ts["A2"].font = f_sub
+    ws_ts["A2"].font = st["f_sub"]
 
     ws_ts["D3"] = "Tỷ lệ mục tiêu:"
-    ws_ts["D3"].alignment = al_r; ws_ts["D3"].font = f_bold
-    ws_ts["E3"] = 0.5; ws_ts["E3"].number_format = "0%"; ws_ts["E3"].fill = fill_yellow; ws_ts["E3"].font = f_bold; ws_ts["E3"].alignment = al_c; ws_ts["E3"].border = brd
-    ws_ts["F3"] = 0.2; ws_ts["F3"].number_format = "0%"; ws_ts["F3"].fill = fill_yellow; ws_ts["F3"].font = f_bold; ws_ts["F3"].alignment = al_c; ws_ts["F3"].border = brd
+    ws_ts["D3"].alignment = st["al_r"]
+    ws_ts["D3"].font = st["f_bold"]
+    for ref, val in (("E3", 0.5), ("F3", 0.2)):
+        c_pct = ws_ts[ref]
+        c_pct.value = val
+        c_pct.number_format = "0%"
+        c_pct.fill = st["fill_yellow"]
+        c_pct.font = st["f_bold"]
+        c_pct.alignment = st["al_c"]
+        c_pct.border = st["brd"]
 
     ts_headers = [
         "Công đoạn\n(UNIT/SUB)", "Nhánh\nlưới 2×2", "VN品\n(động)", "Ngoài VN\nHK+JP", "Tổng mã\n(động)",
@@ -1987,7 +2080,7 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
     ]
     for c, h in enumerate(ts_headers, 1):
         ws_ts.cell(4, c, h)
-    style_header_row(ws_ts, 4, len(ts_headers), height=32)
+    _style_excel_header_row(ws_ts, 4, len(ts_headers), st, height=32)
 
     ts_col_sums: dict[int, float] = defaultdict(float)
     for i, unit in enumerate(UNITS_ORDER, 5):
@@ -2005,9 +2098,9 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         agv_bx = sum(MACHINES_PER_DAY * r["usage"] / r["qty_box"] for r in ur if r["mode"] == "AGV")
         tot_bx = ctu_bx + amm_bx + agv_bx
 
-        ws_ts.cell(i, 1, unit).font = f_bold
-        ws_ts.cell(i, 1).alignment = al_l
-        ws_ts.cell(i, 2, CORRIDOR_OF_UNIT[unit]).alignment = al_c
+        ws_ts.cell(i, 1, unit).font = st["f_bold"]
+        ws_ts.cell(i, 1).alignment = st["al_l"]
+        ws_ts.cell(i, 2, CORRIDOR_OF_UNIT[unit]).alignment = st["al_c"]
         ws_ts.cell(i, 3, f'=COUNTIFS(Cleaned_BOM!$B$2:$B$489,A{i},Cleaned_BOM!$F$2:$F$489,"VN")').number_format = "#,##0"
         ws_ts.cell(i, 4, f'=E{i}-C{i}').number_format = "#,##0"
         ws_ts.cell(i, 5, f'=COUNTIF(Cleaned_BOM!$B$2:$B$489,A{i})').number_format = "#,##0"
@@ -2035,34 +2128,41 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
                 ts_col_sums[cc] += cv
         ts_col_sums[16] += 20
         for c in range(1, 19):
-            ws_ts.cell(i, c).border = brd
+            ws_ts.cell(i, c).border = st["brd"]
             if c >= 3:
-                ws_ts.cell(i, c).alignment = al_r
+                ws_ts.cell(i, c).alignment = st["al_r"]
 
-    ws_ts.cell(9, 1, "TỔNG 4 LINE").alignment = al_l
-    ws_ts.cell(9, 2, "2×2").alignment = al_c
+    ws_ts.cell(9, 1, "TỔNG 4 LINE").alignment = st["al_l"]
+    ws_ts.cell(9, 2, "2×2").alignment = st["al_c"]
     for c in range(3, 17):
         cl = get_column_letter(c)
         cell = ws_ts.cell(9, c, f"=SUM({cl}5:{cl}8)")
         cell.number_format = "0.0" if c in (6, 8, 10) else ("#,##0.00" if c in (12, 13, 14, 15) else "#,##0")
-        cell.alignment = al_r
+        cell.alignment = st["al_r"]
         sv = int(ts_col_sums[c]) if c in (3, 4, 5, 7, 9, 11, 16) else ts_col_sums[c]
         cache[2][f"{cl}9"] = (sv, False)
-    ws_ts.cell(9, 17, "=Executive_Summary!$B$6").alignment = al_r
+    ws_ts.cell(9, 17, "=Executive_Summary!$B$6").alignment = st["al_r"]
     ws_ts.cell(9, 17).number_format = "#,##0"
     cache[2]["Q9"] = (TAKT_S, False)
-    ws_ts.cell(9, 18, "238 / line").alignment = al_c
+    ws_ts.cell(9, 18, "238 / line").alignment = st["al_c"]
     for c in range(1, 19):
-        ws_ts.cell(9, c).font = f_bold; ws_ts.cell(9, c).fill = fill_tot; ws_ts.cell(9, c).border = brd_tot
+        cell = ws_ts.cell(9, c)
+        cell.font = st["f_bold"]
+        cell.fill = st["fill_tot"]
+        cell.border = st["brd_tot"]
 
     widths_ts = [18, 10, 9, 10, 9, 12, 11, 12, 11, 13, 11, 12, 12, 12, 13, 10, 7, 10]
     for c, w in enumerate(widths_ts, 1):
         ws_ts.column_dimensions[get_column_letter(c)].width = w
-    setup_print(ws_ts)
+    _setup_excel_print(ws_ts)
 
-    # =========================================================================
-    # Sheet 3: Cleaned_BOM (488 normalized rows + live formulas + raw audit)
-    # =========================================================================
+
+def _write_sheet_cleaned_bom(
+    wb: openpyxl.Workbook,
+    audit: dict[str, Any],
+    cache: dict[int, dict[str, tuple[Any, bool]]],
+    st: dict[str, Any],
+) -> None:
     ws_b = wb.create_sheet("Cleaned_BOM")
     bom_headers = [
         "Raw_Row", "UNIT_SUB", "Corridor", "Part_No", "Part_Name", "Origin",
@@ -2077,10 +2177,10 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
     ]
     for c, h in enumerate(bom_headers, 1):
         ws_b.cell(1, c, h)
-    style_header_row(ws_b, 1, len(bom_headers), height=30)
+    _style_excel_header_row(ws_b, 1, len(bom_headers), st, height=30)
     # Color raw audit header columns gray
     for c in range(34, 40):
-        ws_b.cell(1, c).fill = fill_hdr_gray
+        ws_b.cell(1, c).fill = st["fill_hdr_gray"]
 
     for i, r in enumerate(audit["rows"], 2):
         note_parts = list(r["notes"])
@@ -2152,16 +2252,16 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
                     cell.quotePrefix = True
             else:
                 cell.value = v
-            cell.font = f_body
-            cell.border = brd
+            cell.font = st["f_body"]
+            cell.border = st["brd"]
             if i % 2 == 1:
-                cell.fill = fill_zebra
+                cell.fill = st["fill_zebra"]
             if c in (1, 3, 6, 9, 10, 11, 12, 13, 14, 27, 33, 34, 36):
-                cell.alignment = al_c
+                cell.alignment = st["al_c"]
             elif c in (7, 8, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32, 37, 38):
-                cell.alignment = al_r
+                cell.alignment = st["al_r"]
             else:
-                cell.alignment = al_l
+                cell.alignment = st["al_l"]
 
         cache[3][f"O{i}"] = (f"{r['unit']} - {r['clean_std']}", True)
         cache[3][f"P{i}"] = (b_exact, False)
@@ -2189,17 +2289,19 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         ws_b.cell(i, 32).number_format = "0"
 
         if r["dist_source"] == "INTERPOLATED_U_LINE":
-            ws_b.cell(i, 27).fill = fill_interp
+            ws_b.cell(i, 27).fill = st["fill_interp"]
         elif r["dist_source"] == "CONFLICT_RESOLVED":
-            ws_b.cell(i, 27).fill = fill_conf
+            ws_b.cell(i, 27).fill = st["fill_conf"]
 
         rc = ws_b.cell(i, 33)
         if r["risk_tier"] == "CRITICAL":
-            rc.fill = fill_crit; rc.font = f_crit
+            rc.fill = st["fill_crit"]
+            rc.font = st["f_crit"]
         elif r["risk_tier"] == "HIGH":
-            rc.fill = fill_high; rc.font = f_high
+            rc.fill = st["fill_high"]
+            rc.font = st["f_high"]
         elif r["risk_tier"] == "WATCH":
-            rc.fill = fill_yellow
+            rc.fill = st["fill_yellow"]
 
     ws_b.freeze_panes = "E2"
     ws_b.auto_filter.ref = f"A1:{get_column_letter(len(bom_headers))}489"
@@ -2211,16 +2313,21 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
     ]
     for c, w in enumerate(bom_widths, 1):
         ws_b.column_dimensions[get_column_letter(c)].width = w
-    setup_print(ws_b)
+    _setup_excel_print(ws_b)
 
-    # =========================================================================
-    # Sheet 4: STD_80_Matrix (80 independent (UNIT, STD) stations)
-    # =========================================================================
+
+def _write_sheet_std80_matrix(
+    wb: openpyxl.Workbook,
+    audit: dict[str, Any],
+    cache: dict[int, dict[str, tuple[Any, bool]]],
+    st: dict[str, Any],
+    exact_total_b: float,
+) -> None:
     ws_s = wb.create_sheet("STD_80_Matrix")
     ws_s["A1"] = "MA TRẬN 80 CỤM GIÁ ĐỘC LẬP — (UNIT/SUB, STD1–STD20)"
-    ws_s["A1"].font = f_title
+    ws_s["A1"].font = st["f_title"]
     ws_s["A2"] = "Sắp xếp theo thứ tự tải giảm dần (thùng/ngày). Mọi số lượng mã & tải đều dùng COUNTIFS/SUMIFS động."
-    ws_s["A2"].font = f_sub
+    ws_s["A2"].font = st["f_sub"]
 
     s_headers = [
         "Hạng", "UNIT/SUB", "Nhánh", "CĐ (K)", "Giá STD", "Tổng mã",
@@ -2232,7 +2339,7 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
     ]
     for c, h in enumerate(s_headers, 1):
         ws_s.cell(4, c, h)
-    style_header_row(ws_s, 4, len(s_headers), height=30)
+    _style_excel_header_row(ws_s, 4, len(s_headers), st, height=30)
 
     std_col_sums: dict[int, float] = defaultdict(float)
     for idx, rec in enumerate(audit["std_80_ranked"], 5):
@@ -2241,11 +2348,11 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         mb_ex = sum(MACHINES_PER_DAY * r["usage"] / r["qty_box"] for r in sub_st if r["mode"] == "AMM")
         gb_ex = sum(MACHINES_PER_DAY * r["usage"] / r["qty_box"] for r in sub_st if r["mode"] == "AGV")
         tb_ex = cb_ex + mb_ex + gb_ex
-        ws_s.cell(idx, 1, rec["rank"]).alignment = al_c
-        ws_s.cell(idx, 2, rec["unit"]).alignment = al_l
-        ws_s.cell(idx, 3, rec["corridor"]).alignment = al_c
-        ws_s.cell(idx, 4, rec["k_code"]).alignment = al_c
-        ws_s.cell(idx, 5, rec["std"]).alignment = al_c
+        ws_s.cell(idx, 1, rec["rank"]).alignment = st["al_c"]
+        ws_s.cell(idx, 2, rec["unit"]).alignment = st["al_l"]
+        ws_s.cell(idx, 3, rec["corridor"]).alignment = st["al_c"]
+        ws_s.cell(idx, 4, rec["k_code"]).alignment = st["al_c"]
+        ws_s.cell(idx, 5, rec["std"]).alignment = st["al_c"]
         ws_s.cell(idx, 6, f'=COUNTIFS(Cleaned_BOM!$B$2:$B$489,B{idx},Cleaned_BOM!$N$2:$N$489,E{idx})').number_format = "0"
         ws_s.cell(idx, 7, f'=COUNTIFS(Cleaned_BOM!$B$2:$B$489,B{idx},Cleaned_BOM!$N$2:$N$489,E{idx},Cleaned_BOM!$L$2:$L$489,"CTU")').number_format = "0"
         ws_s.cell(idx, 8, f'=COUNTIFS(Cleaned_BOM!$B$2:$B$489,B{idx},Cleaned_BOM!$N$2:$N$489,E{idx},Cleaned_BOM!$L$2:$L$489,"AMM")').number_format = "0"
@@ -2261,9 +2368,9 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         ws_s.cell(idx, 18, rec["Q_m"]).number_format = "0.0"
         ws_s.cell(idx, 19, rec["U_m"]).number_format = "0.0"
         ws_s.cell(idx, 20, f"=R{idx}+S{idx}").number_format = "0.0"
-        ws_s.cell(idx, 21, rec["dist_source"]).alignment = al_c
-        ws_s.cell(idx, 22, f"{rec['top_part_no']} ({rec['top_part_mode']}, {rec['top_part_boxes']:.1f})").alignment = al_l
-        ws_s.cell(idx, 23, rec["dist_audit_flag"]).alignment = al_l
+        ws_s.cell(idx, 21, rec["dist_source"]).alignment = st["al_c"]
+        ws_s.cell(idx, 22, f"{rec['top_part_no']} ({rec['top_part_mode']}, {rec['top_part_boxes']:.1f})").alignment = st["al_l"]
+        ws_s.cell(idx, 23, rec["dist_audit_flag"]).alignment = st["al_l"]
         ws_s.cell(idx, 24, rec["V_m"]).number_format = "0.0"
         ws_s.cell(idx, 25, rec["W_m"]).number_format = "0.0"
         ws_s.cell(idx, 26, f"=X{idx}+Y{idx}").number_format = "0.0"
@@ -2282,57 +2389,63 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         for cc, cv in [(6, rec["total_items"]), (7, rec["ctu_items"]), (8, rec["amm_items"]), (9, rec["agv_items"]), (10, cb_ex), (11, mb_ex), (12, gb_ex), (13, tb_ex)]:
             std_col_sums[cc] += cv
         for c in range(1, 27):
-            cell = ws_s.cell(idx, c); cell.border = brd; cell.font = f_body
+            cell = ws_s.cell(idx, c)
+            cell.border = st["brd"]
+            cell.font = st["f_body"]
             if c in range(6, 21) or c in (24, 25, 26):
-                cell.alignment = al_r
+                cell.alignment = st["al_r"]
         if rec["rank"] <= 5:
-            ws_s.cell(idx, 13).fill = fill_crit; ws_s.cell(idx, 13).font = f_crit
+            ws_s.cell(idx, 13).fill = st["fill_crit"]
+            ws_s.cell(idx, 13).font = st["f_crit"]
         elif rec["rank"] <= 10:
-            ws_s.cell(idx, 13).fill = fill_high; ws_s.cell(idx, 13).font = f_high
+            ws_s.cell(idx, 13).fill = st["fill_high"]
+            ws_s.cell(idx, 13).font = st["f_high"]
         if rec["dist_source"] == "INTERPOLATED_U_LINE":
-            ws_s.cell(idx, 21).fill = fill_interp
+            ws_s.cell(idx, 21).fill = st["fill_interp"]
         elif rec["dist_source"] == "CONFLICT_RESOLVED":
-            ws_s.cell(idx, 21).fill = fill_conf
+            ws_s.cell(idx, 21).fill = st["fill_conf"]
 
-    ws_s.cell(85, 2, "TỔNG 80 GIÁ").alignment = al_l
+    ws_s.cell(85, 2, "TỔNG 80 GIÁ").alignment = st["al_l"]
     for c in range(6, 14):
         cl = get_column_letter(c)
         cell = ws_s.cell(85, c, f"=SUM({cl}5:{cl}84)")
         cell.number_format = "0.00" if c >= 10 else "0"
-        cell.alignment = al_r
+        cell.alignment = st["al_r"]
         cache[4][f"{cl}85"] = (int(std_col_sums[c]) if c <= 9 else std_col_sums[c], False)
     for c in range(1, 27):
-        ws_s.cell(85, c).font = f_bold; ws_s.cell(85, c).fill = fill_tot; ws_s.cell(85, c).border = brd_tot
+        cell = ws_s.cell(85, c)
+        cell.font = st["f_bold"]
+        cell.fill = st["fill_tot"]
+        cell.border = st["brd_tot"]
 
     ws_s.freeze_panes = "F5"
     ws_s.auto_filter.ref = "A4:Z84"
     sw = [6, 16, 8, 7, 8, 8, 7, 7, 7, 10, 10, 10, 11, 10, 9, 9, 10, 9, 9, 10, 19, 25, 34, 9, 9, 10]
     for c, w in enumerate(sw, 1):
         ws_s.column_dimensions[get_column_letter(c)].width = w
-    setup_print(ws_s)
+    _setup_excel_print(ws_s)
 
-    # =========================================================================
-    # Sheet 5: Audit_Log_Changes (all 78 direct row edits + 10 non-int + FlexSim 23)
-    # =========================================================================
+
+def _write_sheet_audit_log(wb: openpyxl.Workbook, audit: dict[str, Any], st: dict[str, Any]) -> None:
     ws_a = wb.create_sheet("Audit_Log_Changes")
     ws_a["A1"] = "NHẬT KÝ SỬA ĐỔI DỮ LIỆU & ĐỐI CHIẾU 23 MÃ FLEXSIM"
-    ws_a["A1"].font = f_title
+    ws_a["A1"].font = st["f_title"]
     ws_a["A2"] = f"Tổng cộng {len(audit['change_log'])} sửa đổi trực tiếp (22 xóa trùng cờ AGV + 45 đóng băng VLOOKUP + 8 sửa SDT19 + 3 xử lý xung đột khoảng cách). Cộng thêm 299 dòng ánh xạ lại (Q, U) theo mét."
-    ws_a["A2"].font = f_sub
+    ws_a["A2"].font = st["f_sub"]
 
     a_headers = ["STT", "Excel Row", "UNIT/SUB", "Part_No", "Loại sửa đổi", "Cột", "Giá trị trước", "Giá trị sau", "Diễn giải"]
     for c, h in enumerate(a_headers, 1):
         ws_a.cell(4, c, h)
-    style_header_row(ws_a, 4, 9, height=24)
+    _style_excel_header_row(ws_a, 4, 9, st, height=24)
 
     for idx, ch in enumerate(audit["change_log"], 1):
         rr = idx + 4
-        ws_a.cell(rr, 1, idx).alignment = al_c
-        ws_a.cell(rr, 2, ch["excel_row"]).alignment = al_c
-        ws_a.cell(rr, 3, ch["unit"]).alignment = al_l
-        ws_a.cell(rr, 4, ch["part_no"]).alignment = al_c
-        ws_a.cell(rr, 5, ch["category"]).alignment = al_c
-        ws_a.cell(rr, 6, ch["column"]).alignment = al_c
+        ws_a.cell(rr, 1, idx).alignment = st["al_c"]
+        ws_a.cell(rr, 2, ch["excel_row"]).alignment = st["al_c"]
+        ws_a.cell(rr, 3, ch["unit"]).alignment = st["al_l"]
+        ws_a.cell(rr, 4, ch["part_no"]).alignment = st["al_c"]
+        ws_a.cell(rr, 5, ch["category"]).alignment = st["al_c"]
+        ws_a.cell(rr, 6, ch["column"]).alignment = st["al_c"]
         c_bef = ws_a.cell(rr, 7)
         # Store raw before-text strictly as literal TEXT (never live <f> external VLOOKUP!)
         s_bef = str(ch["before"])
@@ -2340,30 +2453,34 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         c_bef.data_type = "s"
         if s_bef.startswith("="):
             c_bef.quotePrefix = True
-        c_bef.alignment = al_l
-        ws_a.cell(rr, 8, ch["after"]).alignment = al_c
-        ws_a.cell(rr, 9, ch["detail"]).alignment = al_l
+        c_bef.alignment = st["al_l"]
+        ws_a.cell(rr, 8, ch["after"]).alignment = st["al_c"]
+        ws_a.cell(rr, 9, ch["detail"]).alignment = st["al_l"]
         for c in range(1, 10):
-            ws_a.cell(rr, c).border = brd; ws_a.cell(rr, c).font = f_body
+            cell = ws_a.cell(rr, c)
+            cell.border = st["brd"]
+            cell.font = st["f_body"]
 
     # Sub-table: 10 non-integer 入数
     r_start = len(audit["change_log"]) + 7
-    ws_a.cell(r_start, 1, "BẢNG PHỤ A — 10 dòng có 入数 (cột F) không nguyên").font = f_sec
+    ws_a.cell(r_start, 1, "BẢNG PHỤ A — 10 dòng có 入数 (cột F) không nguyên").font = st["f_sec"]
     for c, h in enumerate(["Excel Row", "UNIT/SUB", "Part_No", "Part_Name", "Mode", "Usage", "入数 (F)", "Thùng/ngày"], 1):
         ws_a.cell(r_start + 1, c, h)
-    style_header_row(ws_a, r_start + 1, 8, fill=fill_hdr_gray, height=22)
+    _style_excel_header_row(ws_a, r_start + 1, 8, st, fill=st["fill_hdr_gray"], height=22)
     for k, nf in enumerate(audit["non_int_f_rows"], r_start + 2):
         for c, v in enumerate([nf["excel_row"], nf["unit"], nf["part_no"], nf["part_name"], nf["mode"], nf["usage"], nf["qty_box"], round(nf["boxes_day"], 4)], 1):
-            cell = ws_a.cell(k, c, v); cell.border = brd; cell.font = f_body
-            cell.alignment = al_r if c in (6, 7, 8) else (al_c if c in (1, 3, 5) else al_l)
+            cell = ws_a.cell(k, c, v)
+            cell.border = st["brd"]
+            cell.font = st["f_body"]
+            cell.alignment = st["al_r"] if c in (6, 7, 8) else (st["al_c"] if c in (1, 3, 5) else st["al_l"])
 
     # Sub-table: FlexSim 23 parts comparison
     r_fl = r_start + len(audit["non_int_f_rows"]) + 4
-    ws_a.cell(r_fl, 1, "BẢNG PHỤ B — Đối chiếu 23 mã Oricon trong FlexSim (Ảnh FlexSim.xlsx) với BOM Excel").font = f_sec
+    ws_a.cell(r_fl, 1, "BẢNG PHỤ B — Đối chiếu 23 mã Oricon trong FlexSim (Ảnh FlexSim.xlsx) với BOM Excel").font = st["f_sec"]
     fl_hdrs = ["Part_No", "Flex K/STD", "Flex 入数", "Flex Usage", "Flex ShiftStart", "Flex th/ngày", "XL Mode", "XL K/STD", "XL 入数 / Usage", "Trạng thái & Khác biệt"]
     for c, h in enumerate(fl_hdrs, 1):
         ws_a.cell(r_fl + 1, c, h)
-    style_header_row(ws_a, r_fl + 1, len(fl_hdrs), fill=fill_hdr_blue, height=24)
+    _style_excel_header_row(ws_a, r_fl + 1, len(fl_hdrs), st, fill=st["fill_hdr_blue"], height=24)
     for k, fp in enumerate(audit["flexsim_cmp"], r_fl + 2):
         xl_qu = f"{fp['xl_qty_box']:g} / {fp['xl_usage']:g}" if fp["xl_qty_box"] is not None else "—"
         vals = [
@@ -2372,34 +2489,35 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
             xl_qu, f"{fp['status']}: {fp['diffs']}" if fp["diffs"] else fp["status"]
         ]
         for c, v in enumerate(vals, 1):
-            cell = ws_a.cell(k, c, v); cell.border = brd; cell.font = f_body
-            cell.alignment = al_r if c in (3, 4, 5, 6) else (al_c if c in (1, 2, 7, 8, 9) else al_l)
+            cell = ws_a.cell(k, c, v)
+            cell.border = st["brd"]
+            cell.font = st["f_body"]
+            cell.alignment = st["al_r"] if c in (3, 4, 5, 6) else (st["al_c"] if c in (1, 2, 7, 8, 9) else st["al_l"])
         if fp["status"] == "MISSING_IN_EXCEL":
-            ws_a.cell(k, 10).fill = fill_crit
+            ws_a.cell(k, 10).fill = st["fill_crit"]
         elif fp["status"] == "DIFF":
-            ws_a.cell(k, 10).fill = fill_high
+            ws_a.cell(k, 10).fill = st["fill_high"]
         else:
-            ws_a.cell(k, 10).fill = fill_ok
+            ws_a.cell(k, 10).fill = st["fill_ok"]
 
     for c, w in enumerate([11, 12, 16, 16, 22, 10, 32, 16, 38, 38], 1):
         ws_a.column_dimensions[get_column_letter(c)].width = w
-    setup_print(ws_a)
+    _setup_excel_print(ws_a)
 
-    # =========================================================================
-    # Sheet 6: DES_Fleet_Sizing
-    # =========================================================================
+
+def _write_sheet_des_sizing(wb: openpyxl.Workbook, des: dict[str, Any], st: dict[str, Any]) -> None:
     ws_d = wb.create_sheet("DES_Fleet_Sizing")
     ws_d["A1"] = "KẾT QUẢ MÔ PHỎNG SỰ KIỆN RỜI RẠC (DES) — ĐỊNH CỠ THIẾT BỊ 4 LINE"
-    ws_d["A1"].font = f_title
+    ws_d["A1"].font = st["f_title"]
     ws_d["A2"] = "Chân trời: 5 ca làm việc (1.190 máy/line = 136.850 s) × 5 seed pha tồn kho ngẫu nhiên · 488 mã đầy đủ · Takt = 115 s"
-    ws_d["A2"].font = f_sub
+    ws_d["A2"].font = st["f_sub"]
 
     ws_d["A4"] = "1. Đội xe ACR + CTU (189 mã Oricon/Hancon · 516,27 thùng/ngày = 67,93 thùng/giờ)"
-    ws_d["A4"].font = f_sec
+    ws_d["A4"].font = st["f_sec"]
     ch_h = ["Kịch bản", "ACR", "CTU", "Gom/chuyến", "Kẹt đường", "Tồn 3 thùng?", "Bận ACR (%)", "Bận CTU (%)", "Chuyến/giờ", "TB thùng/ch", "p95 Lead (s)", "TB lần dừng", "Seed dừng"]
     for c, h in enumerate(ch_h, 1):
         ws_d.cell(5, c, h)
-    style_header_row(ws_d, 5, len(ch_h), height=26)
+    _style_excel_header_row(ws_d, 5, len(ch_h), st, height=26)
     rr = 6
     for rec in des["ctu_results"]:
         vals = [
@@ -2411,8 +2529,10 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
             rec["mean_stop_events"], f"{rec['seeds_with_stop']}/{rec['n_seeds']}"
         ]
         for c, v in enumerate(vals, 1):
-            cell = ws_d.cell(rr, c, v); cell.border = brd; cell.font = f_body
-            cell.alignment = al_l if c == 1 else (al_c if c in (5, 6, 13) else al_r)
+            cell = ws_d.cell(rr, c, v)
+            cell.border = st["brd"]
+            cell.font = st["f_body"]
+            cell.alignment = st["al_l"] if c == 1 else (st["al_c"] if c in (5, 6, 13) else st["al_r"])
         ws_d.cell(rr, 7).number_format = "0.0%"
         ws_d.cell(rr, 8).number_format = "0.0%"
         ws_d.cell(rr, 9).number_format = "0.0"
@@ -2420,19 +2540,21 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
         ws_d.cell(rr, 11).number_format = "#,##0"
         ws_d.cell(rr, 12).number_format = "0.0"
         if rec["seeds_with_stop"] > 0:
-            ws_d.cell(rr, 13).fill = fill_crit; ws_d.cell(rr, 13).font = f_crit
+            ws_d.cell(rr, 13).fill = st["fill_crit"]
+            ws_d.cell(rr, 13).font = st["f_crit"]
         elif rec["acr_util_pct"] <= 85 and rec["ctu_util_pct"] <= 85:
-            ws_d.cell(rr, 13).fill = fill_ok; ws_d.cell(rr, 13).font = f_ok
+            ws_d.cell(rr, 13).fill = st["fill_ok"]
+            ws_d.cell(rr, 13).font = st["f_ok"]
         else:
-            ws_d.cell(rr, 13).fill = fill_high
+            ws_d.cell(rr, 13).fill = st["fill_high"]
         rr += 1
 
     rr += 1
-    ws_d.cell(rr, 1, "2. Đội xe AGV (224 mã 非Oricon · 543,79 thùng/ngày = 71,55 thùng/giờ)").font = f_sec
+    ws_d.cell(rr, 1, "2. Đội xe AGV (224 mã 非Oricon · 543,79 thùng/ngày = 71,55 thùng/giờ)").font = st["f_sec"]
     ag_h = ["Kịch bản", "AGV", "Gom tối đa", "Chuẩn bị (s)", "Chênh vòng (m)", "Kẹt đường", "Tồn 2 thùng?", "Bận AGV (%)", "Chuyến/giờ", "TB thùng/ch", "p95 Lead (s)", "TB lần dừng", "Seed dừng"]
     for c, h in enumerate(ag_h, 1):
         ws_d.cell(rr + 1, c, h)
-    style_header_row(ws_d, rr + 1, len(ag_h), fill=fill_hdr_blue, height=26)
+    _style_excel_header_row(ws_d, rr + 1, len(ag_h), st, fill=st["fill_hdr_blue"], height=26)
     rr += 2
     for rec in des["agv_results"]:
         vals = [
@@ -2443,27 +2565,31 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
             rec["mean_stop_events"], f"{rec['seeds_with_stop']}/{rec['n_seeds']}"
         ]
         for c, v in enumerate(vals, 1):
-            cell = ws_d.cell(rr, c, v); cell.border = brd; cell.font = f_body
-            cell.alignment = al_l if c == 1 else (al_c if c in (6, 7, 13) else al_r)
+            cell = ws_d.cell(rr, c, v)
+            cell.border = st["brd"]
+            cell.font = st["f_body"]
+            cell.alignment = st["al_l"] if c == 1 else (st["al_c"] if c in (6, 7, 13) else st["al_r"])
         ws_d.cell(rr, 8).number_format = "0.0%"
         ws_d.cell(rr, 9).number_format = "0.0"
         ws_d.cell(rr, 10).number_format = "0.00"
         ws_d.cell(rr, 11).number_format = "#,##0"
         ws_d.cell(rr, 12).number_format = "0.0"
         if rec["seeds_with_stop"] > 0:
-            ws_d.cell(rr, 13).fill = fill_crit; ws_d.cell(rr, 13).font = f_crit
+            ws_d.cell(rr, 13).fill = st["fill_crit"]
+            ws_d.cell(rr, 13).font = st["f_crit"]
         elif rec["util_pct"] <= 85:
-            ws_d.cell(rr, 13).fill = fill_ok; ws_d.cell(rr, 13).font = f_ok
+            ws_d.cell(rr, 13).fill = st["fill_ok"]
+            ws_d.cell(rr, 13).font = st["f_ok"]
         else:
-            ws_d.cell(rr, 13).fill = fill_high
+            ws_d.cell(rr, 13).fill = st["fill_high"]
         rr += 1
 
     rr += 1
-    ws_d.cell(rr, 1, "3. Đội xe AMM (75 mã Cellcon · 35,01 thùng/ngày = 4,61 thùng/giờ · 2-bin Kanban)").font = f_sec
+    ws_d.cell(rr, 1, "3. Đội xe AMM (75 mã Cellcon · 35,01 thùng/ngày = 4,61 thùng/giờ · 2-bin Kanban)").font = st["f_sec"]
     am_h = ["Kịch bản", "AMM", "Gom tối đa", "Chờ tối đa (s)", "Kẹt đường", "Bận AMM (%)", "Chuyến/giờ", "TB hộp/ch", "TB Lead (phút)", "TB lần dừng", "Seed dừng"]
     for c, h in enumerate(am_h, 1):
         ws_d.cell(rr + 1, c, h)
-    style_header_row(ws_d, rr + 1, len(am_h), fill=fill_hdr_gray, height=24)
+    _style_excel_header_row(ws_d, rr + 1, len(am_h), st, fill=st["fill_hdr_gray"], height=24)
     rr += 2
     for rec in des["amm_results"]:
         vals = [
@@ -2473,36 +2599,57 @@ def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
             rec["mean_stop_events"], f"{rec['seeds_with_stop']}/{rec['n_seeds']}"
         ]
         for c, v in enumerate(vals, 1):
-            cell = ws_d.cell(rr, c, v); cell.border = brd; cell.font = f_body
-            cell.alignment = al_l if c == 1 else (al_c if c in (5, 11) else al_r)
+            cell = ws_d.cell(rr, c, v)
+            cell.border = st["brd"]
+            cell.font = st["f_body"]
+            cell.alignment = st["al_l"] if c == 1 else (st["al_c"] if c in (5, 11) else st["al_r"])
         ws_d.cell(rr, 6).number_format = "0.0%"
         if rec["seeds_with_stop"] > 0:
-            ws_d.cell(rr, 11).fill = fill_crit; ws_d.cell(rr, 11).font = f_crit
+            ws_d.cell(rr, 11).fill = st["fill_crit"]
+            ws_d.cell(rr, 11).font = st["f_crit"]
         elif rec["util_pct"] <= 85:
-            ws_d.cell(rr, 11).fill = fill_ok; ws_d.cell(rr, 11).font = f_ok
+            ws_d.cell(rr, 11).fill = st["fill_ok"]
+            ws_d.cell(rr, 11).font = st["f_ok"]
         else:
-            ws_d.cell(rr, 11).fill = fill_high
+            ws_d.cell(rr, 11).fill = st["fill_high"]
         rr += 1
 
     rr += 1
-    ws_d.cell(rr, 1, "4. Mật độ qua 1 cửa nối duy nhất (Total layout.2 — đi + về = 2 lượt/chuyến)").font = f_sec
+    ws_d.cell(rr, 1, "4. Mật độ qua 1 cửa nối duy nhất (Total layout.2 — đi + về = 2 lượt/chuyến)").font = st["f_sec"]
     dh = ["Kịch bản", "CTU ch/h", "AGV ch/h", "AMM ch/h", "Tổng ch/h", "Lượt qua cửa/h", "Giãn cách TB (s)", "Giảm so chạy lẻ"]
     for c, h in enumerate(dh, 1):
         ws_d.cell(rr + 1, c, h)
-    style_header_row(ws_d, rr + 1, len(dh), height=24)
+    _style_excel_header_row(ws_d, rr + 1, len(dh), st, height=24)
     rr += 2
     for d in des["doorway"]:
         red_lbl = f"-{d['reduction_pct']:.1f}%" if d["reduction_pct"] > 0 else "0.0%"
         vals = [d["scenario"], d["ctu_trips_h"], d["agv_trips_h"], d["amm_trips_h"], d["total_trips_h"], d["door_passages_h"], d["avg_headway_s"], red_lbl]
         for c, v in enumerate(vals, 1):
-            cell = ws_d.cell(rr, c, v); cell.border = brd; cell.font = f_body
-            cell.alignment = al_l if c == 1 else (al_c if c == 8 else al_r)
+            cell = ws_d.cell(rr, c, v)
+            cell.border = st["brd"]
+            cell.font = st["f_body"]
+            cell.alignment = st["al_l"] if c == 1 else (st["al_c"] if c == 8 else st["al_r"])
         rr += 1
 
     dw = [44, 7, 9, 11, 11, 11, 11, 11, 10, 10, 11, 10, 10]
     for c, w in enumerate(dw, 1):
         ws_d.column_dimensions[get_column_letter(c)].width = w
-    setup_print(ws_d)
+    _setup_excel_print(ws_d)
+
+
+def build_cleaned_excel(audit: dict[str, Any], des: dict[str, Any]) -> None:
+    wb = openpyxl.Workbook()
+    wb.calculation.fullCalcOnLoad = True
+    # Track exact cached values for every formula cell: sheet_1based_index -> {coord: (val, is_str)}
+    cache: dict[int, dict[str, tuple[Any, bool]]] = {1: {}, 2: {}, 3: {}, 4: {}}
+    st = _create_excel_styles()
+
+    exact_total_b = _write_sheet_executive_summary(wb, audit, cache, st)
+    _write_sheet_total_summary(wb, audit, cache, st)
+    _write_sheet_cleaned_bom(wb, audit, cache, st)
+    _write_sheet_std80_matrix(wb, audit, cache, st, exact_total_b)
+    _write_sheet_audit_log(wb, audit, st)
+    _write_sheet_des_sizing(wb, des, st)
 
     wb.save(OUT_XLSX)
     expected_total = sum(len(m) for m in cache.values())

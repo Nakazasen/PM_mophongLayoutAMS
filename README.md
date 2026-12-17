@@ -19,7 +19,7 @@ Dự án phân tích dữ liệu cấp linh kiện, dựng bộ tài sản 3D t�
 >    - **`CTU` (Oricon/Hancon):** `ACR 340s + Băng tải 194s + Đổi thùng 26s + Đi (Q÷25m/ph)` `+ 2×Takt (230s)`.
 >    - **`AMM` (Cellcon):** đặt mặc định **`tối đa 5 hộp/chuyến`**, bỏ `900s` dự phòng & `1.200s` chờ gom → `Đi (U÷25m/ph) + Thao tác 5×127s (635s)` `+ 2×Takt (230s)`.
 > 3. **Xuất đủ bảng số lượng thùng trên line (`cột L`) & chi tiết từng `K1–K20` (`Cellcon / Oricon / Ngoài Oricon`):** tổng `488 mã = 506 thùng` (`481` mã giữ 1 thùng + `7` mã siêu nhanh giữ 3–5 thùng; riêng **`FUSER`: 127/127 mã đều giữ 1 thùng = `17` Cellcon + `43` Oricon + `67` Ngoài Oricon = `127` thùng**). Xuất sẵn 2 file gửi đồng nghiệp trong `bao-cao/` (và trên Google Drive): `Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx` (điền đủ `L2..L489`, bảo toàn 100% hình vẽ `Total layout.1/2` & `Detail layout`) và `Bang_so_luong_thung_tren_line_theo_K.xlsx` (`FUSER_Theo_K`, `4_Line_Theo_K`, `Chi_tiet_488_Ma`).
-> 4. **Nâng cấp trình chiếu `replay_des_4lines.html` (`13,49 MB`):** bổ sung bộ sạc không dây D-Broad cho toàn bộ đội xe, tốc độ **`5x` mặc định** trên cả thanh chính & toàn màn hình; trong chế độ **`Ẩn giao diện`** (phím `H`) bổ sung thanh gọn góc trên phải để chuyển mượt sang **3 góc trình chiếu** (`Góc kho AMS` phím `1`, `Góc line` phím `2`, `Tổng thể mặt bằng line AMS` phím `3`).
+> 4. **Nâng cấp trình chiếu `replay_des_4lines.html` (`13,50 MB`):** bổ sung bộ sạc không dây D-Broad cho toàn bộ đội xe, tốc độ **`5x` mặc định** trên cả thanh chính & toàn màn hình; trong chế độ **`Ẩn giao diện`** (phím `H`) bổ sung thanh gọn góc trên phải để chuyển mượt sang **3 góc trình chiếu** (`Góc kho AMS` phím `1`, `Góc line` phím `2`, `Tổng thể mặt bằng line AMS` phím `3`).
 >
 > **⚠️ Việc còn lại / Làm tiếp theo biên bản `20261215 Họp mô phỏng 4 line Iris.xlsx`:**
 > 1. Chạy mô phỏng đối chiếu mức độ tắc đường khi **chỉ chạy riêng 1 line `FUSER`** so với khi **chạy đủ 4 line**.
@@ -74,7 +74,7 @@ PM_mophongLayoutAMS/
 │   ├── 03-bam-gio-va-map-CTU/                          # [Cục bộ + Google Drive] Bấm giờ xuất kho, map CTU 207s, lệnh RFID, 2 file .7z
 │   └── 04-ban-ve-ban-ke-va-kho-AMS/                    # [Cục bộ + Google Drive] AMS Flow, Hancon rack, Location Master, CAD bàn BTT1/BTT2
 ├── bao-cao/                                            # Thành phẩm cuối để mở xem & trình bày (không lẫn mã nguồn)
-│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~13,49 MB, mặc định 5x, thanh chuyển mượt 3 góc trong Ẩn giao diện, sạc D-Broad, công thức +2×Takt & AMM 5 hộp, VI | 日本語)
+│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~13,50 MB, mặc định 5x, thanh chuyển mượt 3 góc trong Ẩn giao diện, sạc D-Broad, công thức +2×Takt & AMM 5 hộp, VI | 日本語)
 │   ├── Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx # Bản sao bảo toàn 100% hình vẽ layout gốc, đã điền đủ 488 dòng cột L (506 thùng)
 │   ├── Bang_so_luong_thung_tren_line_theo_K.xlsx       # Bảng tổng hợp theo từng K1–K20 tách Cellcon/Oricon/Ngoài Oricon (FUSER_Theo_K, 4_Line_Theo_K, Chi_tiet_488_Ma)
 │   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx      # Slide 10 trang 16:9 tiếng Việt
@@ -241,7 +241,7 @@ Thư mục dự án trên Google Drive: https://drive.google.com/drive/folders/1
 
 Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, các tài liệu nội bộ công ty, video nặng và bản sao thành phẩm phát hành được lưu đồng bộ trên Google Drive riêng tư (đã đối chiếu khớp 100% dung lượng byte ngày `2026-12-17`):
 - **Thư mục `bao-cao/` (6 file thành phẩm mới nhất):** https://drive.google.com/drive/folders/1XVbC0kmEEA7rk8_Fw_ZY17iSblFGLIpZ
-  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (`13,49 MB` · `13.491.277 B`)
+  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (`13,50 MB` · `13.496.306 B`)
   - [`Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx`](https://drive.google.com/file/d/1AZLFcGz-Su6IPrV-jxLofIMKq6drJhfm/view) (`2,35 MB` · `2.348.236 B`)
   - [`Bang_so_luong_thung_tren_line_theo_K.xlsx`](https://drive.google.com/file/d/10krZBLdD1pCm2G62kHx3QHLyFNvxPqYg/view) (`64,3 KB` · `64.333 B`)
   - [`ban-do-lien-ket-v2.html`](https://drive.google.com/file/d/12ow-ucN4LRJyQBEQtal1NAcI3G2hVd3_/view) (`2,14 MB` · `2.142.134 B`)

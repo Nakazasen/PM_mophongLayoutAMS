@@ -557,7 +557,7 @@ function _build3DFloorWallAndZones(geo, wh) {
   }
 }
 
-function _build3DAmsWarehouse(wh) {
+function _build3DAmsRacksAndPillars(wh) {
   // 1. Exact 1:1 Vertical North-South AMS Block 3 & Block 2 Continuous Double-Sided 5-Tier Racks (InstancedMesh)
   //    8 continuous columns per block (4 + 4 around center column aisle), flush-tiled with zero fake gaps,
   //    plus Block 2 concrete pillar cutouts on Rack 4 & Rack 8 at Z = +10.30 m matching Total layout.2!
@@ -594,7 +594,9 @@ function _build3DAmsWarehouse(wh) {
     redBand.position.set(pl.x, 0.92, pl.z);
     scene.add(redBand);
   }
+}
 
+function _build3DAmsConveyorLoop(wh) {
   // 2. Two parallel vertical main AMS roller conveyors + North/South loop connectors + exact blueprint West/East spurs + OriconGate1
   //    Enhanced from real KDTVN AMS warehouse photos (cream belt rails, brushed rollers, clear acrylic side guards, side control box + yellow floor arc)
   const convFrameMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.48, roughness: 0.45 });
@@ -873,7 +875,9 @@ function _build3DAmsWarehouse(wh) {
       scene.add(seg);
     }
   }
+}
 
+function _build3DAmsPlcQrAndNgPallets(wh) {
   // 1. Tủ điều khiển PLC băng tải (Automat, nút bật/tắt conveying, cổng mạng LAN PLC) ngay phía Bắc cua Bắc
   if (wh.plc_cabinet) {
     const pc = wh.plc_cabinet;
@@ -1045,6 +1049,9 @@ function _build3DAmsWarehouse(wh) {
       scene.add(pg);
     }
   }
+}
+
+function _build3DMateconDualDesk(wh) {
   // 3b. Bàn máy tính đôi Matecon (ACR trái · CTU phải) áp sát góc L phía Tây-Nam băng tải kho AMS (khớp Ảnh 1 & 2 hiện trường):
   //     1 bàn khung kem mặt hồng đặt 2 màn hình sát nhau (ACR x=-63.98, CTU x=-63.36, z=21.70), 1 ghế chân trượt bên trái,
   //     áp sát vách mica trong suốt phía sau (z=21.32) và nhánh nhô đầu Nam băng tải Đông ngay bên phải bàn (x=-62.85..-61.95).
@@ -1255,6 +1262,9 @@ function _build3DAmsWarehouse(wh) {
       );
     }
   }
+}
+
+function _build3DOriconGateAndFlowArrows(wh) {
   gateBeaconMats.length = 0;
   if (wh.oricon_gate && templates3d['oricon_gate.glb']) {
     const gate = templates3d['oricon_gate.glb'].clone();
@@ -1367,7 +1377,10 @@ function _build3DAmsWarehouse(wh) {
     cm.scale.set(1.25, 1.25, 1.25);
     scene.add(cm);
   }
+  return arrowGeo;
+}
 
+function _build3DEvShaftsAndConvRacks(wh, arrowGeo) {
   // 3. Three EV Elevator Shafts (EV1 beside Oricon Gate; EV2 North & EV3 Middle West of yellow EV strip per Total layout.2)
   const evShaftMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, transparent: true, opacity: 0.58 });
   const evRimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 });
@@ -1420,6 +1433,16 @@ function _build3DAmsWarehouse(wh) {
     g.position.set(cr.x, 0, cr.z);
     scene.add(g);
   }
+  return evInArrowMat;
+}
+
+function _build3DAmsWarehouse(wh) {
+  _build3DAmsRacksAndPillars(wh);
+  _build3DAmsConveyorLoop(wh);
+  _build3DAmsPlcQrAndNgPallets(wh);
+  _build3DMateconDualDesk(wh);
+  const arrowGeo = _build3DOriconGateAndFlowArrows(wh);
+  const evInArrowMat = _build3DEvShaftsAndConvRacks(wh, arrowGeo);
   return { arrowGeo, evInArrowMat };
 }
 
@@ -1480,224 +1503,221 @@ function _build3DCellconHanCSystems(wh, arrowGeo, evInArrowMat) {
   scene.add(baffaHandoffOut);
 }
 
-function _build3DFourLinesAndStations(geo) {
+function _buildLineFloorOverlayTexture3d(ln, lineStations) {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 288;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const px = xm => ((xm - ln.x) / ln.length) * c.width;
+  const py = zm => ((zm - (ln.z - ln.width / 2)) / ln.width) * c.height;
+
+  // Real factory floor lines (matching Field Photos 1-7):
+  // 1) Crisp white aisle boundary rails + outer workstation pocket lines
+  const yAisleN = py(ln.z - 0.76);
+  const yAisleS = py(ln.z + 0.76);
+  g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+  g.lineWidth = 2.6;
+  g.beginPath();
+  g.moveTo(0, yAisleN); g.lineTo(c.width, yAisleN);
+  g.moveTo(0, yAisleS); g.lineTo(c.width, yAisleS);
+  g.stroke();
+  // Outer white perimeter line inside red boundary
+  g.lineWidth = 2.0;
+  g.beginPath();
+  g.moveTo(2, 5); g.lineTo(c.width - 2, 5);
+  g.moveTo(2, c.height - 5); g.lineTo(c.width - 2, c.height - 5);
+  g.stroke();
+
+  // 2) Center dark magnetic/optical guide tape along robot corridor (Photo 4)
+  const cy = c.height * 0.5;
+  g.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.moveTo(0, cy); g.lineTo(c.width, cy);
+  g.stroke();
+
+  // Central 1-way West->East corridor stencil ("CTU+AGV+AMM ->") & 5 chevrons
+  g.fillStyle = 'rgba(250, 204, 21, 0.92)';
+  g.fillRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
+  g.strokeStyle = '#0f172a';
+  g.lineWidth = 2;
+  g.strokeRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
+  g.fillStyle = '#0f172a';
+  g.font = '800 17px "Segoe UI", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('CTU + AGV + AMM', px(ln.x + 2.45), cy + 0.5);
+
+  g.fillStyle = '#1d4ed8';
+  for (const ax of [5.4, 8.6, 11.8, 15.0, 18.0]) {
+    const x0 = px(ln.x + ax);
+    g.beginPath();
+    g.moveTo(x0 + 18, cy);
+    g.lineTo(x0 - 8, cy - 12);
+    g.lineTo(x0 - 2, cy - 5);
+    g.lineTo(x0 - 22, cy - 5);
+    g.lineTo(x0 - 22, cy + 5);
+    g.lineTo(x0 - 2, cy + 5);
+    g.lineTo(x0 - 8, cy + 12);
+    g.closePath();
+    g.fill();
+  }
+
+  // Per-station K1..K20 yellow badges, white bay dividers, black optical STD stop markers (Photo 4) & STD1..20 tags
+  for (const st of lineStations) {
+    const isSouth = st.std_num <= 10;
+    const dir = isSouth ? 1 : -1;
+    const stdSide = st.std_side || (st.std_num === 10 ? 'E' : 'W');
+    const isEastStd = stdSide === 'E';
+    const specEq = st.special_equip || '';
+    const isCompGia = (specEq === 'k17_press_chk' || specEq === 'k19_unit_clean');
+    const sx = isCompGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
+    const wx = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
+
+    // Subtle white station bay divider line perpendicular to corridor
+    const divX = px(st.x - 0.985);
+    if (divX > 4 && divX < c.width - 4) {
+      g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(divX, isSouth ? yAisleS : 5);
+      g.lineTo(divX, isSouth ? c.height - 5 : yAisleN);
+      g.stroke();
+    }
+
+    // Black optical/RFID stop marker aligned dead-center with STD rack inside aisle (Photo 4)
+    const stx = px(sx);
+    const markY = py(st.z + dir * 0.50);
+    g.fillStyle = '#0f172a';
+    g.fillRect(stx - 3.5, markY - 5, 7, 10);
+
+    // K badge along outer edge behind operator walkway (cleanly readable top-down)
+    const kx = px(wx);
+    const ky = py(st.z + dir * 2.42);
+    g.fillStyle = '#fef08a';
+    g.fillRect(kx - 17, ky - 9, 34, 18);
+    g.strokeStyle = '#ca8a04';
+    g.lineWidth = 1.4;
+    g.strokeRect(kx - 17, ky - 9, 34, 18);
+    g.fillStyle = '#0f172a';
+    g.font = '800 12px "Segoe UI", Arial, sans-serif';
+    g.fillText(`K${st.std_num}`, kx, ky + 0.5);
+
+    // STD pill right along inner corridor edge
+    const sty = py(st.z + dir * 0.72);
+    g.fillStyle = 'rgba(71, 85, 105, 0.90)';
+    g.fillRect(stx - 19, sty - 7.5, 38, 15);
+    g.fillStyle = '#ffffff';
+    g.font = '700 10px "Segoe UI", Arial, sans-serif';
+    g.fillText(`STD${st.std_num}`, stx, sty + 0.5);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function _addFinishedGoodsCart3d(cx, cz, mats) {
+  const grp = new THREE.Group();
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.94), mats.deck);
+  deck.position.set(0, 0.22, 0);
+  grp.add(deck);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.96), mats.rim);
+  rim.position.set(0, 0.27, 0);
+  grp.add(rim);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.72, 0.04), mats.rim);
+  handle.position.set(0, 0.58, -0.45);
+  grp.add(handle);
+  // 4 casters
+  const wheelGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.04, 8);
+  wheelGeo.rotateZ(Math.PI / 2);
+  for (const wx of [-0.17, 0.17]) {
+    for (const wz of [-0.34, 0.34]) {
+      const w = new THREE.Mesh(wheelGeo, mats.unit);
+      w.position.set(wx, 0.06, wz);
+      grp.add(w);
+    }
+  }
+  // Finished assembly unit resting on deck
+  const unitBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.54), mats.unit);
+  unitBox.position.set(0, 0.44, 0.06);
+  grp.add(unitBox);
+  grp.position.set(cx, 0.05, cz);
+  scene.add(grp);
+}
+
+function _addFuserSpecialProp3d(kind, stRec, mats) {
+  const grp = new THREE.Group();
+  if (kind === 'k7_clean_glue') {
+    // Làm sạch (70x40x90) + Hộp làm sạch (60x50x120) at stdX zone (FUSER K7 has no CTU/Giá Ori!)
+    const clean1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.88, 0.38), mats.body);
+    clean1.position.set(stRec.stdX, 0.52, stRec.z + 1.62);
+    grp.add(clean1);
+    const trim1 = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.06, 0.42), mats.yellow);
+    trim1.position.set(stRec.stdX, 0.96, stRec.z + 1.62);
+    grp.add(trim1);
+    const boxCab = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.16, 0.34), mats.body);
+    boxCab.position.set(stRec.stdX - 0.14, 0.66, stRec.z + 1.98);
+    grp.add(boxCab);
+    const boxRim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.38), mats.yellow);
+    boxRim.position.set(stRec.stdX - 0.14, 1.25, stRec.z + 1.98);
+    grp.add(boxRim);
+    // Bàn chờ khô keo (dark-teal bench on East edge of K7, clear of K7 operator & K8)
+    const dryTbl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.84, 0.86), mats.teal);
+    dryTbl.position.set(stRec.x + 0.91, 0.50, stRec.z + 1.95);
+    grp.add(dryTbl);
+  } else if (kind === 'k9_glue') {
+    // Bôi keo (70x40x45) yellow-trimmed glue bench cleanly East of K9 operator (clear of inverted K10)
+    const glue = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.70, 0.52), mats.body);
+    glue.position.set(stRec.x + 0.88, 0.43, stRec.z + 1.88);
+    grp.add(glue);
+    const gRim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.56), mats.yellow);
+    gRim.position.set(stRec.x + 0.88, 0.79, stRec.z + 1.88);
+    grp.add(gRim);
+  } else if (kind === 'k17_press_chk') {
+    // Kiểm tra ép (80x60x60) yellow-framed press tester flanking compact bridge at K17
+    const press = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.96, 0.52), mats.body);
+    press.position.set(stRec.x - 0.80, 0.56, stRec.z - 1.78);
+    grp.add(press);
+    const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.08, 0.56), mats.yellow);
+    pTop.position.set(stRec.x - 0.80, 1.06, stRec.z - 1.78);
+    grp.add(pTop);
+  } else if (kind === 'k19_unit_clean') {
+    // Làm sạch UNIT (90x60x130) tall cleaning booth flanking compact bridge at K19
+    const booth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.26, 0.54), mats.body);
+    booth.position.set(stRec.x - 0.80, 0.71, stRec.z - 1.78);
+    grp.add(booth);
+    const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.07, 0.58), mats.yellow);
+    bTop.position.set(stRec.x - 0.80, 1.35, stRec.z - 1.78);
+    grp.add(bTop);
+  } else if (kind === 'k20_final_chk') {
+    // Kiểm tra cuối (80x60x120) final inspection cabinet at K20 (FUSER K20 has no CTU/Giá Ori!)
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.18, 0.52), mats.body);
+    cab.position.set(stRec.stdX, 0.67, stRec.z - 1.80);
+    grp.add(cab);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.56), mats.yellow);
+    top.position.set(stRec.stdX, 1.27, stRec.z - 1.80);
+    grp.add(top);
+    const scr = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.04), mats.screen);
+    scr.position.set(stRec.stdX, 1.02, stRec.z - 2.07);
+    grp.add(scr);
+  }
+  scene.add(grp);
+}
+
+function _build3DLineFloorAndCarts(geo) {
   // 4 Independent U-lines (19.5 m x 5.2 m) — true 1:1 Detail layout + Total layout.2
   const lineMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.88 });
   const lineBorderRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
   const aisleMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ef, roughness: 0.90 });
   const uBridgeGreenMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.52 });
-  const uBridgeFrameMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.50 });
-  const fgCartDeckMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.55 });
-  const fgCartRimMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.50 });
-  const fgUnitMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.18 });
-  const specYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
-  const specBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48 });
-  const specTealMat = new THREE.MeshStandardMaterial({ color: 0x0f4c5c, roughness: 0.55 });
-  const specScreenMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, roughness: 0.3 });
-
-  function buildLineFloorOverlayTexture(ln, lineStations) {
-    const c = document.createElement('canvas');
-    c.width = 1024;
-    c.height = 288;
-    const g = c.getContext('2d');
-    g.clearRect(0, 0, c.width, c.height);
-    const px = xm => ((xm - ln.x) / ln.length) * c.width;
-    const py = zm => ((zm - (ln.z - ln.width / 2)) / ln.width) * c.height;
-
-    // Real factory floor lines (matching Field Photos 1-7):
-    // 1) Crisp white aisle boundary rails + outer workstation pocket lines
-    const yAisleN = py(ln.z - 0.76);
-    const yAisleS = py(ln.z + 0.76);
-    g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-    g.lineWidth = 2.6;
-    g.beginPath();
-    g.moveTo(0, yAisleN); g.lineTo(c.width, yAisleN);
-    g.moveTo(0, yAisleS); g.lineTo(c.width, yAisleS);
-    g.stroke();
-    // Outer white perimeter line inside red boundary
-    g.lineWidth = 2.0;
-    g.beginPath();
-    g.moveTo(2, 5); g.lineTo(c.width - 2, 5);
-    g.moveTo(2, c.height - 5); g.lineTo(c.width - 2, c.height - 5);
-    g.stroke();
-
-    // 2) Center dark magnetic/optical guide tape along robot corridor (Photo 4)
-    const cy = c.height * 0.5;
-    g.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-    g.lineWidth = 2.5;
-    g.beginPath();
-    g.moveTo(0, cy); g.lineTo(c.width, cy);
-    g.stroke();
-
-    // Central 1-way West->East corridor stencil ("CTU+AGV+AMM ->") & 5 chevrons
-    g.fillStyle = 'rgba(250, 204, 21, 0.92)';
-    g.fillRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
-    g.strokeStyle = '#0f172a';
-    g.lineWidth = 2;
-    g.strokeRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
-    g.fillStyle = '#0f172a';
-    g.font = '800 17px "Segoe UI", Arial, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('CTU + AGV + AMM', px(ln.x + 2.45), cy + 0.5);
-
-    g.fillStyle = '#1d4ed8';
-    for (const ax of [5.4, 8.6, 11.8, 15.0, 18.0]) {
-      const x0 = px(ln.x + ax);
-      g.beginPath();
-      g.moveTo(x0 + 18, cy);
-      g.lineTo(x0 - 8, cy - 12);
-      g.lineTo(x0 - 2, cy - 5);
-      g.lineTo(x0 - 22, cy - 5);
-      g.lineTo(x0 - 22, cy + 5);
-      g.lineTo(x0 - 2, cy + 5);
-      g.lineTo(x0 - 8, cy + 12);
-      g.closePath();
-      g.fill();
-    }
-
-    // Per-station K1..K20 yellow badges, white bay dividers, black optical STD stop markers (Photo 4) & STD1..20 tags
-    for (const st of lineStations) {
-      const isSouth = st.std_num <= 10;
-      const dir = isSouth ? 1 : -1;
-      const stdSide = st.std_side || (st.std_num === 10 ? 'E' : 'W');
-      const isEastStd = stdSide === 'E';
-      const specEq = st.special_equip || '';
-      const isCompGia = (specEq === 'k17_press_chk' || specEq === 'k19_unit_clean');
-      const sx = isCompGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
-      const wx = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
-
-      // Subtle white station bay divider line perpendicular to corridor
-      const divX = px(st.x - 0.985);
-      if (divX > 4 && divX < c.width - 4) {
-        g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        g.lineWidth = 1.4;
-        g.beginPath();
-        g.moveTo(divX, isSouth ? yAisleS : 5);
-        g.lineTo(divX, isSouth ? c.height - 5 : yAisleN);
-        g.stroke();
-      }
-
-      // Black optical/RFID stop marker aligned dead-center with STD rack inside aisle (Photo 4)
-      const stx = px(sx);
-      const markY = py(st.z + dir * 0.50);
-      g.fillStyle = '#0f172a';
-      g.fillRect(stx - 3.5, markY - 5, 7, 10);
-
-      // K badge along outer edge behind operator walkway (cleanly readable top-down)
-      const kx = px(wx);
-      const ky = py(st.z + dir * 2.42);
-      g.fillStyle = '#fef08a';
-      g.fillRect(kx - 17, ky - 9, 34, 18);
-      g.strokeStyle = '#ca8a04';
-      g.lineWidth = 1.4;
-      g.strokeRect(kx - 17, ky - 9, 34, 18);
-      g.fillStyle = '#0f172a';
-      g.font = '800 12px "Segoe UI", Arial, sans-serif';
-      g.fillText(`K${st.std_num}`, kx, ky + 0.5);
-
-      // STD pill right along inner corridor edge
-      const sty = py(st.z + dir * 0.72);
-      g.fillStyle = 'rgba(71, 85, 105, 0.90)';
-      g.fillRect(stx - 19, sty - 7.5, 38, 15);
-      g.fillStyle = '#ffffff';
-      g.font = '700 10px "Segoe UI", Arial, sans-serif';
-      g.fillText(`STD${st.std_num}`, stx, sty + 0.5);
-    }
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  function addFinishedGoodsCart(cx, cz) {
-    const grp = new THREE.Group();
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.94), fgCartDeckMat);
-    deck.position.set(0, 0.22, 0);
-    grp.add(deck);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.96), fgCartRimMat);
-    rim.position.set(0, 0.27, 0);
-    grp.add(rim);
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.72, 0.04), fgCartRimMat);
-    handle.position.set(0, 0.58, -0.45);
-    grp.add(handle);
-    // 4 casters
-    const wheelGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.04, 8);
-    wheelGeo.rotateZ(Math.PI / 2);
-    for (const wx of [-0.17, 0.17]) {
-      for (const wz of [-0.34, 0.34]) {
-        const w = new THREE.Mesh(wheelGeo, fgUnitMat);
-        w.position.set(wx, 0.06, wz);
-        grp.add(w);
-      }
-    }
-    // Finished assembly unit resting on deck
-    const unitBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.54), fgUnitMat);
-    unitBox.position.set(0, 0.44, 0.06);
-    grp.add(unitBox);
-    grp.position.set(cx, 0.05, cz);
-    scene.add(grp);
-  }
-
-  function addFuserSpecialProp(kind, stRec) {
-    const grp = new THREE.Group();
-    if (kind === 'k7_clean_glue') {
-      // Làm sạch (70x40x90) + Hộp làm sạch (60x50x120) at stdX zone (FUSER K7 has no CTU/Giá Ori!)
-      const clean1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.88, 0.38), specBodyMat);
-      clean1.position.set(stRec.stdX, 0.52, stRec.z + 1.62);
-      grp.add(clean1);
-      const trim1 = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.06, 0.42), specYellowMat);
-      trim1.position.set(stRec.stdX, 0.96, stRec.z + 1.62);
-      grp.add(trim1);
-      const boxCab = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.16, 0.34), specBodyMat);
-      boxCab.position.set(stRec.stdX - 0.14, 0.66, stRec.z + 1.98);
-      grp.add(boxCab);
-      const boxRim = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.38), specYellowMat);
-      boxRim.position.set(stRec.stdX - 0.14, 1.25, stRec.z + 1.98);
-      grp.add(boxRim);
-      // Bàn chờ khô keo (dark-teal bench on East edge of K7, clear of K7 operator & K8)
-      const dryTbl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.84, 0.86), specTealMat);
-      dryTbl.position.set(stRec.x + 0.91, 0.50, stRec.z + 1.95);
-      grp.add(dryTbl);
-    } else if (kind === 'k9_glue') {
-      // Bôi keo (70x40x45) yellow-trimmed glue bench cleanly East of K9 operator (clear of inverted K10)
-      const glue = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.70, 0.52), specBodyMat);
-      glue.position.set(stRec.x + 0.88, 0.43, stRec.z + 1.88);
-      grp.add(glue);
-      const gRim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.56), specYellowMat);
-      gRim.position.set(stRec.x + 0.88, 0.79, stRec.z + 1.88);
-      grp.add(gRim);
-    } else if (kind === 'k17_press_chk') {
-      // Kiểm tra ép (80x60x60) yellow-framed press tester flanking compact bridge at K17
-      const press = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.96, 0.52), specBodyMat);
-      press.position.set(stRec.x - 0.80, 0.56, stRec.z - 1.78);
-      grp.add(press);
-      const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.08, 0.56), specYellowMat);
-      pTop.position.set(stRec.x - 0.80, 1.06, stRec.z - 1.78);
-      grp.add(pTop);
-    } else if (kind === 'k19_unit_clean') {
-      // Làm sạch UNIT (90x60x130) tall cleaning booth flanking compact bridge at K19
-      const booth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.26, 0.54), specBodyMat);
-      booth.position.set(stRec.x - 0.80, 0.71, stRec.z - 1.78);
-      grp.add(booth);
-      const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.07, 0.58), specYellowMat);
-      bTop.position.set(stRec.x - 0.80, 1.35, stRec.z - 1.78);
-      grp.add(bTop);
-    } else if (kind === 'k20_final_chk') {
-      // Kiểm tra cuối (80x60x120) final inspection cabinet at K20 (FUSER K20 has no CTU/Giá Ori!)
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.18, 0.52), specBodyMat);
-      cab.position.set(stRec.stdX, 0.67, stRec.z - 1.80);
-      grp.add(cab);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.56), specYellowMat);
-      top.position.set(stRec.stdX, 1.27, stRec.z - 1.80);
-      grp.add(top);
-      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.04), specScreenMat);
-      scr.position.set(stRec.stdX, 1.02, stRec.z - 2.07);
-      grp.add(scr);
-    }
-    scene.add(grp);
-  }
+  const cartMats = {
+    deck: new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.55 }),
+    rim: new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.50 }),
+    unit: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.18 }),
+  };
 
   for (const ln of geo.lines) {
     const cx = ln.x + ln.length / 2;
@@ -1728,7 +1748,7 @@ function _build3DFourLinesAndStations(geo) {
     const lineStations = geo.stations.filter(s => s.unit === ln.unit);
     const overlayMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(ln.length, ln.width),
-      new THREE.MeshBasicMaterial({ map: buildLineFloorOverlayTexture(ln, lineStations), transparent: true, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: _buildLineFloorOverlayTexture3d(ln, lineStations), transparent: true, depthWrite: false })
     );
     overlayMesh.rotation.x = -Math.PI / 2;
     overlayMesh.position.set(cx, 0.068, ln.z);
@@ -1742,8 +1762,8 @@ function _build3DFourLinesAndStations(geo) {
     }
 
     // 2 Finished-goods carts (xe để thành phẩm 1200x700) at Northwest exit (K20) on all 4 lines
-    addFinishedGoodsCart(ln.x - 0.90, ln.z - 2.02);
-    addFinishedGoodsCart(ln.x - 0.36, ln.z - 2.02);
+    _addFinishedGoodsCart3d(ln.x - 0.90, ln.z - 2.02, cartMats);
+    _addFinishedGoodsCart3d(ln.x - 0.36, ln.z - 2.02, cartMats);
 
     const isUpper = ln.corridor === 'UPPER';
     const lblZ = isUpper ? (ln.z - 3.35) : (ln.z + 3.35);
@@ -1755,170 +1775,176 @@ function _build3DFourLinesAndStations(geo) {
       () => focusCameraOn(cx, ln.z, 17, 17)
     );
   }
+}
 
-  // Procedural lean-pipe rear multi-tier rack templates (1T / 2T / 3T sloped 12 deg toward operator -Z, matching Detail layout 矢視図A)
-  const rearPipeMat = new THREE.MeshStandardMaterial({ color: 0xcfd6df, roughness: 0.38, metalness: 0.65 });
-  const rearRailMat = new THREE.MeshStandardMaterial({ color: 0xbcc5d0, roughness: 0.34, metalness: 0.72 });
-  const rearFootMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.60 });
-  const rearDeckMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62, metalness: 0.15 });
-  const rearTrimMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.42, metalness: 0.18 });
-  const auxTrimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, metalness: 0.18 });
-
-
-  function buildRearRackTemplate3d(tiers, width, depth, isAux = false) {
-    // Exact match to real factory photos 1, 2, 5, 6, 7:
-    // - 1T & 2T: clean silver lean-pipe frame with flat matte-black tabletop plates on both tiers (Photo 5 left, 6 right, 7 left)
-    // - 3T: clean silver open 4-pipe lean-pipe frame on tiers 1 & 2 + sloped 10-deg open pipes on tier 3 (Photo 1, 2, 5 right, 7 foreground)
-    const fx = width * 0.5;
-    const fz = depth * 0.5;
-    const hFront = tiers === 3 ? 1.15 : (tiers === 2 ? 0.75 : 0.75);
-    const hBack = tiers === 3 ? 1.25 : hFront;
-    const parts = [];
-    const addBox = (mat, sx, sy, sz, x, y, z, rx = 0) => parts.push({ mat, sx, sy, sz, x, y, z, rx });
-    // 4 vertical corner posts + leveling feet (local -Z faces operator/bridge, +Z faces outer line border)
-    for (const sxS of [-1, 1]) {
-      const px = sxS * fx;
-      addBox(rearFootMat, 0.052, 0.012, 0.052, px, 0.006, -fz);
-      addBox(rearFootMat, 0.052, 0.012, 0.052, px, 0.006, fz);
-      addBox(rearPipeMat, 0.024, hFront, 0.024, px, hFront * 0.5, -fz);
-      addBox(rearPipeMat, 0.024, hBack, 0.024, px, hBack * 0.5, fz);
-    }
-    const addFlatShelf = (y, withDarkPlate = false) => {
-      for (const szS of [-1, 1]) addBox(rearPipeMat, width, 0.022, 0.022, 0, y - 0.016, szS * fz);
-      for (const sxS of [-1, 1]) addBox(rearPipeMat, 0.022, 0.022, depth, sxS * fx, y - 0.016, 0);
-      if (withDarkPlate) {
-        addBox(rearDeckMat, width - 0.02, 0.014, depth - 0.02, 0, y - 0.005, 0);
-      } else {
-        const nRails = width > 0.8 ? 4 : 2;
-        for (let ri = 0; ri < nRails; ri++) {
-          const rx = -fx + 0.11 + (ri * (width - 0.22) / Math.max(1, nRails - 1));
-          addBox(rearRailMat, 0.022, 0.022, depth - 0.01, rx, y - 0.006, 0);
-        }
-      }
-    };
-    if (tiers === 1) {
-      addBox(rearPipeMat, width, 0.020, 0.020, 0, 0.18, fz);
-      addFlatShelf(0.74, true);
-    } else if (tiers === 2) {
-      // Photo 5 left & Photo 6 right: 2-tier flat matte-black tabletop rack
-      addFlatShelf(0.28, true);
-      addFlatShelf(0.74, true);
-      if (isAux) addBox(auxTrimMat, 0.14, 0.014, 0.006, 0, 0.72, -fz - 0.014);
+function _buildRearRackTemplate3d(tiers, width, depth, isAux, mats) {
+  // Exact match to real factory photos 1, 2, 5, 6, 7:
+  // - 1T & 2T: clean silver lean-pipe frame with flat matte-black tabletop plates on both tiers (Photo 5 left, 6 right, 7 left)
+  // - 3T: clean silver open 4-pipe lean-pipe frame on tiers 1 & 2 + sloped 10-deg open pipes on tier 3 (Photo 1, 2, 5 right, 7 foreground)
+  const fx = width * 0.5;
+  const fz = depth * 0.5;
+  const hFront = tiers === 3 ? 1.15 : (tiers === 2 ? 0.75 : 0.75);
+  const hBack = tiers === 3 ? 1.25 : hFront;
+  const parts = [];
+  const addBox = (mat, sx, sy, sz, x, y, z, rx = 0) => parts.push({ mat, sx, sy, sz, x, y, z, rx });
+  // 4 vertical corner posts + leveling feet (local -Z faces operator/bridge, +Z faces outer line border)
+  for (const sxS of [-1, 1]) {
+    const px = sxS * fx;
+    addBox(mats.foot, 0.052, 0.012, 0.052, px, 0.006, -fz);
+    addBox(mats.foot, 0.052, 0.012, 0.052, px, 0.006, fz);
+    addBox(mats.pipe, 0.024, hFront, 0.024, px, hFront * 0.5, -fz);
+    addBox(mats.pipe, 0.024, hBack, 0.024, px, hBack * 0.5, fz);
+  }
+  const addFlatShelf = (y, withDarkPlate = false) => {
+    for (const szS of [-1, 1]) addBox(mats.pipe, width, 0.022, 0.022, 0, y - 0.016, szS * fz);
+    for (const sxS of [-1, 1]) addBox(mats.pipe, 0.022, 0.022, depth, sxS * fx, y - 0.016, 0);
+    if (withDarkPlate) {
+      addBox(mats.deck, width - 0.02, 0.014, depth - 0.02, 0, y - 0.005, 0);
     } else {
-      // Photo 1, 2, 5 right, 7 foreground: 3-tier open 4-pipe aluminum rack (sloped ~10 deg on top tier)
-      addFlatShelf(0.28, false);
-      addFlatShelf(0.74, false);
-      const tiltRad = -0.18;
-      const yMid = 1.195;
-      addBox(rearPipeMat, width, 0.022, 0.022, 0, 1.142, -fz);
-      addBox(rearPipeMat, width, 0.022, 0.022, 0, 1.242, fz);
-      for (const sxS of [-1, 1]) addBox(rearPipeMat, 0.022, 0.022, depth + 0.02, sxS * fx, yMid - 0.012, 0, tiltRad);
       const nRails = width > 0.8 ? 4 : 2;
       for (let ri = 0; ri < nRails; ri++) {
         const rx = -fx + 0.11 + (ri * (width - 0.22) / Math.max(1, nRails - 1));
-        addBox(rearRailMat, 0.022, 0.022, depth, rx, yMid - 0.006, 0, tiltRad);
+        addBox(mats.rail, 0.022, 0.022, depth - 0.01, rx, y - 0.006, 0);
       }
-      // Subtle front aluminum anti-slip stopper on operator edge (-fz)
-      addBox(rearRailMat, width - 0.02, 0.032, 0.012, 0, 1.164, -fz - 0.010);
     }
-    return _mergeBoxesByMat3D(parts);
-  }
-
-  function buildKitBridgeTemplate3d() {
-    // 1.0 m unit overhead/tier-3 KIT flow-roller bridge spanning workbench K_i -> K_{i+1} (Photos 1, 2, 6, 7)
-    // Scaled along X per station gap; tilted +14 deg toward operator (+Z local) matching workbench Tier 3
-    const whiteRollerMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48, metalness: 0.04 });
-    const t3Rad = 0.244; // +14 deg
-    const parts = [
-      // 2 structural aluminum support pipes underneath
-      { mat: rearPipeMat, sx: 1.0, sy: 0.022, sz: 0.022, x: 0, y: 0.005, z: -0.075 },
-      { mat: rearPipeMat, sx: 1.0, sy: 0.022, sz: 0.022, x: 0, y: -0.032, z: 0.075 },
-      // 2 inclined Placon roller channels
-      { mat: rearRailMat, sx: 1.0, sy: 0.022, sz: 0.048, x: 0, y: 0.019, z: -0.075, rx: t3Rad },
-      { mat: rearRailMat, sx: 1.0, sy: 0.022, sz: 0.048, x: 0, y: -0.019, z: 0.075, rx: t3Rad },
-    ];
-    // White plastic Placon wheels along both rails
-    for (let wi = 0; wi < 7; wi++) {
-      const wx = -0.42 + wi * 0.14;
-      parts.push({ mat: whiteRollerMat, sx: 0.024, sy: 0.024, sz: 0.034, x: wx, y: 0.033, z: -0.075, rx: t3Rad });
-      parts.push({ mat: whiteRollerMat, sx: 0.024, sy: 0.024, sz: 0.034, x: wx, y: -0.005, z: 0.075, rx: t3Rad });
+  };
+  if (tiers === 1) {
+    addBox(mats.pipe, width, 0.020, 0.020, 0, 0.18, fz);
+    addFlatShelf(0.74, true);
+  } else if (tiers === 2) {
+    // Photo 5 left & Photo 6 right: 2-tier flat matte-black tabletop rack
+    addFlatShelf(0.28, true);
+    addFlatShelf(0.74, true);
+    if (isAux) addBox(mats.auxTrim, 0.14, 0.014, 0.006, 0, 0.72, -fz - 0.014);
+  } else {
+    // Photo 1, 2, 5 right, 7 foreground: 3-tier open 4-pipe aluminum rack (sloped ~10 deg on top tier)
+    addFlatShelf(0.28, false);
+    addFlatShelf(0.74, false);
+    const tiltRad = -0.18;
+    const yMid = 1.195;
+    addBox(mats.pipe, width, 0.022, 0.022, 0, 1.142, -fz);
+    addBox(mats.pipe, width, 0.022, 0.022, 0, 1.242, fz);
+    for (const sxS of [-1, 1]) addBox(mats.pipe, 0.022, 0.022, depth + 0.02, sxS * fx, yMid - 0.012, 0, tiltRad);
+    const nRails = width > 0.8 ? 4 : 2;
+    for (let ri = 0; ri < nRails; ri++) {
+      const rx = -fx + 0.11 + (ri * (width - 0.22) / Math.max(1, nRails - 1));
+      addBox(mats.rail, 0.022, 0.022, depth, rx, yMid - 0.006, 0, tiltRad);
     }
-    return _mergeBoxesByMat3D(parts);
+    // Subtle front aluminum anti-slip stopper on operator edge (-fz)
+    addBox(mats.rail, width - 0.02, 0.032, 0.012, 0, 1.164, -fz - 0.010);
   }
+  return _mergeBoxesByMat3D(parts);
+}
 
+function _buildKitBridgeTemplate3d(mats) {
+  // 1.0 m unit overhead/tier-3 KIT flow-roller bridge spanning workbench K_i -> K_{i+1} (Photos 1, 2, 6, 7)
+  // Scaled along X per station gap; tilted +14 deg toward operator (+Z local) matching workbench Tier 3
+  const whiteRollerMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48, metalness: 0.04 });
+  const t3Rad = 0.244; // +14 deg
+  const parts = [
+    // 2 structural aluminum support pipes underneath
+    { mat: mats.pipe, sx: 1.0, sy: 0.022, sz: 0.022, x: 0, y: 0.005, z: -0.075 },
+    { mat: mats.pipe, sx: 1.0, sy: 0.022, sz: 0.022, x: 0, y: -0.032, z: 0.075 },
+    // 2 inclined Placon roller channels
+    { mat: mats.rail, sx: 1.0, sy: 0.022, sz: 0.048, x: 0, y: 0.019, z: -0.075, rx: t3Rad },
+    { mat: mats.rail, sx: 1.0, sy: 0.022, sz: 0.048, x: 0, y: -0.019, z: 0.075, rx: t3Rad },
+  ];
+  // White plastic Placon wheels along both rails
+  for (let wi = 0; wi < 7; wi++) {
+    const wx = -0.42 + wi * 0.14;
+    parts.push({ mat: whiteRollerMat, sx: 0.024, sy: 0.024, sz: 0.034, x: wx, y: 0.033, z: -0.075, rx: t3Rad });
+    parts.push({ mat: whiteRollerMat, sx: 0.024, sy: 0.024, sz: 0.034, x: wx, y: -0.005, z: 0.075, rx: t3Rad });
+  }
+  return _mergeBoxesByMat3D(parts);
+}
 
-  function buildKitPulleyGantryTemplate3d() {
-    // Authentic Kyocera overhead KIT pulley gantry (GFF-000N alu pipe cage, GFK-910 pulleys,
-    // GFW-424 green cable, GFW-441 linear slider, AIRTAC SC40-700 cylinder, Placon GFC-027 overhead bridge,
-    // translucent PVC safety wrap + red/yellow NGUY HIEM sign; 2.26 m clear headroom > 2.12 m AGV!)
-    const aluMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.36, metalness: 0.68 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.42 });
-    const cylMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.78 });
-    const cableMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42, metalness: 0.12 });
-    const mintMat = new THREE.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.45, metalness: 0.10 });
-    const placonMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38, metalness: 0.06 });
-    const signRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.02 });
-    const signYelMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.48, metalness: 0.02 });
-    const pvcMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.16, depthWrite: false });
-    const boxes = [];
-    const hTower = 2.66;
-    const hx = 0.25;
-    const zIn = 0.85, zOut = 1.34, zMid = (zIn + zOut) * 0.5;
-    const zSpan = zOut - zIn;
-    // 1) Twin vertical aluminum pipe lifter towers (South +Z and North -Z, leaving 1.70 m clear aisle!)
-    for (const s of [-1, 1]) {
-      const zi = s * zIn, zo = s * zOut, zm = s * zMid;
-      for (const sx of [-hx, hx]) {
-        for (const zz of [zi, zo]) {
-          boxes.push({ mat: darkMat, sx: 0.068, sy: 0.016, sz: 0.068, x: sx, y: 0.008, z: zz });
-          boxes.push({ mat: aluMat, sx: 0.028, sy: hTower, sz: 0.028, x: sx, y: hTower * 0.5, z: zz });
-        }
-        for (const hy of [0.14, 1.28, 2.26, hTower - 0.02]) {
-          boxes.push({ mat: aluMat, sx: 0.024, sy: 0.024, sz: zSpan, x: sx, y: hy, z: zm });
-        }
+function _buildKitPulleyGantryTemplate3d() {
+  // Authentic Kyocera overhead KIT pulley gantry (GFF-000N alu pipe cage, GFK-910 pulleys,
+  // GFW-424 green cable, GFW-441 linear slider, AIRTAC SC40-700 cylinder, Placon GFC-027 overhead bridge,
+  // translucent PVC safety wrap + red/yellow NGUY HIEM sign; 2.26 m clear headroom > 2.12 m AGV!)
+  const aluMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.36, metalness: 0.68 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.42 });
+  const cylMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.78 });
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.42, metalness: 0.12 });
+  const mintMat = new THREE.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.45, metalness: 0.10 });
+  const placonMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38, metalness: 0.06 });
+  const signRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.02 });
+  const signYelMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.48, metalness: 0.02 });
+  const pvcMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.16, depthWrite: false });
+  const boxes = [];
+  const hTower = 2.66;
+  const hx = 0.25;
+  const zIn = 0.85, zOut = 1.34, zMid = (zIn + zOut) * 0.5;
+  const zSpan = zOut - zIn;
+  // 1) Twin vertical aluminum pipe lifter towers (South +Z and North -Z, leaving 1.70 m clear aisle!)
+  for (const s of [-1, 1]) {
+    const zi = s * zIn, zo = s * zOut, zm = s * zMid;
+    for (const sx of [-hx, hx]) {
+      for (const zz of [zi, zo]) {
+        boxes.push({ mat: darkMat, sx: 0.068, sy: 0.016, sz: 0.068, x: sx, y: 0.008, z: zz });
+        boxes.push({ mat: aluMat, sx: 0.028, sy: hTower, sz: 0.028, x: sx, y: hTower * 0.5, z: zz });
       }
       for (const hy of [0.14, 1.28, 2.26, hTower - 0.02]) {
-        boxes.push({ mat: aluMat, sx: hx * 2 + 0.02, sy: 0.024, sz: 0.024, x: 0, y: hy, z: zo });
-        if (hy !== 1.28) boxes.push({ mat: aluMat, sx: hx * 2 + 0.02, sy: 0.024, sz: 0.024, x: 0, y: hy, z: zi });
+        boxes.push({ mat: aluMat, sx: 0.024, sy: 0.024, sz: zSpan, x: sx, y: hy, z: zm });
       }
-      // Vertical linear guide rails (GFW-441) + pneumatic cylinder (AIRTAC SC40-700) on outer tower face
-      for (const lx of [-0.15, 0.15]) {
-        boxes.push({ mat: cylMat, sx: 0.018, sy: 2.24, sz: 0.018, x: lx, y: 1.38, z: zo - s * 0.02 });
-      }
-      boxes.push({ mat: cylMat, sx: 0.044, sy: 0.90, sz: 0.044, x: 0, y: 0.78, z: zo - s * 0.03 });
-      boxes.push({ mat: darkMat, sx: 0.056, sy: 0.04, sz: 0.056, x: 0, y: 0.34, z: zo - s * 0.03 });
-      boxes.push({ mat: darkMat, sx: 0.056, sy: 0.04, sz: 0.056, x: 0, y: 1.24, z: zo - s * 0.03 });
-      // Top pulley sheaves (GFK-910) + green pulley cables (GFW-424)
-      for (const px of [-0.12, 0.12]) {
-        boxes.push({ mat: darkMat, sx: 0.032, sy: 0.088, sz: 0.088, x: px, y: hTower - 0.08, z: zm });
-        boxes.push({ mat: darkMat, sx: 0.032, sy: 0.088, sz: 0.088, x: px, y: hTower - 0.08, z: zo - s * 0.03 });
-        boxes.push({ mat: cableMat, sx: 0.011, sy: 1.32, sz: 0.011, x: px, y: 1.94, z: zm });
-        boxes.push({ mat: cableMat, sx: 0.011, sy: 1.85, sz: 0.011, x: px, y: 1.66, z: zo - s * 0.01 });
-        boxes.push({ mat: cableMat, sx: 0.011, sy: 0.011, sz: zSpan * 0.48, x: px, y: hTower - 0.035, z: (zm + zo) * 0.5 });
-      }
-      // Clear translucent PVC safety wrap + red/yellow NGUY HIEM warning plaque (matching factory video)
-      boxes.push({ mat: pvcMat, sx: hx * 1.92, sy: 2.38, sz: 0.008, x: 0, y: 1.34, z: zo + s * 0.016 });
-      boxes.push({ mat: signRedMat, sx: 0.22, sy: 0.055, sz: 0.012, x: 0, y: 1.72, z: zo + s * 0.024 });
-      boxes.push({ mat: signYelMat, sx: 0.22, sy: 0.135, sz: 0.012, x: 0, y: 1.62, z: zo + s * 0.024 });
     }
-    // 2) Overhead Placon roller bridge spanning across vehicle corridor at y = 2.28 m (clear above 2.12 m AGV!)
-    for (const sx of [-hx, hx]) {
-      boxes.push({ mat: aluMat, sx: 0.032, sy: 0.048, sz: zOut * 2, x: sx, y: 2.285, z: 0 });
-      boxes.push({ mat: mintMat, sx: 0.016, sy: 0.095, sz: zIn * 2 + 0.06, x: sx + (sx > 0 ? 0.022 : -0.022), y: 2.31, z: 0 });
+    for (const hy of [0.14, 1.28, 2.26, hTower - 0.02]) {
+      boxes.push({ mat: aluMat, sx: hx * 2 + 0.02, sy: 0.024, sz: 0.024, x: 0, y: hy, z: zo });
+      if (hy !== 1.28) boxes.push({ mat: aluMat, sx: hx * 2 + 0.02, sy: 0.024, sz: 0.024, x: 0, y: hy, z: zi });
     }
-    for (const tx of [-0.14, 0.14]) {
-      boxes.push({ mat: placonMat, sx: 0.046, sy: 0.028, sz: zMid * 2 + 0.36, x: tx, y: 2.305, z: 0 });
+    // Vertical linear guide rails (GFW-441) + pneumatic cylinder (AIRTAC SC40-700) on outer tower face
+    for (const lx of [-0.15, 0.15]) {
+      boxes.push({ mat: cylMat, sx: 0.018, sy: 2.24, sz: 0.018, x: lx, y: 1.38, z: zo - s * 0.02 });
     }
-    for (let rz = -0.80; rz <= 0.81; rz += 0.32) {
-      boxes.push({ mat: aluMat, sx: hx * 2, sy: 0.020, sz: 0.020, x: 0, y: 2.268, z: rz });
-    }
-    // Overhead guide cable linking top pulleys across corridor
+    boxes.push({ mat: cylMat, sx: 0.044, sy: 0.90, sz: 0.044, x: 0, y: 0.78, z: zo - s * 0.03 });
+    boxes.push({ mat: darkMat, sx: 0.056, sy: 0.04, sz: 0.056, x: 0, y: 0.34, z: zo - s * 0.03 });
+    boxes.push({ mat: darkMat, sx: 0.056, sy: 0.04, sz: 0.056, x: 0, y: 1.24, z: zo - s * 0.03 });
+    // Top pulley sheaves (GFK-910) + green pulley cables (GFW-424)
     for (const px of [-0.12, 0.12]) {
-      boxes.push({ mat: cableMat, sx: 0.010, sy: 0.010, sz: zMid * 2, x: px, y: hTower - 0.04, z: 0 });
+      boxes.push({ mat: darkMat, sx: 0.032, sy: 0.088, sz: 0.088, x: px, y: hTower - 0.08, z: zm });
+      boxes.push({ mat: darkMat, sx: 0.032, sy: 0.088, sz: 0.088, x: px, y: hTower - 0.08, z: zo - s * 0.03 });
+      boxes.push({ mat: cableMat, sx: 0.011, sy: 1.32, sz: 0.011, x: px, y: 1.94, z: zm });
+      boxes.push({ mat: cableMat, sx: 0.011, sy: 1.85, sz: 0.011, x: px, y: 1.66, z: zo - s * 0.01 });
+      boxes.push({ mat: cableMat, sx: 0.011, sy: 0.011, sz: zSpan * 0.48, x: px, y: hTower - 0.035, z: (zm + zo) * 0.5 });
     }
-    return _mergeBoxesByMat3D(boxes);
+    // Clear translucent PVC safety wrap + red/yellow NGUY HIEM warning plaque (matching factory video)
+    boxes.push({ mat: pvcMat, sx: hx * 1.92, sy: 2.38, sz: 0.008, x: 0, y: 1.34, z: zo + s * 0.016 });
+    boxes.push({ mat: signRedMat, sx: 0.22, sy: 0.055, sz: 0.012, x: 0, y: 1.72, z: zo + s * 0.024 });
+    boxes.push({ mat: signYelMat, sx: 0.22, sy: 0.135, sz: 0.012, x: 0, y: 1.62, z: zo + s * 0.024 });
   }
+  // 2) Overhead Placon roller bridge spanning across vehicle corridor at y = 2.28 m (clear above 2.12 m AGV!)
+  for (const sx of [-hx, hx]) {
+    boxes.push({ mat: aluMat, sx: 0.032, sy: 0.048, sz: zOut * 2, x: sx, y: 2.285, z: 0 });
+    boxes.push({ mat: mintMat, sx: 0.016, sy: 0.095, sz: zIn * 2 + 0.06, x: sx + (sx > 0 ? 0.022 : -0.022), y: 2.31, z: 0 });
+  }
+  for (const tx of [-0.14, 0.14]) {
+    boxes.push({ mat: placonMat, sx: 0.046, sy: 0.028, sz: zMid * 2 + 0.36, x: tx, y: 2.305, z: 0 });
+  }
+  for (let rz = -0.80; rz <= 0.81; rz += 0.32) {
+    boxes.push({ mat: aluMat, sx: hx * 2, sy: 0.020, sz: 0.020, x: 0, y: 2.268, z: rz });
+  }
+  // Overhead guide cable linking top pulleys across corridor
+  for (const px of [-0.12, 0.12]) {
+    boxes.push({ mat: cableMat, sx: 0.010, sy: 0.010, sz: zMid * 2, x: px, y: hTower - 0.04, z: 0 });
+  }
+  return _mergeBoxesByMat3D(boxes);
+}
 
+function _build3DStationsAndHighlights(geo) {
+  // Procedural lean-pipe rear multi-tier rack templates (1T / 2T / 3T sloped 12 deg toward operator -Z, matching Detail layout 矢視図A)
+  const rearMats = {
+    pipe: new THREE.MeshStandardMaterial({ color: 0xcfd6df, roughness: 0.38, metalness: 0.65 }),
+    rail: new THREE.MeshStandardMaterial({ color: 0xbcc5d0, roughness: 0.34, metalness: 0.72 }),
+    foot: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.60 }),
+    deck: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62, metalness: 0.15 }),
+    auxTrim: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, metalness: 0.18 }),
+  };
+  const specMats = {
+    yellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 }),
+    body: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.48 }),
+    teal: new THREE.MeshStandardMaterial({ color: 0x0f4c5c, roughness: 0.55 }),
+    screen: new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, roughness: 0.3 }),
+  };
 
   // ALL 80/80 K-stations (1:1 Detail layout: flush STD -> flush Middle Bridge -> dynamic 1..3-tier Rear Rack [+ Aux Rack for hot stations])
   stationList3d.length = 0;
@@ -1926,13 +1952,13 @@ function _build3DFourLinesAndStations(geo) {
   instStdRack = createInstancedAsset(templates3d['std_rack.glb'], 80, true);
   instWorkbench = createInstancedAsset(templates3d['workbench_3tier.glb'], 80, true);
   instGiaOri = createInstancedAsset(templates3d['gia_ori_rack.glb'], 80, false);
-  instRear1T = createInstancedAsset(buildRearRackTemplate3d(1, 1.04, 0.50, false), 80, false);
-  instRear2T = createInstancedAsset(buildRearRackTemplate3d(2, 1.04, 0.50, false), 80, false);
-  instRear3T = createInstancedAsset(buildRearRackTemplate3d(3, 1.04, 0.50, false), 80, false);
-  instAuxRack = createInstancedAsset(buildRearRackTemplate3d(2, 0.64, 0.38, true), 40, false);
-  instKitBridge = createInstancedAsset(buildKitBridgeTemplate3d(), 80, false);
-  instKitStub = createInstancedAsset(buildKitBridgeTemplate3d(), 20, false);
-  instKitGantry = createInstancedAsset(buildKitPulleyGantryTemplate3d(), 10, false);
+  instRear1T = createInstancedAsset(_buildRearRackTemplate3d(1, 1.04, 0.50, false, rearMats), 80, false);
+  instRear2T = createInstancedAsset(_buildRearRackTemplate3d(2, 1.04, 0.50, false, rearMats), 80, false);
+  instRear3T = createInstancedAsset(_buildRearRackTemplate3d(3, 1.04, 0.50, false, rearMats), 80, false);
+  instAuxRack = createInstancedAsset(_buildRearRackTemplate3d(2, 0.64, 0.38, true, rearMats), 40, false);
+  instKitBridge = createInstancedAsset(_buildKitBridgeTemplate3d(rearMats), 80, false);
+  instKitStub = createInstancedAsset(_buildKitBridgeTemplate3d(rearMats), 20, false);
+  instKitGantry = createInstancedAsset(_buildKitPulleyGantryTemplate3d(), 10, false);
   instOperator = createInstancedAsset(templates3d['operator.glb'], 80, false);
 
   const stdPadGeo = new THREE.BoxGeometry(1.62, 0.04, 0.98);
@@ -2064,7 +2090,7 @@ function _build3DFourLinesAndStations(geo) {
       scene.add(bay);
     }
     if (specEquip) {
-      addFuserSpecialProp(specEquip, stRec);
+      _addFuserSpecialProp3d(specEquip, stRec, specMats);
     }
   });
   instStdRack.commit(geo.stations.length);
@@ -2076,7 +2102,9 @@ function _build3DFourLinesAndStations(geo) {
   auxRackBaseCount = auxIdx;
   instAuxRack.commit(auxRackBaseCount);
   instOperator.commit(geo.stations.length);
+}
 
+function _build3DKitBridgesAndGantries(geo) {
   // Build 72 continuous inter-station KIT roller bridges (18 per line) + 8 overhead KIT pulley gantries (East K10->K11 & West K20->K1)
   for (const k of Object.keys(kitFlowByUnit)) delete kitFlowByUnit[k];
   for (const k of Object.keys(kitGantryByUnit)) delete kitGantryByUnit[k];
@@ -2116,6 +2144,12 @@ function _build3DFourLinesAndStations(geo) {
   instKitBridge.commit(kitBrIdx);
   instKitStub.commit(kitStubIdx);
   instKitGantry.commit(kitGanIdx);
+}
+
+function _build3DFourLinesAndStations(geo) {
+  _build3DLineFloorAndCarts(geo);
+  _build3DStationsAndHighlights(geo);
+  _build3DKitBridgesAndGantries(geo);
 }
 
 function _init3DInstancedPoolsAndTracks(geo) {
