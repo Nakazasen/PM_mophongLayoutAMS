@@ -21,7 +21,7 @@ Dự án phân tích dữ liệu cấp linh kiện, dựng bộ tài sản 3D t�
 > 3. **Xuất đủ bảng số lượng thùng trên line (`cột L`) & chi tiết từng `K1–K20` (`Cellcon / Oricon / Ngoài Oricon`):** tổng `488 mã = 506 thùng` (`481` mã giữ 1 thùng + `7` mã siêu nhanh giữ 3–5 thùng; riêng **`FUSER`: 127/127 mã đều giữ 1 thùng = `17` Cellcon + `43` Oricon + `67` Ngoài Oricon = `127` thùng**). Xuất sẵn 2 file gửi đồng nghiệp trong `bao-cao/` (và trên Google Drive): `Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx` (điền đủ `L2..L489`, bảo toàn 100% hình vẽ `Total layout.1/2` & `Detail layout`) và `Bang_so_luong_thung_tren_line_theo_K.xlsx` (`FUSER_Theo_K`, `4_Line_Theo_K`, `Chi_tiet_488_Ma`).
 > 4. **Nâng cấp trình chiếu `replay_des_4lines.html` (`13,50 MB`):** bổ sung bộ sạc không dây D-Broad cho toàn bộ đội xe, tốc độ **`5x` mặc định** trên cả thanh chính & toàn màn hình; trong chế độ **`Ẩn giao diện`** (phím `H`) bổ sung thanh gọn góc trên phải để chuyển mượt sang **3 góc trình chiếu** (`Góc kho AMS` phím `1`, `Góc line` phím `2`, `Tổng thể mặt bằng line AMS` phím `3`).
 >
-> **⚠️ Việc còn lại / Làm tiếp theo biên bản `20261215 Họp mô phỏng 4 line Iris.xlsx`:**
+> **⚠️ Việc còn lại / Làm tiếp theo biên bản `20261217 Họp mô phỏng 4 line Iris.xlsx`:**
 > 1. Chạy mô phỏng đối chiếu mức độ tắc đường khi **chỉ chạy riêng 1 line `FUSER`** so với khi **chạy đủ 4 line**.
 > 2. Bổ sung chế độ mô phỏng **line đứng chờ việc khi thiếu linh kiện** (theo trao đổi giữa bác Hanazaki và anh Yagi) và đối chiếu sản lượng thực tế 5 ngày dưới ngưỡng `+2×Takt` so với ngưỡng có dự phòng kẹt đường.
 > 3. *(Tùy chọn)* Nâng cấp `Bãi chờ AMM` sang mô hình tuần tự 1 chiều FIFO tương tự `CTU` và `AGV`.
@@ -61,7 +61,7 @@ PM_mophongLayoutAMS/
 ├── README.md                                           # Tài liệu hướng dẫn này
 ├── project_paths.py                                    # Điểm định nghĩa đường dẫn duy nhất cho toàn bộ script & test
 ├── domain_rules.py                                     # Nguồn chân lý nghiệp vụ duy nhất (hằng số Takt/thiết bị, định vị cột Excel theo tiêu đề, công thức ngưỡng gọi hàng +2×Takt)
-├── 20261215 Họp mô phỏng 4 line Iris.xlsx              # Biên bản yêu cầu họp ngày 15/12 (bác Hanazaki & yêu cầu điền cột mới)
+├── 20261217 Họp mô phỏng 4 line Iris.xlsx              # Biên bản yêu cầu họp cập nhật ngày 17/12 (kế thừa bản 15/12)
 ├── goc_kho.png                                         # Ảnh chụp góc kho AMS trong mô phỏng 3D (15/12)
 ├── goc_line.jfif                                       # Ảnh thực tế trình chiếu mô phỏng 3D tại xưởng (15/12)
 ├── tai-lieu-mo-phong/                                  # Toàn bộ tài liệu đầu vào & tài liệu gốc PTHTCT + PULL
