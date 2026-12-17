@@ -1,0 +1,1902 @@
+"""Integrated 4-fleet Discrete-Event Simulation engine (_SeedSimulator + run_integrated_scenario)."""
+
+from __future__ import annotations
+
+import heapq
+import math
+import random
+from collections import Counter, deque
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+import domain_rules as dr
+from des.config import (
+    ALL_BLOCK_CAUSES,
+    BomSku,
+    FLEXSIM_STATES,
+    LiveSku,
+    SimConfig,
+    UNITS_ORDER,
+)
+from des.geometry import (
+    ACR_OPP_CHARGE_S,
+    ACR_PORT_DWELL_S,
+    ACR_SPEED_M_S,
+    ACR_TURN_180_S,
+    AGV_DEPOT_ROWS,
+    CTU_CONVEYOR_PRECALL_S,
+    DEPOT_STEP_S_PER_M,
+    _acr_aux_slot,
+    _acr_home_coords_and_slots,
+    _agv_init_slot,
+    _assign_acr_sku_slots,
+    _ctu_init_slot,
+    _make_home_positions,
+    acr_lane_for_face,
+    station_route_order,
+)
+from des.network import ActiveMover, ControlPointNetwork, DepotQueueManager
+from des.tracking import (
+    ProductionCalendar,
+    VehicleTracker,
+    _summarize_blocking,
+    travel_time_split_s,
+)
+
+
+@dataclass
+class _ScenarioShared:
+    """Immutable scenario-wide precomputed layout, calendar, and ACR slotting state."""
+
+    cal: ProductionCalendar
+    prod_shift_s: float
+    total_prod_s: float
+    shift_s: float
+    horizon_s: float
+    total_ticks: int
+    n_b2: int
+    n_b3: int
+    b2_share: float
+    sku_acr_block: dict[int, int]
+    acr_block_of_idx: list[int]
+    acr_home_slots: list[tuple[int, int, int]]
+    sku_acr_slot: dict[int, tuple[int, int, str, int]]
+    base_s_per_m: float
+
+
+def _prepare_scenario_shared(skus_bom: list[BomSku], cfg: SimConfig) -> _ScenarioShared:
+    cal = ProductionCalendar(enabled=cfg.enable_calendar, lunch_mode=cfg.lunch_mode, n_days=cfg.n_shifts)
+    prod_shift_s = cfg.machines_per_shift * cfg.takt_s
+    total_prod_s = cfg.n_shifts * prod_shift_s
+    shift_s = cal.day_wall_s
+    horizon_s = cal.horizon_wall_s
+    total_ticks = cfg.n_shifts * cfg.machines_per_shift
+
+    ctu_boms = [b for b in skus_bom if b.mode == 'CTU']
+    sku_acr_block: dict[int, int] = {}
+    if cfg.acr_block_split is not None:
+        n_b2, n_b3, b2_share = cfg.acr_block_split
+        assert n_b2 + n_b3 == cfg.n_acr, 'acr_block_split must sum to n_acr'
+    else:
+        n_b2 = (cfg.n_acr + 1) // 2
+        n_b3 = cfg.n_acr - n_b2
+        b2_share = (n_b2 / cfg.n_acr) if cfg.n_acr > 0 else 1.0
+
+    tot_b = sum(b.boxes_day for b in ctu_boms)
+    hancon_est = 6.0 if (cfg.include_hancon_supply and cfg.acr_block_split is None and n_b3 > 0) else 0.0
+    target_b2 = max(0.0, (tot_b + hancon_est) * b2_share - hancon_est) if n_b3 > 0 else tot_b
+    target_b3 = max(0.0, tot_b - target_b2)
+    cur_b2 = 0.0
+    cur_b3 = 0.0
+    for b in sorted(ctu_boms, key=lambda x: (-x.boxes_day, x.idx)):
+        if n_b3 == 0 or (target_b2 - cur_b2) >= (target_b3 - cur_b3) - 1e-6:
+            sku_acr_block[b.idx] = 0
+            cur_b2 += b.boxes_day
+        else:
+            sku_acr_block[b.idx] = 1
+            cur_b3 += b.boxes_day
+    acr_block_of_idx = [0] * n_b2 + [1] * n_b3
+    _, acr_home_slots = _acr_home_coords_and_slots(acr_block_of_idx)
+    sku_acr_slot = _assign_acr_sku_slots(ctu_boms, sku_acr_block)
+    base_s_per_m = (60.0 / 25.0) if cfg.ctu_use_excel_speed else (1.0 / cfg.ctu_speed_straight_m_s)
+    return _ScenarioShared(
+        cal=cal, prod_shift_s=prod_shift_s, total_prod_s=total_prod_s,
+        shift_s=shift_s, horizon_s=horizon_s, total_ticks=total_ticks,
+        n_b2=n_b2, n_b3=n_b3, b2_share=b2_share,
+        sku_acr_block=sku_acr_block, acr_block_of_idx=acr_block_of_idx,
+        acr_home_slots=acr_home_slots, sku_acr_slot=sku_acr_slot,
+        base_s_per_m=base_s_per_m,
+    )
+
+
+class _SeedSimulator:
+    """Per-seed integrated 4-fleet DES runner with cohesive dispatcher methods."""
+
+    def __init__(
+        self,
+        skus_bom: list[BomSku],
+        cfg: SimConfig,
+        shared: _ScenarioShared,
+        seed_i: int,
+        seed: int,
+        stop_counter_by_mode: dict[str, Counter[str]],
+        key_buffers: dict[str, int],
+    ) -> None:
+        self.skus_bom = skus_bom
+        self.cfg = cfg
+        self.cal = shared.cal
+        self.prod_shift_s = shared.prod_shift_s
+        self.total_prod_s = shared.total_prod_s
+        self.shift_s = shared.shift_s
+        self.horizon_s = shared.horizon_s
+        self.total_ticks = shared.total_ticks
+        self.n_b2 = shared.n_b2
+        self.n_b3 = shared.n_b3
+        self.b2_share = shared.b2_share
+        self.sku_acr_block = shared.sku_acr_block
+        self.acr_block_of_idx = shared.acr_block_of_idx
+        self.acr_home_slots = shared.acr_home_slots
+        self.sku_acr_slot = shared.sku_acr_slot
+        self.base_s_per_m = shared.base_s_per_m
+        self.stop_counter_by_mode = stop_counter_by_mode
+        self.key_buffers = key_buffers
+        self.seed_i = seed_i
+        self.seed = seed
+        self.rng = random.Random(seed)
+        self.rec_h = self.horizon_s if (cfg.record_trace_shift1 and seed_i == 0) else 0.0
+        self.net = ControlPointNetwork(enable_blocking=cfg.enable_blocking)
+        self.homes = _make_home_positions(cfg.n_acr, cfg.n_ctu, cfg.n_agv, cfg.n_amm, acr_block_of_idx=self.acr_block_of_idx)
+        self.acrs = [VehicleTracker(f'ACR_{i + 1}', 'ACR', self.homes['ACR'][i]) for i in range(cfg.n_acr)]
+        self.ctus = [VehicleTracker(f'CTU_{i + 1}', 'CTU', self.homes['CTU'][i]) for i in range(cfg.n_ctu)]
+        self.agvs = [VehicleTracker(f'AGV_{i + 1}', 'AGV', self.homes['AGV'][i]) for i in range(cfg.n_agv)]
+        self.amms = [VehicleTracker(f'AMM_{i + 1}', 'AMM', self.homes['AMM'][i]) for i in range(cfg.n_amm)]
+        self.veh_offset = {
+            'ACR': 0,
+            'CTU': cfg.n_acr,
+            'AGV': cfg.n_acr + cfg.n_ctu,
+            'AMM': cfg.n_acr + cfg.n_ctu + cfg.n_agv,
+        }
+        self.acr_s_per_m = 1.0 / ACR_SPEED_M_S
+        self._init_live_skus()
+        self._init_queues_and_counters()
+        self._schedule_inbound_arrivals()
+
+    def _leg_time(self, dist_m: float, corner_m: float) -> float:
+        if self.cfg.ctu_use_excel_speed:
+            return dist_m * (60.0 / 25.0)
+        return travel_time_split_s(dist_m, self.cfg.ctu_speed_straight_m_s, corner_m)
+
+    def _init_live_skus(self) -> None:
+        # Initialize all 488 SKUs in steady-state (s, Q) renewal phase
+        eff_policy = "rigid_3_2" if self.cfg.rigid_buffers else self.cfg.rack_policy
+        trig_mode = self.cfg.pull_trigger_mode  # "box_place" (Hanazaki rule) | "box_place_1box" | "legacy_piece"
+        self.live_skus: list[LiveSku] = []
+        for b in self.skus_bom:
+            prep_est = self.cfg.agv_batch_window_s
+            if b.mode == "CTU":
+                go_s = self._leg_time(b.ctu_go_m, 9.0)
+                back_s = self._leg_time(b.ctu_back_m, 11.0)
+                base_lt = self.cfg.acr_cycle_s + self.cfg.conv_total_s + self.cfg.ctu_pick_s + go_s + self.cfg.ctu_swap_s
+            elif b.mode == "AGV":
+                go_m = max(40.0, b.agv_go_m - self.cfg.agv_rt_delta_m / 2.0)
+                bk_m = max(40.0, b.agv_back_m - self.cfg.agv_rt_delta_m / 2.0)
+                go_s = self._leg_time(go_m, 9.0)
+                back_s = self._leg_time(bk_m, 9.0)
+                prep_est = self.cfg.agv_batch_window_s if self.cfg.agv_max_batch > 1 else self.cfg.agv_load_per_box_s
+                agv_line_op_s = 2.0 * self.cfg.agv_xyz_dwell_s + (self.cfg.agv_under_table_travel_s if self.cfg.agv_separate_under_table else 0.0)
+                base_lt = prep_est + go_s + agv_line_op_s
+            else:  # AMM
+                go_s = self._leg_time(b.amm_go_m, 9.0)
+                back_s = self._leg_time(b.amm_back_m, 9.0)
+                lid_est = self.cfg.amm_open_lid_s * (self.cfg.amm_max_batch if (self.cfg.amm_lid_per_box or self.cfg.amm_lid_per_stop) else 1)
+                trip_handle_est = (
+                    self.cfg.amm_wh_flat_swap_s
+                    + self.cfg.amm_max_batch * (self.cfg.amm_wh_load_per_box_s + self.cfg.amm_wh_drop_per_box_s)
+                    + lid_est
+                    + self.cfg.amm_max_batch * (self.cfg.amm_collect_empty_s + self.cfg.amm_supply_full_s)
+                )
+                base_lt = go_s + trip_handle_est + self.cfg.amm_safety_margin_s
+
+            pol = dr.compute_sku_pull_policy(
+                mode=b.mode,
+                usage=b.usage,
+                qty_box=b.qty_box,
+                sec_per_box=b.sec_per_box,
+                base_lt=base_lt,
+                takt_s=self.cfg.takt_s,
+                trigger_mode=trig_mode,
+                rack_policy=eff_policy,
+                acr_cycle_s=self.cfg.acr_cycle_s,
+                prep_est_s=prep_est,
+                enable_blocking=self.cfg.enable_blocking,
+                ctu_availability=self.cfg.ctu_availability,
+            )
+            max_b = pol.max_boxes
+            rop = pol.rop
+            rop_lt_use = pol.rop_lt_use
+            init_h = self.rng.uniform(pol.init_lo, pol.init_hi)
+
+            if self.cfg.init_stock_mode == "zero":
+                init_h = 0.0
+            elif self.cfg.init_stock_mode == "one_box":
+                init_h = float(b.qty_box)
+            if self.seed_i == 0 and b.part_no in ("3V2L700140", "3V2ND29010", "3V2XC29011", "3V2L712010"):
+                self.key_buffers[b.part_no] = max_b
+            self.live_skus.append(LiveSku(
+                bom=b,
+                go_s=go_s,
+                back_s=back_s,
+                max_boxes=max_b,
+                rop_parts=rop,
+                on_hand=init_h,
+                lead_time_s=rop_lt_use,
+            ))
+
+    def _init_queues_and_counters(self) -> None:
+        # Event heap: (time_s, seq, kind, payload)
+        self.ev_seq = 0
+        self.pq: list[tuple[float, int, str, Any]] = []
+        # Queues & instrumentation
+        self.acr_queues: list[list[tuple[float, str, int, int | None]]] = [[], []]
+        self.ctu_ready: list[tuple[float, float, str, int, int | None, float]] = []
+        self.agv_pending: dict[str, list[tuple[float, int]]] = {"UPPER": [], "LOWER": []}
+        self.agv_staging: list[dict[str, Any]] = []
+        self.amm_pending: list[tuple[float, float, int]] = []
+
+        self.depot_s_per_m = max(self.base_s_per_m, DEPOT_STEP_S_PER_M)
+        self.ctu_depot = DepotQueueManager(
+            self.net, "CTU", self.ctus, self.net.ctu_en_cids, self.net.ctu_bay_cids, self.net.ctu_ex_cids,
+            self.net.by_name["WH_RET_EV_10"], _ctu_init_slot, min_active_lanes=3, step_s_per_m=self.depot_s_per_m,
+        )
+        self.agv_depot = DepotQueueManager(
+            self.net, "AGV", self.agvs, self.net.agv_en_cids, self.net.agv_bay_cids, self.net.agv_ex_cids,
+            self.net.by_name["AGV_CHARGE_A"], _agv_init_slot, min_active_lanes=AGV_DEPOT_ROWS, step_s_per_m=self.depot_s_per_m,
+        )
+
+        # WCS narrow-aisle lock: enforces max 1 active ACR per isolated rack lane (Lanes 0..8)
+        # Prevents both opposite-direction deadlocks AND same-direction trailing waits behind a lifting ACR
+        self.acr_aisle_lock: dict[tuple[int, int], list[Any]] = {
+            (blk, ln): ["", 0] for blk in (0, 1) for ln in range(10)
+        }
+        self.conv_out_count = 0
+        self.conv_out_peak = 0
+        self.conv_pt1_peak = 0
+        self.conv_out_full_events = 0
+        self.conv_out_block_s = 0.0
+        self.conv_out_waiters: deque[tuple[ActiveMover, float]] = deque()
+        unit_idx_map = {u: i for i, u in enumerate(UNITS_ORDER)}
+        self.st_code_of_sku = [unit_idx_map[b.unit] * 20 + (b.std_num - 1) for b in self.skus_bom]
+        self.conv_items: list[list[int]] = []  # [kind, t_enter_ds, t_arr_ds, t_exit_ds, ref_id]
+        self.v_swaps: list[list[int]] = []     # [kind, t_start_ds, t_end_ds, st_code, veh_gidx]
+        self.op_swaps: list[list[int]] = []    # [mode_id, t_ds, st_code]
+
+        self.lead_times: dict[str, list[float]] = {"CTU": [], "AGV": [], "AMM": []}
+        self.inbound_completed = 0
+        self.hancon_supplied = 0
+        self.cellcon_consumed_since_hancon = 0
+        self.cellcon_empty_buf = {"P": 0, "S": 0}
+        self.hancon_sorted_full = {"P": 0, "S": 0}
+        self.hancon_baffa_recycled = 0
+        self.hancon_rack_level = self.cfg.hancon_rack_capacity
+        self.hancon_rack_min = self.cfg.hancon_rack_capacity
+
+        self.max_batch_seen = {"ACR": 0, "CTU": 0, "AGV": 0, "AMM": 0}
+        self.agv_same_process_violations = 0
+        self.agv_under_table_stops = 0
+        self.agv_sequence_violations = 0
+        self.amm_sequence_violations = 0
+        self.amm_lower_tray_used = 0
+        self.first_stop_s: float | None = None
+        self.first_stop_info: str = ""
+        self.stockout_events_log: list[dict[str, Any]] = []
+        self.inv_sku_cfg: list[list[Any]] = (
+            [[round(sk.rop_parts, 2), int(sk.max_boxes), round(sk.on_hand, 2)] for sk in self.live_skus]
+            if self.rec_h > 0.0
+            else []
+        )
+        self.inv_orders: list[list[Any]] = []
+        self.inv_dispatches: list[list[Any]] = []
+        self.inv_deliveries: list[list[Any]] = []
+        self.inv_stockouts: list[list[Any]] = []
+        self.pre_dispatches_in_breaks = 0
+        self.first_deliv_t: list[float | None] = [None] * len(self.live_skus)
+        self.day1_line_blocked_ticks: dict[str, int] = {u: 0 for u in UNITS_ORDER}
+        self.day1_stops_total = 0
+        self.day2to5_stops_total = 0
+        self.skus_by_unit: dict[str, list[LiveSku]] = {u: [] for u in UNITS_ORDER}
+        for sk in self.live_skus:
+            self.skus_by_unit[sk.bom.unit].append(sk)
+
+        est_ctu_cycle = 813.0
+        if self.cfg.ctu_availability >= 0.9999:
+            self.ctu_fail_prob = 0.0
+            self.ctu_eff_mttr = 0.0
+        elif self.cfg.ctu_availability <= 0.30:
+            self.ctu_fail_prob = 8.0 / 11.0
+            self.ctu_eff_mttr = 360.0
+        else:
+            raw_ratio = (1.0 - self.cfg.ctu_availability) / self.cfg.ctu_availability
+            self.ctu_fail_prob = min(0.55, raw_ratio * est_ctu_cycle / self.cfg.ctu_mttr_s)
+            self.ctu_eff_mttr = (raw_ratio * est_ctu_cycle) / self.ctu_fail_prob
+
+    def _schedule_inbound_arrivals(self) -> None:
+        # Schedule ACR Inbound putaway arrivals
+        if self.cfg.inbound_boxes_per_shift > 0 and self.cfg.n_acr > 0:
+            total_in = round(self.cfg.inbound_boxes_per_shift * self.cfg.n_shifts)
+            per_shift_in = round(self.cfg.inbound_boxes_per_shift)
+            idx_in = 0
+            for sh in range(self.cfg.n_shifts):
+                base_t = sh * self.shift_s
+                count_sh = per_shift_in if sh < self.cfg.n_shifts - 1 else max(0, total_in - idx_in)
+                for k in range(count_sh):
+                    if self.cfg.inbound_pattern == "two_wave_peak":
+                        u = self.rng.random()
+                        if u < 0.35:
+                            off = self.rng.uniform(1800.0, 7200.0)
+                        elif u < 0.70:
+                            off = self.rng.uniform(14400.0, 19800.0)
+                        else:
+                            off = self.rng.uniform(0.0, self.shift_s - 60.0)
+                    else:
+                        step_in = self.shift_s / max(1, count_sh)
+                        off = (k + 0.5) * step_in
+                    if self.n_b3 == 0:
+                        blk = 0
+                    else:
+                        blk = 0 if (int((idx_in + 1) * self.b2_share + 1e-9) > int(idx_in * self.b2_share + 1e-9)) else 1
+                    self._push(base_t + off, "INBOUND_ARRIVE", (blk, idx_in))
+                    idx_in += 1
+
+    def _push(self, t: float, kind: str, payload: Any = None) -> None:
+        self.ev_seq += 1
+        heapq.heappush(self.pq, (t, self.ev_seq, kind, payload))
+
+    def _try_wake_cell(self, cid: int, now: float) -> None:
+        c = self.net.cells[cid]
+        while c.waiters:
+            if self.net.enable_blocking and c.occupant is not None:
+                return
+            chosen_i: int | None = None
+            if c.is_crossing:
+                # Priority 1: return-draining vehicles clearing the workshop loop
+                for wi, w in enumerate(c.waiters):
+                    if w.is_return_priority and self.net.can_enter(w, cid, w.step_idx + 1):
+                        chosen_i = wi
+                        break
+            if chosen_i is None:
+                for wi, w in enumerate(c.waiters):
+                    if self.net.can_enter(w, cid, w.step_idx + 1):
+                        chosen_i = wi
+                        break
+            if chosen_i is None:
+                return
+            if chosen_i == 0:
+                w = c.waiters.popleft()
+            else:
+                del_list = list(c.waiters)
+                w = del_list.pop(chosen_i)
+                c.waiters = deque(del_list)
+            w.waiting_on_cid = None
+            self._attempt_enter(w, w.step_idx + 1, now)
+            if self.net.enable_blocking:
+                return
+
+    def _release_cell(self, cid: int, mover: ActiveMover, now: float) -> None:
+        c = self.net.cells[cid]
+        if self.net.enable_blocking and c.occupant is mover:
+            c.occupant = None
+        self._try_wake_cell(cid, now)
+        for xcid in self.net.crossing_watchers.get(cid, ()):
+            self._try_wake_cell(xcid, now)
+
+    def _run_dwell_or_advance(self, mover: ActiveMover, now: float) -> None:
+        step = mover.steps[mover.step_idx]
+        dwells = step["dwells"]
+        if mover.dwell_idx < len(dwells):
+            dur, d_state, dfull, dempty, dnote, demit, dcause, doff_x = dwells[mover.dwell_idx]
+            if dcause == "CONV_OUT_GATE":
+                if self.net.enable_blocking and self.cfg.conv_out_capacity > 0 and self.conv_out_count >= self.cfg.conv_out_capacity:
+                    self.conv_out_waiters.append((mover, now))
+                    return
+                self.conv_out_count += 1
+                if self.conv_out_count > self.conv_out_peak:
+                    self.conv_out_peak = self.conv_out_count
+                dcause = ""
+            elif dcause.startswith("CONV_AT:"):
+                arr_t = float(dcause[8:])
+                if now < arr_t - 1e-6:
+                    assert mover.curr_cell is not None
+                    c_wait = self.net.cells[mover.curr_cell]
+                    mover.tracker.add_interval(now, arr_t, "LoadUnload", self.horizon_s, self.rec_h, [(c_wait.x, c_wait.z)], 0, 0, "Wait Oricon @1")
+                    self._push(arr_t, "MOVER_DWELL_NEXT", mover)
+                    return
+                dcause = ""
+            mover.dwell_idx += 1
+            assert mover.curr_cell is not None
+            c = self.net.cells[mover.curr_cell]
+            pt = (round(c.x + doff_x, 2), c.z)
+            pts_d = [(c.x, c.z), pt] if (doff_x != 0.0 and d_state in ("LoadedTravel", "EmptyTravel")) else [pt]
+            mover.tracker.add_interval(now, now + dur, d_state, self.horizon_s, self.rec_h, pts_d, dfull, dempty, dnote, blk_cause=dcause)
+            if demit is not None:
+                self._push(now + dur, demit[0], demit[1])
+            self._push(now + dur, "MOVER_DWELL_NEXT", mover)
+            return
+        next_idx = mover.step_idx + 1
+        if next_idx >= len(mover.steps):
+            last_cid = mover.curr_cell
+            mover.curr_cell = None
+            self.net.active_movers.discard(mover)
+            if not mover.keep_last_cell:
+                mover.tracker.available_at = now
+                if last_cid is not None:
+                    self._release_cell(last_cid, mover, now)
+            self._push(now, mover.done_event[0], mover.done_event[1])
+            return
+        self._attempt_enter(mover, next_idx, now)
+
+    def _attempt_enter(self, mover: ActiveMover, next_idx: int, now: float) -> None:
+        step = mover.steps[next_idx]
+        target_cid = step["cid"]
+        target_cell = self.net.cells[target_cid]
+        if self.net.can_enter(mover, target_cid, next_idx):
+            if mover.blocked_since is not None:
+                blk_dur = now - mover.blocked_since
+                mover.tracker.add_interval(
+                    mover.blocked_since, now, "Blocked", self.horizon_s, self.rec_h,
+                    [mover.blocked_pos], mover.blocked_full, mover.blocked_empty,
+                    f"{mover.blocked_cause} wait", blk_cause=mover.blocked_cause,
+                )
+                target_cell.total_block_s += blk_dur
+                if blk_dur > target_cell.max_block_s:
+                    target_cell.max_block_s = blk_dur
+                mover.blocked_since = None
+                mover.waiting_on_cid = None
+            if self.net.enable_blocking:
+                target_cell.occupant = mover
+            if target_cell.is_door_out or target_cell.is_door_ret:
+                target_cell.passages += 1
+                target_cell.passage_times.append(now)
+            if mover.curr_cell is None:
+                mover.curr_cell = target_cid
+                mover.step_idx = next_idx
+                mover.dwell_idx = 0
+                self._run_dwell_or_advance(mover, now)
+            else:
+                prev_cid = mover.curr_cell
+                prev_cell = self.net.cells[prev_cid]
+                t_s = step["travel_s"]
+                mover.tracker.add_interval(
+                    now, now + t_s, step["state"], self.horizon_s, self.rec_h,
+                    [(prev_cell.x, prev_cell.z), (target_cell.x, target_cell.z)],
+                    step["full"], step["empty"], step["note"],
+                )
+                self._push(now + t_s, "MOVER_ARRIVE", (mover, prev_cid, target_cid, next_idx))
+        else:
+            if mover.blocked_since is None:
+                mover.blocked_since = now
+                if mover.curr_cell is not None:
+                    cc = self.net.cells[mover.curr_cell]
+                    mover.blocked_pos = (cc.x, cc.z)
+                else:
+                    mover.blocked_pos = mover.tracker.home_xy
+                mover.blocked_cause = target_cell.cause
+                mover.blocked_full = step["full"]
+                mover.blocked_empty = step["empty"]
+                mover.is_return_priority = step.get("ret_prio", False)
+            if mover.waiting_on_cid != target_cid:
+                mover.waiting_on_cid = target_cid
+                target_cell.waiters.append(mover)
+
+    def _start_mover(
+        self,
+        v: VehicleTracker,
+        steps: list[dict[str, Any]],
+        now: float,
+        done_event: tuple[str, Any],
+        already_at_first_cell: bool = False,
+        keep_last_cell: bool = False,
+    ) -> None:
+        v.available_at = float("inf")
+        m = ActiveMover(v, steps, done_event, keep_last_cell=keep_last_cell)
+        self.net.active_movers.add(m)
+        if already_at_first_cell:
+            first_cid = steps[0]["cid"]
+            if self.net.enable_blocking:
+                self.net.cells[first_cid].occupant = m
+            m.curr_cell = first_cid
+            m.step_idx = 0
+            m.dwell_idx = 0
+            self._run_dwell_or_advance(m, now)
+        else:
+            self._attempt_enter(m, 0, now)
+
+    def _build_scaled_steps(
+        self,
+        seq: list[int],
+        first_stop_idx: int,
+        last_stop_idx: int,
+        target_go_s: float,
+        target_back_s: float,
+        dwells_by_idx: dict[int, list[tuple[Any, ...]]],
+        cargo_by_idx: list[tuple[str, int, int, str]],
+        ret_prio_indices: set[int] | None = None,
+        go_start_idx: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Build cell-by-cell steps preserving exact 25 m/min inside lines/depots and matching Excel v2 go_s/back_s."""
+        n_seq = len(seq)
+        dist_fn = self.net.dist
+        is_line = self.net.cell_is_line
+        base_ts = [0.0] * n_seq
+        line_go = 0.0
+        ext_go = 0.0
+        line_bk = 0.0
+        ext_bk = 0.0
+        for k in range(1, n_seq):
+            bt = dist_fn(seq[k - 1], seq[k]) * self.base_s_per_m
+            base_ts[k] = bt
+            if go_start_idx < k <= first_stop_idx:
+                if is_line[seq[k]]:
+                    line_go += bt
+                else:
+                    ext_go += bt
+            elif k > last_stop_idx:
+                if is_line[seq[k]]:
+                    line_bk += bt
+                else:
+                    ext_bk += bt
+
+        go_scale = min(1.85, max(0.55, (target_go_s - line_go) / ext_go)) if ext_go > 1e-6 else 1.0
+        bk_scale = min(1.85, max(0.55, (target_back_s - line_bk) / ext_bk)) if ext_bk > 1e-6 else 1.0
+
+        rprio = ret_prio_indices
+        steps: list[dict[str, Any]] = []
+        append_step = steps.append
+        get_dwells = dwells_by_idx.get
+        for k in range(n_seq):
+            cid = seq[k]
+            st_str, fc, ec, note_str = cargo_by_idx[k]
+            if k == 0:
+                ts = 0.0
+            elif k <= go_start_idx:
+                ts = base_ts[k]
+            elif k <= first_stop_idx:
+                ts = base_ts[k] if is_line[cid] else base_ts[k] * go_scale
+            elif k <= last_stop_idx:
+                ts = base_ts[k]
+            else:
+                ts = base_ts[k] if is_line[cid] else base_ts[k] * bk_scale
+            append_step({
+                "cid": cid,
+                "travel_s": ts if ts > 0.0 else 0.0,
+                "state": st_str,
+                "full": fc,
+                "empty": ec,
+                "note": note_str,
+                "dwells": get_dwells(k, ()),
+                "ret_prio": (cid is not None and rprio is not None and k in rprio),
+            })
+        return steps
+
+    def _find_free_vehicle(self, fleet_list: list[VehicleTracker], now: float, allowed_blk: int | None = None) -> int | None:
+        best_i = None
+        best_avail = float("inf")
+        for i, v in enumerate(fleet_list):
+            if allowed_blk is not None and self.acr_block_of_idx[i] != allowed_blk:
+                continue
+            if v.available_at <= now + 1e-9 and v.available_at < best_avail:
+                best_avail = v.available_at
+                best_i = i
+        return best_i
+
+    def _wake_conv_out_waiter(self, now: float) -> None:
+        while self.conv_out_waiters and (self.cfg.conv_out_capacity <= 0 or self.conv_out_count < self.cfg.conv_out_capacity):
+            wmover, wait_since = self.conv_out_waiters.popleft()
+            blk_dur = max(0.0, now - wait_since)
+            self.conv_out_full_events += 1
+            self.conv_out_block_s += blk_dur
+            if blk_dur > 1e-9 and wmover.curr_cell is not None:
+                wc = self.net.cells[wmover.curr_cell]
+                wdwell = wmover.steps[wmover.step_idx]["dwells"][wmover.dwell_idx]
+                wmover.tracker.add_interval(
+                    wait_since, now, "Blocked", self.horizon_s, self.rec_h,
+                    [(wc.x, wc.z)], wdwell[2], wdwell[3], "Outbound conveyor full", blk_cause="CONV_OUT_FULL",
+                )
+            self._run_dwell_or_advance(wmover, now)
+
+    def _acr_target_for_job(self, blk: int, job_type: str, sidx: int) -> tuple[int, int, int, int, str]:
+        """Return (rack_idx, face, bay_z_idx, lane, needed_dir) for an ACR job."""
+        if job_type == "OUTBOUND":
+            _, rack_idx, face, bay_z_idx = self.sku_acr_slot[sidx]
+        else:
+            rack_idx, face, bay_z_idx = _acr_aux_slot(blk, sidx)
+        lane = acr_lane_for_face(rack_idx, face)
+        return rack_idx, face, bay_z_idx, lane, ("N" if face == 0 else "S")
+
+    def _pick_acr_job_idx(self, blk: int, q: list[tuple[float, str, int, int | None]]) -> int | None:
+        """WCS narrow-aisle EDF urgency picker: max 1 active ACR per rack lane (0..8), accounting for in-flight boxes."""
+        q_cnt_by_sku: dict[int, int] = {}
+        for _, jt, si, _ in q:
+            if jt == "OUTBOUND":
+                q_cnt_by_sku[si] = q_cnt_by_sku.get(si, 0) + 1
+        seen_sku: set[int] = set()
+        best_key: tuple[int, float] | None = None
+        best_i: int | None = None
+        for i, (rq, jt, sidx, _) in enumerate(q):
+            _, _, _, lane, _needed_dir = self._acr_target_for_job(blk, jt, sidx)
+            _, cnt = self.acr_aisle_lock[(blk, lane)]
+            if cnt > 0:
+                continue  # Narrow rack aisle currently occupied by a lifting ACR -> skip to free aisle
+            if jt == "OUTBOUND":
+                if sidx in seen_sku:
+                    continue  # Always serve earliest queued order of this SKU first
+                seen_sku.add(sidx)
+                sk = self.live_skus[sidx]
+                past_acr = max(0, sk.on_order - q_cnt_by_sku.get(sidx, 1))
+                eff_parts = sk.on_hand + past_acr * sk.bom.qty_box
+                urg = (eff_parts / sk.bom.usage) * self.cfg.takt_s - sk.go_s
+                key = (0, urg)
+            elif jt == "HANCON":
+                key = (1, rq)
+            else:
+                key = (2, rq)
+            if best_key is None or key < best_key:
+                best_key = key
+                best_i = i
+        return best_i
+
+    def _try_dispatch_acr(self, now: float) -> None:
+        for blk in (0, 1):
+            q = self.acr_queues[blk]
+            while q:
+                vid = self._find_free_vehicle(self.acrs, now, allowed_blk=blk)
+                if vid is None:
+                    break
+                pick_i = self._pick_acr_job_idx(blk, q)
+                if pick_i is None:
+                    break
+                req_t, job_type, sidx, in_cidx = q.pop(pick_i)
+                v = self.acrs[vid]
+                v.trips += 1
+                v.boxes += 1
+                self.max_batch_seen["ACR"] = max(self.max_batch_seen["ACR"], 1)
+
+                rack_idx, face, bay_z_idx, lane, needed_dir = self._acr_target_for_job(blk, job_type, sidx)
+                lk = self.acr_aisle_lock[(blk, lane)]
+                lk[0] = needed_dir
+                lk[1] += 1
+
+                is_inb = job_type == "INBOUND"
+                do_charge = (v.trips % 3 == 0)
+                seq, meta = self.net.build_acr_route_cells(
+                    blk, rack_idx, face, bay_z_idx, is_inb, self.acr_home_slots[vid], charge_trip=do_charge,
+                )
+                bay_idx = meta["bay_idx"]
+                port_idx = meta["port_idx"]
+                charge_idx = meta["charge_idx"]
+                aisle_exit_idx = meta["aisle_exit_idx"]
+                turn1_idx = meta["turn1_idx"]
+                turn2_idx = meta["turn2_idx"]
+                needs_turn = bool(meta["needs_turnaround"])
+
+                n_seq = len(seq)
+                travel_ts = [0.0] * n_seq
+                total_travel_s = 0.0
+                for k in range(1, n_seq):
+                    dt = self.net.dist(seq[k - 1], seq[k]) * self.acr_s_per_m
+                    travel_ts[k] = dt
+                    total_travel_s += dt
+
+                port_dwell = min(ACR_PORT_DWELL_S, self.cfg.acr_cycle_s * 0.25)
+                charge_dwell = ACR_OPP_CHARGE_S if charge_idx is not None else 0.0
+                turn_total_s = (2.0 * ACR_TURN_180_S) if needs_turn else 0.0
+                rem_cycle = max(45.0, self.cfg.acr_cycle_s - total_travel_s - port_dwell - charge_dwell - turn_total_s)
+                # Realistic narrow-aisle shelf lift/put (<= 125 s) so ACR frees the narrow aisle promptly,
+                # while remaining Excel 340 s cycle turnaround runs off-track at Home bay (exact 340 s utilization)
+                shelf_dwell = min(125.0, rem_cycle)
+                home_sync_dwell = max(0.0, rem_cycle - shelf_dwell)
+                b_lbl = "B3" if blk == 1 else "B2"
+
+                if is_inb:
+                    tag = f"IN#{sidx}"
+                    dwells_map: dict[int, list[tuple[Any, ...]]] = {
+                        port_idx: [(port_dwell, "LoadUnload", 1, 0, f"{tag} pick @Enter", None, "", 0.0)],
+                        bay_idx: [(shelf_dwell, "LoadUnload", 1, 0, f"{tag} put R{rack_idx + 1}", None, "", 0.0)],
+                    }
+                    if needs_turn and turn1_idx is not None:
+                        dwells_map[turn1_idx] = [(ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° N→S", None, "", 0.0)]
+                    if needs_turn and turn2_idx is not None:
+                        dwells_map[turn2_idx] = [(ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° S→N", None, "", 0.0)]
+                    if charge_idx is not None:
+                        dwells_map[charge_idx] = [(charge_dwell, "Charging", 0, 0, f"Charge {charge_dwell:.0f}s @ACR {b_lbl}", None, "", 0.0)]
+                    if home_sync_dwell > 0.5:
+                        dwells_map[n_seq - 1] = [(home_sync_dwell, "LoadUnload", 0, 0, "WCS turnaround", None, "", 0.0)]
+                    steps: list[dict[str, Any]] = []
+                    for k in range(n_seq):
+                        if k <= port_idx:
+                            st_s, fc, ec, nt = "EmptyTravel", 0, 0, f"{tag}→Enter"
+                        elif k <= bay_idx:
+                            st_s, fc, ec, nt = "LoadedTravel", 1, 0, f"{tag}→R{rack_idx + 1}"
+                        else:
+                            st_s, fc, ec, nt = "EmptyTravel", 0, 0, f"{tag}→Home"
+                        ev_arr = None
+                        if k == port_idx and in_cidx is not None:
+                            ev_arr = ("INBOUND_PICKED", in_cidx)
+                        elif aisle_exit_idx is not None and k == aisle_exit_idx:
+                            ev_arr = ("ACR_AISLE_EXIT", (blk, lane))
+                        steps.append({
+                            "cid": seq[k],
+                            "travel_s": travel_ts[k],
+                            "state": st_s,
+                            "full": fc,
+                            "empty": ec,
+                            "note": nt,
+                            "dwells": dwells_map.get(k, ()),
+                            "ret_prio": False,
+                            "on_arrive": ev_arr,
+                        })
+                    self._start_mover(v, steps, now, ("INBOUND_DONE", vid))
+                else:
+                    if self.rec_h > 0.0 and job_type == "OUTBOUND" and now <= self.rec_h:
+                        self.inv_dispatches.append([round(now, 1), sidx, self.veh_offset["ACR"] + vid, 0])
+                    tag = f"HANC#{sidx}" if job_type == "HANCON" else self.live_skus[sidx].bom.part_no
+                    dwells_map = {
+                        bay_idx: [(shelf_dwell, "LoadUnload", 1, 0, f"{tag} lift R{rack_idx + 1}", None, "", 0.0)],
+                        port_idx: [(port_dwell, "LoadUnload", 1, 0, f"{tag} drop @Exit", ("ACR_CONV_DROP", (blk, req_t, job_type, sidx)), "CONV_OUT_GATE", 0.0)],
+                    }
+                    if needs_turn and turn1_idx is not None:
+                        dwells_map[turn1_idx] = [(ACR_TURN_180_S, "EmptyTravel", 0, 0, "Turn 180° N→S", None, "", 0.0)]
+                    if needs_turn and turn2_idx is not None:
+                        dwells_map[turn2_idx] = [(ACR_TURN_180_S, "LoadedTravel", 1, 0, "Turn 180° S→N", None, "", 0.0)]
+                    if charge_idx is not None:
+                        dwells_map[charge_idx] = [(charge_dwell, "Charging", 0, 0, f"Charge {charge_dwell:.0f}s @ACR {b_lbl}", None, "", 0.0)]
+                    if home_sync_dwell > 0.5:
+                        dwells_map[n_seq - 1] = [(home_sync_dwell, "LoadUnload", 0, 0, "WCS turnaround", None, "", 0.0)]
+                    steps = []
+                    for k in range(n_seq):
+                        if k <= bay_idx:
+                            st_s, fc, ec, nt = "EmptyTravel", 0, 0, f"{tag}→R{rack_idx + 1}"
+                        elif k <= port_idx:
+                            st_s, fc, ec, nt = "LoadedTravel", 1, 0, f"{tag}→Exit"
+                        else:
+                            st_s, fc, ec, nt = "EmptyTravel", 0, 0, f"{tag}→Home"
+                        ev_arr = ("ACR_AISLE_EXIT", (blk, lane)) if (aisle_exit_idx is not None and k == aisle_exit_idx) else None
+                        steps.append({
+                            "cid": seq[k],
+                            "travel_s": travel_ts[k],
+                            "state": st_s,
+                            "full": fc,
+                            "empty": ec,
+                            "note": nt,
+                            "dwells": dwells_map.get(k, ()),
+                            "ret_prio": False,
+                            "on_arrive": ev_arr,
+                        })
+                    self._start_mover(v, steps, now, ("ACR_RETURNED", vid))
+
+    def _try_dispatch_ctu(self, now: float) -> None:
+        while self.ctu_ready:
+            picked = self.ctu_depot.pick_head_vehicle(now)
+            if picked is None:
+                break
+            vid, depot_lane = picked
+
+            def _urgency(item: tuple[float, float, str, int, int | None, float]) -> float:
+                _, _rq, _jt, si, _ci, _rt = item
+                sk = self.live_skus[si]
+                eff_parts = sk.on_hand + sk.in_transit_deliv * sk.bom.qty_box
+                return (eff_parts / sk.bom.usage) * self.cfg.takt_s - sk.go_s
+
+            best_pos = min(range(len(self.ctu_ready)), key=lambda i: _urgency(self.ctu_ready[i]))
+            _, req_t, job_type, sidx, out_cidx, conv_ready_t = self.ctu_ready.pop(best_pos)
+            self.ctu_depot.mark_departing(vid)
+            v = self.ctus[vid]
+            v.trips += 1
+            v.boxes += 1
+            self.max_batch_seen["CTU"] = max(self.max_batch_seen["CTU"], 1)
+
+            sk = self.live_skus[sidx]
+            sk.in_transit_deliv += 1
+            ctu_gv = self.veh_offset["CTU"] + vid
+            if self.rec_h > 0.0 and now <= self.rec_h:
+                self.inv_dispatches.append([round(now, 1), sidx, ctu_gv, 1])
+            u, sn = sk.bom.unit, sk.bom.std_num
+            seq, stop_pos = self.net.build_route_cells("CTU", [(sk.bom.corridor, [(u, sn)])], depot_lane=depot_lane)
+            chg_idx = seq.index(self.net.by_name["CTU_CHARGE_C"])
+            pt1_idx = seq.index(self.net.by_name["PT1_PICKUP"])
+            st_idx = stop_pos[(0, u, sn)]
+            pt32_idx = seq.index(self.net.by_name["PT32_EMPTY"])
+            xing_amm_idx = seq.index(self.net.by_name["XING_AMM"])
+
+            down_s = 0.0
+            down_on_line = False
+            if self.ctu_fail_prob > 0.0 and self.rng.random() < self.ctu_fail_prob:
+                v.breakdowns += 1
+                down_s = self.rng.uniform(0.65, 1.35) * self.ctu_eff_mttr
+                # Realistic spatial split: 45% occur on-track inside line aisle (blocking trailing vehicles),
+                # 55% occur at warehouse staging / RFID / battery reset off-track before entering the main loop.
+                down_on_line = self.rng.random() < 0.45
+
+            dwells_map: dict[int, list[tuple[Any, ...]]] = {
+                pt1_idx: [(self.cfg.ctu_pick_s, "LoadUnload", 1, 0, f"{sk.bom.part_no} pick", ("CONV_PICKED", out_cidx), f"CONV_AT:{conv_ready_t:.3f}", 0.0)],
+                st_idx: [],
+                pt32_idx: [(self.cfg.ctu_empty_drop_s, "LoadUnload", 0, 1, "Drop empty Oricon @ 32", ("PT32_EMPTY_DROP", sidx), "", 0.0)],
+            }
+            if self.cfg.ctu_charge_s > 0.0:
+                dwells_map[chg_idx] = [(self.cfg.ctu_charge_s, "Charging", 0, 0, f"Charge {self.cfg.ctu_charge_s:.0f}s @C", None, "", 0.0)]
+            if down_s > 0.0 and not down_on_line:
+                # Off-track warehouse/staging minor fault recovery right at the CTU's current front depot bay
+                dwells_map[0] = [(down_s, "Blocked", 0, 0, f"CTU staging reset {down_s:.0f}s", None, "CTU_MINOR_STOP", 0.0)]
+            if down_s > 0.0 and down_on_line:
+                dwells_map[st_idx].append((down_s, "Blocked", 1, 0, f"CTU minor stop {down_s:.0f}s", None, "CTU_MINOR_STOP", 0.0))
+            dwells_map[st_idx].append((self.cfg.ctu_swap_s, "LoadUnload", 1, 1, f"Swap 1-1 @ {u} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "CTU", ctu_gv)), "", 0.0))
+
+            cargo_list = []
+            for k in range(len(seq)):
+                if k < pt1_idx:
+                    cargo_list.append(("EmptyTravel", 0, 0, "Bãi→C→1"))
+                elif k <= st_idx:
+                    cargo_list.append(("LoadedTravel", 1, 0, f"→{u} {sk.bom.std}"))
+                elif k <= pt32_idx:
+                    cargo_list.append(("EmptyTravel", 0, 1, f"Ret {u}→32"))
+                else:
+                    cargo_list.append(("EmptyTravel", 0, 0, "→Bãi chờ CTU"))
+            # Full Depot->C->Pt1->STD matches Excel go_s (no double-count of warehouse loop);
+            # STD->Pt32->DepotEntry subtracts ~42 s in-depot maneuvering/shift travel so total round-trip matches Excel back_s.
+            target_bk_s = max(60.0, sk.back_s - 42.0)
+            steps = self._build_scaled_steps(
+                seq, st_idx, st_idx, sk.go_s, target_bk_s,
+                dwells_map, cargo_list, ret_prio_indices={xing_amm_idx}, go_start_idx=0,
+            )
+            self._start_mover(
+                v, steps, now, ("CTU_DEPOT_ENTER", vid),
+                already_at_first_cell=True, keep_last_cell=True,
+            )
+
+    def _agv_urgency(self, sidx: int) -> float:
+        sk = self.live_skus[sidx]
+        eff_parts = sk.on_hand + sk.in_transit_deliv * sk.bom.qty_box
+        return (eff_parts / sk.bom.usage) * self.cfg.takt_s - sk.go_s
+
+    def _assign_agv_pending(self, now: float) -> None:
+        for corr in ("UPPER", "LOWER"):
+            if len(self.agv_pending[corr]) > 1:
+                self.agv_pending[corr].sort(key=lambda item: (self._agv_urgency(item[1]), item[0]))
+        for st in self.agv_staging:
+            corr = st["corr"]
+            q = self.agv_pending[corr]
+            used_procs: set[tuple[str, str]] = st["used_procs"]
+            i = 0
+            while i < len(q) and len(st["items"]) < self.cfg.agv_max_batch:
+                req_t, sidx = q[i]
+                proc_key = (self.live_skus[sidx].bom.unit, self.live_skus[sidx].bom.process_k)
+                if self.cfg.agv_different_process_only and proc_key in used_procs:
+                    i += 1
+                    continue
+                cand_start = max(now, st["loader_free"])
+                cand_done = cand_start + self.cfg.agv_load_per_box_s
+                if self.cfg.agv_strict_window and cand_done > st["start_t"] + self.cfg.agv_batch_window_s + 1e-9:
+                    break
+                q.pop(i)
+                self.live_skus[sidx].in_transit_deliv += 1
+                v = self.agvs[st["vid"]]
+                bay_xy = st["bay_xy"]
+                if cand_start > st["loader_free"] + 1e-9:
+                    v.add_interval(st["loader_free"], cand_start, "Blocked", self.horizon_s, self.rec_h, [bay_xy], len(st["items"]), 0, "Wait batch window", blk_cause="AGV_BATCH_WAIT")
+                v.add_interval(cand_start, cand_done, "LoadUnload", self.horizon_s, self.rec_h, [bay_xy], len(st["items"]) + 1, 0, f"Pick+Scan {self.live_skus[sidx].bom.part_no}")
+                if self.rec_h > 0.0 and cand_start <= self.rec_h:
+                    self.inv_dispatches.append([round(cand_start, 1), sidx, self.veh_offset["AGV"] + st["vid"], 1])
+                st["items"].append((req_t, sidx))
+                used_procs.add(proc_key)
+                st["loader_free"] = cand_done
+                if len(st["items"]) == self.cfg.agv_max_batch:
+                    st["depart_t"] = cand_done
+                    self._push(cand_done, "AGV_DEPART", st["id"])
+                elif cand_done > st["depart_t"]:
+                    st["depart_t"] = cand_done
+                    self._push(cand_done, "AGV_DEPART", st["id"])
+
+        while True:
+            picked = self.agv_depot.pick_head_vehicle(now)
+            if picked is None:
+                break
+            candidates = []
+            for corr in ("UPPER", "LOWER"):
+                if self.agv_pending[corr]:
+                    candidates.append((self._agv_urgency(self.agv_pending[corr][0][1]), self.agv_pending[corr][0][0], corr))
+            if not candidates:
+                break
+            candidates.sort()
+            _, _, corr = candidates[0]
+            vid, depot_lane = picked
+            _, bay_xy = self.agv_depot.mark_staging(vid)
+            v = self.agvs[vid]
+            req_t, sidx = self.agv_pending[corr].pop(0)
+            self.live_skus[sidx].in_transit_deliv += 1
+            proc_key = (self.live_skus[sidx].bom.unit, self.live_skus[sidx].bom.process_k)
+            load_end = now + self.cfg.agv_load_per_box_s
+            v.add_interval(now, load_end, "LoadUnload", self.horizon_s, self.rec_h, [bay_xy], 1, 0, f"Pick+Scan {self.live_skus[sidx].bom.part_no}")
+            if self.rec_h > 0.0 and now <= self.rec_h:
+                self.inv_dispatches.append([round(now, 1), sidx, self.veh_offset["AGV"] + vid, 1])
+            st_id = self.ev_seq + 1
+            depart_t = load_end if self.cfg.agv_max_batch == 1 else (now + self.cfg.agv_batch_window_s)
+            st_rec = {
+                "id": st_id,
+                "vid": vid,
+                "depot_lane": depot_lane,
+                "bay_xy": bay_xy,
+                "corr": corr,
+                "start_t": now,
+                "loader_free": load_end,
+                "depart_t": max(depart_t, load_end),
+                "items": [(req_t, sidx)],
+                "used_procs": {proc_key},
+            }
+            self.agv_staging.append(st_rec)
+            q = self.agv_pending[corr]
+            i = 0
+            while i < len(q) and len(st_rec["items"]) < self.cfg.agv_max_batch:
+                rq2, s2 = q[i]
+                pk2 = (self.live_skus[s2].bom.unit, self.live_skus[s2].bom.process_k)
+                if self.cfg.agv_different_process_only and pk2 in st_rec["used_procs"]:
+                    i += 1
+                    continue
+                c_start = st_rec["loader_free"]
+                c_done = c_start + self.cfg.agv_load_per_box_s
+                if self.cfg.agv_strict_window and c_done > st_rec["start_t"] + self.cfg.agv_batch_window_s + 1e-9:
+                    break
+                q.pop(i)
+                self.live_skus[s2].in_transit_deliv += 1
+                v.add_interval(c_start, c_done, "LoadUnload", self.horizon_s, self.rec_h, [bay_xy], len(st_rec["items"]) + 1, 0, f"Pick+Scan {self.live_skus[s2].bom.part_no}")
+                if self.rec_h > 0.0 and c_start <= self.rec_h:
+                    self.inv_dispatches.append([round(c_start, 1), s2, self.veh_offset["AGV"] + vid, 1])
+                st_rec["items"].append((rq2, s2))
+                st_rec["used_procs"].add(pk2)
+                st_rec["loader_free"] = c_done
+            if len(st_rec["items"]) == self.cfg.agv_max_batch or st_rec["loader_free"] > st_rec["depart_t"]:
+                st_rec["depart_t"] = st_rec["loader_free"]
+            self._push(st_rec["depart_t"], "AGV_DEPART", st_id)
+
+    def _execute_agv_trip(self, now: float, st_id: int) -> None:
+        match_idx = next((i for i, s in enumerate(self.agv_staging) if s["id"] == st_id), None)
+        if match_idx is None:
+            return
+        st = self.agv_staging[match_idx]
+        if now + 1e-9 < st["depart_t"]:
+            return
+        self.agv_staging.pop(match_idx)
+
+        vid = st["vid"]
+        depot_lane = st["depot_lane"]
+        bay_xy = st["bay_xy"]
+        self.agv_depot.mark_departing(vid)
+        v = self.agvs[vid]
+        if now > st["loader_free"] + 1e-9:
+            v.add_interval(st["loader_free"], now, "Blocked", self.horizon_s, self.rec_h, [bay_xy], len(st["items"]), 0, "Wait batch cutoff", blk_cause="AGV_BATCH_WAIT")
+        items = sorted(st["items"], key=lambda x: station_route_order(self.live_skus[x[1]].bom.unit, self.live_skus[x[1]].bom.std_num))
+        nb = len(items)
+        v.trips += 1
+        v.boxes += nb
+        self.max_batch_seen["AGV"] = max(self.max_batch_seen["AGV"], nb)
+        if self.cfg.agv_different_process_only:
+            pkeys = [(self.live_skus[si].bom.unit, self.live_skus[si].bom.process_k) for _, si in items]
+            if len(pkeys) != len(set(pkeys)):
+                self.agv_same_process_violations += 1
+
+        first_sk = self.live_skus[items[0][1]]
+        last_sk = self.live_skus[items[-1][1]]
+        corr = first_sk.bom.corridor
+        stop_pairs = [(self.live_skus[si].bom.unit, self.live_skus[si].bom.std_num) for _, si in items]
+        seq, stop_pos = self.net.build_route_cells("AGV", [(corr, stop_pairs)], depot_lane=depot_lane)
+        stop_indices = [stop_pos[(0, self.live_skus[si].bom.unit, self.live_skus[si].bom.std_num)] for _, si in items]
+        first_st_idx = stop_indices[0]
+        last_st_idx = stop_indices[-1]
+        # AGV return passes XING_33 heading North to yellow A (return priority!)
+        xing_33_cid = self.net.by_name["XING_33"]
+        xing_ret_idx = next(k for k in range(last_st_idx, len(seq)) if seq[k] == xing_33_cid)
+
+        # Build stop dwells (AGV holds the 2 m cell for full 43+14+43 = 100 s/box; passes Point 32 without stop!)
+        dwells_map: dict[int, list[tuple[Any, ...]]] = {}
+        full_cnt = nb
+        empty_cnt = 0
+        cargo_after_step: dict[int, tuple[int, int]] = {}
+        agv_gv = self.veh_offset["AGV"] + vid
+        for (req_t, sidx), s_pos in zip(items, stop_indices):
+            sk = self.live_skus[sidx]
+            dlist = dwells_map.setdefault(s_pos, [])
+            dlist.append((self.cfg.agv_xyz_dwell_s, "LoadUnload", full_cnt, empty_cnt, f"Supply @ {sk.bom.unit} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "AGV", agv_gv)), "", 0.0))
+            full_cnt -= 1
+            if self.cfg.agv_separate_under_table:
+                dlist.append((self.cfg.agv_under_table_travel_s, "LoadedTravel" if full_cnt > 0 else "EmptyTravel", full_cnt, empty_cnt, "→Under Table", None, "", 0.18))
+                dlist.append((self.cfg.agv_xyz_dwell_s, "LoadUnload", full_cnt, empty_cnt + 1, "Collect empty (Under Table)", None, "", 0.18))
+                self.agv_under_table_stops += 1
+            else:
+                dlist.append((self.cfg.agv_xyz_dwell_s, "LoadUnload", full_cnt, empty_cnt + 1, "Collect empty (same stop)", None, "", 0.0))
+            empty_cnt += 1
+            cargo_after_step[s_pos] = (full_cnt, empty_cnt)
+
+        if self.cfg.agv_wh_empty_unload_s > 0.0:
+            dwells_map.setdefault(len(seq) - 1, []).append((nb * self.cfg.agv_wh_empty_unload_s, "LoadUnload", 0, empty_cnt, f"Unload {nb} empty", None, "", 0.0))
+        if self.cfg.agv_charge_s > 0.0:
+            dwells_map.setdefault(len(seq) - 1, []).append((self.cfg.agv_charge_s, "Charging", 0, 0, f"Charge {self.cfg.agv_charge_s:.0f}s @A (AGV)", None, "", 0.0))
+
+        cargo_list: list[tuple[str, int, int, str]] = []
+        cur_f, cur_e = nb, 0
+        for k in range(len(seq)):
+            if k <= first_st_idx:
+                cargo_list.append(("LoadedTravel", cur_f, cur_e, f"AGV({nb}b)→{first_sk.bom.unit} {first_sk.bom.std}"))
+            elif k <= last_st_idx:
+                cargo_list.append(("LoadedTravel" if cur_f > 0 else "EmptyTravel", cur_f, cur_e, f"AGV→next ({cur_f}f/{cur_e}e)"))
+            else:
+                cargo_list.append(("EmptyTravel", 0, cur_e, "→AGV Charge A"))
+            if k in cargo_after_step:
+                cur_f, cur_e = cargo_after_step[k]
+
+        # Subtract ~40 s AGV in-depot maneuvering + domino shift travel so total round-trip matches Excel back_s.
+        agv_target_bk_s = max(60.0, last_sk.back_s - 40.0)
+        steps = self._build_scaled_steps(
+            seq, first_st_idx, last_st_idx, first_sk.go_s, agv_target_bk_s,
+            dwells_map, cargo_list, ret_prio_indices={xing_ret_idx},
+        )
+        self._start_mover(
+            v, steps, now, ("AGV_DEPOT_ENTER", vid),
+            already_at_first_cell=True, keep_last_cell=True,
+        )
+
+    def _try_dispatch_amm(self, now: float) -> None:
+        while self.amm_pending:
+            vid = self._find_free_vehicle(self.amms, now)
+            if vid is None:
+                break
+            self.amm_pending.sort(key=lambda x: x[0])
+            earliest_dl = self.amm_pending[0][0]
+            ready_full = len(self.amm_pending) >= self.cfg.amm_max_batch
+            due_now = now >= earliest_dl - 1e-6
+            if not (ready_full or due_now):
+                break
+
+            lead_corr = self.live_skus[self.amm_pending[0][2]].bom.corridor
+            same_c = [x for x in self.amm_pending if self.live_skus[x[2]].bom.corridor == lead_corr]
+            other_c = [x for x in self.amm_pending if self.live_skus[x[2]].bom.corridor != lead_corr]
+            if len(same_c) >= self.cfg.amm_max_batch:
+                chosen = same_c[: self.cfg.amm_max_batch]
+            else:
+                chosen = same_c + other_c[: self.cfg.amm_max_batch - len(same_c)]
+            chosen_ids = {id(x) for x in chosen}
+            self.amm_pending[:] = [x for x in self.amm_pending if id(x) not in chosen_ids]
+
+            items = sorted(
+                chosen,
+                key=lambda x: (
+                    0 if self.live_skus[x[2]].bom.corridor == lead_corr else 1,
+                    station_route_order(self.live_skus[x[2]].bom.unit, self.live_skus[x[2]].bom.std_num),
+                ),
+            )
+            nb = len(items)
+            v = self.amms[vid]
+            v.trips += 1
+            v.boxes += nb
+            self.max_batch_seen["AMM"] = max(self.max_batch_seen["AMM"], nb)
+            if nb > self.cfg.amm_max_batch:
+                self.amm_sequence_violations += 1
+
+            self.hancon_rack_level = max(0, self.hancon_rack_level - 1)
+            self.hancon_rack_min = min(self.hancon_rack_min, self.hancon_rack_level)
+
+            corr_groups: list[tuple[str, list[tuple[float, float, int]]]] = []
+            for it in items:
+                c_it = self.live_skus[it[2]].bom.corridor
+                if not corr_groups or corr_groups[-1][0] != c_it:
+                    corr_groups.append((c_it, [it]))
+                else:
+                    corr_groups[-1][1].append(it)
+
+            corridors_stops = [
+                (c_name, [(self.live_skus[it[2]].bom.unit, self.live_skus[it[2]].bom.std_num) for it in g_its])
+                for c_name, g_its in corr_groups
+            ]
+            seq, stop_pos = self.net.build_route_cells("AMM", corridors_stops)
+            stop_indices: list[int] = []
+            for g_idx, (_, g_its) in enumerate(corr_groups):
+                for it in g_its:
+                    sk_i = self.live_skus[it[2]]
+                    stop_indices.append(stop_pos[(g_idx, sk_i.bom.unit, sk_i.bom.std_num)])
+
+            first_sk = self.live_skus[items[0][2]]
+            last_sk = self.live_skus[items[-1][2]]
+            first_st_idx = stop_indices[0]
+            last_st_idx = stop_indices[-1]
+            amm_chg_idx = seq.index(self.net.by_name["AMM_CHARGE_A"])
+            cellcon_pick_idx = seq.index(self.net.by_name["CELLCON_PICK"])
+
+            wh_total_load = self.cfg.amm_wh_flat_swap_s + nb * self.cfg.amm_wh_load_per_box_s
+            wh_hanc_swap = self.cfg.amm_wh_flat_swap_s if self.cfg.amm_wh_flat_swap_s > 0.0 else min(15.0, wh_total_load * 0.35)
+            wh_cell_pick = max(0.0, wh_total_load - wh_hanc_swap)
+            wh_drop = self.cfg.amm_wh_flat_swap_s + nb * self.cfg.amm_wh_drop_per_box_s
+            dwells_map: dict[int, list[tuple[Any, ...]]] = {}
+            if wh_hanc_swap > 0.0:
+                dwells_map[0] = [(wh_hanc_swap, "LoadUnload", 0, 1, "Pull empty HAN-CON @ HAN_C棚", None, "", 0.0)]
+            if wh_cell_pick > 0.0:
+                dwells_map[cellcon_pick_idx] = [(wh_cell_pick, "LoadUnload", nb, 0, f"Pick {nb} Cellcon @ 4 CELL-CON", None, "", 0.0)]
+
+            full_cnt = nb
+            empty_cnt = 0
+            lid_opened = False
+            prev_loc: tuple[str, str] | None = None
+            mats_returned: list[str] = []
+            cargo_after_step: dict[int, tuple[int, int]] = {}
+            amm_gv = self.veh_offset["AMM"] + vid
+            if self.rec_h > 0.0 and now <= self.rec_h:
+                for _, _, sidx_i in items:
+                    self.inv_dispatches.append([round(now, 1), sidx_i, amm_gv, 1])
+            for (_, req_t, sidx), s_pos in zip(items, stop_indices):
+                sk = self.live_skus[sidx]
+                loc = (sk.bom.unit, sk.bom.std)
+                dlist = dwells_map.setdefault(s_pos, [])
+                if self.cfg.amm_open_lid_s > 0.0 and (self.cfg.amm_lid_per_box or (not lid_opened) or (self.cfg.amm_lid_per_stop and loc != prev_loc)):
+                    dlist.append((self.cfg.amm_open_lid_s, "LoadUnload", full_cnt, empty_cnt, f"Open HAN-CON lid ({self.cfg.amm_open_lid_s:.0f}s)", None, "", 0.0))
+                    lid_opened = True
+                dlist.append((self.cfg.amm_collect_empty_s, "LoadUnload", full_cnt, empty_cnt + 1, f"Collect empty Cellcon ({sk.bom.cellcon_material})", None, "", 0.0))
+                empty_cnt += 1
+                dlist.append((self.cfg.amm_supply_full_s, "LoadUnload", full_cnt, empty_cnt, f"Supply {sk.bom.part_no} (On Table)", ("SKU_DELIVER", (req_t, sidx, "AMM", amm_gv)), "", 0.0))
+                full_cnt -= 1
+                mats_returned.append(sk.bom.cellcon_material)
+                prev_loc = loc
+                cargo_after_step[s_pos] = (full_cnt, empty_cnt)
+
+            if self.cfg.amm_charge_s > 0.0:
+                dwells_map.setdefault(amm_chg_idx, []).append((self.cfg.amm_charge_s, "Charging", 0, empty_cnt, f"Charge {self.cfg.amm_charge_s:.0f}s @A (AMM)", None, "", 0.0))
+            if wh_drop > 0.0:
+                dwells_map.setdefault(len(seq) - 1, []).append((wh_drop, "LoadUnload", 0, empty_cnt, "Drop/sort empty HAN-CON", None, "", 0.0))
+
+            cargo_list: list[tuple[str, int, int, str]] = []
+            cur_f, cur_e = nb, 0
+            for k in range(len(seq)):
+                if k < cellcon_pick_idx:
+                    cargo_list.append(("EmptyTravel", 0, 1, "空HAN-C→4 giá CELL-CON"))
+                elif k <= first_st_idx:
+                    cargo_list.append(("LoadedTravel", cur_f, cur_e, f"AMM({nb}c)→{first_sk.bom.unit} {first_sk.bom.std}"))
+                elif k <= last_st_idx:
+                    cargo_list.append(("LoadedTravel" if cur_f > 0 else "EmptyTravel", cur_f, cur_e, f"AMM→next ({cur_f}f/{cur_e}e)"))
+                else:
+                    cargo_list.append(("EmptyTravel", 0, cur_e, "→AMM Charge A & HAN_C棚"))
+                if k in cargo_after_step:
+                    cur_f, cur_e = cargo_after_step[k]
+
+            steps = self._build_scaled_steps(
+                seq, first_st_idx, last_st_idx, first_sk.go_s, last_sk.back_s,
+                dwells_map, cargo_list,
+            )
+            self._start_mover(v, steps, now, ("AMM_FREE", (vid, mats_returned)))
+
+    def _fire_sku_order(self, sk: LiveSku, now: float) -> None:
+        sk.on_order += 1
+        sk.orders_placed += 1
+        if self.cal.is_break(sk.bom.unit, now):
+            self.pre_dispatches_in_breaks += 1
+        if self.rec_h > 0.0 and now <= self.rec_h:
+            self.inv_orders.append([round(now, 1), sk.bom.idx])
+        if sk.bom.mode == "CTU":
+            self.acr_queues[self.sku_acr_block[sk.bom.idx]].append((now, "OUTBOUND", sk.bom.idx, None))
+        elif sk.bom.mode == "AGV":
+            self.agv_pending[sk.bom.corridor].append((now, sk.bom.idx))
+        else:
+            if self.cal.enabled:
+                cur_p = self.cal.wall_to_prod(sk.bom.unit, now)
+                emp_p = cur_p + (sk.on_hand / sk.bom.usage) * self.cfg.takt_s
+                time_to_empty = max(0.0, self.cal.prod_to_wall(sk.bom.unit, emp_p) - now)
+            else:
+                time_to_empty = (sk.on_hand / sk.bom.usage) * self.cfg.takt_s
+            est_service = (
+                self.cfg.amm_wh_flat_swap_s
+                + self.cfg.amm_max_batch * self.cfg.amm_wh_load_per_box_s
+                + self.cfg.amm_open_lid_s * (self.cfg.amm_max_batch if (self.cfg.amm_lid_per_box or self.cfg.amm_lid_per_stop) else 1)
+                + self.cfg.amm_max_batch * (self.cfg.amm_collect_empty_s + self.cfg.amm_supply_full_s)
+                + sk.go_s
+                + self.cfg.amm_safety_margin_s
+                + (2.0 * self.cfg.takt_s if self.cfg.enable_blocking else 0.0)
+            )
+            dl = max(now, now + time_to_empty - est_service)
+            self.amm_pending.append((dl, now, sk.bom.idx))
+            self._push(dl, "AMM_DEADLINE", None)
+            self.cellcon_consumed_since_hancon += 1
+            if self.cfg.include_hancon_supply and self.cellcon_consumed_since_hancon >= 6:
+                self.cellcon_consumed_since_hancon -= 6
+                self.acr_queues[0].append((now, "HANCON", self.hancon_supplied, None))
+
+    def _schedule_sku_supply(self, sk: LiveSku, now: float) -> None:
+        if not self.cal.enabled:
+            while sk.on_hand + sk.on_order * sk.bom.qty_box <= sk.rop_parts + 1e-9:
+                self._fire_sku_order(sk, now)
+            return
+        # 3-Layer APS Supply -> Transport Back-Scheduling: T_dispatch_wall = T_need_wall - LeadTime_mode
+        cur_prod = self.cal.wall_to_prod(sk.bom.unit, now)
+        while True:
+            i_eff = sk.on_hand + sk.on_order * sk.bom.qty_box
+            ticks_until_stockout = math.floor(i_eff / sk.bom.usage + 1e-9) + 1
+            need_prod = cur_prod + ticks_until_stockout * self.cfg.takt_s
+            if need_prod > self.total_prod_s + 1e-6:
+                break
+            t_need_wall = self.cal.prod_to_wall(sk.bom.unit, need_prod)
+            t_disp_wall = t_need_wall - sk.lead_time_s
+            if t_disp_wall <= now + 1e-6:
+                self._fire_sku_order(sk, now)
+            else:
+                if t_disp_wall < sk.scheduled_disp_t - 1e-6 and t_disp_wall < self.horizon_s - 1e-6:
+                    sk.scheduled_disp_t = t_disp_wall
+                    self._push(t_disp_wall, "PRE_DISPATCH", (sk.bom.idx, t_disp_wall))
+                break
+
+    def _process_sku_tick(self, sk: LiveSku, now: float) -> bool:
+        short = False
+        prev_hand = sk.on_hand
+        sk.on_hand -= sk.bom.usage
+        if self.rec_h > 0.0 and now <= self.rec_h and prev_hand > 1e-9:
+            b_before = math.ceil(prev_hand / sk.bom.qty_box - 1e-9)
+            b_after = math.ceil(max(0.0, sk.on_hand) / sk.bom.qty_box - 1e-9)
+            if b_after < b_before:
+                mid = 0 if sk.bom.mode == "CTU" else (1 if sk.bom.mode == "AGV" else 2)
+                self.op_swaps.append([mid, int(round(now * 10.0)), self.st_code_of_sku[sk.bom.idx]])
+        if sk.on_hand < -1e-9:
+            short = True
+            sk.stockout_events += 1
+            sk.stockout_s += self.cfg.takt_s
+            if now <= self.shift_s + 1e-6:
+                self.day1_stops_total += 1
+            else:
+                self.day2to5_stops_total += 1
+            self.stop_counter_by_mode[sk.bom.mode][sk.bom.part_no] += 1
+            if self.first_stop_s is None:
+                self.first_stop_s = now
+                self.first_stop_info = f"{sk.bom.mode}: {sk.bom.part_no} @ {sk.bom.unit} {sk.bom.std}"
+            if self.rec_h > 0.0 and now <= self.rec_h:
+                if len(self.inv_stockouts) < 5000:
+                    self.inv_stockouts.append([round(now, 1), sk.bom.idx])
+                if len(self.stockout_events_log) < 50:
+                    self.stockout_events_log.append({
+                        "t": round(now, 1),
+                        "mode": sk.bom.mode,
+                        "part_no": sk.bom.part_no,
+                        "unit": sk.bom.unit,
+                        "std": sk.bom.std,
+                    })
+            sk.on_hand = 0.0
+        self._schedule_sku_supply(sk, now)
+        return short
+
+    def _seed_initial_orders(self) -> None:
+        if self.cal.enabled:
+            for sk in self.live_skus:
+                self._schedule_sku_supply(sk, 0.0)
+            for u in UNITS_ORDER:
+                self._push(self.cal.prod_to_wall(u, self.cfg.takt_s), "LINE_TICK", (u, 1))
+        else:
+            # Fire initial PULL orders at t=0.0 in breadth-first waves (Wave 1 = Box #1 of every SKU
+            # interleaved across all 4 lines, then Wave 2..N up to ROP) so no line starves behind
+            # another line's multi-box safety stock during cold start.
+            if self.cfg.init_stock_mode != "steady":
+                unit_buckets = [list(self.skus_by_unit[u]) for u in UNITS_ORDER]
+                max_len = max((len(b) for b in unit_buckets), default=0)
+                interleaved: list[LiveSku] = []
+                for idx_i in range(max_len):
+                    for bucket in unit_buckets:
+                        if idx_i < len(bucket):
+                            interleaved.append(bucket[idx_i])
+                while True:
+                    fired_any = False
+                    for sk in interleaved:
+                        if sk.on_hand + sk.on_order * sk.bom.qty_box <= sk.rop_parts + 1e-9:
+                            self._fire_sku_order(sk, 0.0)
+                            fired_any = True
+                    if not fired_any:
+                        break
+                self._try_dispatch_acr(0.0)
+                self._try_dispatch_ctu(0.0)
+                self._assign_agv_pending(0.0)
+                self._try_dispatch_amm(0.0)
+            self._push(self.cfg.takt_s, "TICK", 1)
+
+    def _run_event_loop(self) -> None:
+        while self.pq:
+            now, _, kind, payload = heapq.heappop(self.pq)
+            if now > self.horizon_s + 1e-6:
+                break
+
+            if kind == "MOVER_ARRIVE":
+                m_obj, p_cid, c_cid, s_idx = payload
+                m_obj.curr_cell = c_cid
+                m_obj.step_idx = s_idx
+                m_obj.dwell_idx = 0
+                self._release_cell(p_cid, m_obj, now)
+                if p_cid in self.ctu_depot.bay_to_rc:
+                    self.ctu_depot.on_bay_released(p_cid, m_obj.vid, now, self._start_mover, "CTU_DEPOT_ARRIVED")
+                elif p_cid in self.agv_depot.bay_to_rc:
+                    self.agv_depot.on_bay_released(p_cid, m_obj.vid, now, self._start_mover, "AGV_DEPOT_ARRIVED")
+                ev_arr = m_obj.steps[s_idx].get("on_arrive")
+                if ev_arr is not None:
+                    self._push(now, ev_arr[0], ev_arr[1])
+                self._run_dwell_or_advance(m_obj, now)
+
+            elif kind == "MOVER_DWELL_NEXT":
+                self._run_dwell_or_advance(payload, now)
+
+            elif kind == "START_MOVER_DELAYED":
+                dv, dsteps, ddone = payload
+                self._start_mover(dv, dsteps, now, ddone)
+
+            elif kind == "ACR_AISLE_EXIT":
+                blk_ex, lane_ex = payload
+                lk = self.acr_aisle_lock[(blk_ex, lane_ex)]
+                if lk[1] > 0:
+                    lk[1] -= 1
+                    if lk[1] == 0:
+                        lk[0] = ""
+                self._try_dispatch_acr(now)
+
+            elif kind == "INBOUND_PICKED":
+                in_ci = payload
+                if in_ci is not None and self.rec_h > 0.0 and in_ci < len(self.conv_items):
+                    self.conv_items[in_ci][3] = int(round(now * 10.0))
+
+            elif kind == "TICK":
+                tick_no: int = payload
+                short_units: set[str] = set()
+                for sk in self.live_skus:
+                    if self._process_sku_tick(sk, now):
+                        short_units.add(sk.bom.unit)
+                if tick_no <= self.cfg.machines_per_shift:
+                    for su in short_units:
+                        self.day1_line_blocked_ticks[su] += 1
+                self._try_dispatch_acr(now)
+                self._try_dispatch_ctu(now)
+                self._assign_agv_pending(now)
+                self._try_dispatch_amm(now)
+                if tick_no < self.total_ticks:
+                    self._push((tick_no + 1) * self.cfg.takt_s, "TICK", tick_no + 1)
+
+            elif kind == "LINE_TICK":
+                u_tick, tick_no_u = payload
+                any_short = False
+                for sk in self.skus_by_unit[u_tick]:
+                    if self._process_sku_tick(sk, now):
+                        any_short = True
+                if any_short and tick_no_u <= self.cfg.machines_per_shift:
+                    self.day1_line_blocked_ticks[u_tick] += 1
+                self._try_dispatch_acr(now)
+                self._try_dispatch_ctu(now)
+                self._assign_agv_pending(now)
+                self._try_dispatch_amm(now)
+                if tick_no_u < self.total_ticks:
+                    self._push(self.cal.prod_to_wall(u_tick, (tick_no_u + 1) * self.cfg.takt_s), "LINE_TICK", (u_tick, tick_no_u + 1))
+
+            elif kind == "PRE_DISPATCH":
+                sidx_p, sched_t_p = payload
+                sk_p = self.live_skus[sidx_p]
+                if abs(sched_t_p - sk_p.scheduled_disp_t) < 1e-3:
+                    sk_p.scheduled_disp_t = float("inf")
+                    self._schedule_sku_supply(sk_p, now)
+                    self._try_dispatch_acr(now)
+                    self._try_dispatch_ctu(now)
+                    self._assign_agv_pending(now)
+                    self._try_dispatch_amm(now)
+
+            elif kind == "INBOUND_ARRIVE":
+                blk, idx_in = payload
+                in_cidx: int | None = None
+                if self.rec_h > 0.0 and now <= self.rec_h:
+                    # Inbound kinds: 2 = Block 3 VirtualEnter buffer (Z=-7.10), 3 = Block 2 VirtualEnter buffer (Z=+15.30)
+                    in_kind = 2 if blk == 1 else 3
+                    in_cidx = len(self.conv_items)
+                    self.conv_items.append([
+                        in_kind,
+                        int(round(max(0.0, now - 97.0) * 10.0)),
+                        int(round(now * 10.0)),
+                        int(round((self.horizon_s + 60.0) * 10.0)),
+                        idx_in,
+                    ])
+                self.acr_queues[blk].append((now, "INBOUND", idx_in, in_cidx))
+                self._try_dispatch_acr(now)
+
+            elif kind == "INBOUND_DONE":
+                self.inbound_completed += 1
+                self._try_dispatch_acr(now)
+
+            elif kind == "ACR_CONV_DROP":
+                vis_blk, req_t, job_type, sidx = payload
+                out_cidx: int | None = None
+                if self.rec_h > 0.0 and now <= self.rec_h:
+                    # Outbound kinds: 0 = Block 3 VirtualExit (-17.35), 1 = Block 2 VirtualExit (+3.00), 5 = HAN-CON (+3.00)
+                    if job_type == "HANCON":
+                        out_kind = 5
+                    elif vis_blk == 1:
+                        out_kind = 0
+                    else:
+                        out_kind = 1
+                    out_cidx = len(self.conv_items)
+                    self.conv_items.append([
+                        out_kind,
+                        int(round(now * 10.0)),
+                        int(round((now + self.cfg.conv_total_s) * 10.0)),
+                        int(round((self.horizon_s + 60.0) * 10.0)),
+                        sidx,
+                    ])
+                ready_t = now + self.cfg.conv_total_s
+                if job_type == "HANCON":
+                    self._push(ready_t, "CONV_READY", (req_t, job_type, sidx, out_cidx, ready_t))
+                else:
+                    pre_lead = min(self.cfg.conv_total_s, CTU_CONVEYOR_PRECALL_S)
+                    self._push(ready_t - pre_lead, "CONV_READY", (req_t, job_type, sidx, out_cidx, ready_t))
+
+            elif kind == "ACR_RETURNED":
+                self._try_dispatch_acr(now)
+
+            elif kind == "CONV_READY":
+                req_t, job_type, sidx, out_cidx, ready_t = payload
+                if job_type == "HANCON":
+                    # Per Total layout.2 & 11.18 Slide 3: HAN-CON flows directly down AMS East conveyor
+                    # to grey CELL-入庫 robot & purple cross-transfer spur -> HAN_C棚 (no CTU diversion)
+                    if out_cidx is not None and self.rec_h > 0.0 and out_cidx < len(self.conv_items):
+                        self.conv_items[out_cidx][3] = int(round(now * 10.0))
+                    if self.conv_out_count > 0:
+                        self.conv_out_count -= 1
+                    self._wake_conv_out_waiter(now)
+                    self._push(now, "HANCON_DELIVERED", None)
+                else:
+                    self.ctu_ready.append((now, req_t, job_type, sidx, out_cidx, ready_t))
+                    if len(self.ctu_ready) > self.conv_pt1_peak:
+                        self.conv_pt1_peak = len(self.ctu_ready)
+                    self._try_dispatch_ctu(now)
+
+            elif kind == "CONV_PICKED":
+                picked_cidx = payload
+                if picked_cidx is not None and self.rec_h > 0.0 and picked_cidx < len(self.conv_items):
+                    self.conv_items[picked_cidx][3] = int(round(now * 10.0))
+                if self.conv_out_count > 0:
+                    self.conv_out_count -= 1
+                self._wake_conv_out_waiter(now)
+
+            elif kind == "PT32_EMPTY_DROP":
+                if self.rec_h > 0.0 and now <= self.rec_h:
+                    self.conv_items.append([
+                        4,
+                        int(round(max(0.0, now - self.cfg.ctu_empty_drop_s) * 10.0)),
+                        int(round(now * 10.0)),
+                        int(round((now + 45.0) * 10.0)),
+                        payload,
+                    ])
+
+            elif kind == "CTU_DEPOT_ENTER":
+                self.ctu_depot.begin_return_entry(payload, now, self._start_mover, "CTU_DEPOT_ARRIVED")
+
+            elif kind == "CTU_DEPOT_ARRIVED":
+                d_vid, d_r, d_p = payload
+                self.ctu_depot.on_depot_step_arrived(d_vid, d_r, d_p, now, self._start_mover, "CTU_DEPOT_ARRIVED", self._try_dispatch_ctu)
+
+            elif kind == "CTU_FREE":
+                self._try_dispatch_ctu(now)
+
+            elif kind == "HANCON_DELIVERED":
+                self.hancon_supplied += 1
+                self.hancon_rack_level = min(self.cfg.hancon_rack_capacity, self.hancon_rack_level + 1)
+
+            elif kind == "AGV_DEPART":
+                self._execute_agv_trip(now, payload)
+
+            elif kind == "AGV_DEPOT_ENTER":
+                self.agv_depot.begin_return_entry(payload, now, self._start_mover, "AGV_DEPOT_ARRIVED")
+
+            elif kind == "AGV_DEPOT_ARRIVED":
+                d_vid, d_r, d_p = payload
+                self.agv_depot.on_depot_step_arrived(d_vid, d_r, d_p, now, self._start_mover, "AGV_DEPOT_ARRIVED", self._assign_agv_pending)
+
+            elif kind == "AGV_FREE":
+                self._assign_agv_pending(now)
+
+            elif kind == "AMM_DEADLINE":
+                self._try_dispatch_amm(now)
+
+            elif kind == "AMM_FREE":
+                _, mats_returned = payload
+                packed_cnt = 0
+                for m in mats_returned:
+                    self.cellcon_empty_buf[m] += 1
+                    if self.cellcon_empty_buf[m] >= 6:
+                        self.cellcon_empty_buf[m] -= 6
+                        self.hancon_sorted_full[m] += 1
+                        packed_cnt += 1
+                if packed_cnt == 0:
+                    # No full 6P/6S pack completed: recycle the emptied 空HAN-C via Baffa back to empty pool
+                    self.hancon_baffa_recycled += 1
+                    self.hancon_rack_level = min(self.cfg.hancon_rack_capacity, self.hancon_rack_level + 1)
+                elif packed_cnt > 1:
+                    # Simultaneous 6P + 6S pack uses 1 extra empty HAN-CON beyond AMM's returned tote
+                    self.hancon_rack_level = max(0, self.hancon_rack_level - (packed_cnt - 1))
+                    self.hancon_rack_min = min(self.hancon_rack_min, self.hancon_rack_level)
+                self._try_dispatch_amm(now)
+
+            elif kind == "SKU_DELIVER":
+                req_t, sidx, mode, g_vidx = payload
+                sk = self.live_skus[sidx]
+                if self.first_deliv_t[sidx] is None:
+                    self.first_deliv_t[sidx] = now
+                sk.on_hand += sk.bom.qty_box
+                sk.on_order -= 1
+                if mode in ("CTU", "AGV") and sk.in_transit_deliv > 0:
+                    sk.in_transit_deliv -= 1
+                sk.orders_delivered += 1
+                self.lead_times[mode].append(now - req_t)
+                if self.rec_h > 0.0 and now <= self.rec_h:
+                    self.inv_deliveries.append([round(now, 1), sidx, g_vidx, round(sk.on_hand, 2)])
+                    sc_i = self.st_code_of_sku[sidx]
+                    if mode == "CTU":
+                        self.v_swaps.append([0, int(round(max(0.0, now - self.cfg.ctu_swap_s) * 10.0)), int(round(now * 10.0)), sc_i, g_vidx])
+                    elif mode == "AGV":
+                        self.v_swaps.append([1, int(round(max(0.0, now - self.cfg.agv_xyz_dwell_s) * 10.0)), int(round(now * 10.0)), sc_i, g_vidx])
+                        ut_t = self.cfg.agv_under_table_travel_s if self.cfg.agv_separate_under_table else 0.0
+                        self.v_swaps.append([2, int(round((now + ut_t) * 10.0)), int(round((now + ut_t + self.cfg.agv_xyz_dwell_s) * 10.0)), sc_i, g_vidx])
+                    else:  # AMM: empty collect (Tier 1) followed immediately by full supply (Tier 2)
+                        t_mid = max(0.0, now - self.cfg.amm_supply_full_s)
+                        t_beg = max(0.0, t_mid - self.cfg.amm_collect_empty_s)
+                        self.v_swaps.append([3, int(round(t_beg * 10.0)), int(round(t_mid * 10.0)), sc_i, g_vidx])
+                        self.v_swaps.append([4, int(round(t_mid * 10.0)), int(round(now * 10.0)), sc_i, g_vidx])
+
+    def _finalize_seed_outputs(self) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        # Flush any still-blocked movers, ACR conveyor-full waiters, or batch-waiting AGVs up to horizon_s
+        for wmover, wait_since in self.conv_out_waiters:
+            if wait_since < self.horizon_s and wmover.curr_cell is not None:
+                wc = self.net.cells[wmover.curr_cell]
+                wdwell = wmover.steps[wmover.step_idx]["dwells"][wmover.dwell_idx]
+                self.conv_out_block_s += self.horizon_s - wait_since
+                wmover.tracker.add_interval(
+                    wait_since, self.horizon_s, "Blocked", self.horizon_s, self.rec_h,
+                    [(wc.x, wc.z)], wdwell[2], wdwell[3], "Outbound conveyor full", blk_cause="CONV_OUT_FULL",
+                )
+        self.conv_out_waiters.clear()
+        for m in list(self.net.active_movers):
+            if m.blocked_since is not None and m.blocked_since < self.horizon_s:
+                m.tracker.add_interval(
+                    m.blocked_since, self.horizon_s, "Blocked", self.horizon_s, self.rec_h,
+                    [m.blocked_pos], m.blocked_full, m.blocked_empty,
+                    f"{m.blocked_cause} wait", blk_cause=m.blocked_cause,
+                )
+                m.blocked_since = None
+        for st in self.agv_staging:
+            if st["loader_free"] < self.horizon_s:
+                v = self.agvs[st["vid"]]
+                v.add_interval(
+                    st["loader_free"], self.horizon_s, "Blocked", self.horizon_s, self.rec_h,
+                    [st["bay_xy"]], len(st["items"]), 0, "Wait batch cutoff", blk_cause="AGV_BATCH_WAIT",
+                )
+
+        # Finalize exact Idle state & validate state conservation for every vehicle
+        fleet_groups = {"ACR": self.acrs, "CTU": self.ctus, "AGV": self.agvs, "AMM": self.amms}
+        fleet_states_pct: dict[str, dict[str, float]] = {}
+        fleet_util_pct: dict[str, float] = {}
+        fleet_active_no_blk_pct: dict[str, float] = {}
+        max_state_err_s = 0.0
+
+        for fname, flist in fleet_groups.items():
+            if not flist:
+                fleet_states_pct[fname] = {s: 0.0 for s in FLEXSIM_STATES}
+                fleet_util_pct[fname] = 0.0
+                fleet_active_no_blk_pct[fname] = 0.0
+                continue
+            totals = {s: 0.0 for s in FLEXSIM_STATES}
+            for v in flist:
+                fin = v.finalize_idle(self.horizon_s)
+                err = abs(sum(fin.values()) - self.horizon_s)
+                if err > max_state_err_s:
+                    max_state_err_s = err
+                for s in FLEXSIM_STATES:
+                    totals[s] += fin[s]
+            denom = len(flist) * self.horizon_s
+            pct = {s: totals[s] / denom * 100.0 for s in FLEXSIM_STATES}
+            fleet_states_pct[fname] = pct
+            fleet_util_pct[fname] = 100.0 - pct["Idle"]
+            fleet_active_no_blk_pct[fname] = 100.0 - pct["Idle"] - pct["Blocked"]
+
+        stops_by_mode = {
+            m: sum(sk.stockout_events for sk in self.live_skus if sk.bom.mode == m)
+            for m in ("CTU", "AGV", "AMM")
+        }
+        door_out_n, door_ret_n, door_total_h, door_peak_h, door_avg_blk_s = self.net.doorway_stats(self.horizon_s)
+        door_max_blk_s = max(
+            (c.max_block_s for c in self.net.cells if c.cause in ("SHUTTER_OUT", "SHUTTER_RET")),
+            default=0.0,
+        )
+
+        ctu_trips_tot = sum(v.trips for v in self.ctus)
+        agv_trips_tot = sum(v.trips for v in self.agvs)
+        amm_trips_tot = sum(v.trips for v in self.amms)
+        ctu_boxes_tot = sum(v.boxes for v in self.ctus)
+        agv_boxes_tot = sum(v.boxes for v in self.agvs)
+        amm_boxes_tot = sum(v.boxes for v in self.amms)
+
+        blk_seed = _summarize_blocking(fleet_groups, self.horizon_s, float(self.cfg.n_shifts), use_sh1=False)
+        if self.cfg.init_stock_mode == "zero":
+            line_ready_s = {
+                u: round(max((self.first_deliv_t[sk.bom.idx] if self.first_deliv_t[sk.bom.idx] is not None else self.shift_s) for sk in self.skus_by_unit[u]), 1)
+                for u in UNITS_ORDER
+            }
+        else:
+            line_ready_s = {u: 0.0 for u in UNITS_ORDER}
+        all_lines_ready_s = max(line_ready_s.values()) if line_ready_s else 0.0
+        short_skus_cnt = sum(1 for sk in self.live_skus if sk.stockout_events > 0)
+
+        seed_metric = {
+            "fleet_util_pct": fleet_util_pct,
+            "fleet_active_no_blk_pct": fleet_active_no_blk_pct,
+            "fleet_states_pct": fleet_states_pct,
+            "blocked_summary": blk_seed,
+            "max_state_err_s": max_state_err_s,
+            "stops_ctu": stops_by_mode["CTU"],
+            "stops_agv": stops_by_mode["AGV"],
+            "stops_amm": stops_by_mode["AMM"],
+            "stops_total": sum(stops_by_mode.values()),
+            "day1_stops": self.day1_stops_total,
+            "day2to5_stops": self.day2to5_stops_total,
+            "short_skus_cnt": short_skus_cnt,
+            "line_ready_s": line_ready_s,
+            "all_lines_ready_s": all_lines_ready_s,
+            "day1_missed_machines": dict(self.day1_line_blocked_ticks),
+            "any_stop": 1 if sum(stops_by_mode.values()) > 0 else 0,
+            "first_stop_s": self.first_stop_s,
+            "ctu_trips_h": ctu_trips_tot / (self.horizon_s / 3600.0),
+            "agv_trips_h": agv_trips_tot / (self.horizon_s / 3600.0),
+            "amm_trips_h": amm_trips_tot / (self.horizon_s / 3600.0),
+            "ctu_avg_batch": ctu_boxes_tot / max(1, ctu_trips_tot),
+            "agv_avg_batch": agv_boxes_tot / max(1, agv_trips_tot),
+            "amm_avg_batch": amm_boxes_tot / max(1, amm_trips_tot),
+            "ctu_p95_lt_s": float(np.percentile(self.lead_times["CTU"], 95)) if self.lead_times["CTU"] else 0.0,
+            "ctu_avg_lt_s": float(np.mean(self.lead_times["CTU"])) if self.lead_times["CTU"] else 0.0,
+            "agv_p95_lt_s": float(np.percentile(self.lead_times["AGV"], 95)) if self.lead_times["AGV"] else 0.0,
+            "amm_p95_lt_s": float(np.percentile(self.lead_times["AMM"], 95)) if self.lead_times["AMM"] else 0.0,
+            "ctu_breakdowns_shift": sum(v.breakdowns for v in self.ctus) / self.cfg.n_shifts,
+            "inbound_per_shift": self.inbound_completed / self.cfg.n_shifts,
+            "hancon_per_shift": self.hancon_supplied / self.cfg.n_shifts,
+            "hancon_rack_min": self.hancon_rack_min,
+            "hancon_baffa_shift": self.hancon_baffa_recycled / self.cfg.n_shifts,
+            "hancon_sorted_p_shift": self.hancon_sorted_full["P"] / self.cfg.n_shifts,
+            "hancon_sorted_s_shift": self.hancon_sorted_full["S"] / self.cfg.n_shifts,
+            "door_passages_h": door_total_h,
+            "door_peak_h": door_peak_h,
+            "door_headway_avg_s": 3600.0 / door_total_h if door_total_h > 0 else 0.0,
+            "door_avg_block_s": door_avg_blk_s,
+            "door_max_block_s": door_max_blk_s,
+            "pre_dispatches_per_day": self.pre_dispatches_in_breaks / self.cfg.n_shifts,
+            "conv_out_peak": self.conv_out_peak,
+            "conv_pt1_peak": self.conv_pt1_peak,
+            "conv_out_full_events_shift": self.conv_out_full_events / self.cfg.n_shifts,
+            "conv_out_block_min_shift": (self.conv_out_block_s / self.cfg.n_shifts) / 60.0,
+        }
+
+        exported_trace: dict[str, Any] | None = None
+        if self.rec_h > 0.0:
+            veh_traces = []
+            for fname in ("ACR", "CTU", "AGV", "AMM"):
+                for v in fleet_groups[fname]:
+                    sh1_totals = {s: 0.0 for s in FLEXSIM_STATES}
+                    for seg_item in v.trace:
+                        sh1_totals[FLEXSIM_STATES[seg_item[2]]] += seg_item[1] - seg_item[0]
+                    act1 = sum(sh1_totals[s] for s in FLEXSIM_STATES if s != "Idle")
+                    sh1_totals["Idle"] = max(0.0, self.rec_h - act1)
+                    veh_traces.append({
+                        "id": v.vid,
+                        "fleet": v.fleet,
+                        "home": list(v.home_xy),
+                        "pct": {s: round(sh1_totals[s] / self.rec_h * 100.0, 1) for s in FLEXSIM_STATES},
+                        "util": round(act1 / self.rec_h * 100.0, 1),
+                        "segs": v.exported_segs(),
+                    })
+            sh1_blk = _summarize_blocking(fleet_groups, self.rec_h, float(self.cfg.n_shifts), use_sh1=True)
+            exported_trace = {
+                "label": self.cfg.label,
+                "horizon_s": self.rec_h,
+                "n_shifts": self.cfg.n_shifts,
+                "shift_s": self.shift_s,
+                "machines_per_shift": self.cfg.machines_per_shift,
+                "takt_s": self.cfg.takt_s,
+                "calendar": self.cal.to_payload(),
+                "init_stock_mode": self.cfg.init_stock_mode,
+                "rack_policy": "rigid_3_2" if self.cfg.rigid_buffers else self.cfg.rack_policy,
+                "pull_trigger_mode": self.cfg.pull_trigger_mode,
+                "startup": {
+                    "line_ready_s": line_ready_s,
+                    "all_lines_ready_s": round(all_lines_ready_s, 1),
+                    "day1_missed_machines": dict(self.day1_line_blocked_ticks),
+                    "day1_stops": self.day1_stops_total,
+                    "day2to5_stops": self.day2to5_stops_total,
+                    "short_skus_cnt": short_skus_cnt,
+                },
+                "pre_dispatches_per_day": round(self.pre_dispatches_in_breaks / self.cfg.n_shifts, 1),
+                "fleet_counts": {"ACR": self.cfg.n_acr, "CTU": self.cfg.n_ctu, "AGV": self.cfg.n_agv, "AMM": self.cfg.n_amm},
+                "first_stop_s": round(self.first_stop_s, 1) if self.first_stop_s is not None and self.first_stop_s <= self.rec_h else None,
+                "first_stop_info": self.first_stop_info if self.first_stop_s is not None and self.first_stop_s <= self.rec_h else "",
+                "stockouts": self.stockout_events_log,
+                "door_passages_h": round(door_total_h, 1),
+                "door_peak_h": round(door_peak_h, 1),
+                "blocked_summary": sh1_blk,
+                "vehicles": veh_traces,
+                "inv": {
+                    "sku_cfg": self.inv_sku_cfg,
+                    "orders": self.inv_orders,
+                    "dispatches": self.inv_dispatches,
+                    "deliveries": self.inv_deliveries,
+                    "stockouts": self.inv_stockouts,
+                },
+                "conv_items": self.conv_items,
+                "v_swaps": self.v_swaps,
+                "op_swaps": self.op_swaps,
+            }
+        return seed_metric, exported_trace
+
+    def run(self) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        self._seed_initial_orders()
+        self._run_event_loop()
+        return self._finalize_seed_outputs()
+
+
+def run_integrated_scenario(
+    skus_bom: list[BomSku],
+    cfg: SimConfig,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Run integrated 4-fleet DES on 2.0 m ControlPoint network across all seeds."""
+    shared = _prepare_scenario_shared(skus_bom, cfg)
+    seed_metrics: list[dict[str, Any]] = []
+    exported_trace: dict[str, Any] | None = None
+    stop_counter_by_mode: dict[str, Counter[str]] = {'CTU': Counter(), 'AGV': Counter(), 'AMM': Counter()}
+    key_buffers: dict[str, int] = {}
+    last_sim: _SeedSimulator | None = None
+
+    for seed_i, seed in enumerate(cfg.seeds):
+        sim = _SeedSimulator(skus_bom, cfg, shared, seed_i, seed, stop_counter_by_mode, key_buffers)
+        metric, trace_out = sim.run()
+        seed_metrics.append(metric)
+        last_sim = sim
+        if trace_out is not None:
+            exported_trace = trace_out
+    assert last_sim is not None
+
+    def avg(key: str) -> float:
+        return float(np.mean([m[key] for m in seed_metrics]))
+
+    mean_states = {
+        fn: {
+            s: round(float(np.mean([m["fleet_states_pct"][fn][s] for m in seed_metrics])), 2)
+            for s in FLEXSIM_STATES
+        }
+        for fn in ("ACR", "CTU", "AGV", "AMM")
+    }
+    mean_blk_fleet = {
+        fn: {
+            "n_veh": seed_metrics[0]["blocked_summary"]["by_fleet"][fn]["n_veh"],
+            "total_pct": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["total_pct"] for m in seed_metrics])), 2),
+            "total_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["total_min_per_shift"] for m in seed_metrics])), 1),
+            "track_pct": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["track_pct"] for m in seed_metrics])), 2),
+            "track_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["track_min_per_shift"] for m in seed_metrics])), 1),
+            "batch_wait_pct": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["batch_wait_pct"] for m in seed_metrics])), 2),
+            "batch_wait_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["batch_wait_min_per_shift"] for m in seed_metrics])), 1),
+            "minor_stop_pct": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["minor_stop_pct"] for m in seed_metrics])), 2),
+            "minor_stop_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_fleet"][fn]["minor_stop_min_per_shift"] for m in seed_metrics])), 1),
+        }
+        for fn in ("ACR", "CTU", "AGV", "AMM")
+    }
+    mean_blk_seg = {
+        ckey: {
+            "total_s_per_shift": round(float(np.mean([m["blocked_summary"]["by_segment"][ckey]["total_s_per_shift"] for m in seed_metrics])), 1),
+            "total_min_per_shift": round(float(np.mean([m["blocked_summary"]["by_segment"][ckey]["total_min_per_shift"] for m in seed_metrics])), 1),
+            "share_of_blocked_pct": round(float(np.mean([m["blocked_summary"]["by_segment"][ckey]["share_of_blocked_pct"] for m in seed_metrics])), 1),
+            "by_fleet_min_per_shift": {
+                fn: round(float(np.mean([m["blocked_summary"]["by_segment"][ckey]["by_fleet_min_per_shift"][fn] for m in seed_metrics])), 1)
+                for fn in ("ACR", "CTU", "AGV", "AMM")
+            },
+        }
+        for ckey in ALL_BLOCK_CAUSES
+    }
+    summary = {
+        "label": cfg.label,
+        "fleet": {"ACR": cfg.n_acr, "CTU": cfg.n_ctu, "AGV": cfg.n_agv, "AMM": cfg.n_amm},
+        "total_vehicles": cfg.n_acr + cfg.n_ctu + cfg.n_agv + cfg.n_amm,
+        "agv_capex_usd": cfg.n_agv * 8857,
+        "params": {
+            "inbound_boxes_shift": cfg.inbound_boxes_per_shift,
+            "inbound_pattern": cfg.inbound_pattern,
+            "acr_block_split": list(cfg.acr_block_split) if cfg.acr_block_split else None,
+            "include_hancon_supply": cfg.include_hancon_supply,
+            "hancon_rack_capacity": cfg.hancon_rack_capacity,
+            "conv_total_s": cfg.conv_total_s,
+            "conv_out_capacity": cfg.conv_out_capacity,
+            "agv_strict_window": cfg.agv_strict_window,
+            "agv_different_process_only": cfg.agv_different_process_only,
+            "agv_separate_under_table": cfg.agv_separate_under_table,
+            "agv_xyz_dwell_s": cfg.agv_xyz_dwell_s,
+            "agv_rt_delta_m": cfg.agv_rt_delta_m,
+            "ctu_availability": cfg.ctu_availability,
+            "ctu_charge_s": cfg.ctu_charge_s,
+            "ctu_use_excel_speed": cfg.ctu_use_excel_speed,
+            "amm_max_batch": cfg.amm_max_batch,
+            "amm_lid_per_stop": cfg.amm_lid_per_stop,
+            "amm_open_lid_s": cfg.amm_open_lid_s,
+            "amm_wh_load_per_box_s": cfg.amm_wh_load_per_box_s,
+            "enable_blocking": cfg.enable_blocking,
+            "rigid_buffers": cfg.rigid_buffers or cfg.rack_policy == "rigid_3_2",
+            "rack_policy": "rigid_3_2" if cfg.rigid_buffers else cfg.rack_policy,
+            "pull_trigger_mode": cfg.pull_trigger_mode,
+            "init_stock_mode": cfg.init_stock_mode,
+            "enable_calendar": cfg.enable_calendar,
+            "lunch_mode": cfg.lunch_mode if cfg.enable_calendar else "none",
+        },
+        "util_pct": {fn: round(float(np.mean([m["fleet_util_pct"][fn] for m in seed_metrics])), 1) for fn in ("ACR", "CTU", "AGV", "AMM")},
+        "active_no_block_pct": {fn: round(float(np.mean([m["fleet_active_no_blk_pct"][fn] for m in seed_metrics])), 1) for fn in ("ACR", "CTU", "AGV", "AMM")},
+        "states_pct": mean_states,
+        "blocked_by_fleet": mean_blk_fleet,
+        "blocked_by_segment": mean_blk_seg,
+        "trips_h": {"CTU": round(avg("ctu_trips_h"), 2), "AGV": round(avg("agv_trips_h"), 2), "AMM": round(avg("amm_trips_h"), 2)},
+        "avg_batch": {"CTU": round(avg("ctu_avg_batch"), 2), "AGV": round(avg("agv_avg_batch"), 2), "AMM": round(avg("amm_avg_batch"), 2)},
+        "lead_time_s": {
+            "CTU_avg": round(avg("ctu_avg_lt_s"), 1),
+            "CTU_p95": round(avg("ctu_p95_lt_s"), 1),
+            "AGV_p95": round(avg("agv_p95_lt_s"), 1),
+            "AMM_p95": round(avg("amm_p95_lt_s"), 1),
+        },
+        "stops": {
+            "mean_total": round(avg("stops_total"), 1),
+            "mean_ctu": round(avg("stops_ctu"), 1),
+            "mean_agv": round(avg("stops_agv"), 1),
+            "mean_amm": round(avg("stops_amm"), 1),
+            "seeds_with_stop": sum(m["any_stop"] for m in seed_metrics),
+            "n_seeds": len(cfg.seeds),
+            "earliest_stop_s": round(min((m["first_stop_s"] for m in seed_metrics if m["first_stop_s"] is not None), default=-1.0), 1),
+            "top_skus": {m: stop_counter_by_mode[m].most_common(3) for m in ("CTU", "AGV", "AMM")},
+        },
+        "doorway": {
+            "passages_per_h": round(avg("door_passages_h"), 1),
+            "peak_passages_per_h": round(avg("door_peak_h"), 1),
+            "avg_headway_s": round(avg("door_headway_avg_s"), 1),
+            "avg_block_s": round(avg("door_avg_block_s"), 2),
+            "max_block_s": round(float(np.max([m["door_max_block_s"] for m in seed_metrics])), 2),
+        },
+        "aux": {
+            "ctu_breakdowns_per_shift": round(avg("ctu_breakdowns_shift"), 2),
+            "inbound_done_per_shift": round(avg("inbound_per_shift"), 1),
+            "hancon_supplied_per_shift": round(avg("hancon_per_shift"), 2),
+            "hancon_rack_min_boxes": int(min(m["hancon_rack_min"] for m in seed_metrics)),
+            "hancon_baffa_recycled_per_shift": round(avg("hancon_baffa_shift"), 2),
+            "hancon_sorted_p_per_shift": round(avg("hancon_sorted_p_shift"), 2),
+            "hancon_sorted_s_per_shift": round(avg("hancon_sorted_s_shift"), 2),
+            "pre_dispatches_per_day": round(avg("pre_dispatches_per_day"), 1),
+            "conveyor": {
+                "out_capacity": cfg.conv_out_capacity,
+                "out_peak_boxes": int(max(m["conv_out_peak"] for m in seed_metrics)),
+                "pt1_peak_boxes": int(max(m["conv_pt1_peak"] for m in seed_metrics)),
+                "out_full_events_shift": round(avg("conv_out_full_events_shift"), 2),
+                "out_block_min_shift": round(avg("conv_out_block_min_shift"), 2),
+            },
+            "startup": {
+                "line_ready_s": {
+                    u: round(float(np.mean([m["line_ready_s"][u] for m in seed_metrics])), 1)
+                    for u in UNITS_ORDER
+                },
+                "all_lines_ready_s": round(avg("all_lines_ready_s"), 1),
+                "day1_missed_machines": {
+                    u: round(float(np.mean([m["day1_missed_machines"][u] for m in seed_metrics])), 1)
+                    for u in UNITS_ORDER
+                },
+                "day1_stops": round(avg("day1_stops"), 1),
+                "day2to5_stops": round(avg("day2to5_stops"), 1),
+                "short_skus_cnt": round(avg("short_skus_cnt"), 1),
+            },
+            "key_buffers": key_buffers,
+        },
+        "invariants": {
+            "max_state_error_s": round(float(np.max([m["max_state_err_s"] for m in seed_metrics])), 6),
+            "max_batch_seen": last_sim.max_batch_seen,
+            "agv_same_process_violations": last_sim.agv_same_process_violations,
+            "agv_under_table_stops": last_sim.agv_under_table_stops,
+            "agv_sequence_violations": last_sim.agv_sequence_violations,
+            "amm_sequence_violations": last_sim.amm_sequence_violations,
+            "amm_lower_tray_used": last_sim.amm_lower_tray_used,
+        },
+    }
+    return summary, exported_trace
