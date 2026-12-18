@@ -21,9 +21,105 @@ from des.config import (
     UNITS_ORDER,
 )
 from des.data_loader import load_inputs, run_excel_diff
+from des.geometry import FUSER_ONLY_RETURN_SAVING_M
 from des.network import ControlPointNetwork
 from des.payloads import _write_traces_gz
 from des.simulator import run_integrated_scenario
+import domain_rules as dr
+
+
+def _compute_delivery_theory_minutes(skus: list[BomSku]) -> dict[str, dict[str, Any]]:
+    """Compute exact theoretical (free-flow, zero congestion) Lead Time & Cycle Time in minutes from locked Excel + domain_rules."""
+    spd = dr.SPEED_M_S
+    out: dict[str, dict[str, Any]] = {}
+    for scope_key, unit_filter in (("4line", set(UNITS_ORDER)), ("fuser_1line", {"FUSER"})):
+        ret_save = FUSER_ONLY_RETURN_SAVING_M if scope_key == "fuser_1line" else 0.0
+        by_mode: dict[str, Any] = {}
+        for mode in ("CTU", "AGV", "AMM"):
+            ms = [b for b in skus if b.mode == mode and b.unit in unit_filter]
+            if not ms:
+                continue
+            lts: list[tuple[float, float]] = []
+            cts: list[tuple[float, float]] = []
+            for b in ms:
+                if mode == "CTU":
+                    go_s = b.ctu_go_m / spd
+                    bk_s = max(40.0, b.ctu_back_m - ret_save) / spd
+                    lt_s = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S
+                    ct_s = dr.CHARGE_ALLOW_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S + bk_s + dr.CTU_EMPTY_DROP_S
+                elif mode == "AGV":
+                    go_s = max(40.0, b.agv_go_m) / spd
+                    bk_s = max(40.0, b.agv_back_m - ret_save) / spd
+                    lt_s = dr.AGV_BATCH_WINDOW_S + go_s + dr.AGV_LINE_OP_S
+                    # Theoretical 1-trip cycle (avg ~2.1 boxes/trip): batch window + travel + 2.1*line_op + charge
+                    ct_s = dr.AGV_BATCH_WINDOW_S + go_s + 2.1 * dr.AGV_LINE_OP_S + bk_s + dr.CHARGE_ALLOW_S
+                else:
+                    go_s = b.amm_go_m / spd
+                    bk_s = max(40.0, b.amm_back_m - ret_save) / spd
+                    # Excel formula for AMM lead time (max 5 cellcon/trip = 5 x 127 s = 635 s)
+                    lt_s = go_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
+                    # Typical 1-box / 2-box / 5-box cycle range
+                    ct_s = go_s + bk_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S + dr.CHARGE_ALLOW_S
+                lts.append((lt_s, b.boxes_day))
+                cts.append((ct_s, b.boxes_day))
+            w_tot = sum(w for _, w in lts) or 1.0
+            lt_wavg = sum(v * w for v, w in lts) / w_tot
+            ct_wavg = sum(v * w for v, w in cts) / w_tot
+            by_mode[mode] = {
+                "lead_min_min": round(min(v for v, _ in lts) / 60.0, 2),
+                "lead_avg_min": round(lt_wavg / 60.0, 2),
+                "lead_max_min": round(max(v for v, _ in lts) / 60.0, 2),
+                "lead_plus_2takt_avg_min": round((lt_wavg + dr.DELAY_MARGIN_S) / 60.0, 2),
+                "cycle_min_min": round(min(v for v, _ in cts) / 60.0, 2),
+                "cycle_avg_min": round(ct_wavg / 60.0, 2),
+                "cycle_max_min": round(max(v for v, _ in cts) / 60.0, 2),
+            }
+        out[scope_key] = by_mode
+    return out
+
+
+def _select_tier1_local_buffer_overrides(
+    base_pkg: dict[str, Any],
+    skus: list[BomSku],
+    max_skus: int = 20,
+    rear_cap_upgraded: int = 12,
+) -> tuple[tuple[tuple[str, int], ...], list[dict[str, Any]]]:
+    """Select targeted +1 box local buffer overrides for top stopping SKUs strictly within the Photo-5 2x3T (12-box) ceiling."""
+    spd = dr.SPEED_M_S
+    st_boxes: dict[tuple[str, str], int] = {}
+    for b in skus:
+        if b.mode == "CTU":
+            base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + (b.ctu_go_m / spd) + dr.CTU_SWAP_S
+        elif b.mode == "AGV":
+            base_lt = dr.AGV_BATCH_WINDOW_S + (max(40.0, b.agv_go_m) / spd) + dr.AGV_LINE_OP_S
+        else:
+            continue
+        pol = dr.compute_sku_pull_policy(mode=b.mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt)
+        st_boxes[(b.unit, b.std)] = st_boxes.get((b.unit, b.std), 0) + pol.max_boxes
+
+    overrides: list[tuple[str, int]] = []
+    plan_log: list[dict[str, Any]] = []
+    top_list = base_pkg.get("aux", {}).get("root_cause", {}).get("top_stop_skus", [])
+    for item in top_list[:max_skus]:
+        if item.get("stop_min_day", 0.0) <= 0.05:
+            continue
+        mode = item["mode"]
+        st_key = (item["unit"], item["std"])
+        if mode == "AMM":
+            overrides.append((item["part_no"], 1))
+            plan_log.append({**item, "added_boxes": 1, "new_station_boxes": st_boxes.get(st_key, 0), "upgrade_2t_to_3t": False})
+        else:
+            cur_st = st_boxes.get(st_key, 0)
+            if cur_st + 1 <= rear_cap_upgraded:
+                st_boxes[st_key] = cur_st + 1
+                overrides.append((item["part_no"], 1))
+                plan_log.append({
+                    **item,
+                    "added_boxes": 1,
+                    "new_station_boxes": cur_st + 1,
+                    "upgrade_2t_to_3t": (cur_st + 1) > 10,
+                })
+    return tuple(overrides), plan_log
 
 
 def _eval_cfg_worker(args: tuple[list[BomSku], SimConfig]) -> tuple[dict[str, Any], dict[str, Any] | None]:
@@ -132,34 +228,42 @@ def run_all() -> dict[str, Any]:
 
     # 3b. Day-1 Initial Stock Sensitivity (PULL WG-5 Slide 6: 0 empty vs 1 box/SKU vs steady PULL ROP)
     batch_items.extend([
-        ("q5_init_stock", "4line_rec_init0", SimConfig("Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="zero", record_trace_shift1=True)),
-        ("q5_init_stock", "4line_rec_init1", SimConfig("Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="one_box", record_trace_shift1=True)),
-        ("q5_init_stock", None, SimConfig("Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="steady")),
+        ("q5_init_stock", "4line_rec_init0", SimConfig("Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="zero", line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("q5_init_stock", "4line_rec_init1", SimConfig("Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="one_box", line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("q5_init_stock", None, SimConfig("Đầu Ngày 1 = Đủ ngưỡng PULL ổn định · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="steady", line_wait_on_stockout=True)),
     ])
 
     # 3c. Realistic Line-Side Rack Policy Sensitivity for the 11 Fast-Moving SKUs (PA B: 59 xe)
     batch_items.extend([
-        ("q6_fast11_racks", "fast11_flexible", SimConfig("Linh hoạt theo ngày (giá 1–3 tầng + giá phụ 4 mã nóng) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="flexible")),
-        ("q6_fast11_racks", "fast11_three_tier", SimConfig("Chỉ 1 giá 3 tầng (tối đa 6 th CTU / 5 th AGV · chưa kê giá phụ) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="three_tier_only")),
-        ("q6_fast11_racks", "fast11_rigid", SimConfig("Đối chiếu giả định cũ (ép cứng 3 th CTU / 2 th AGV) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="rigid_3_2")),
+        ("q6_fast11_racks", "fast11_flexible", SimConfig("Linh hoạt theo ngày (giá 1–3 tầng + giá phụ 4 mã nóng) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="flexible", line_wait_on_stockout=True)),
+        ("q6_fast11_racks", "fast11_three_tier", SimConfig("Chỉ 1 giá 3 tầng (tối đa 6 th CTU / 5 th AGV · chưa kê giá phụ) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="three_tier_only", line_wait_on_stockout=True)),
+        ("q6_fast11_racks", "fast11_rigid", SimConfig("Đối chiếu giả định cũ (ép cứng 3 th CTU / 2 th AGV) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, rack_policy="rigid_3_2", line_wait_on_stockout=True)),
     ])
 
     # 3d. Hanazaki Confirmed Box-Placement Trigger Sensitivity (all 3 modes: ORI-CON / non-ORI-CON / CELL-CON)
     batch_items.extend([
-        ("q7_hanazaki_pull", "pull_box_place", SimConfig("Quy tắc đặt thùng lên bàn + đệm mã nhanh · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place")),
-        ("q7_hanazaki_pull", "pull_legacy_piece", SimConfig("Đối chiếu cách cũ (CTU gọi theo chiếc lẻ) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="legacy_piece")),
-        ("q7_hanazaki_pull", "pull_box_place_1box", SimConfig("Ép cứng chỉ 1 thùng/mã (không đệm nhóm mã nhanh) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place_1box")),
-        ("q7_hanazaki_pull", "pull_bp_56", SimConfig("Thử giảm xuống 56 xe (14 ACR, 25 CTU, 15 AGV, 2 AMM) · Đặt thùng lên bàn", n_acr=14, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place")),
-        ("q7_hanazaki_pull", "pull_bp_54", SimConfig("Thử giảm xuống 54 xe (13 ACR, 24 CTU, 15 AGV, 2 AMM) · Đặt thùng lên bàn", n_acr=13, n_ctu=24, n_agv=15, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place")),
+        ("q7_hanazaki_pull", "pull_box_place", SimConfig("Quy tắc đặt thùng lên bàn + đệm mã nhanh · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place", line_wait_on_stockout=True)),
+        ("q7_hanazaki_pull", "pull_legacy_piece", SimConfig("Đối chiếu cách cũ (CTU gọi theo chiếc lẻ) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="legacy_piece", line_wait_on_stockout=True)),
+        ("q7_hanazaki_pull", "pull_box_place_1box", SimConfig("Ép cứng chỉ 1 thùng/mã (không đệm nhóm mã nhanh) · PA B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place_1box", line_wait_on_stockout=True)),
+        ("q7_hanazaki_pull", "pull_bp_56", SimConfig("Thử giảm xuống 56 xe (14 ACR, 25 CTU, 15 AGV, 2 AMM) · Đặt thùng lên bàn", n_acr=14, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place", line_wait_on_stockout=True)),
+        ("q7_hanazaki_pull", "pull_bp_54", SimConfig("Thử giảm xuống 54 xe (13 ACR, 24 CTU, 15 AGV, 2 AMM) · Đặt thùng lên bàn", n_acr=13, n_ctu=24, n_agv=15, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, pull_trigger_mode="box_place", line_wait_on_stockout=True)),
     ])
 
-    # 4. Integrated Recommended End-to-End Packages (+ 5-day zero-overlap replay traces!)
+    # 3e. Meeting 2026-12-17: 1-Line FUSER (shifted East return X=59.2 m) vs 4-Line real Line-Stop comparison
     batch_items.extend([
-        ("packages", "4line_flexsim_old", SimConfig("Đối chiếu: Cấu hình FlexSim cũ (3 ACR, 5 CTU, 10 AGV, 1 AMM)", n_acr=3, n_ctu=5, n_agv=10, n_amm=1)),
-        ("packages", "4line_rigid_fail", SimConfig("Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 25 CTU, 16 AGV, 2 AMM)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, rigid_buffers=True)),
-        ("packages", "4line_lean", SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, record_trace_shift1=True)),
-        ("packages", "4line_recommended", SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, record_trace_shift1=True)),
-        ("packages", "4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, record_trace_shift1=True)),
+        ("q8_fuser_vs_4line", "fuser_only_outbound", SimConfig("Chỉ 1 line FUSER — Chỉ xuất hàng (12 xe · vòng về sát FUSER)", n_acr=3, n_ctu=5, n_agv=3, n_amm=1, inbound_boxes_per_shift=0.0, ctu_availability=1.0, active_units=("FUSER",), fuser_only_short_return=True, line_wait_on_stockout=True)),
+        ("q8_fuser_vs_4line", "fuser_only_lean", SimConfig("Chỉ 1 line FUSER — Thực tế (15 xe · Inbound 75 · CTU 95% · vòng về sát FUSER)", n_acr=4, n_ctu=6, n_agv=4, n_amm=1, inbound_boxes_per_shift=75.0, ctu_availability=0.95, active_units=("FUSER",), fuser_only_short_return=True, line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("q8_fuser_vs_4line", "fuser_only_buffer", SimConfig("Chỉ 1 line FUSER — Dự phòng rộng (19 xe · Inbound 75 · CTU 95%)", n_acr=5, n_ctu=7, n_agv=5, n_amm=2, inbound_boxes_per_shift=75.0, ctu_availability=0.95, active_units=("FUSER",), fuser_only_short_return=True, line_wait_on_stockout=True)),
+        ("q8_fuser_vs_4line", "4line_rec_no_wait", SimConfig("Đối chiếu PA B (59 xe) — Chế độ đếm lượt thiếu cũ (không dừng line)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, line_wait_on_stockout=False)),
+    ])
+
+    # 4. Integrated Recommended End-to-End Packages (+ 5-day zero-overlap replay traces under real Line-Stop!)
+    batch_items.extend([
+        ("packages", "4line_flexsim_old", SimConfig("Đối chiếu: Cấu hình FlexSim cũ (3 ACR, 5 CTU, 10 AGV, 1 AMM)", n_acr=3, n_ctu=5, n_agv=10, n_amm=1, line_wait_on_stockout=True)),
+        ("packages", "4line_rigid_fail", SimConfig("Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 25 CTU, 16 AGV, 2 AMM)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, rigid_buffers=True, line_wait_on_stockout=True)),
+        ("packages", "4line_lean", SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("packages", "4line_recommended", SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("packages", "4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, line_wait_on_stockout=True, record_trace_shift1=True)),
     ])
 
     # Run lightweight summary-only scenarios across worker processes, and run the 5 heavy trace-recording
@@ -179,7 +283,8 @@ def run_all() -> dict[str, Any]:
     buckets: dict[str, list[dict[str, Any]]] = {
         "acr_grid": [], "ctu_grid": [], "agv_grid": [], "amm_grid": [],
         "q1_inbound": [], "q2_conveyor": [], "q3_agv": [], "q4_ctu": [],
-        "amm_sens": [], "q5_init_stock": [], "q6_fast11_racks": [], "q7_hanazaki_pull": [], "packages": [],
+        "amm_sens": [], "q5_init_stock": [], "q6_fast11_racks": [], "q7_hanazaki_pull": [],
+        "q8_fuser_vs_4line": [], "q9_meeting1217_kaizen": [], "packages": [],
     }
     traces: dict[str, Any] = {
         "fuser23_1x1": tr_cal_1x1,
@@ -206,7 +311,51 @@ def run_all() -> dict[str, Any]:
     q5_init_stock = buckets["q5_init_stock"]
     q6_fast11_racks = buckets["q6_fast11_racks"]
     q7_hanazaki_pull = buckets["q7_hanazaki_pull"]
+    q8_fuser_vs_4line = buckets["q8_fuser_vs_4line"]
     packages = buckets["packages"]
+
+    # 4b. Meeting 2026-12-17 Row-13 Diagnostic 3-Tier Kaizen Tree (built strictly from PA B's actual top stopping SKUs;
+    #     never alters locked +2xTakt baseline in domain_rules.py)
+    rec_pkg = next(p for p in packages if p["key"] == "4line_recommended")
+    tier1_overrides, tier1_plan = _select_tier1_local_buffer_overrides(rec_pkg, skus, max_skus=15, rear_cap_upgraded=12)
+    q9_cfgs = [
+        (
+            "kaizen_tier1_local_buf",
+            SimConfig(
+                f"Tầng 1 — Cải tạo giá 2T→3T & thêm +1 th cục bộ ({len(tier1_overrides)} mã nóng) · PA B (59 xe)",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, hot_sku_extra_boxes=tier1_overrides,
+            ),
+        ),
+        (
+            "kaizen_tier2_agv_bay",
+            SimConfig(
+                "Tầng 2a — Giữ nguyên +2×Takt · Thêm hốc tránh AGV tại DLP & CONVEYING · PA B (59 xe)",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, agv_bypass_line_lock=True,
+            ),
+        ),
+        (
+            "kaizen_tier2_combo",
+            SimConfig(
+                f"Tầng 2b — Kết hợp Cải tạo giá 2T→3T ({len(tier1_overrides)} mã) + Hốc tránh AGV · PA B (59 xe)",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, hot_sku_extra_boxes=tier1_overrides, agv_bypass_line_lock=True,
+            ),
+        ),
+    ]
+    with ProcessPoolExecutor(max_workers=min(3, n_workers)) as pool:
+        q9_res = list(pool.map(_eval_cfg_worker, [(skus, qcfg) for _, qcfg in q9_cfgs]))
+    q9_meeting1217_kaizen: list[dict[str, Any]] = []
+    for (qkey, _), (s_res, _) in zip(q9_cfgs, q9_res):
+        s_res["key"] = qkey
+        if qkey in ("kaizen_tier1_local_buf", "kaizen_tier2_combo"):
+            s_res["aux"]["tier1_buffer_plan"] = tier1_plan
+        q9_meeting1217_kaizen.append(s_res)
+    buckets["q9_meeting1217_kaizen"] = q9_meeting1217_kaizen
+    delivery_theory_min = _compute_delivery_theory_minutes(skus)
+    cp_fuser_check = ControlPointNetwork(enable_blocking=True, fuser_only=True)
+    min_cp_fuser_m, min_cp_fuser_pair = cp_fuser_check.verify_min_cell_clearance(1.75)
 
     elapsed_s = round(time.perf_counter() - t0, 2)
     report = {
@@ -217,7 +366,11 @@ def run_all() -> dict[str, Any]:
             "total_cells": len(cp_check.cells),
             "min_cell_clearance_m": round(min_cp_m, 3),
             "min_pair": list(min_cp_pair),
+            "fuser_only_total_cells": len(cp_fuser_check.cells),
+            "fuser_only_min_clearance_m": round(min_cp_fuser_m, 3),
+            "fuser_only_min_pair": list(min_cp_fuser_pair),
         },
+        "delivery_time_theory_min": delivery_theory_min,
         "sources": {
             "source_excel": EXCEL_SRC.name,
             "source_excel_sha256_16": excel_diff.get("new_sha256_16"),
@@ -242,6 +395,8 @@ def run_all() -> dict[str, Any]:
             "q5_init_stock": q5_init_stock,
             "q6_fast11_racks": q6_fast11_racks,
             "q7_hanazaki_pull": q7_hanazaki_pull,
+            "q8_fuser_vs_4line": q8_fuser_vs_4line,
+            "q9_meeting1217_kaizen": q9_meeting1217_kaizen,
         },
         "packages": packages,
     }
@@ -366,6 +521,29 @@ def run_all() -> dict[str, Any]:
             f"top_skus={st['top_skus']}"
         )
 
+    _fmt_table("14. Q8 — 1-LINE FUSER (SHIFTED RETURN X=59.2m) VS 4-LINE REAL LINE-STOP PRODUCTION:", q8_fuser_vs_4line, "CTU")
+    for r in q8_fuser_vs_4line + [p for p in packages if p["key"] in ("4line_lean", "4line_recommended", "4line_robust")]:
+        lp_parts = []
+        for u in UNITS_ORDER:
+            lp = r["line_production"][u]
+            if lp["active"]:
+                lp_parts.append(f"{u}={lp['actual_day_mean']:.1f}/{lp['plan_day']} (stop {lp['stoptime_min_day_mean']:.1f}ph/d)")
+        dtm = r["delivery_time_min"]
+        lines.append(
+            f"     * {r['label']}: {' | '.join(lp_parts)} || "
+            f"LT(min) CTU={dtm['CTU']['lead_avg_min']}/{dtm['CTU']['lead_p95_min']} "
+            f"AGV={dtm['AGV']['lead_avg_min']}/{dtm['AGV']['lead_p95_min']} "
+            f"AMM={dtm['AMM']['lead_avg_min']}/{dtm['AMM']['lead_p95_min']}"
+        )
+
+    _fmt_table("15. Q9 — MEETING 2026-12-17 ROW-13 KAIZEN TIERS (PA B 59 XE, LOCKED +2xTAKT BASELINE):", q9_meeting1217_kaizen, "CTU")
+    for r in q9_meeting1217_kaizen:
+        lp_parts = [
+            f"{u}={r['line_production'][u]['actual_day_mean']:.1f}/238 ({r['line_production'][u]['stoptime_min_day_mean']:.1f}ph)"
+            for u in UNITS_ORDER
+        ]
+        lines.append(f"     * {r['label']}: {' | '.join(lp_parts)}")
+
     OUT_SUMMARY_TXT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return report
 
@@ -378,11 +556,12 @@ def refresh_traces_only(include_q5_report: bool = False) -> None:
     _cal_3x5, tr_cal_3x5 = run_fuser23_calibration(stations, 3, 5, "FUSER-23: 3 ACR + 5 CTU (Home-queue blocked)")
     q5_seeds = (11, 22, 33, 44, 55) if include_q5_report else (11,)
     trace_cfgs = [
-        ("4line_lean", False, SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, seeds=(11,), record_trace_shift1=True)),
-        ("4line_recommended", False, SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, seeds=(11,), record_trace_shift1=True)),
-        ("4line_rec_init0", True, SimConfig("Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="zero", seeds=q5_seeds, record_trace_shift1=True)),
-        ("4line_rec_init1", True, SimConfig("Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="one_box", seeds=q5_seeds, record_trace_shift1=True)),
-        ("4line_robust", False, SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, seeds=(11,), record_trace_shift1=True)),
+        ("4line_lean", False, SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, seeds=(11,), line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("4line_recommended", False, SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, seeds=(11,), line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("4line_rec_init0", True, SimConfig("Đầu Ngày 1 = 0 (trống trơn 488 mã) · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="zero", seeds=q5_seeds, line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("4line_rec_init1", True, SimConfig("Đầu Ngày 1 = Sẵn 1 thùng/mã · Gói B (59 xe)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, init_stock_mode="one_box", seeds=q5_seeds, line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("4line_robust", False, SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, seeds=(11,), line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("fuser_only_lean", False, SimConfig("Chỉ 1 line FUSER — Thực tế (15 xe · Inbound 75 · CTU 95% · vòng về sát FUSER)", n_acr=4, n_ctu=6, n_agv=4, n_amm=1, inbound_boxes_per_shift=75.0, ctu_availability=0.95, active_units=("FUSER",), fuser_only_short_return=True, seeds=(11,), line_wait_on_stockout=True, record_trace_shift1=True)),
     ]
     if include_q5_report:
         trace_cfgs.append(

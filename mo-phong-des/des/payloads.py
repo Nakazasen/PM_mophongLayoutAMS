@@ -126,6 +126,12 @@ def _compute_station_rack_configs(
             sup_mode = "NON_ORI"
         else:
             sup_mode = "NONE"
+        # Photo 5 real factory rear-rack layout: 1x2-tier flat black rack (4 boxes) + 1x3-tier open-pipe rack (6 boxes)
+        # Base rear capacity = 10 boxes; upgrading 2T -> 3T (max 2x3T) yields 12 boxes inside the same white-taped floor bay.
+        rear_left_tiers = 2
+        rear_right_tiers = 3
+        rear_cap_base = 10
+        rear_cap_max_upgraded = 12
         out[(st.unit, st.std)] = {
             "rear_tiers": rear_tiers,
             "aux_rack": aux_rack,
@@ -133,6 +139,10 @@ def _compute_station_rack_configs(
             "peak_need": peak_need,
             "std_supply_mode": sup_mode,
             "fast11_codes": fast11_codes,
+            "rear_left_tiers": rear_left_tiers,
+            "rear_right_tiers": rear_right_tiers,
+            "rear_cap_base": rear_cap_base,
+            "rear_cap_max_upgraded": rear_cap_max_upgraded,
         }
     return out
 
@@ -140,6 +150,7 @@ def _compute_station_rack_configs(
 def build_geometry_payload(stations: list[StationMeta], skus: list[BomSku] | None = None) -> dict[str, Any]:
     """Export exact 1:1 Total layout.2 & PTHTCT warehouse/workshop layout for 2D Canvas and 3D Three.js."""
     net = ControlPointNetwork(enable_blocking=True)
+    net_fuser = ControlPointNetwork(enable_blocking=True, fuser_only=True)
     rack_cfg_map = _compute_station_rack_configs(stations, skus)
     # 8 continuous double-sided North-South 5-tier rack columns per AMS Block (4 + 4 around center pillar aisle)
     # Exact 1:1 Total layout.2: Block 2 Rack 3 (X=-84.15) & Rack 7 (X=-71.60) split around concrete pillars at Z=+10.30
@@ -389,6 +400,7 @@ def build_geometry_payload(stations: list[StationMeta], skus: list[BomSku] | Non
             "agv_staging": {"x": -13.50, "z": -12.75, "w": 12.6, "d": 11.0, "label": "Bãi chờ & soạn AGV"},
         },
         "tracks": net.export_track_polylines(),
+        "tracks_fuser_only": net_fuser.export_track_polylines(),
     }
 
 

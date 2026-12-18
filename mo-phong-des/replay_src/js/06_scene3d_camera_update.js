@@ -503,9 +503,9 @@ function setCameraPreset(name) {
     }
   }
   const presets = {
-    overview:  { pos: [-8, 96, 114], target: [-8, 0.5, -1] },
+    overview:  isFuserOnlyMode ? { pos: [-12, 86, 98], target: [-12, 0.5, -2] } : { pos: [-8, 96, 114], target: [-8, 0.5, -1] },
     warehouse: { pos: [-66, 45, 34], target: [-78, 0.8, -0.5] },
-    upper:     { pos: [58, 20, 4], target: [58, 0.5, -12.5] },
+    upper:     isFuserOnlyMode ? { pos: [48, 17, 5], target: [48.5, 0.6, -10.5] } : { pos: [58, 20, 4], target: [58, 0.5, -12.5] },
     lower:     { pos: [58, 20, 11], target: [58, 0.5, -5.5] },
     hanc:      { pos: [-47.5, 16.5, 29.5], target: [-56.8, 1.1, 15.2] },
   };
@@ -589,8 +589,9 @@ function getStationSkuSlotMap(stKey) {
     };
   });
 
-  const tiers = st.rearTiers || st.rear_tiers || 2;
-  const colOffs = st.compactGia ? [0] : [-0.24, 0.24];
+  const colOffs = st.compactGia ? [0] : [-0.18, 0.18];
+  const rxL = st.rearLeftX !== undefined ? st.rearLeftX : st.rearX;
+  const rxR = st.rearRightX !== undefined ? st.rearRightX : (st.rearX + 0.85);
   const slots = [];
   slots.push({ x: st.stdX, y: 0.848, z: st.stdZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.42, 0.34, 0.56], locVi: 'Giá STD tầng trên', locJa: 'STD棚 上段' });
   if (!st.skipBridge) {
@@ -599,24 +600,26 @@ function getStationSkuSlotMap(stKey) {
       slots.push({ x: st.giaStepX, y: 0.404, z: st.giaZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.42, 0.34, 0.56], locVi: 'Giá chữ L (bậc dưới)', locJa: '中間L字棚（下段）' });
     }
     colOffs.forEach((ox, ci) => {
-      slots.push({ x: st.rearX + ox, y: 0.82, z: st.rearZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.34, 0.40], locVi: `Giá sau T2${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方棚 2段目${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
+      slots.push({ x: rxR + ox, y: 0.82, z: st.rearZ, yaw: st.wbYaw, tilt: 0, dims: [0.38, 0.34, 0.38], locVi: `Giá sau 3T · T2${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方3段棚・2段目${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
     });
     if (st.hasAgv) {
       slots.push({ x: st.wbX - 0.18, y: 0.28, z: st.wbZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.32, 0.40], locVi: 'Gầm bàn thao tác', locJa: '作業台下段', preferAgv: true });
     }
-    if (tiers >= 2) {
-      colOffs.forEach((ox, ci) => {
-        slots.push({ x: st.rearX + ox, y: 0.36, z: st.rearZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.34, 0.40], locVi: `Giá sau T1${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方棚 1段目${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
-      });
-    }
-    if (tiers >= 3) {
-      colOffs.forEach((ox, ci) => {
-        slots.push({ x: st.rearX + ox, y: 1.28, z: st.rearZ, yaw: st.wbYaw, tilt: -0.18, dims: [0.46, 0.34, 0.40], locVi: `Giá sau T3 nghiêng${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方棚 3段目傾斜${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
-      });
-    }
+    colOffs.forEach((ox, ci) => {
+      slots.push({ x: rxL + ox, y: 0.82, z: st.rearZ, yaw: st.wbYaw, tilt: 0, dims: [0.38, 0.34, 0.38], locVi: `Giá sau 2T · T2${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方2段棚・2段目${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
+    });
+    colOffs.forEach((ox, ci) => {
+      slots.push({ x: rxL + ox, y: 0.36, z: st.rearZ, yaw: st.wbYaw, tilt: 0, dims: [0.38, 0.34, 0.38], locVi: `Giá sau 2T · T1${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方2段棚・1段目${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
+    });
+    colOffs.forEach((ox, ci) => {
+      slots.push({ x: rxR + ox, y: 0.36, z: st.rearZ, yaw: st.wbYaw, tilt: 0, dims: [0.38, 0.34, 0.38], locVi: `Giá sau 3T · T1${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方3段棚・1段目${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
+    });
+    colOffs.forEach((ox, ci) => {
+      slots.push({ x: rxR + ox, y: 1.28, z: st.rearZ, yaw: st.wbYaw, tilt: -0.18, dims: [0.38, 0.34, 0.38], locVi: `Giá sau 3T · T3 nghiêng${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方3段棚・3段目傾斜${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
+    });
     if (st.hasAuxRack) {
-      [0.82, 0.36, 1.15].forEach((ay, ai) => {
-        slots.push({ x: st.auxX, y: ay, z: st.auxZ, yaw: st.wbYaw, tilt: 0, dims: [0.46, 0.34, 0.40], locVi: `Giá phụ sau · T${ai + 1}`, locJa: `補助棚・${ai + 1}段目` });
+      colOffs.forEach((ox, ci) => {
+        slots.push({ x: rxL + ox, y: 1.28, z: st.rearZ, yaw: st.wbYaw, tilt: -0.18, dims: [0.38, 0.34, 0.38], locVi: `Giá sau 2T→3T (cải tạo T3)${colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : ''}`, locJa: `後方棚2段→3段改造${colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : ''}` });
       });
     }
   } else if (st.hasAgv) {
@@ -647,8 +650,9 @@ function _smooth013D(u) {
 function _update3DStationStatusMats(invSnap, pulse) {
   // Dynamic 80 STD floor status mats (clean slim highlight beneath STD + Workbench)
   for (const [stKey, rec] of Object.entries(stationMeshes3d)) {
-    rec.mesh.visible = !cleanViewMode;
-    if (cleanViewMode) continue;
+    const unitActive = activeUnitsSet3d.has(rec.st.unit);
+    rec.mesh.visible = unitActive && !cleanViewMode;
+    if (!unitActive || cleanViewMode) continue;
     const isSel = stKey === selectedStationKey;
     if (stdColorMode === 'inv' && invSnap) {
       const info = invSnap.stationStatus[stKey];
@@ -877,14 +881,19 @@ function _update3DConveyorAndTransfers(sc, evalMap, pulse, activeCtuSwapByVehId,
 }
 
 function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwapSt, activeOpTurn) {
-  // 4) Render all 80 stations' TRUE dynamic boxes (ORI + 非ORI on STD upper deck, flush 空ORI under STD, 1..3-tier sloped rear rack & aux rack)
+  // 4) Render active stations' TRUE dynamic boxes (ORI + 非ORI on STD upper deck, flush 空ORI under STD,
+  //    Photo-5 dual rear racks 1x2T flat left + 1x3T open right, and 3rd-tier upgrade on left rack when flexible)
   const activeRackPolicy = (sc && sc.rack_policy) || 'flexible';
   const showAuxBoxes = activeRackPolicy === 'flexible';
   const phaseAnim = simTime * 0.45;
+  let opIdx = 0;
+  const kbMap = typeof computeAllLineKanban === 'function' ? computeAllLineKanban(sc, simTime) : null;
   for (let i = 0; i < stationList3d.length; i++) {
     const st = stationList3d[i];
+    if (!activeUnitsSet3d.has(st.unit)) continue;
     const info = invSnap ? invSnap.stationStatus[st.stKey] : null;
     const stStatus = info ? info.status : 0;
+    const lineHalted = Boolean(kbMap && kbMap[st.unit] && kbMap[st.unit].isStopped);
     const ctuB = info ? info.ctuBoxes : 0;
     const agvB = info ? info.agvBoxes : 0;
     const ammB = info ? info.ammBoxes : 0;
@@ -903,7 +912,6 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
       opX -= sideSign * 0.16 * turnAmt;
       opZ -= st.dir * 0.12 * turnAmt;
       if (opAct.frac < 0.5) {
-        // Flat flush longitudinal slide of 空ORI straight from L-rack lower black deck (324 mm) through under STD (312 mm) — zero step!
         const p = opAct.frac * 2;
         poolOriEmpty.push(
           st.giaX + (st.stdX - st.giaX) * p,
@@ -912,7 +920,6 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
           st.oriLongYaw
         );
       } else if (ctuB >= 1) {
-        // Flat flush longitudinal slide of full box from STD upper deck (768 mm) onto L-rack upper lane (768 mm)
         const p = (opAct.frac - 0.5) * 2;
         poolOriFull.push(
           st.stdX + (st.giaX - st.stdX) * p,
@@ -921,17 +928,17 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
           st.oriLongYaw
         );
       }
-    } else if (stStatus !== 2) {
+    } else if (stStatus !== 2 && !lineHalted) {
       opYaw += Math.sin(phaseAnim + i * 0.7) * 0.07;
     }
-    instOperator.setAt(i, opX, 0.08, opZ, opYaw);
+    instOperator.setAt(opIdx++, opX, 0.08, opZ, opYaw);
 
     let ctuRem = Math.max(0, Math.round(ctuB));
     let agvRem = Math.max(0, Math.round(agvB));
     const hideStdTop = Boolean((vAct && (vAct.has(0) || vAct.has(1))) || (opAct && opAct.mode === 0 && opAct.frac >= 0.5));
     const hideStdBot = Boolean((vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac < 0.5));
 
-    // A) STD Upper Deck (y = 0.848 m): LONGITUDINAL ORI + 非ORI (CTU + AGV, short 366 mm face toward aisle — Photo 2!)
+    // A) STD Upper Deck (y = 0.848 m)
     if (!hideStdTop) {
       const showAgvOnStd = st.hasAgv && agvRem >= 1 && (!st.hasCtu || ctuRem === 0 || (st.agv_b > st.ctu_b && (i % 2 === 1)));
       if (showAgvOnStd) {
@@ -950,9 +957,7 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
       poolOriEmpty.push(st.stdX, 0.398, st.stdZ, st.oriLongYaw, 0.96, 0.94, 0.96);
     }
 
-    // C) L-Shaped / Stepped Middle Rack (hình bậc thang — Photo 3):
-    //    C1) Tall upper lane (y = 0.848 m, flush behind STD): longitudinal full ORI/非ORI
-    //    C2) Lower L-step terrace (y = 0.404 m, beside upper lane): +1 extra longitudinal box!
+    // C) L-Shaped / Stepped Middle Rack + D) Photo-5 Dual Rear Racks (Left 2T flat + Right 3T open; upgrade Left 2T -> 3T)
     if (!st.skipBridge) {
       if (ctuRem >= 1) {
         poolOriFull.push(st.giaX, 0.848, st.giaZ, st.oriLongYaw, st.compactGia ? 0.82 : 0.94, 0.94, st.compactGia ? 0.78 : 0.94);
@@ -971,51 +976,71 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
         }
       }
 
-      // D) Rear Multi-Tier Rack (1T / 2T / 3T sloped 12 deg toward operator, exact 矢視図A profile!)
-      const colOffsets = st.compactGia ? [0] : [-0.24, 0.24];
-      const rearSx = st.compactGia ? 0.78 : 0.82;
-      const tiers = st.rearTiers || 2;
-      // Tier 1 (bottom y = 0.36 m, flat): dark-green crate on 2T matte-black rack (Photo 5/6) or blue 非ORI on 3T open pipes
-      if (tiers >= 2) {
-        for (let ci = 0; ci < colOffsets.length; ci++) {
-          const bx = st.rearX + colOffsets[ci];
-          if (agvRem >= 1) {
-            if (tiers === 2 && ci === 0) poolGreenTote.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.90, 0.88);
-            else poolAgvBlue.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.88, 0.86);
-            agvRem -= 1;
-          } else if (ctuRem >= 3) {
-            poolOriRack.push(bx, 0.36, st.rearZ, st.wbYaw, rearSx, 0.86, 0.84);
+      const rearSx = st.compactGia ? 0.66 : 0.72;
+      const colOff = st.compactGia ? [0] : [-0.18, 0.18];
+      const rxL = st.rearLeftX !== undefined ? st.rearLeftX : st.rearX;
+      const rxR = st.rearRightX !== undefined ? st.rearRightX : (st.rearX + 0.85);
+      // Left 2-Tier matte-black flat rack (Photo 5 left: dark-green crate bottom, blue/Oricon top)
+      for (let ci = 0; ci < colOff.length; ci++) {
+        const bxL = rxL + colOff[ci];
+        if (agvRem >= 1) {
+          if (ci === 0) poolGreenTote.push(bxL, 0.36, st.rearZ, st.wbYaw, rearSx, 0.86, 0.82);
+          else poolAgvBlue.push(bxL, 0.36, st.rearZ, st.wbYaw, rearSx, 0.84, 0.80);
+          agvRem -= 1;
+        } else if (ctuRem >= 1) {
+          poolOriRack.push(bxL, 0.82, st.rearZ, st.wbYaw, rearSx, 0.84, 0.80);
+          ctuRem -= 1;
+        }
+      }
+      for (let ci = 0; ci < colOff.length; ci++) {
+        const bxL = rxL + colOff[ci];
+        if (agvRem >= 1) {
+          poolAgvBlue.push(bxL, 0.82, st.rearZ, st.wbYaw, rearSx, 0.84, 0.80);
+          agvRem -= 1;
+        } else if (ctuRem >= 1) {
+          poolOriRack.push(bxL, 0.82, st.rearZ, st.wbYaw, rearSx, 0.84, 0.80);
+          ctuRem -= 1;
+        }
+      }
+      // Right 3-Tier open-pipe rack (Photo 5 right: tier 1 bottom, tier 2 middle, tier 3 top sloped -10 deg)
+      for (const ty of [0.36, 0.82]) {
+        for (let ci = 0; ci < colOff.length; ci++) {
+          const bxR = rxR + colOff[ci];
+          if (ctuRem >= 1) {
+            poolOriRack.push(bxR, ty, st.rearZ, st.wbYaw, rearSx, 0.84, 0.80);
             ctuRem -= 1;
+          } else if (agvRem >= 1) {
+            poolAgvBlue.push(bxR, ty, st.rearZ, st.wbYaw, rearSx, 0.84, 0.80);
+            agvRem -= 1;
           }
         }
       }
-      // Tier 2 (middle y = 0.82 m, flat): active picking ORI & 非ORI boxes
-      for (let ci = 0; ci < colOffsets.length; ci++) {
-        const bx = st.rearX + colOffsets[ci];
+      for (let ci = 0; ci < colOff.length; ci++) {
+        const bxR = rxR + colOff[ci];
         if (ctuRem >= 1) {
-          poolOriRack.push(bx, 0.82, st.rearZ, st.wbYaw, rearSx, 0.86, 0.84);
+          poolOriRack.pushTilt(bxR, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.84, 0.80);
           ctuRem -= 1;
         } else if (agvRem >= 1) {
-          poolAgvBlue.push(bx, 0.82, st.rearZ, st.wbYaw, rearSx, 0.88, 0.86);
+          poolAgvBlue.pushTilt(bxR, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.84, 0.80);
           agvRem -= 1;
         }
       }
-      // Tier 3 (top y = 1.28 m, tilted -10 deg toward operator local -Z, matching Photos 1, 2, 5, 7!)
-      if (tiers >= 3) {
-        for (let ci = 0; ci < colOffsets.length; ci++) {
-          const bx = st.rearX + colOffsets[ci];
+      // Upgraded 3rd tier on Left rack (Photo 5: cải tạo giá 2 tầng -> tối đa 3 tầng) for hot stations
+      if (st.hasAuxRack && showAuxBoxes && (ctuRem > 0 || agvRem > 0)) {
+        for (let ci = 0; ci < colOff.length; ci++) {
+          const bxL = rxL + colOff[ci];
           if (ctuRem >= 1) {
-            poolOriRack.pushTilt(bx, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.86, 0.84);
+            poolOriRack.pushTilt(bxL, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.84, 0.80);
             ctuRem -= 1;
           } else if (agvRem >= 1) {
-            poolAgvBlue.pushTilt(bx, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.88, 0.86);
+            poolAgvBlue.pushTilt(bxL, 1.28, st.rearZ, st.wbYaw, -0.18, rearSx, 0.84, 0.80);
             agvRem -= 1;
           }
         }
       }
     }
 
-    // E) Under-Workbench 3-Tier (Photos 3, 6: dark-green crate & blue 非ORI supply/empty return under green table)
+    // E) Under-Workbench 3-Tier
     if (st.hasAgv) {
       if (agvRem >= 1 && !(vAct && vAct.has(1))) {
         if (i % 2 === 0) poolGreenTote.push(st.wbX - 0.18, 0.28, st.wbZ, st.wbYaw, 0.88, 0.90, 0.88);
@@ -1024,25 +1049,6 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
       }
       if ((emp.agvEmp || (info && info.agvOrd > 0 && agvB > 0)) && !(vAct && vAct.has(2))) {
         poolCarton.push(st.wbX + 0.18, 0.28, st.wbZ, st.wbYaw, 0.84, 0.76, 0.84);
-      }
-    }
-
-    // F) Auxiliary Rear Reserve Rack (visible only in 'flexible' mode for the 12 heavy / 11-item stations needing 5..10 boxes)
-    if (st.hasAuxRack && showAuxBoxes && (ctuRem > 0 || agvRem > 0)) {
-      const auxSlots = [
-        [st.auxX, 0.36],
-        [st.auxX, 0.82],
-        [st.auxX, 1.15],
-      ];
-      for (let ai = 0; ai < auxSlots.length; ai++) {
-        const [ax, ay] = auxSlots[ai];
-        if (ctuRem >= 1) {
-          poolOriRack.push(ax, ay, st.auxZ, st.wbYaw, 0.86, 0.84, 0.82);
-          ctuRem -= 1;
-        } else if (agvRem >= 1) {
-          poolAgvBlue.push(ax, ay, st.auxZ, st.wbYaw, 0.86, 0.84, 0.82);
-          agvRem -= 1;
-        }
       }
     }
 
@@ -1057,6 +1063,7 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
       }
     }
   }
+  instOperator.commit(opIdx);
 
   // 4b) Highlight exact physical 3D box slot of the currently selected SKU inside #station-pop
   if (selectedSkuHighlight3d && selectedSkuPin3d) {
@@ -1165,9 +1172,11 @@ function _update3DKitTraysAndGantries(sc, invSnap) {
     }
     poolKitTray.pushTilt(kx, ky, kz, kyaw, kpitch);
   };
+  const kbMap = typeof computeAllLineKanban === 'function' ? computeAllLineKanban(sc, simTime) : null;
   for (const [uName, kList] of Object.entries(kitFlowByUnit)) {
-    let unitHalted = false;
-    if (invSnap) {
+    if (!activeUnitsSet3d.has(uName)) continue;
+    let unitHalted = Boolean(kbMap && kbMap[uName] && kbMap[uName].isStopped);
+    if (!unitHalted && invSnap) {
       for (let k = 0; k < kList.length; k++) {
         const stInfo = invSnap.stationStatus[kList[k].stKey];
         if (stInfo && stInfo.status === 2) { unitHalted = true; break; }
@@ -1176,7 +1185,6 @@ function _update3DKitTraysAndGantries(sc, invSnap) {
     const uProg = unitHalted ? 0 : easeKit;
     const uLin = unitHalted ? 0 : rawU;
     const gInfo = kitGantryByUnit[uName];
-    // Animate both East (K10 South -> K11 North) and West (K20 North -> K1 South) pulley cradles + counterweights
     if (gInfo) {
       let ySend = cradleYLow;
       let yRecv = cradleYTop;
@@ -1193,12 +1201,10 @@ function _update3DKitTraysAndGantries(sc, invSnap) {
         yRecv = cradleYLow + (cradleYTop - cradleYLow) * resetU;
       }
       const cwY = yc => 2.24 - (yc - cradleYLow) * 0.78;
-      // East gantry (bxE): South = sender (K10), North = receiver (K11)
       poolKitCradle.push(gInfo.bxE, ySend, gInfo.zS, 0);
       poolKitCw.push(gInfo.bxE, cwY(ySend), gInfo.lnZ + 1.29, 0);
       poolKitCradle.push(gInfo.bxE, yRecv, gInfo.zN, 0);
       poolKitCw.push(gInfo.bxE, cwY(yRecv), gInfo.lnZ - 1.29, 0);
-      // West gantry (bxW): North = sender (K20), South = receiver (K1)
       poolKitCradle.push(gInfo.bxW, ySend, gInfo.zN, 0);
       poolKitCw.push(gInfo.bxW, cwY(ySend), gInfo.lnZ - 1.29, 0);
       poolKitCradle.push(gInfo.bxW, yRecv, gInfo.zS, 0);
@@ -1210,23 +1216,56 @@ function _update3DKitTraysAndGantries(sc, invSnap) {
       if (uProg <= 0) {
         poolKitTray.pushTilt(cur.wbX, kitYLow, curZ, cur.wbYaw, kitPitch);
       } else if (k === 9 && kList[10] && gInfo) {
-        // East pulley gantry turnaround: K10 (South) -> Lift UP -> Overhead Bridge -> Lower DOWN -> K11 (North)
         const nxt = kList[10];
         pushOverheadKit(cur.wbX, curZ, cur.wbYaw, nxt.wbX, nxt.wbZ - nxt.dir * 0.209, nxt.wbYaw, gInfo.bxE, uLin);
       } else if (k === kList.length - 1 && kList[0] && gInfo) {
-        // West pulley gantry return: K20 (North) -> Lift UP -> Overhead Bridge -> Lower DOWN -> K1 (South)
         const nxt = kList[0];
         pushOverheadKit(cur.wbX, curZ, cur.wbYaw, nxt.wbX, nxt.wbZ - nxt.dir * 0.209, nxt.wbYaw, gInfo.bxW, uLin);
       } else {
-        // Smooth horizontal glide along the continuous Tier-3 roller bridge K_i -> K_{i+1}
         const nxt = kList[k + 1];
         const kx = cur.wbX + (nxt.wbX - cur.wbX) * uProg;
         poolKitTray.pushTilt(kx, kitYLow, curZ, cur.wbYaw, kitPitch);
       }
     }
   }
+  // Animate sub-assembly WIP units resting/passing across the 72 elevated wooden transfer bridges (Photos 3 & 4)
+  if (poolWipUnit) {
+    for (let wi = 0; wi < woodBridgeSpecs.length; wi++) {
+      const sp = woodBridgeSpecs[wi];
+      if (!activeUnitsSet3d.has(sp.unit)) continue;
+      const halted = Boolean(kbMap && kbMap[sp.unit] && kbMap[sp.unit].isStopped);
+      const slide = halted ? 0.5 : (0.18 + 0.64 * (rawU > 0 ? easeKit : 0.5));
+      const wx = sp.midX + (slide - 0.5) * Math.min(0.46, sp.span * 0.55) * (sp.dir > 0 ? 1 : -1);
+      poolWipUnit.push(wx, 1.164, sp.woodZ, sp.yaw);
+    }
+  }
+}
 
-  instOperator.commit(stationList3d.length);
+function _update3DLineKanbanBoards(sc, pulse) {
+  if (typeof computeAllLineKanban !== 'function') return;
+  const kbMap = computeAllLineKanban(sc, simTime);
+  for (const [u, rec] of Object.entries(kanbanBoards3d)) {
+    if (!activeUnitsSet3d.has(u)) continue;
+    const st = kbMap[u];
+    if (!st) continue;
+    const stopSecInt = Math.round(st.stoptimeS);
+    const key = `${st.plan}|${st.target}|${st.actual}|${stopSecInt}|${st.isStopped ? 1 : 0}|${st.stopInfo || ''}`;
+    if (key !== rec.lastKey) {
+      rec.lastKey = key;
+      drawKanbanCanvas3d(rec, st);
+    }
+    if (rec.beaconMat) {
+      if (st.isStopped) {
+        rec.beaconMat.color.setHex(0xef4444);
+        rec.beaconMat.emissive.setHex(0xdc2626);
+        rec.beaconMat.emissiveIntensity = 0.8 + 1.4 * pulse;
+      } else {
+        rec.beaconMat.color.setHex(0x22c55e);
+        rec.beaconMat.emissive.setHex(0x16a34a);
+        rec.beaconMat.emissiveIntensity = 0.45;
+      }
+    }
+  }
 }
 
 function _update3DDispatchBeams(evalMap, invSnap) {
@@ -1419,6 +1458,7 @@ function update3D(evalMap, invSnap) {
     poolKitTray.reset();
     poolKitCradle.reset();
     poolKitCw.reset();
+    if (poolWipUnit) poolWipUnit.reset();
     const { tDs, activeVehSwapSt, activeOpTurn } = _update3DConveyorAndTransfers(
       sc, evalMap, pulse, activeCtuSwapByVehId, activeCtuPt1ByVehId, activeAcrXferByVehId
     );
@@ -1435,7 +1475,10 @@ function update3D(evalMap, invSnap) {
     poolKitTray.commit();
     poolKitCradle.commit();
     poolKitCw.commit();
+    if (poolWipUnit) poolWipUnit.commit();
   }
+
+  _update3DLineKanbanBoards(sc, pulse);
 
   _update3DDispatchBeams(evalMap, invSnap);
   _update3DVehiclesAndAttachments(sc, evalMap, filtering, activeCtuSwapByVehId, activeCtuPt1ByVehId, activeAcrXferByVehId);

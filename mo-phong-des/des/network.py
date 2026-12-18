@@ -38,6 +38,7 @@ from des.geometry import (
     CTU_DEPOT_ROWS,
     CTU_DEPOT_ZS,
     CTU_PICKUP_XY,
+    FUSER_ONLY_EAST_X,
     HANC_LOAD_XY,
     SHUTTER_Z_OUT,
     SHUTTER_Z_RET,
@@ -150,8 +151,9 @@ class ControlPointNetwork:
         for 100% deadlock freedom.
     """
 
-    def __init__(self, enable_blocking: bool = True) -> None:
+    def __init__(self, enable_blocking: bool = True, fuser_only: bool = False) -> None:
         self.enable_blocking = enable_blocking
+        self.fuser_only = fuser_only
         self.cells: list[CPCell] = []
         self.cell_is_line: list[bool] = []
         self.by_name: dict[str, int] = {}
@@ -259,56 +261,81 @@ class ControlPointNetwork:
             self.station_cid[("FUSER", 20 - idx)] = cid
 
         conv_cells: list[int] = []
-        for idx in range(10):
-            sx, sz, _ = station_xy("CONVEYING ASSY", idx + 1)
-            cid = self._add(f"CONV_{idx}", sx, sz, "UPPER_CONVEYING")
-            conv_cells.append(cid)
-            self.station_cid[("CONVEYING ASSY", idx + 1)] = cid
-            self.station_cid[("CONVEYING ASSY", 20 - idx)] = cid
-
-        upper_east = self._add_seq(
-            "UP_EAST",
-            [(79.8, -12.5), (CORRIDOR_EAST_X, -12.5), (CORRIDOR_EAST_X, -10.2), (CORRIDOR_EAST_X, -7.8)],
-            "TRUNK_RET",
-        )
-
-        # 4. Lower Corridor: DLP -> IMAGE (Z = -5.5), strict orthogonal West entry per Total layout.2 (2.50 m East of UP_IN)
-        lower_entry = self._add_seq(
-            "LO_IN",
-            [
-                (30.5, SHUTTER_Z_OUT), (30.5, -3.2), (30.5, -5.5),
-                (32.6, -5.5), (34.7, -5.5), (36.8, -5.5),
-            ],
-            "TRUNK_OUT",
-        )
+        upper_east: list[int] = []
+        lower_entry: list[int] = []
         dlp_cells: list[int] = []
-        for idx in range(10):
-            sx, sz, _ = station_xy("DLP", idx + 1)
-            cid = self._add(f"DLP_{idx}", sx, sz, "LOWER_DLP")
-            dlp_cells.append(cid)
-            self.station_cid[("DLP", idx + 1)] = cid
-            self.station_cid[("DLP", 20 - idx)] = cid
-
         img_cells: list[int] = []
-        for idx in range(10):
-            sx, sz, _ = station_xy("IMAGE", idx + 1)
-            cid = self._add(f"IMAGE_{idx}", sx, sz, "LOWER_IMAGE")
-            img_cells.append(cid)
-            self.station_cid[("IMAGE", idx + 1)] = cid
-            self.station_cid[("IMAGE", 20 - idx)] = cid
+        lower_east: list[int] = []
+        east_merge: int | None = None
+        east_drop: list[int] = []
+        ws_ret_east: list[int] = []
 
-        lower_east = [self._add("LO_EAST_0", 79.8, -5.5, "TRUNK_RET")]
+        if self.fuser_only:
+            # 1-Line FUSER verification topology: shift East turnaround directly behind FUSER at X = 59.2 m
+            # (strict >= 2.20 m spacing, completely clear of FUSER East KIT gantry X=57.57..58.07 m)
+            fuser_east_pts = [
+                (FUSER_ONLY_EAST_X, -12.5),
+                (FUSER_ONLY_EAST_X, -10.2),
+                (FUSER_ONLY_EAST_X, -7.9),
+                (FUSER_ONLY_EAST_X, -5.6),
+                (FUSER_ONLY_EAST_X, -3.3),
+                (FUSER_ONLY_EAST_X, -0.9),
+            ]
+            upper_east = self._add_seq("FUSER_EAST", fuser_east_pts, "TRUNK_RET")
+            east_merge = self._add("FUSER_EAST_RET", FUSER_ONLY_EAST_X, SHUTTER_Z_RET, "TRUNK_RET")
+            fuser_ret_xs = [57.0, 54.8, 52.6, 50.4, 48.2, 46.0, 43.8, 41.6, 39.4, 37.2, 35.0, 32.8, 30.4]
+            ws_ret_east = self._add_seq("WS_RET_F", [(x, SHUTTER_Z_RET) for x in fuser_ret_xs], "TRUNK_RET")
+            ws_cross_ret = self._add("WS_CROSS_RET", 28.0, SHUTTER_Z_RET, "TRUNK_RET")
+            ws_ret_west = self._add_seq("WS_RET_W", [(float(x), SHUTTER_Z_RET) for x in range(26, 2, -2)], "TRUNK_RET")
+        else:
+            for idx in range(10):
+                sx, sz, _ = station_xy("CONVEYING ASSY", idx + 1)
+                cid = self._add(f"CONV_{idx}", sx, sz, "UPPER_CONVEYING")
+                conv_cells.append(cid)
+                self.station_cid[("CONVEYING ASSY", idx + 1)] = cid
+                self.station_cid[("CONVEYING ASSY", 20 - idx)] = cid
 
-        # 5. East Merge & Single South Workshop Return Trunk (Z = +1.5)
-        east_merge = self._add("EAST_MERGE", CORRIDOR_EAST_X, -5.5, "TRUNK_RET")
-        east_drop = self._add_seq(
-            "EAST_DROP",
-            [(CORRIDOR_EAST_X, -3.2), (CORRIDOR_EAST_X, -0.9), (CORRIDOR_EAST_X, SHUTTER_Z_RET)],
-            "TRUNK_RET",
-        )
-        ws_ret_east = self._add_seq("WS_RET_E", [(float(x), SHUTTER_Z_RET) for x in range(80, 28, -2)], "TRUNK_RET")
-        ws_cross_ret = self._add("WS_CROSS_RET", 28.0, SHUTTER_Z_RET, "TRUNK_RET")
-        ws_ret_west = self._add_seq("WS_RET_W", [(float(x), SHUTTER_Z_RET) for x in range(26, 2, -2)], "TRUNK_RET")
+            upper_east = self._add_seq(
+                "UP_EAST",
+                [(79.8, -12.5), (CORRIDOR_EAST_X, -12.5), (CORRIDOR_EAST_X, -10.2), (CORRIDOR_EAST_X, -7.8)],
+                "TRUNK_RET",
+            )
+
+            # 4. Lower Corridor: DLP -> IMAGE (Z = -5.5), strict orthogonal West entry per Total layout.2 (2.50 m East of UP_IN)
+            lower_entry = self._add_seq(
+                "LO_IN",
+                [
+                    (30.5, SHUTTER_Z_OUT), (30.5, -3.2), (30.5, -5.5),
+                    (32.6, -5.5), (34.7, -5.5), (36.8, -5.5),
+                ],
+                "TRUNK_OUT",
+            )
+            for idx in range(10):
+                sx, sz, _ = station_xy("DLP", idx + 1)
+                cid = self._add(f"DLP_{idx}", sx, sz, "LOWER_DLP")
+                dlp_cells.append(cid)
+                self.station_cid[("DLP", idx + 1)] = cid
+                self.station_cid[("DLP", 20 - idx)] = cid
+
+            for idx in range(10):
+                sx, sz, _ = station_xy("IMAGE", idx + 1)
+                cid = self._add(f"IMAGE_{idx}", sx, sz, "LOWER_IMAGE")
+                img_cells.append(cid)
+                self.station_cid[("IMAGE", idx + 1)] = cid
+                self.station_cid[("IMAGE", 20 - idx)] = cid
+
+            lower_east = [self._add("LO_EAST_0", 79.8, -5.5, "TRUNK_RET")]
+
+            # 5. East Merge & Single South Workshop Return Trunk (Z = +1.5)
+            east_merge = self._add("EAST_MERGE", CORRIDOR_EAST_X, -5.5, "TRUNK_RET")
+            east_drop = self._add_seq(
+                "EAST_DROP",
+                [(CORRIDOR_EAST_X, -3.2), (CORRIDOR_EAST_X, -0.9), (CORRIDOR_EAST_X, SHUTTER_Z_RET)],
+                "TRUNK_RET",
+            )
+            ws_ret_east = self._add_seq("WS_RET_E", [(float(x), SHUTTER_Z_RET) for x in range(80, 28, -2)], "TRUNK_RET")
+            ws_cross_ret = self._add("WS_CROSS_RET", 28.0, SHUTTER_Z_RET, "TRUNK_RET")
+            ws_ret_west = self._add_seq("WS_RET_W", [(float(x), SHUTTER_Z_RET) for x in range(26, 2, -2)], "TRUNK_RET")
 
         # 6. Shared Shutter Return & Point 30 -> 31 -> 32 (CTU EmptyBoxReturn) -> 33
         sh_ret_0 = self._add("SH_RET_0", 2.0, SHUTTER_Z_RET, "SHUTTER_RET")
@@ -410,9 +437,11 @@ class ControlPointNetwork:
             self.crossing_watchers.setdefault(exit_cid, []).append(xing_33)
         for exit_cid in (amm_out_post[0], ctu_charge):
             self.crossing_watchers.setdefault(exit_cid, []).append(xing_amm)
-        for exit_cid in (upper_entry[0], lower_entry[0]):
+        split_exits = [upper_entry[0]] + ([lower_entry[0]] if lower_entry else [])
+        for exit_cid in split_exits:
             self.crossing_watchers.setdefault(exit_cid, []).append(ws_split)
 
+        assert east_merge is not None
         # Store named reusable chain slices for route assembly & 2D/3D track export
         self.chains = {
             "ctu_out_prefix": [ctu_pt36, pt1, *ctu_out_mid, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
@@ -425,12 +454,12 @@ class ControlPointNetwork:
             "upper_entry": upper_entry,
             "upper_fuser": fuser_cells,
             "upper_conveying": conv_cells,
-            "upper_east": [*upper_east, east_merge],
+            "upper_east": list(upper_east) if self.fuser_only else [*upper_east, east_merge],
             "lower_entry": lower_entry,
             "lower_dlp": dlp_cells,
             "lower_image": img_cells,
-            "lower_east": [*lower_east, east_merge],
-            "east_to_cross": [*east_drop, *ws_ret_east, ws_cross_ret],
+            "lower_east": [] if self.fuser_only else [*lower_east, east_merge],
+            "east_to_cross": ([east_merge, *ws_ret_east, ws_cross_ret] if self.fuser_only else [*east_drop, *ws_ret_east, ws_cross_ret]),
             "cross_to_pt33": [*ws_ret_west, sh_ret_0, sh_ret_door, sh_ret_1, sh_ret_2, *wh_ret_30_31, pt32_empty, pt33_split],
             "agv_ret_suffix": [xing_33, *agv_ret_post33, agv_charge],
             "ctu_ret_suffix": [*wh_ret_ev, amm_ret_split, *wh_ret_post_split, ctu_ret_post, xing_amm, ctu_charge],
@@ -781,9 +810,19 @@ class ControlPointNetwork:
                 [-59.05, 7.12],
                 [-59.72, 6.72],
             ] + pts_of(self.chains["ctu_out_prefix"] + self.chains["shutter_ws_out"]),
-            "upper_through_out": pts_of([self.by_name["WS_SPLIT"]] + self.chains["upper_entry"] + self.chains["upper_fuser"] + self.chains["upper_conveying"] + self.chains["upper_east"]),
-            "lower_through_out": pts_of([self.by_name["WS_SPLIT"]] + self.chains["lower_entry"] + self.chains["lower_dlp"] + self.chains["lower_image"] + self.chains["lower_east"]),
-            "shared_trunk_ret": pts_of([self.by_name["EAST_MERGE"]] + self.chains["east_to_cross"] + self.chains["cross_to_pt33"] + self.chains["ctu_ret_suffix"]),
+            "upper_through_out": pts_of(
+                [self.by_name["WS_SPLIT"]]
+                + self.chains["upper_entry"]
+                + self.chains["upper_fuser"]
+                + self.chains["upper_conveying"]
+                + self.chains["upper_east"]
+                + ([self.by_name["FUSER_EAST_RET"]] if self.fuser_only else [])
+            ),
+            "shared_trunk_ret": pts_of(
+                (self.chains["east_to_cross"] if self.fuser_only else [self.by_name["EAST_MERGE"]] + self.chains["east_to_cross"])
+                + self.chains["cross_to_pt33"]
+                + self.chains["ctu_ret_suffix"]
+            ),
             "agv_branch_out": pts_of([self.agv_ex_cids[0]] + self.chains["agv_out_prefix"]),
             "agv_branch_ret": pts_of([self.by_name["PT33_SPLIT"]] + self.chains["agv_ret_suffix"]),
             "amm_branch_out": pts_of(self.chains["amm_out_prefix"][:amm_out_end]),
@@ -793,6 +832,14 @@ class ControlPointNetwork:
             "agv_depot_en": pts_of([self.by_name["AGV_CHARGE_A"]] + self.agv_en_cids),
             "agv_depot_ex": pts_of(list(reversed(self.agv_ex_cids)) + [self.chains["agv_out_prefix"][0]]),
         }
+        if not self.fuser_only:
+            tracks["lower_through_out"] = pts_of(
+                [self.by_name["WS_SPLIT"]]
+                + self.chains["lower_entry"]
+                + self.chains["lower_dlp"]
+                + self.chains["lower_image"]
+                + self.chains["lower_east"]
+            )
         for r in range(CTU_DEPOT_ROWS):
             tracks[f"ctu_depot_r{r}"] = pts_of([self.ctu_en_cids[r]] + list(reversed(self.ctu_bay_cids[r])) + [self.ctu_ex_cids[r]])
         for r in range(AGV_DEPOT_ROWS):

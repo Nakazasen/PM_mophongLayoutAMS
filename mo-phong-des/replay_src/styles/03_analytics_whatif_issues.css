@@ -265,7 +265,7 @@ details.tech-details[open] summary { margin-block-end: 10px; }
 /* Interactive What-If Fleet Simulator */
 .whatif-presets {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-block-end: 12px;
 }

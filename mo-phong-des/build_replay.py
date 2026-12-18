@@ -135,28 +135,31 @@ def build_replay() -> Path:
     # Keep only real 4-line scenarios in the user-facing replay dropdown (FlexSim 23-part benchmark stays in report table)
     scenarios = {k: sc for k, sc in all_scenarios.items() if not k.startswith("fuser23_")}
 
-    # Export exact 214-cell ControlPoint topology & 488-SKU distances for instant in-browser JS DES simulation
+    # Export exact ControlPoint topology (4-line & 1-line FUSER shifted return) & 488-SKU distances for in-browser DES
     _spec, skus_bom, _stations = de.load_inputs()
-    net = de.ControlPointNetwork(enable_blocking=True)
-    sim_net = {
-        "cells": [
-            [
-                c.name,
-                c.x,
-                c.z,
-                c.cause,
-                1 if c.is_crossing else 0,
-                1 if c.is_door_out else 0,
-                1 if c.is_door_ret else 0,
-            ]
-            for c in net.cells
-        ],
-        "by_name": net.by_name,
-        "chains": net.chains,
-        "station_cid": {f"{u}|{sn}": cid for (u, sn), cid in net.station_cid.items()},
-        "crossing_watchers": {str(k): v for k, v in net.crossing_watchers.items()},
-        "all_causes": list(de.ALL_BLOCK_CAUSES),
-    }
+    def _serialize_net(net_obj: de.ControlPointNetwork) -> dict[str, object]:
+        return {
+            "cells": [
+                [
+                    c.name,
+                    c.x,
+                    c.z,
+                    c.cause,
+                    1 if c.is_crossing else 0,
+                    1 if c.is_door_out else 0,
+                    1 if c.is_door_ret else 0,
+                ]
+                for c in net_obj.cells
+            ],
+            "by_name": net_obj.by_name,
+            "chains": net_obj.chains,
+            "station_cid": {f"{u}|{sn}": cid for (u, sn), cid in net_obj.station_cid.items()},
+            "crossing_watchers": {str(k): v for k, v in net_obj.crossing_watchers.items()},
+            "all_causes": list(de.ALL_BLOCK_CAUSES),
+        }
+
+    sim_net = _serialize_net(de.ControlPointNetwork(enable_blocking=True, fuser_only=False))
+    sim_net_fuser = _serialize_net(de.ControlPointNetwork(enable_blocking=True, fuser_only=True))
     sku_sim = [
         [
             round(b.ctu_go_m if b.mode == "CTU" else (b.agv_go_m if b.mode == "AGV" else b.amm_go_m), 2),
@@ -173,6 +176,7 @@ def build_replay() -> Path:
     geo_payload = dict(traces["geometry"])
     geo_payload["stations"] = fresh_geo["stations"]
     geo_payload["charging_points"] = fresh_geo["charging_points"]
+    geo_payload["tracks_fuser_only"] = fresh_geo["tracks_fuser_only"]
     wh_payload = dict(geo_payload.get("warehouse", {}))
     wh_payload["main_conveyors"] = fresh_geo["warehouse"]["main_conveyors"]
     wh_payload["feeder_conveyors"] = fresh_geo["warehouse"]["feeder_conveyors"]
@@ -187,6 +191,7 @@ def build_replay() -> Path:
         "skus": traces.get("skus", []),
         "sku_sim": sku_sim,
         "sim_net": sim_net,
+        "sim_net_fuser": sim_net_fuser,
         "policy_params": dr.export_js_policy_params(),
         "geometry": geo_payload,
         "scenario_labels": {k: sc.get("label", k) for k, sc in scenarios.items()},

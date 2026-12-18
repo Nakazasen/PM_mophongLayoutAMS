@@ -13,10 +13,20 @@ const stationPickList3d = [];
 const stationByKey = {};
 let instStdRack = null, instWorkbench = null, instGiaOri = null, instOperator = null;
 let instRear1T = null, instRear2T = null, instRear3T = null, instAuxRack = null, instKitBridge = null, instKitStub = null, instKitGantry = null;
+let instWoodBridge = null;
 let auxRackBaseCount = 0;
-let poolOriFull = null, poolOriRack = null, poolOriIn = null, poolOriEmpty = null, poolAgvBlue = null, poolGreenTote = null, poolCarton = null, poolCellcon = null, poolKitTray = null, poolKitCradle = null, poolKitCw = null;
+let poolOriFull = null, poolOriRack = null, poolOriIn = null, poolOriEmpty = null, poolAgvBlue = null, poolGreenTote = null, poolCarton = null, poolCellcon = null, poolKitTray = null, poolKitCradle = null, poolKitCw = null, poolWipUnit = null;
 const kitFlowByUnit = {};
 const kitGantryByUnit = {};
+const woodBridgeSpecs = [];
+const lineGroups3d = {};
+const kanbanBoards3d = {};
+let activeUnitsSet3d = new Set(['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE']);
+let isFuserOnlyMode = false;
+let currentRackPolicy3d = 'flexible';
+let tracks4LineGroup3d = null;
+let tracksFuserGroup3d = null;
+let showKanbanHud = true;
 let animCellInCarriage = null, animCellInRobot = null, animSorterRobot = null, animHanCEastLift = null, animHanCWestLift = null, animHanCSlideBox = null;
 const animCellconLifts = [];
 const gateBeaconMats = [];
@@ -284,6 +294,10 @@ function update3DLabelsOverlay() {
   const candidates = [];
   for (let i = 0; i < projLabels3d.length; i++) {
     const item = projLabels3d[i];
+    if (item.unit && !activeUnitsSet3d.has(item.unit)) {
+      item.el.style.display = 'none';
+      continue;
+    }
     _projVec.copy(item.pos).project(camera);
     if (_projVec.z > 1 || _projVec.z < -1) {
       item.el.style.display = 'none';

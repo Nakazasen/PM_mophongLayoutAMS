@@ -127,6 +127,18 @@ const UI_TEXT = {
     brandTitle: 'Mô phỏng 4 line AMS',
     brandSub: 'Chạy ngoại tuyến: 4 loại xe và 80 giá STD',
     lblScenario: 'Phương án:',
+    lineModeAria: 'Phạm vi dây chuyền',
+    btnMode4Line: '4 Line AMS',
+    btnModeFuser: 'Chỉ 1 Line FUSER',
+    btnMode4LineTitle: 'Chạy đầy đủ cả 4 dây chuyền AMS (488 mã linh kiện)',
+    btnModeFuserTitle: 'Kiểm chứng riêng 1 line FUSER — tự động ẩn 3 line kia và dịch tuyến quay đầu về ngay cuối FUSER (X = 59,2 m)',
+    btnToggleKanban: 'Kanban',
+    btnToggleKanbanTitle: 'Bật hoặc tắt bảng Kanban thực tích nổi trên góc khung hình',
+    hdrKanban: 'Bảng Kanban thực tích từng line',
+    kanbanRun: 'RUN',
+    kanbanStop: 'STOP',
+    kanbanStopMode: 'Dừng line thật · Takt 115s',
+    kanbanNoWaitMode: 'Chế độ đếm thiếu · Takt 115s',
     tab3d: 'Xem 3D',
     tab2d: 'Sơ đồ 2D',
     tabWhatif: 'Thử chỉnh số xe',
@@ -293,6 +305,25 @@ const UI_TEXT = {
       'stab-q4': 'Tỷ lệ lỗi và sạc CTU',
       'stab-amm': 'Thao tác tay gắp AMM',
       'stab-init': 'Tồn đầu Ngày 1',
+      'stab-meeting17': 'Đối chiếu 1 line FUSER & Sản lượng (17/12)',
+    },
+    meeting17: {
+      sec1Title: 'A. Đối chiếu chạy riêng 1 line FUSER và đồng bộ 4 line (dừng dây chuyền thật khi thiếu hàng)',
+      sec1Lead: 'Giữ nguyên tuyệt đối công thức gọi hàng đường thông + 2×Takt (+3,8 phút) theo yêu cầu thiết kế. Khi bất kỳ mã nào trên 1 dây chuyền cạn tồn, toàn bộ dây chuyền đó dừng lại chờ hàng về (các dây chuyền khác và xe vẫn chạy bình thường). Chế độ 1 line FUSER tự động dịch tuyến quay đầu về sát cuối FUSER (X = 59,2 m, rút ngắn 45,6 m lượt về).',
+      sec1Cols: ['Kịch bản đối chiếu', 'Đội xe (ACR/CTU/AGV/AMM)', 'Kẹt đường CTU', 'Dừng TB / ngày (phút)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)', 'Tổng 5 ngày (/line)'],
+      sec2Title: 'B. Thời gian cấp hàng CTU / AMM / AGV tính bằng PHÚT (Lý thuyết so với 1 line FUSER và 4 line PA B)',
+      sec2Lead: 'Tách rõ 2 đại lượng: Thời gian chờ cấp (từ lúc phát lệnh gọi đến khi xe giao xong thùng vào giá) và Chu kỳ 1 vòng xe (từ lúc xe rời bãi đến lúc quay về bãi hoàn tất 1 chuyến). Số liệu ở cột 95% thể hiện 95% số chuyến giao hoàn tất trong ngưỡng thời gian này.',
+      sec2Cols: ['Loại xe', 'Lý thuyết chờ cấp (TB / +2×Takt)', '1 line FUSER chờ cấp (TB / 95% / Max)', '4 line PA B chờ cấp (TB / 95% / Max)', 'Lý thuyết vòng xe (TB)', '1 line FUSER vòng xe (TB / 95%)', '4 line PA B vòng xe (TB / 95%)'],
+      sec3Title: 'C. Phân tích nguyên nhân gốc gây dừng line (Phương án B · 59 xe · giữ nguyên +2×Takt)',
+      sec3Lead: 'Hai bảng dưới chỉ rõ đúng mã linh kiện & công đoạn gây dừng nhiều nhất (kèm sức chứa 2 giá sau theo thực tế: 1 giá 2 tầng + 1 giá 3 tầng = 10 thùng, cải tạo lên 2 giá 3 tầng tối đa 12 thùng) và các cặp công đoạn K bị AGV dừng 100 s/thùng chắn đường lâu nhất.',
+      sec3SkuCap: 'Top mã linh kiện gây dừng dây chuyền nhiều nhất (Phương án B · 59 xe)',
+      sec3SkuCols: ['Mã linh kiện', 'Line · Công đoạn', 'Loại xe', 'Dừng/ngày (ph)', 'Dừng 5 ngày (ph)', 'Cột L hiện tại', 'Tổng thùng tại K / Trần 12', 'Khả năng nâng giá 2T→3T'],
+      sec3BlkCap: 'Top cặp công đoạn K gây kẹt hành lang 1 làn nặng nhất (phút chờ/ngày)',
+      sec3BlkCols: ['Line', 'Cặp công đoạn K', 'Tổng xe chờ/ngày (ph)', 'Tải AGV (th/ngày)', 'Tải CTU (th/ngày)', 'Mã AGV nóng nhất tại cặp K'],
+      sec4Title: 'D. Cây giải pháp cải thiện 3 tầng cho bài toán 4 line (đối chiếu sản lượng thực tích / 238 máy/ngày)',
+      sec4Lead: 'Không thay đổi công thức chuẩn +2×Takt trên toàn cục; so sánh riêng Tầng 0 (chuẩn hiện tại), Tầng 1 (chỉ cải tạo giá 2 tầng → 3 tầng và tăng +1 thùng cục bộ cho mã nóng trong trần ≤12 thùng/K), Tầng 2a (thêm hốc tránh AGV tại DLP & CONVEYING mà không tăng thùng nào), và Tầng 2b (kết hợp cả hai).',
+      sec4Cols: ['Tầng giải pháp cải thiện', 'Kẹt CTU (%)', 'Chờ cấp CTU (TB / 95% ph)', 'FUSER (/238 · ph dừng)', 'CONVEYING (/238 · ph dừng)', 'DLP (/238 · ph dừng)', 'IMAGE (/238 · ph dừng)'],
+      sec4Note: 'Nguyên tắc hiện trường khi cải tạo giá sau (Ảnh 5): mỗi trạm K gồm 1 giá 2 tầng + 1 giá 3 tầng (tổng 10 thùng); trường hợp mã nóng cần đặt thêm thùng, cải tạo giá 2 tầng thành tối đa 3 tầng (tối đa 12 thùng/K không tốn thêm diện tích sàn). Khi trạm K đã chạm trần 12 thùng/K, giải pháp sạch nhất là thêm hốc tránh AGV tại hành lang DLP & CONVEYING hoặc tăng số pcs/thùng thay vì kê tràn ra lối đi.',
     },
     unitVeh: n => `${n} xe`,
     noStopPill: 'Không dừng line',
@@ -368,6 +399,18 @@ const UI_TEXT = {
     brandTitle: 'AMS 4ライン シミュレーション',
     brandSub: 'オフライン再生：4車種・STD棚 80箇所',
     lblScenario: '案の選択：',
+    lineModeAria: '対象ライン範囲',
+    btnMode4Line: '4ライン全体',
+    btnModeFuser: 'FUSER 1ライン検証',
+    btnMode4LineTitle: 'AMS 4ライン全体（488品番）を同時検証',
+    btnModeFuserTitle: 'FUSER単独1ライン検証 — 他3ラインを非表示にし、帰還レーンをFUSER東端（X=59.2m）へ自動移動',
+    btnToggleKanban: '生産管理板',
+    btnToggleKanbanTitle: 'ライン別のリアルタイム生産管理板（Plan/Target/Actual/Stoptime）の表示切替',
+    hdrKanban: 'ライン別 生産管理板（リアルタイム実績）',
+    kanbanRun: '稼働',
+    kanbanStop: '停止',
+    kanbanStopMode: '欠品時ライン停止連動・タクト115s',
+    kanbanNoWaitMode: '欠品回数カウント・タクト115s',
     tab3d: '3D表示',
     tab2d: '2D平面図',
     tabWhatif: '台数調整',
@@ -534,6 +577,25 @@ const UI_TEXT = {
       'stab-q4': 'CTU稼働率・充電',
       'stab-amm': 'AMM作業時間',
       'stab-init': '1日目初期在庫',
+      'stab-meeting17': 'FUSER 1ライン対照・実績生産数 (12/17)',
+    },
+    meeting17: {
+      sec1Title: 'A. FUSER単独1ライン vs 4ライン同期（欠品時ライン停止連動による実績生産数）',
+      sec1Lead: '顧客指定の発注基準「基本供給時間 + 2×タクト（+3.8分）」を厳守した上で、いずれかの品番が欠品したライン全体を部品到着まで完全停止させて実績生産数（/238台/日）と停止時間（分/日）を計測。FUSER単独モードでは帰還レーンをFUSER東端（X=59.2m）へ移動し、復路を45.6m短縮しています。',
+      sec1Cols: ['検証ケース', '車両構成 (ACR/CTU/AGV/AMM)', 'CTU渋滞率', '平均停止/日 (分)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)', '5日間合計 (/ライン)'],
+      sec2Title: 'B. CTU・AMM・AGV 部品供給所要時間【分】（理論値 vs FUSER 1ライン vs 4ライン案B）',
+      sec2Lead: '発注から棚到着までの「供給リードタイム」と、車両が待機所を出て帰還するまでの「1周サイクルタイム」を分単位で分離表示（95%列は全搬送の95%がこの時間以内に完了）。',
+      sec2Cols: ['車種', '理論リードタイム (平均 / +2×タクト)', 'FUSER 1ライン リードタイム (平均 / 95% / 最大)', '4ライン案B リードタイム (平均 / 95% / 最大)', '理論サイクル (平均)', 'FUSER 1ライン サイクル (平均 / 95%)', '4ライン案B サイクル (平均 / 95%)'],
+      sec3Title: 'C. ライン停止の根本原因分析（案B・59台・+2×タクト基準維持）',
+      sec3Lead: '停止時間が長い品番・工程（後方棚の実態：2段棚＋3段棚＝10箱、2段棚を3段棚へ改造時 最大12箱/工程との余力比較）と、1車線中央通路でAGV 100秒停車により最も渋滞が発生する工程ペアを特定します。',
+      sec3SkuCap: 'ライン停止時間 上位品番（案B・59台）',
+      sec3SkuCols: ['品番', 'ライン・工程', '車種', '停止/日 (分)', '5日停止 (分)', '現行箱数(L列)', '工程計箱数 / 上限12', '2段→3段改造余力'],
+      sec3BlkCap: '1車線通路の渋滞時間 上位工程ペア（分/日）',
+      sec3BlkCols: ['ライン', '工程ペア', '待機計/日 (分)', 'AGV負荷 (箱/日)', 'CTU負荷 (箱/日)', '最頻AGV品番'],
+      sec4Title: 'D. 4ライン実績回復のための3段階改善案（+2×タクト全体基準は不変）',
+      sec4Lead: '全体の発注基準は変えず、段階0（現行基準）・段階1（後方2段→3段改造の上限12箱内で上位高消費品番のみ+1箱）・段階2a（箱数変更ゼロでDLP/CONVEYINGへAGV退避ポケット設置）・段階2b（併用）を比較します。',
+      sec4Cols: ['改善段階', 'CTU渋滞 (%)', 'CTU供給時間 (平均 / 95% 分)', 'FUSER (/238・停止分)', 'CONVEYING (/238・停止分)', 'DLP (/238・停止分)', 'IMAGE (/238・停止分)'],
+      sec4Note: '現場棚改造の基準（写真5）：各工程の後方棚は2段＋3段（計10箱）で、必要時は2段棚を最大3段棚へ改造可能（床面積を増やさず最大12箱/工程）。上限12箱に達した工程では、通路はみ出し配置ではなくAGV退避ポケット設置または入数見直しを推奨します。',
     },
     unitVeh: n => `${n} 台`,
     noStopPill: 'ライン停止なし',
@@ -629,6 +691,13 @@ const STATE_LABELS = {
 const SCENARIO_LABELS = {
   vi: {
     '4line_recommended': 'Phương án B (Đề xuất · Đủ tồn ban đầu): 59 xe — nhập 300 th/ngày, CTU 95%',
+    'fuser_only_lean': 'Chỉ 1 Line FUSER (Kiểm chứng · 15 xe): 4 ACR, 6 CTU, 4 AGV, 1 AMM — vòng về sát FUSER',
+    'fuser_only_outbound': 'Chỉ 1 Line FUSER (Chỉ xuất hàng · 12 xe): 3 ACR, 5 CTU, 3 AGV, 1 AMM',
+    'fuser_only_buffer': 'Chỉ 1 Line FUSER (Dự phòng cao · 19 xe): 5 ACR, 7 CTU, 5 AGV, 2 AMM',
+    '4line_rec_no_wait': 'Phương án B (Đối chiếu chế độ không dừng line): 59 xe',
+    'kaizen_tier1_local_buf': 'Cải thiện Tầng 1 — Nâng giá 2T→3T (+1 thùng cục bộ mã nóng trong trần 12 th) · PA B',
+    'kaizen_tier2_agv_bay': 'Cải thiện Tầng 2a — Giữ nguyên +2×Takt · Thêm hốc tránh AGV tại DLP & CONVEYING · PA B',
+    'kaizen_tier2_combo': 'Cải thiện Tầng 2b — Kết hợp Nâng giá 2T→3T + Hốc tránh AGV · PA B',
     '4line_rec_init0': 'Phương án B · Đầu Ngày 1 = 0 (trống 488 mã): đo thời gian chờ khởi động',
     '4line_rec_init1': 'Phương án B · Đầu Ngày 1 = sẵn 1 thùng/mã: kiểm tra mã nhanh bị hụt',
     '4line_lean': 'Phương án A (Chỉ xuất hàng): 51 xe — nhập kho ngoài giờ SX, CTU 100%',
@@ -644,6 +713,13 @@ const SCENARIO_LABELS = {
   },
   ja: {
     '4line_recommended': '案B（推奨・初期安定在庫）：59台（入庫300箱/日、CTU稼働率95%）',
+    'fuser_only_lean': 'FUSER 1ライン検証（標準 15台）：ACR 4・CTU 6・AGV 4・AMM 1（帰還レーン短縮）',
+    'fuser_only_outbound': 'FUSER 1ライン検証（出庫のみ 12台）：ACR 3・CTU 5・AGV 3・AMM 1',
+    'fuser_only_buffer': 'FUSER 1ライン検証（余裕構成 19台）：ACR 5・CTU 7・AGV 5・AMM 2',
+    '4line_rec_no_wait': '案B（対照：欠品時非停止モード）：59台',
+    'kaizen_tier1_local_buf': '改善段階1 — 後方2段→3段改造（上限12箱内で高消費品番+1箱）・案B',
+    'kaizen_tier2_agv_bay': '改善段階2a — +2×タクト維持・DLP/CONVEYINGへAGV退避ポケット設置・案B',
+    'kaizen_tier2_combo': '改善段階2b — 後方棚改造＋AGV退避ポケット併用・案B',
     '4line_rec_init0': '案B・1日目初期在庫 = 0（488品番空）：立上り待ち時間測定',
     '4line_rec_init1': '案B・1日目初期在庫 = 各1箱：高消費品番の欠品検証',
     '4line_lean': '案A（出庫のみ）：51台（別直入庫、CTU稼働率100%）',
@@ -730,8 +806,9 @@ const FLEETS = ['ACR', 'CTU', 'AGV', 'AMM'];
 const FLEET_GLB = { ACR: 'acr.glb', CTU: 'ctu.glb', AGV: 'agv.glb', AMM: 'amm.glb' };
 const FLEET_SVG = { ACR: 'acr_top.svg', CTU: 'ctu_top.svg', AGV: 'agv_top.svg', AMM: 'amm_top.svg' };
 
-const SCENARIO_ORDER = ['4line_recommended', 'pull_box_place_1box', 'pull_legacy_piece', 'fast11_three_tier', 'fast11_rigid', '4line_rec_init0', '4line_rec_init1', '4line_lean', '4line_robust'];
+const SCENARIO_ORDER = ['4line_recommended', 'fuser_only_lean', 'pull_box_place_1box', 'pull_legacy_piece', 'fast11_three_tier', 'fast11_rigid', '4line_rec_init0', '4line_rec_init1', '4line_lean', '4line_robust'];
 let currentKey = '4line_recommended';
+let last4LineKey = '4line_recommended';
 let currentShift = 0;
 let activeView = '3d';
 let stdColorMode = 'inv'; // 'inv' (real-time inventory) | 'heat' (boxes/shift)
@@ -1104,6 +1181,97 @@ function upperBoundEv(arr, t) {
   return lo;
 }
 
+function cumLineStopInRange(evList, tStart, tEnd) {
+  if (!evList || !evList.length || tEnd <= tStart) return 0;
+  let tot = 0;
+  for (let i = 0; i < evList.length; i++) {
+    const a = evList[i][0] * 0.1;
+    const b = evList[i][1] * 0.1;
+    if (b <= tStart) continue;
+    if (a >= tEnd) break;
+    tot += Math.min(b, tEnd) - Math.max(a, tStart);
+  }
+  return tot;
+}
+
+function cumLineStopBefore(invIdx, unit, t) {
+  if (!invIdx || !invIdx.lineWait || !invIdx.lineStops) return 0;
+  return cumLineStopInRange(invIdx.lineStops[unit], 0, t);
+}
+
+function computeAllLineKanban(sc, t) {
+  const out = {};
+  if (!sc) return out;
+  const shiftS = sc.shift_s || 27370;
+  const taktS = sc.takt_s || 115;
+  const plan = sc.machines_per_shift || 238;
+  const nSh = Math.max(1, sc.n_shifts || 1);
+  const sh = Math.min(nSh - 1, Math.max(0, Math.floor(t / shiftS)));
+  const shStart = sh * shiftS;
+  const shEnd = shStart + shiftS;
+  const tCur = Math.max(shStart, Math.min(shEnd, t));
+  const inSh = tCur - shStart;
+  const target = Math.min(plan, Math.floor((inSh + 1e-6) / taktS));
+  const activeArr = Array.isArray(sc.active_units) && sc.active_units.length
+    ? sc.active_units
+    : ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'];
+  const activeSet = new Set(activeArr);
+  const lineStops = sc.line_stops || {};
+  const lineWait = Boolean(sc.line_wait_on_stockout);
+  const skusList = (currentInvIdx && currentInvIdx.skus) || [];
+
+  for (const u of ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE']) {
+    const isAct = activeSet.has(u);
+    const evList = lineStops[u] || [];
+    let stoptimeS = 0;
+    let isStopped = false;
+    let stopSidx = -1;
+    let stopStKey = '';
+    let stopInfo = '';
+    if (isAct && evList.length) {
+      for (let i = 0; i < evList.length; i++) {
+        const a = evList[i][0] * 0.1;
+        const b = evList[i][1] * 0.1;
+        if (b <= shStart) continue;
+        if (a >= tCur) break;
+        stoptimeS += Math.min(b, tCur) - Math.max(a, shStart);
+        if (tCur >= a - 1e-6 && tCur < b - 1e-6) {
+          isStopped = true;
+          stopSidx = evList[i][2];
+          const sk = (stopSidx >= 0 && stopSidx < skusList.length) ? skusList[stopSidx] : null;
+          if (sk) {
+            stopStKey = sk.stKey;
+            stopInfo = `${sk.std} · ${sk.part_no} (${sk.mode})`;
+          }
+        }
+      }
+    }
+    let actual = 0;
+    if (isAct) {
+      if (lineWait) {
+        const activeInSh = Math.max(0, inSh - stoptimeS);
+        actual = Math.min(plan, Math.floor((activeInSh + 1e-6) / taktS));
+      } else {
+        actual = target;
+      }
+    }
+    out[u] = {
+      unit: u,
+      active: isAct,
+      plan: isAct ? plan : 0,
+      target: isAct ? target : 0,
+      actual,
+      stoptimeS,
+      isStopped,
+      stopSidx,
+      stopStKey,
+      stopInfo,
+      shiftIdx: sh,
+    };
+  }
+  return out;
+}
+
 function buildInvIndex(sc) {
   const skusRaw = sc.skus_local || DES_TRACES.skus || [];
   const inv = sc.inv || { sku_cfg: [], orders: [], dispatches: [], deliveries: [], stockouts: [] };
@@ -1114,6 +1282,11 @@ function buildInvIndex(sc) {
   const dispatchesBySku = Array.from({ length: n }, () => []);
   const deliveriesBySku = Array.from({ length: n }, () => []);
   const stockoutsBySku = Array.from({ length: n }, () => []);
+  const activeUnits = new Set(
+    Array.isArray(sc.active_units) && sc.active_units.length
+      ? sc.active_units
+      : ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE']
+  );
 
   for (let i = 0; i < n; i++) {
     const r = skusRaw[i];
@@ -1154,6 +1327,9 @@ function buildInvIndex(sc) {
     taktS: sc.takt_s || 115,
     shiftS: sc.shift_s || 27370,
     nShifts: sc.n_shifts || 1,
+    activeUnits,
+    lineWait: Boolean(sc.line_wait_on_stockout),
+    lineStops: sc.line_stops || null,
     skus,
     byStation,
     ordersBySku,
@@ -1176,7 +1352,8 @@ function fmtSimWallShort(sec, sc, isJa) {
 function evalSkuAt(invIdx, sidx, t) {
   const sk = invIdx.skus[sidx];
   const taktS = invIdx.taktS;
-  const kNow = Math.floor((t + 1e-6) / taktS);
+  const effNow = invIdx.lineWait ? Math.max(0, t - cumLineStopBefore(invIdx, sk.unit, t)) : t;
+  const kNow = Math.floor((effNow + 1e-6) / taktS);
   const dels = invIdx.deliveriesBySku[sidx];
   const sos = invIdx.stockoutsBySku[sidx];
   const ords = invIdx.ordersBySku[sidx];
@@ -1194,7 +1371,8 @@ function evalSkuAt(invIdx, sidx, t) {
     cpT = sos[soCnt - 1];
     cpHand = 0;
   }
-  const kCp = Math.floor((cpT + 1e-6) / taktS);
+  const effCp = invIdx.lineWait ? Math.max(0, cpT - cumLineStopBefore(invIdx, sk.unit, cpT)) : cpT;
+  const kCp = Math.floor((effCp + 1e-6) / taktS);
   const hand = Math.max(0, cpHand - Math.max(0, kNow - kCp) * sk.usage);
   const justDelivered = dCnt > 0 && (t - dels[dCnt - 1][0]) >= 0 && (t - dels[dCnt - 1][0]) <= 2.8;
   const recentStockout = soCnt > 0 && (t - sos[soCnt - 1]) >= 0 && (t - sos[soCnt - 1]) <= taktS;
@@ -1274,6 +1452,7 @@ function getInvSnapshot(sc, t) {
   const n = currentInvIdx.skus.length;
 
   for (let i = 0; i < n; i++) {
+    if (currentInvIdx.activeUnits && !currentInvIdx.activeUnits.has(currentInvIdx.skus[i].unit)) continue;
     const ev = evalSkuAt(currentInvIdx, i, t);
     const stKey = ev.sk.stKey;
     let cur = stationStatus[stKey];

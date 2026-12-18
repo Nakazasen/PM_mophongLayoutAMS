@@ -210,6 +210,13 @@ class SimConfig:
     enable_calendar: bool = False
     lunch_mode: str = "sync"  # "sync" (all 4 lines 11:30-12:30 per customer confirmation) or "staggered"
     record_trace_shift1: bool = False
+    # Meeting 2026-12-17 extensions: 1-line FUSER verification, real Line-Stop wait mode, & Kaizen diagnostics
+    # (Baseline +2xTakt formula in domain_rules.py remains strictly locked and unmodified.)
+    active_units: tuple[str, ...] = UNITS_ORDER
+    fuser_only_short_return: bool = False  # True -> shift East return lane to x=59.2 m behind FUSER (-45.6 m/trip)
+    line_wait_on_stockout: bool = False    # True -> halt whole line on missing part until delivery arrives
+    hot_sku_extra_boxes: tuple[tuple[str, int], ...] = ()  # Diagnostic-only Tier-1 local buffer overrides (within 2x3T cap)
+    agv_bypass_line_lock: bool = False     # Diagnostic-only Tier-2 Kaizen (AGV passing bay on DLP/CONVEYING)
 
 
 @dataclass
@@ -226,5 +233,7 @@ class LiveSku:
     in_transit_deliv: int = 0
     stockout_events: int = 0
     stockout_s: float = 0.0
+    line_stop_events: int = 0
+    line_stop_s: float = 0.0
     orders_placed: int = 0
     orders_delivered: int = 0

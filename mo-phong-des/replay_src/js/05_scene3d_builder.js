@@ -1619,7 +1619,7 @@ function _buildLineFloorOverlayTexture3d(ln, lineStations) {
   return tex;
 }
 
-function _addFinishedGoodsCart3d(cx, cz, mats) {
+function _addFinishedGoodsCart3d(cx, cz, mats, parentGrp) {
   const grp = new THREE.Group();
   const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.94), mats.deck);
   deck.position.set(0, 0.22, 0);
@@ -1645,10 +1645,10 @@ function _addFinishedGoodsCart3d(cx, cz, mats) {
   unitBox.position.set(0, 0.44, 0.06);
   grp.add(unitBox);
   grp.position.set(cx, 0.05, cz);
-  scene.add(grp);
+  (parentGrp || scene).add(grp);
 }
 
-function _addFuserSpecialProp3d(kind, stRec, mats) {
+function _addFuserSpecialProp3d(kind, stRec, mats, parentGrp) {
   const grp = new THREE.Group();
   if (kind === 'k7_clean_glue') {
     // Làm sạch (70x40x90) + Hộp làm sạch (60x50x120) at stdX zone (FUSER K7 has no CTU/Giá Ori!)
@@ -1704,11 +1704,199 @@ function _addFuserSpecialProp3d(kind, stRec, mats) {
     scr.position.set(stRec.stdX, 1.02, stRec.z - 2.07);
     grp.add(scr);
   }
-  scene.add(grp);
+  (parentGrp || scene).add(grp);
+}
+
+function _fmtHmsKanban(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function drawKanbanCanvas3d(rec, st) {
+  const g = rec.ctx;
+  const W = rec.canvas.width, H = rec.canvas.height;
+  const stopped = Boolean(st && st.isStopped);
+  const plan = (st && st.plan) || 238;
+  const target = (st && st.target) || 0;
+  const actual = (st && st.actual) || 0;
+  const stopS = (st && st.stoptimeS) || 0;
+  const shortLine = rec.unit === 'CONVEYING ASSY' ? 'CONVEYING' : rec.unit;
+
+  // Authentic factory dark Andon/Kanban TV monitor (Photo 1)
+  g.fillStyle = '#111827';
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = stopped ? '#ef4444' : '#334155';
+  g.lineWidth = stopped ? 6 : 3;
+  g.strokeRect(3, 3, W - 6, H - 6);
+
+  // Grid dividers matching Photo 1 (left info column + 4 right rows + bottom clock bar)
+  const leftW = 166;
+  const footY = 278;
+  const rowH = footY / 4;
+  g.strokeStyle = '#334155';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(leftW, 4); g.lineTo(leftW, footY);
+  g.moveTo(318, 4); g.lineTo(318, footY);
+  for (let r = 1; r <= 4; r++) {
+    const ry = Math.round(r * rowH);
+    g.moveTo(r === 4 ? 4 : leftW, ry); g.lineTo(W - 4, ry);
+  }
+  g.moveTo(4, 148); g.lineTo(leftW, 148);
+  g.stroke();
+
+  // Left column: Line name, Model, Tactime (Photo 1 italic styling)
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#fef08a';
+  g.font = 'italic 800 22px "Segoe UI", Arial, sans-serif';
+  g.fillText(`Line ${shortLine}`, 14, 34);
+  g.fillStyle = '#94a3b8';
+  g.font = 'italic 600 16px "Segoe UI", Arial, sans-serif';
+  g.fillText('Model', 14, 78);
+  g.fillStyle = '#e2e8f0';
+  g.font = '700 18px ui-monospace, Consolas, monospace';
+  g.fillText('IRIS-4L-AMS', 14, 108);
+  g.fillStyle = '#94a3b8';
+  g.font = 'italic 600 17px "Segoe UI", Arial, sans-serif';
+  g.fillText('Tactime', 14, 182);
+  g.fillStyle = '#f8fafc';
+  g.font = '800 28px ui-monospace, Consolas, monospace';
+  g.fillText('115,0s', 18, 224);
+
+  // Right 4 rows: Plan / Target / Actual / Stoptime
+  const rows = [
+    ['Plan', String(plan), '#fde047', 42],
+    ['Target', String(target), '#fde047', 42],
+    ['Actual', String(actual), actual < target ? (stopped ? '#f87171' : '#fb923c') : '#fde047', 42],
+    ['Stoptime', _fmtHmsKanban(stopS), (stopped || stopS > 0.5) ? '#f87171' : '#fde047', 34],
+  ];
+  for (let i = 0; i < rows.length; i++) {
+    const cy = i * rowH + rowH * 0.5 + 1;
+    g.textAlign = 'left';
+    g.fillStyle = '#f1f5f9';
+    g.font = 'italic 700 26px "Segoe UI", Arial, sans-serif';
+    g.fillText(rows[i][0], leftW + 12, cy);
+    g.fillStyle = '#94a3b8';
+    g.font = '700 28px ui-monospace, Consolas, monospace';
+    g.fillText(':', 302, cy);
+    g.textAlign = 'right';
+    g.fillStyle = rows[i][2];
+    g.font = `800 ${rows[i][3]}px ui-monospace, Consolas, monospace`;
+    g.fillText(rows[i][1], W - 14, cy);
+  }
+
+  // Bottom bar: Run/Stop indicator + Shift clock + Cause badge
+  g.fillStyle = '#0b1120';
+  g.fillRect(5, footY + 2, W - 10, H - footY - 6);
+  const badgeCol = stopped ? '#dc2626' : '#16a34a';
+  g.fillStyle = badgeCol;
+  g.fillRect(14, footY + 7, 74, 28);
+  g.fillStyle = '#ffffff';
+  g.textAlign = 'center';
+  g.font = '800 15px "Segoe UI", Arial, sans-serif';
+  g.fillText(stopped ? 'STOP' : 'RUN', 51, footY + 22);
+
+  g.textAlign = 'center';
+  g.fillStyle = stopped ? '#fca5a5' : '#cbd5e1';
+  g.font = '700 15px ui-monospace, Consolas, monospace';
+  const midTxt = stopped && st && st.stopInfo ? st.stopInfo : '07:45 - 17:15';
+  g.fillText(midTxt, 274, footY + 22);
+
+  g.fillStyle = '#eab308';
+  g.fillRect(W - 92, footY + 7, 78, 28);
+  g.fillStyle = '#0f172a';
+  g.font = '800 13px "Segoe UI", Arial, sans-serif';
+  g.fillText('KANBAN', W - 53, footY + 22);
+
+  rec.tex.needsUpdate = true;
+}
+
+function _build3DLineKanbanBoards(geo) {
+  for (const k of Object.keys(kanbanBoards3d)) delete kanbanBoards3d[k];
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.68 });
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.50, metalness: 0.45 });
+  const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42, metalness: 0.35 });
+  const boxMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.25 });
+
+  for (const ln of geo.lines) {
+    const parentGrp = lineGroups3d[ln.unit] || scene;
+    const grp = new THREE.Group();
+    const isUpper = ln.corridor === 'UPPER';
+    // Mounted neatly on twin lean-pipe poles at West output end outside the red line border (facing +Z toward viewer)
+    const kx = ln.x + 2.15;
+    const kz = isUpper ? (ln.z - ln.width * 0.5 - 0.58) : (ln.z + ln.width * 0.5 + 0.48);
+    grp.position.set(kx, 0.04, kz);
+    grp.rotation.y = 0.0;
+
+    // Twin vertical pipe poles + base plates + crossbars (Photo 1 stand)
+    for (const px of [-0.52, 0.52]) {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.14), baseMat);
+      foot.position.set(px, 0.015, 0);
+      grp.add(foot);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 2.58, 10), poleMat);
+      pole.position.set(px, 1.30, 0);
+      grp.add(pole);
+    }
+    for (const hy of [1.85, 2.15]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.028, 0.028), poleMat);
+      bar.position.set(0, hy, 0);
+      grp.add(bar);
+    }
+    // Small control box & power strip under monitor
+    const ctlBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.12), boxMat);
+    ctlBox.position.set(0.0, 1.94, 0.04);
+    grp.add(ctlBox);
+
+    // Patlite beacon tower under left monitor corner (Photo 1 red/green alarm lamp)
+    const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.060, 0.06, 12), baseMat);
+    beaconBase.position.set(-0.68, 1.92, 0.06);
+    grp.add(beaconBase);
+    const beaconMat = new THREE.MeshStandardMaterial({
+      color: 0x22c55e,
+      emissive: 0x16a34a,
+      emissiveIntensity: 0.55,
+      roughness: 0.25,
+    });
+    const beaconLens = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.19, 12), beaconMat);
+    beaconLens.position.set(-0.68, 2.04, 0.06);
+    grp.add(beaconLens);
+
+    // TV monitor bezel + dynamic CanvasTexture screen (2.28 x 1.42 m, angled slightly downward toward viewer)
+    const tvHolder = new THREE.Group();
+    tvHolder.position.set(0, 2.86, 0.06);
+    tvHolder.rotation.x = 0.14;
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(2.36, 1.48, 0.09), bezelMat);
+    tvHolder.add(bezel);
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 320;
+    const ctx = canvas.getContext('2d');
+    const tex = new THREE.CanvasTexture(canvas);
+    const scrMat = new THREE.MeshBasicMaterial({ map: tex });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.40), scrMat);
+    screen.position.z = 0.048;
+    tvHolder.add(screen);
+    // Back side subtle label plate so monitor looks solid from behind
+    const backScr = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 1.40), scrMat);
+    backScr.position.z = -0.048;
+    backScr.rotation.y = Math.PI;
+    tvHolder.add(backScr);
+    grp.add(tvHolder);
+
+    parentGrp.add(grp);
+    const rec = { unit: ln.unit, group: grp, canvas, ctx, tex, beaconMat, lastKey: '' };
+    drawKanbanCanvas3d(rec, { plan: 238, target: 0, actual: 0, stoptimeS: 0, isStopped: false, stopInfo: '' });
+    kanbanBoards3d[ln.unit] = rec;
+  }
 }
 
 function _build3DLineFloorAndCarts(geo) {
   // 4 Independent U-lines (19.5 m x 5.2 m) — true 1:1 Detail layout + Total layout.2
+  for (const k of Object.keys(lineGroups3d)) delete lineGroups3d[k];
   const lineMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.88 });
   const lineBorderRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
   const aisleMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ef, roughness: 0.90 });
@@ -1720,29 +1908,32 @@ function _build3DLineFloorAndCarts(geo) {
   };
 
   for (const ln of geo.lines) {
+    const lGrp = new THREE.Group();
+    scene.add(lGrp);
+    lineGroups3d[ln.unit] = lGrp;
     const cx = ln.x + ln.length / 2;
     // Outer crisp red perimeter frame (19.5 m x 5.2 m exact Detail layout red boundary)
     const redN = new THREE.Mesh(new THREE.BoxGeometry(ln.length + 0.16, 0.06, 0.08), lineBorderRedMat);
     redN.position.set(cx, 0.04, ln.z - ln.width / 2 - 0.04);
-    scene.add(redN);
+    lGrp.add(redN);
     const redS = new THREE.Mesh(new THREE.BoxGeometry(ln.length + 0.16, 0.06, 0.08), lineBorderRedMat);
     redS.position.set(cx, 0.04, ln.z + ln.width / 2 + 0.04);
-    scene.add(redS);
+    lGrp.add(redS);
     for (const ex of [ln.x - 0.04, ln.x + ln.length + 0.04]) {
       const redSide = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, ln.width + 0.16), lineBorderRedMat);
       redSide.position.set(ex, 0.04, ln.z);
-      scene.add(redSide);
+      lGrp.add(redSide);
     }
 
     for (const side of [-1, 1]) {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.06, 1.82), lineMat);
       strip.position.set(cx, 0.03, ln.z + side * 1.69);
-      scene.add(strip);
+      lGrp.add(strip);
     }
     const aisle = new THREE.Mesh(new THREE.PlaneGeometry(ln.length, 1.56), aisleMat);
     aisle.rotation.x = -Math.PI / 2;
     aisle.position.set(cx, 0.055, ln.z);
-    scene.add(aisle);
+    lGrp.add(aisle);
 
     // Floor overlay with K1..K20 badges, STD1..20 tags & West->East central aisle arrows
     const lineStations = geo.stations.filter(s => s.unit === ln.unit);
@@ -1752,21 +1943,21 @@ function _build3DLineFloorAndCarts(geo) {
     );
     overlayMesh.rotation.x = -Math.PI / 2;
     overlayMesh.position.set(cx, 0.068, ln.z);
-    scene.add(overlayMesh);
+    lGrp.add(overlayMesh);
 
     // Floor threshold bands across central lane at West (K20->K1) and East (K10->K11) overhead pulley gantries
     for (const bx of [ln.x - 0.32, ln.x + ln.length + 0.32]) {
       const band = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.014, 1.56), uBridgeGreenMat);
       band.position.set(bx, 0.062, ln.z);
-      scene.add(band);
+      lGrp.add(band);
     }
 
     // 2 Finished-goods carts (xe để thành phẩm 1200x700) at Northwest exit (K20) on all 4 lines
-    _addFinishedGoodsCart3d(ln.x - 0.90, ln.z - 2.02, cartMats);
-    _addFinishedGoodsCart3d(ln.x - 0.36, ln.z - 2.02, cartMats);
+    _addFinishedGoodsCart3d(ln.x - 0.90, ln.z - 2.02, cartMats, lGrp);
+    _addFinishedGoodsCart3d(ln.x - 0.36, ln.z - 2.02, cartMats, lGrp);
 
     const isUpper = ln.corridor === 'UPPER';
-    const lblZ = isUpper ? (ln.z - 3.35) : (ln.z + 3.35);
+    const lblZ = isUpper ? (ln.z - 3.65) : (ln.z + 3.65);
     addProjectedLabel(
       new THREE.Vector3(cx, 2.4, lblZ),
       `${ln.unit} (20 K · 20 STD)`,
@@ -1774,7 +1965,9 @@ function _build3DLineFloorAndCarts(geo) {
       null,
       () => focusCameraOn(cx, ln.z, 17, 17)
     );
+    projLabels3d[projLabels3d.length - 1].unit = ln.unit;
   }
+  _build3DLineKanbanBoards(geo);
 }
 
 function _buildRearRackTemplate3d(tiers, width, depth, isAux, mats) {
@@ -1834,6 +2027,74 @@ function _buildRearRackTemplate3d(tiers, width, depth, isAux, mats) {
     addBox(mats.rail, width - 0.02, 0.032, 0.012, 0, 1.164, -fz - 0.010);
   }
   return _mergeBoxesByMat3D(parts);
+}
+
+function _buildRearTier3UpgradeTemplate3d(width, depth, mats) {
+  // Photo 5 upgrade module: raises the left 2-tier flat rack (h=0.75 m) to a 3-tier rack (h=1.15..1.25 m)
+  // without expanding the floor footprint! Includes subtle amber Kaizen marker on front rail.
+  const fx = width * 0.5;
+  const fz = depth * 0.5;
+  const tiltRad = -0.18;
+  const yMid = 1.195;
+  const parts = [];
+  const addBox = (mat, sx, sy, sz, x, y, z, rx = 0) => parts.push({ mat, sx, sy, sz, x, y, z, rx });
+  for (const sxS of [-1, 1]) {
+    const px = sxS * fx;
+    addBox(mats.pipe, 0.024, 0.42, 0.024, px, 0.95, -fz);
+    addBox(mats.pipe, 0.024, 0.52, 0.024, px, 1.00, fz);
+    addBox(mats.pipe, 0.022, 0.022, depth + 0.02, px, yMid - 0.012, 0, tiltRad);
+  }
+  addBox(mats.pipe, width, 0.022, 0.022, 0, 1.142, -fz);
+  addBox(mats.pipe, width, 0.022, 0.022, 0, 1.242, fz);
+  for (let ri = 0; ri < 3; ri++) {
+    const rx = -fx + 0.11 + (ri * (width - 0.22) / 2);
+    addBox(mats.rail, 0.022, 0.022, depth, rx, yMid - 0.006, 0, tiltRad);
+  }
+  addBox(mats.auxTrim, width - 0.02, 0.026, 0.012, 0, 1.164, -fz - 0.010);
+  return _mergeBoxesByMat3D(parts);
+}
+
+function _buildWoodTransferBridgeTemplate3d(mats) {
+  // Real factory Photos 3 & 4: small elevated wooden transfer bridge (white laminate top + brown wood edge,
+  // 4 vertical silver aluminum pipe legs rising from adjacent green workbenches to y=+0.20 m above green tabletop,
+  // sitting cleanly below the inclined Placon KIT roller rail at y=1.328 m).
+  // Unit width = 1.0 m along X (scaled to exact inter-workbench span). Local y=0 is top laminate plane.
+  const woodTopMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.52, metalness: 0.04 });
+  const woodEdgeMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72, metalness: 0.02 });
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.45 });
+  const depth = 0.44;
+  const hz = depth * 0.5;
+  const legH = 0.21;
+  const parts = [
+    // White laminate top surface + slightly wider brown wood-core trim matching Photos 3 & 4
+    { mat: woodEdgeMat, sx: 1.00, sy: 0.022, sz: depth, x: 0, y: -0.011, z: 0 },
+    { mat: woodTopMat, sx: 0.992, sy: 0.006, sz: depth - 0.012, x: 0, y: 0.002, z: 0 },
+    // 2 longitudinal aluminum under-rails + 2 transverse end bars
+    { mat: mats.pipe, sx: 0.98, sy: 0.022, sz: 0.022, x: 0, y: -0.032, z: -hz + 0.035 },
+    { mat: mats.pipe, sx: 0.98, sy: 0.022, sz: 0.022, x: 0, y: -0.032, z: hz - 0.035 },
+    { mat: mats.pipe, sx: 0.022, sy: 0.022, sz: depth - 0.06, x: -0.46, y: -0.032, z: 0 },
+    { mat: mats.pipe, sx: 0.022, sy: 0.022, sz: depth - 0.06, x: 0.46, y: -0.032, z: 0 },
+  ];
+  // 4 vertical aluminum support legs + corner pipe clamps dropping down onto adjacent green workbench edges
+  for (const lx of [-0.46, 0.46]) {
+    for (const lz of [-hz + 0.035, hz - 0.035]) {
+      parts.push({ mat: mats.pipe, sx: 0.024, sy: legH, sz: 0.024, x: lx, y: -0.024 - legH * 0.5, z: lz });
+      parts.push({ mat: jointMat, sx: 0.036, sy: 0.036, sz: 0.036, x: lx, y: -0.032, z: lz });
+    }
+  }
+  return _mergeBoxesByMat3D(parts);
+}
+
+function _buildWipUnitTemplate3d() {
+  // Compact assembled sub-unit placed on the wooden transfer bridge between K_i and K_{i+1} (Photos 3 & 4)
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.25 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.42, metalness: 0.15 });
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.60, metalness: 0.12 });
+  return _mergeBoxesByMat3D([
+    { mat: trayMat, sx: 0.28, sy: 0.018, sz: 0.22, x: 0, y: 0.009, z: 0 },
+    { mat: bodyMat, sx: 0.24, sy: 0.088, sz: 0.17, x: 0, y: 0.062, z: 0 },
+    { mat: accentMat, sx: 0.14, sy: 0.026, sz: 0.08, x: 0.02, y: 0.116, z: -0.01 },
+  ]);
 }
 
 function _buildKitBridgeTemplate3d(mats) {
@@ -1952,10 +2213,11 @@ function _build3DStationsAndHighlights(geo) {
   instStdRack = createInstancedAsset(templates3d['std_rack.glb'], 80, true);
   instWorkbench = createInstancedAsset(templates3d['workbench_3tier.glb'], 80, true);
   instGiaOri = createInstancedAsset(templates3d['gia_ori_rack.glb'], 80, false);
-  instRear1T = createInstancedAsset(_buildRearRackTemplate3d(1, 1.04, 0.50, false, rearMats), 80, false);
-  instRear2T = createInstancedAsset(_buildRearRackTemplate3d(2, 1.04, 0.50, false, rearMats), 80, false);
-  instRear3T = createInstancedAsset(_buildRearRackTemplate3d(3, 1.04, 0.50, false, rearMats), 80, false);
-  instAuxRack = createInstancedAsset(_buildRearRackTemplate3d(2, 0.64, 0.38, true, rearMats), 40, false);
+  instRear1T = createInstancedAsset(_buildRearRackTemplate3d(1, 0.78, 0.44, false, rearMats), 80, false);
+  instRear2T = createInstancedAsset(_buildRearRackTemplate3d(2, 0.78, 0.44, false, rearMats), 80, false);
+  instRear3T = createInstancedAsset(_buildRearRackTemplate3d(3, 0.78, 0.44, false, rearMats), 80, false);
+  instAuxRack = createInstancedAsset(_buildRearTier3UpgradeTemplate3d(0.78, 0.44, rearMats), 40, false);
+  instWoodBridge = createInstancedAsset(_buildWoodTransferBridgeTemplate3d(rearMats), 80, false);
   instKitBridge = createInstancedAsset(_buildKitBridgeTemplate3d(rearMats), 80, false);
   instKitStub = createInstancedAsset(_buildKitBridgeTemplate3d(rearMats), 20, false);
   instKitGantry = createInstancedAsset(_buildKitPulleyGantryTemplate3d(), 10, false);
@@ -2031,24 +2293,29 @@ function _build3DStationsAndHighlights(geo) {
     const giaZ = st.z + dir * 1.66;
     const giaYaw = isEastStd ? Math.PI : 0;
     const giaStepX = giaX + (isEastStd ? -0.435 : 0.435);
-    // Rear multi-tier rack (1..3 tiers max) sits directly behind L-stepped rack (1.66 + 0.30 + 0.29 = 2.25 m, inside 2.60 m red border)
-    const rearX = compactGia ? (st.x - 0.34) : (isEastStd ? (st.x + 0.46) : (st.x - 0.46));
-    const rearZ = st.z + dir * 2.25;
+    // Photo 5 real factory rear-rack pair: 1x2-tier matte-black flat rack (aligned with STD/AGV col) + 1x3-tier open-pipe rack
+    // (each 0.78 m wide x 0.44 m deep inside the 1.967 m bay; 2T rack upgrades to max 3T via instAuxRack!)
+    const rearWestX = compactGia ? (st.x - 0.34) : (st.x - 0.46);
+    const rearEastX = compactGia ? (st.x + 0.38) : (st.x + 0.46);
+    const rearLeftX = isEastStd ? rearEastX : rearWestX;
+    const rearRightX = isEastStd ? rearWestX : rearEastX;
+    const rearX = rearLeftX;
+    const rearZ = st.z + dir * 2.30;
     const rearTiers = st.rear_tiers || 2;
     const hasAuxRack = Boolean(st.aux_rack) && !skipBridge;
-    // Auxiliary reserve rack behind operator back along outer red border (2.38 m +/- 0.19 -> max 2.57 m < 2.60 m border)
-    const auxX = wbX;
-    const auxZ = st.z + dir * 2.38;
-    const agvX = isEastStd ? (st.x + 0.46) : (st.x - 0.46);
+    const auxX = rearLeftX;
+    const auxZ = rearZ;
+    const agvX = rearX;
     const agvZ = st.z + dir * 2.34;
     const opX = wbX;
-    const opZ = st.z + dir * 1.92;
+    const opZ = st.z + dir * 1.88;
     const opYaw = isSouth ? Math.PI : 0;
 
     const stKey = `${st.unit}|${st.std}`;
     const stRec = {
       ...st, rackZ: zRack, stKey, idx, isSouth, dir, stdSide, specEquip, compactGia, skipBridge,
-      stdX, stdZ, stdYaw, oriLongYaw, wbX, wbZ, wbYaw, giaX, giaZ, giaYaw, giaStepX, rearX, rearZ, rearTiers,
+      stdX, stdZ, stdYaw, oriLongYaw, wbX, wbZ, wbYaw, giaX, giaZ, giaYaw, giaStepX,
+      rearX, rearLeftX, rearRightX, rearZ, rearTiers,
       hasAuxRack, auxX, auxZ, agvX, agvZ, opX, opZ, opYaw,
       hasCtu: (st.ctu_cnt || 0) > 0 || (st.ctu_b || 0) > 0,
       hasAgv: (st.agv_cnt || 0) > 0 || (st.agv_b || 0) > 0,
@@ -2058,57 +2325,71 @@ function _build3DStationsAndHighlights(geo) {
     stationList3d.push(stRec);
     if (st.st_code !== undefined) stationByCode[st.st_code] = stRec;
 
+    const lGrp = lineGroups3d[st.unit] || scene;
     const padMat = new THREE.MeshStandardMaterial({ color: heatColorHex(st.tot_b), roughness: 0.55 });
     const pad = new THREE.Mesh(stdPadGeo, padMat);
     pad.position.set(st.x, 0.075, st.z + dir * 1.24);
     pad.userData.stKey = stKey;
-    scene.add(pad);
-    stationMeshes3d[stKey] = { mesh: pad, mat: padMat, st: stRec, rackZ: zRack };
-    // Full-bay invisible 3D hitbox covering STD pill (0.72) -> STD -> Workbench -> Operator -> Rear/Aux Rack -> K badge (2.42)
+    lGrp.add(pad);
+    // Full-bay invisible 3D hitbox covering STD pill (0.72) -> STD -> Workbench -> Operator -> Rear Racks -> K badge (2.42)
     const hitBox = new THREE.Mesh(stationHitGeo, stationHitMat);
     hitBox.position.set(st.x, 0.40, st.z + dir * 1.66);
     hitBox.userData.stKey = stKey;
-    scene.add(hitBox);
+    lGrp.add(hitBox);
+    stationMeshes3d[stKey] = { mesh: pad, mat: padMat, hitBox, st: stRec, rackZ: zRack };
     stationPickList3d.push(hitBox);
 
-    instStdRack.setAt(idx, stdX, 0.08, stdZ, stdYaw);
-    instWorkbench.setAt(idx, wbX, 0.08, wbZ, wbYaw);
-    instOperator.setAt(idx, opX, 0.08, opZ, opYaw);
-    if (!skipBridge) {
-      instGiaOri.setAt(giaIdx++, giaX, 0.08, giaZ, giaYaw, compactGia ? 0.52 : 1.0, 1.0, 1.0);
-      const rearSx = compactGia ? 0.54 : 0.96;
-      if (rearTiers <= 1) instRear1T.setAt(r1Idx++, rearX, 0.08, rearZ, wbYaw, rearSx, 1.0, 1.0);
-      else if (rearTiers === 2) instRear2T.setAt(r2Idx++, rearX, 0.08, rearZ, wbYaw, rearSx, 1.0, 1.0);
-      else instRear3T.setAt(r3Idx++, rearX, 0.08, rearZ, wbYaw, rearSx, 1.0, 1.0);
-    }
-    if (hasAuxRack) {
-      instAuxRack.setAt(auxIdx++, auxX, 0.08, auxZ, wbYaw, 1.0, 1.0, 1.0);
-    }
     if (stRec.hasAgv) {
       const bay = new THREE.Mesh(agvBayGeo, agvBayMat);
       bay.position.set(agvX, 0.076, agvZ);
-      scene.add(bay);
+      lGrp.add(bay);
     }
     if (specEquip) {
-      _addFuserSpecialProp3d(specEquip, stRec, specMats);
+      _addFuserSpecialProp3d(specEquip, stRec, specMats, lGrp);
     }
   });
-  instStdRack.commit(geo.stations.length);
-  instWorkbench.commit(geo.stations.length);
+  _commitStationsForActiveUnits();
+}
+
+function _commitStationsForActiveUnits() {
+  if (!instStdRack || !instWorkbench) return;
+  let sIdx = 0, giaIdx = 0, r1Idx = 0, r2Idx = 0, r3Idx = 0, auxIdx = 0;
+  const showUpgrade = (currentRackPolicy3d || 'flexible') === 'flexible';
+  for (let i = 0; i < stationList3d.length; i++) {
+    const st = stationList3d[i];
+    if (!activeUnitsSet3d.has(st.unit)) continue;
+    instStdRack.setAt(sIdx, st.stdX, 0.08, st.stdZ, st.stdYaw);
+    instWorkbench.setAt(sIdx, st.wbX, 0.08, st.wbZ, st.wbYaw);
+    instOperator.setAt(sIdx, st.opX, 0.08, st.opZ, st.opYaw);
+    sIdx++;
+    if (!st.skipBridge) {
+      instGiaOri.setAt(giaIdx++, st.giaX, 0.08, st.giaZ, st.giaYaw, st.compactGia ? 0.52 : 1.0, 1.0, 1.0);
+      const sxPair = st.compactGia ? 0.68 : 1.0;
+      // Photo 5: Left 1x2-tier flat matte-black rack + Right 1x3-tier open-pipe rack (total 10 boxes; upgrade left 2T -> 3T = 12)
+      instRear2T.setAt(r2Idx++, st.rearLeftX, 0.08, st.rearZ, st.wbYaw, sxPair, 1.0, 1.0);
+      instRear3T.setAt(r3Idx++, st.rearRightX, 0.08, st.rearZ, st.wbYaw, sxPair, 1.0, 1.0);
+      if (st.hasAuxRack) {
+        if (showUpgrade) instAuxRack.setAt(auxIdx, st.rearLeftX, 0.08, st.rearZ, st.wbYaw, sxPair, 1.0, 1.0);
+        auxIdx++;
+      }
+    }
+  }
+  instStdRack.commit(sIdx);
+  instWorkbench.commit(sIdx);
+  instOperator.commit(sIdx);
   instGiaOri.commit(giaIdx);
   instRear1T.commit(r1Idx);
   instRear2T.commit(r2Idx);
   instRear3T.commit(r3Idx);
   auxRackBaseCount = auxIdx;
-  instAuxRack.commit(auxRackBaseCount);
-  instOperator.commit(geo.stations.length);
+  instAuxRack.commit(showUpgrade ? auxIdx : 0);
 }
 
 function _build3DKitBridgesAndGantries(geo) {
-  // Build 72 continuous inter-station KIT roller bridges (18 per line) + 8 overhead KIT pulley gantries (East K10->K11 & West K20->K1)
+  // Build 72 continuous inter-station KIT roller bridges + 72 wooden WIP transfer bridges (Photos 3 & 4) + 8 overhead KIT pulley gantries
   for (const k of Object.keys(kitFlowByUnit)) delete kitFlowByUnit[k];
   for (const k of Object.keys(kitGantryByUnit)) delete kitGantryByUnit[k];
-  let kitBrIdx = 0, kitStubIdx = 0, kitGanIdx = 0;
+  woodBridgeSpecs.length = 0;
   for (const ln of geo.lines) {
     const unitSts = stationList3d.filter(s => s.unit === ln.unit).sort((a, b) => a.std_num - b.std_num);
     kitFlowByUnit[ln.unit] = unitSts;
@@ -2120,30 +2401,69 @@ function _build3DKitBridgesAndGantries(geo) {
         const span = Math.max(0.18, x1 - x0);
         const midX = (x0 + x1) * 0.5;
         const kitZ = a.wbZ - a.dir * 0.209;
-        instKitBridge.setAt(kitBrIdx++, midX, 1.328, kitZ, a.wbYaw, span, 1.0, 1.0);
+        // Elevated wooden transfer bridge between adjacent green workbenches (Photos 3 & 4: y=1.16 m, below KIT rail 1.328 m)
+        const woodZ = a.wbZ + a.dir * 0.14;
+        woodBridgeSpecs.push({ unit: ln.unit, midX, span, kitZ, woodZ, yaw: a.wbYaw, fromX: a.wbX, toX: b.wbX, dir: a.dir });
       }
     }
     const bxW = ln.x - 0.32;
     const bxE = ln.x + ln.length + 0.32;
     const zS = ln.z + 1.041;
     const zN = ln.z - 1.041;
-    instKitGantry.setAt(kitGanIdx++, bxW, 0.06, ln.z, 0);
-    instKitGantry.setAt(kitGanIdx++, bxE, 0.06, ln.z, 0);
-    kitGantryByUnit[ln.unit] = { bxW, bxE, lnZ: ln.z, zS, zN };
-    // Continuous Placon feeder stub rails linking K1, K10, K11, K20 straight into West/East lifter towers
+    kitGantryByUnit[ln.unit] = { bxW, bxE, lnZ: ln.z, zS, zN, unitSts };
+  }
+  _commitBridgesForActiveUnits();
+}
+
+function _commitBridgesForActiveUnits() {
+  if (!instKitBridge || !instKitStub || !instKitGantry || !instWoodBridge) return;
+  let kitBrIdx = 0, woodBrIdx = 0, kitStubIdx = 0, kitGanIdx = 0;
+  for (let i = 0; i < woodBridgeSpecs.length; i++) {
+    const sp = woodBridgeSpecs[i];
+    if (!activeUnitsSet3d.has(sp.unit)) continue;
+    instKitBridge.setAt(kitBrIdx++, sp.midX, 1.328, sp.kitZ, sp.yaw, sp.span, 1.0, 1.0);
+    instWoodBridge.setAt(woodBrIdx++, sp.midX, 1.160, sp.woodZ, sp.yaw, sp.span, 1.0, 1.0);
+  }
+  for (const [uName, gInfo] of Object.entries(kitGantryByUnit)) {
+    if (!activeUnitsSet3d.has(uName)) continue;
+    instKitGantry.setAt(kitGanIdx++, gInfo.bxW, 0.06, gInfo.lnZ, 0);
+    instKitGantry.setAt(kitGanIdx++, gInfo.bxE, 0.06, gInfo.lnZ, 0);
+    const unitSts = gInfo.unitSts || [];
     const k1 = unitSts[0], k10 = unitSts[9], k11 = unitSts[10], k20 = unitSts[19];
     const addStub = (xA, xB, zR, yawR) => {
       const x0 = Math.min(xA, xB), x1 = Math.max(xA, xB);
       if (x1 - x0 > 0.02) instKitStub.setAt(kitStubIdx++, (x0 + x1) * 0.5, 1.328, zR, yawR, x1 - x0, 1.0, 1.0);
     };
-    if (k10) addStub(k10.wbX + 0.45, bxE - 0.24, zS, k10.wbYaw);
-    if (k11) addStub(k11.wbX + 0.45, bxE - 0.24, zN, k11.wbYaw);
-    if (k20) addStub(bxW + 0.24, k20.wbX - 0.45, zN, k20.wbYaw);
-    if (k1) addStub(bxW + 0.24, k1.wbX - 0.45, zS, k1.wbYaw);
+    if (k10) addStub(k10.wbX + 0.45, gInfo.bxE - 0.24, gInfo.zS, k10.wbYaw);
+    if (k11) addStub(k11.wbX + 0.45, gInfo.bxE - 0.24, gInfo.zN, k11.wbYaw);
+    if (k20) addStub(gInfo.bxW + 0.24, k20.wbX - 0.45, gInfo.zN, k20.wbYaw);
+    if (k1) addStub(gInfo.bxW + 0.24, k1.wbX - 0.45, gInfo.zS, k1.wbYaw);
   }
   instKitBridge.commit(kitBrIdx);
+  instWoodBridge.commit(woodBrIdx);
   instKitStub.commit(kitStubIdx);
   instKitGantry.commit(kitGanIdx);
+}
+
+function applyLineScope3D(activeUnits, fuserOnly, rackPolicy = null) {
+  const list = Array.isArray(activeUnits) && activeUnits.length ? activeUnits : ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'];
+  activeUnitsSet3d = new Set(list);
+  isFuserOnlyMode = Boolean(fuserOnly || (list.length === 1 && list[0] === 'FUSER'));
+  if (rackPolicy) currentRackPolicy3d = rackPolicy;
+  for (const [u, grp] of Object.entries(lineGroups3d)) {
+    grp.visible = activeUnitsSet3d.has(u);
+  }
+  for (const rec of Object.values(stationMeshes3d)) {
+    const vis = activeUnitsSet3d.has(rec.st.unit);
+    if (rec.hitBox) rec.hitBox.visible = vis;
+    if (!vis) rec.mesh.visible = false;
+  }
+  if (tracks4LineGroup3d) tracks4LineGroup3d.visible = !isFuserOnlyMode;
+  if (tracksFuserGroup3d) tracksFuserGroup3d.visible = isFuserOnlyMode;
+  _commitStationsForActiveUnits();
+  _commitBridgesForActiveUnits();
+  map2dBgDirty = true;
+  need3dRender = true;
 }
 
 function _build3DFourLinesAndStations(geo) {
@@ -2175,6 +2495,7 @@ function _init3DInstancedPoolsAndTracks(geo) {
   poolKitTray = createInstancedAsset(_buildKitTrayTemplate3d(), 100, false);
   poolKitCradle = createInstancedAsset(_buildKitCradleTemplate3d(), 20, false);
   poolKitCw = createInstancedAsset(_buildKitCwTemplate3d(), 20, false);
+  poolWipUnit = createInstancedAsset(_buildWipUnitTemplate3d(), 84, false);
 
   // Pool of 3 crisp projected STD alert pills for 3D view (collision-free with leader lines)
   for (let i = 0; i < 3; i++) {
@@ -2190,8 +2511,14 @@ function _init3DInstancedPoolsAndTracks(geo) {
     alertLabels3d.push(rec);
   }
 
-  // Track polylines (shared CTU/AGV/AMM + sequential FIFO depot lanes + exact 1-way ACR Express Ring)
-  for (const [tk, pts] of Object.entries(geo.tracks)) {
+  // Track polylines: shared warehouse tracks stay always visible; workshop loops split into 4-Line (X=82m) vs 1-Line FUSER (X=59.2m)
+  tracks4LineGroup3d = new THREE.Group();
+  scene.add(tracks4LineGroup3d);
+  tracksFuserGroup3d = new THREE.Group();
+  tracksFuserGroup3d.visible = false;
+  scene.add(tracksFuserGroup3d);
+  const wsTrackKeys = new Set(['upper_through_out', 'lower_through_out', 'shared_trunk_ret']);
+  const addTrackLineTo = (parentGrp, tk, pts) => {
     const isRet = tk.endsWith('_ret');
     const isAcr = tk.startsWith('acr_');
     const isAcrLane = isAcr && tk.includes('_lane_');
@@ -2208,8 +2535,46 @@ function _init3DInstancedPoolsAndTracks(geo) {
           : (isAgvDep ? (isDepEn ? 0xd97706 : 0xf59e0b)
             : (isRet ? 0xc2410c : 0x1e293b))));
     const lm = new THREE.LineBasicMaterial({ color: col });
-    scene.add(new THREE.Line(lg, lm));
+    parentGrp.add(new THREE.Line(lg, lm));
+  };
+  for (const [tk, pts] of Object.entries(geo.tracks)) {
+    addTrackLineTo(wsTrackKeys.has(tk) ? tracks4LineGroup3d : scene, tk, pts);
   }
+  // 1-Line FUSER shifted East return track (Photo 2: turns South at X=59.2 m right behind FUSER + floor ribbon & arrows)
+  const fuserTracks = geo.tracks_fuser_only || {};
+  for (const tk of ['upper_through_out', 'shared_trunk_ret']) {
+    if (fuserTracks[tk]) addTrackLineTo(tracksFuserGroup3d, tk, fuserTracks[tk]);
+  }
+  (() => {
+    // Crisp painted floor ribbon & directional arrows on the shifted X=59.2 m turnaround (Photo 2)
+    const addFStrip = (x0, z0, x1, z1, width, color, op = 0.55) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 0.05) return;
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(len, width),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI * 0.5;
+      m.rotation.z = -Math.atan2(z1 - z0, x1 - x0);
+      m.position.set((x0 + x1) * 0.5, 0.048, (z0 + z1) * 0.5);
+      tracksFuserGroup3d.add(m);
+    };
+    const fTri = new THREE.Shape();
+    fTri.moveTo(0, 0.42); fTri.lineTo(0.32, -0.28); fTri.lineTo(-0.32, -0.28); fTri.closePath();
+    const fTriGeo = new THREE.ShapeGeometry(fTri);
+    const addFArrow = (x, z, headingRad, color) => {
+      const m = new THREE.Mesh(fTriGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92, depthWrite: false }));
+      m.rotation.x = -Math.PI * 0.5;
+      m.rotation.z = -headingRad;
+      m.position.set(x, 0.054, z);
+      tracksFuserGroup3d.add(m);
+    };
+    addFStrip(57.5, -12.5, 59.2, -12.5, 0.36, 0x0284c7, 0.52);
+    addFStrip(59.2, -12.5, 59.2, 1.5, 0.42, 0xea580c, 0.60);
+    addFStrip(59.2, 1.5, 28.0, 1.5, 0.36, 0xea580c, 0.50);
+    for (const az of [-9.5, -5.5, -1.5]) addFArrow(59.2, az, Math.PI, 0xc2410c);
+    for (const ax of [52.0, 42.0, 32.0]) addFArrow(ax, 1.5, -Math.PI * 0.5, 0xc2410c);
+  })();
 
   // Crisp 3D painted floor guideway ribbons, parking bay pads, and 1-way directional chevrons for CTU & AGV FIFO depots
   (() => {

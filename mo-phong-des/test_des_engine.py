@@ -632,6 +632,117 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
             self.assertIsNone(tr)
             self.assertEqual(res["invariants"]["max_state_error_s"], 0.0)
 
+    def test_17_locked_2xtakt_formula_immutable(self) -> None:
+        """Verify hard constraint: locked +2xTakt (+230s) & AMM max 5 baseline in domain_rules.py is strictly untouched."""
+        import domain_rules as dr
+
+        self.assertEqual(dr.DELAY_MARGIN_TAKTS, 2.0)
+        self.assertEqual(dr.DELAY_MARGIN_S, 230.0)
+        self.assertEqual(dr.AMM_MAX_BATCH, 5)
+        _spec, skus, _stations = de.load_inputs()
+        one_box = 0
+        multi = 0
+        tot_boxes = 0
+        fuser_boxes = 0
+        for b in skus:
+            if b.mode == "CTU":
+                base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + (b.ctu_go_m / dr.SPEED_M_S) + dr.CTU_SWAP_S
+            elif b.mode == "AGV":
+                base_lt = dr.AGV_BATCH_WINDOW_S + (max(40.0, b.agv_go_m) / dr.SPEED_M_S) + dr.AGV_LINE_OP_S
+            else:
+                base_lt = (b.amm_go_m / dr.SPEED_M_S) + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
+            pol = dr.compute_sku_pull_policy(mode=b.mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt)
+            tot_boxes += pol.max_boxes
+            if b.unit == "FUSER":
+                fuser_boxes += pol.max_boxes
+            if pol.max_boxes == 1:
+                one_box += 1
+            else:
+                multi += 1
+        self.assertEqual(len(skus), 488)
+        self.assertEqual(one_box, 481)
+        self.assertEqual(multi, 7)
+        self.assertEqual(tot_boxes, 506)
+        self.assertEqual(fuser_boxes, 127)
+
+    def test_18_fuser_only_network_shifted_return_and_clearance(self) -> None:
+        """Verify 1-line FUSER ControlPointNetwork shifts East return lane to X=59.2 m with zero duplicates and >=1.75 m clearance."""
+        net_f = de.ControlPointNetwork(enable_blocking=True, fuser_only=True)
+        self.assertEqual(de.FUSER_ONLY_EAST_X, 59.2)
+        self.assertAlmostEqual(de.FUSER_ONLY_RETURN_SAVING_M, 45.6, places=2)
+        min_d, pair = net_f.verify_min_cell_clearance(1.75, 1.55)
+        self.assertGreaterEqual(min_d, 1.55, f"FUSER-only network clearance failed: {min_d:.3f} m ({pair})")
+        for cname, chain in net_f.chains.items():
+            self.assertEqual(len(chain), len(set(chain)), f"Duplicate cell in FUSER chain {cname}")
+        self.assertEqual(net_f.chains["upper_conveying"], [])
+        self.assertIn("FUSER_EAST_RET", net_f.by_name)
+        fer = net_f.cells[net_f.by_name["FUSER_EAST_RET"]]
+        self.assertAlmostEqual(fer.x, 59.2, places=2)
+        seq_ctu, pos_ctu = net_f.build_route_cells("CTU", [("UPPER", [("FUSER", 10)])])
+        self.assertIn((0, "FUSER", 10), pos_ctu)
+        self.assertLessEqual(max(net_f.cells[c].x for c in seq_ctu), 59.3)
+        tracks_f = net_f.export_track_polylines()
+        self.assertIn("upper_through_out", tracks_f)
+        self.assertIn("shared_trunk_ret", tracks_f)
+        self.assertLessEqual(max(p[0] for p in tracks_f["shared_trunk_ret"]), 59.3)
+
+    def test_19_line_wait_on_stockout_conservation_and_fuser_comparison(self) -> None:
+        """Verify real Line-Stop production conservation and 1-line FUSER vs 4-line comparison in des_report.json."""
+        q8 = {r["key"]: r for r in self.report["sensitivity"]["q8_fuser_vs_4line"]}
+        self.assertIn("fuser_only_lean", q8)
+        f15 = q8["fuser_only_lean"]
+        self.assertTrue(f15["params"]["fuser_only_short_return"])
+        self.assertTrue(f15["params"]["line_wait_on_stockout"])
+        lp_f = f15["line_production"]
+        self.assertTrue(lp_f["FUSER"]["active"])
+        self.assertFalse(lp_f["CONVEYING ASSY"]["active"])
+        self.assertFalse(lp_f["DLP"]["active"])
+        self.assertFalse(lp_f["IMAGE"]["active"])
+        self.assertGreaterEqual(lp_f["FUSER"]["actual_day_mean"], 230.0)
+        self.assertLessEqual(lp_f["FUSER"]["actual_day_mean"], 238.0)
+
+        pkgs = {p["key"]: p for p in self.report["packages"]}
+        pb = pkgs["4line_recommended"]
+        self.assertTrue(pb["params"]["line_wait_on_stockout"])
+        for u in ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE"):
+            info = pb["line_production"][u]
+            self.assertTrue(info["active"])
+            self.assertEqual(info["plan_day"], 238)
+            self.assertGreater(info["actual_day_mean"], 200.0)
+            self.assertLessEqual(info["actual_day_mean"], 238.0)
+            self.assertGreaterEqual(info["stoptime_min_day_mean"], 0.0)
+        # 1-line FUSER must have dramatically less CTU blocking than 4-line PA B
+        self.assertLess(f15["states_pct"]["CTU"]["Blocked"], pb["states_pct"]["CTU"]["Blocked"] * 0.5)
+
+    def test_20_meeting1217_delivery_minutes_and_kaizen_tiers(self) -> None:
+        """Verify Meeting 2026-12-17 delivery time (minutes), root-cause diagnostics & 3-tier Kaizen results."""
+        th = self.report["delivery_time_theory_min"]
+        for scope in ("4line", "fuser_1line"):
+            for mode in ("CTU", "AGV", "AMM"):
+                self.assertGreater(th[scope][mode]["lead_avg_min"], 0.0)
+                self.assertGreater(th[scope][mode]["lead_plus_2takt_avg_min"], th[scope][mode]["lead_avg_min"])
+        pkgs = {p["key"]: p for p in self.report["packages"]}
+        pb = pkgs["4line_recommended"]
+        for mode in ("CTU", "AGV", "AMM"):
+            dm = pb["delivery_time_min"][mode]
+            self.assertGreater(dm["lead_avg_min"], 0.0)
+            self.assertGreaterEqual(dm["lead_p95_min"], dm["lead_avg_min"])
+            self.assertGreater(dm["cycle_avg_min"], 0.0)
+        rc = pb["aux"]["root_cause"]
+        self.assertGreater(len(rc["top_stop_skus"]), 0)
+        self.assertGreater(len(rc["top_blocking_stations"]), 0)
+
+        q9 = {r["key"]: r for r in self.report["sensitivity"]["q9_meeting1217_kaizen"]}
+        for k in ("kaizen_tier1_local_buf", "kaizen_tier2_agv_bay", "kaizen_tier2_combo"):
+            self.assertIn(k, q9)
+        t2a = q9["kaizen_tier2_agv_bay"]
+        t2b = q9["kaizen_tier2_combo"]
+        # Tier 2a AGV passing bay must sharply cut CTU blocking vs Tier 0 PA B
+        self.assertLess(t2a["states_pct"]["CTU"]["Blocked"], pb["states_pct"]["CTU"]["Blocked"] - 5.0)
+        # Tier 2b combo must raise all 4 lines to >= 234 machines/day
+        for u in ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE"):
+            self.assertGreaterEqual(t2b["line_production"][u]["actual_day_mean"], 234.0)
+
 
 class TestReplayHTML(unittest.TestCase):
     def test_static_hygiene_assets_and_js_syntax(self) -> None:
@@ -1773,6 +1884,8 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
             r3: instRear3T ? instRear3T.parts[0].im.count : -1,
             aux: instAuxRack ? instAuxRack.parts[0].im.count : -1,
             auxBase: auxRackBaseCount,
+            woodBr: instWoodBridge ? instWoodBridge.parts[0].im.count : -1,
+            kanban3d: Object.keys(kanbanBoards3d || {}).length,
             kitBr: instKitBridge ? instKitBridge.parts[0].im.count : -1,
             kitStub: instKitStub ? instKitStub.parts[0].im.count : -1,
             kitGantry: instKitGantry ? instKitGantry.parts[0].im.count : -1,
@@ -1787,8 +1900,13 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
             k8GiaStepDx: Math.abs(stationByKey['CONVEYING ASSY|STD8'].giaStepX - stationByKey['CONVEYING ASSY|STD8'].giaX),
           };
         }""")
-        self.assertEqual(rack3d_chk["r1"] + rack3d_chk["r2"] + rack3d_chk["r3"], 78, f"Expected 78 rear racks (80 - K7/K20): {rack3d_chk}")
-        self.assertEqual(rack3d_chk["aux"], 3, f"Expected 3 lean aux racks (3 ultra-fast >=4 box stations under +2xTakt): {rack3d_chk}")
+        # Photo 5 dual rear racks: 78 stations x (1x2T flat + 1x3T open-pipe) + 3 upgraded 3rd-tier modules on hot stations
+        self.assertEqual(rack3d_chk["r1"], 0, f"Photo-5 dual-rack spec replaces 1T with 2T+3T pair: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["r2"], 78, f"Expected 78 left 2-tier flat rear racks: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["r3"], 78, f"Expected 78 right 3-tier open-pipe rear racks: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["aux"], 3, f"Expected 3 lean 2T->3T upgrade modules (3 ultra-fast >=4 box stations under +2xTakt): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["woodBr"], 72, f"Expected 72 wooden WIP transfer bridges (18 x 4 lines, Photos 3 & 4): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["kanban3d"], 4, f"Expected 4 pole-mounted 3D Kanban TV boards (Photo 1): {rack3d_chk}")
         self.assertEqual(rack3d_chk["kitBr"], 72, f"Expected 72 inter-station KIT bridges (18 x 4 lines): {rack3d_chk}")
         self.assertEqual(rack3d_chk["kitStub"], 16, f"Expected 16 end KIT feeder stubs (4 corners x 4 lines): {rack3d_chk}")
         self.assertEqual(rack3d_chk["kitGantry"], 8, f"Expected 8 overhead KIT pulley gantries (2 ends x 4 lines): {rack3d_chk}")
@@ -2362,6 +2480,105 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         self.assertIn("1人称", page.locator("#btn-vcam-1st").text_content() or "")
         self.assertIn("タクト115s", page.locator("#clock-readout").text_content() or "")
         page.click("#btn-lang-vi")
+        page.wait_for_timeout(80)
+
+    def test_e2e_10_fuser_mode_kanban_bridges_and_meeting17(self) -> None:
+        """Verify 4-Line <-> 1-Line FUSER toggle (shifted X=59.2m track), Kanban TV/HUD, wooden bridges & Meeting 17/12 analytics."""
+        page = self.page
+        page.click("#tab-3d")
+        page.wait_for_timeout(120)
+
+        # 1. Confirm 4-line Kanban HUD + side panel + 4 active lines
+        kb4 = page.evaluate("""() => ({
+          panelCards: document.querySelectorAll('#kanban-panel .kb-card').length,
+          hudRows: document.querySelectorAll('#kanban-hud .kb-hud-row').length,
+          kbBoardsVis: Object.values(kanbanBoards3d).filter(r => r.group && r.group.visible).length,
+          woodBr: instWoodBridge ? instWoodBridge.parts[0].im.count : -1,
+          tracks4: tracks4LineGroup3d ? tracks4LineGroup3d.visible : null,
+          tracksF: tracksFuserGroup3d ? tracksFuserGroup3d.visible : null,
+        })""")
+        self.assertEqual(kb4["panelCards"], 4)
+        self.assertEqual(kb4["hudRows"], 4)
+        self.assertEqual(kb4["kbBoardsVis"], 4)
+        self.assertEqual(kb4["woodBr"], 72)
+        self.assertTrue(kb4["tracks4"])
+        self.assertFalse(kb4["tracksF"])
+
+        # 2. Switch to 1-Line FUSER mode -> hides 3 lines, shifts East return to X=59.2m, updates Kanban to 1 card
+        page.click("#btn-mode-fuser")
+        page.wait_for_function("() => currentKey === 'fuser_only_lean' && isFuserOnlyMode === true", timeout=30000)
+        page.wait_for_timeout(180)
+        f1 = page.evaluate("""() => ({
+          btn4: document.getElementById('btn-mode-4line').getAttribute('aria-pressed'),
+          btnF: document.getElementById('btn-mode-fuser').getAttribute('aria-pressed'),
+          visLines: Object.entries(lineGroups3d).filter(([, g]) => g.visible).map(([k]) => k),
+          tracks4: tracks4LineGroup3d.visible,
+          tracksF: tracksFuserGroup3d.visible,
+          woodBr: instWoodBridge.parts[0].im.count,
+          r2: instRear2T.parts[0].im.count,
+          r3: instRear3T.parts[0].im.count,
+          panelCards: document.querySelectorAll('#kanban-panel .kb-card').length,
+          hudRows: document.querySelectorAll('#kanban-hud .kb-hud-row').length,
+          kbText: document.getElementById('kanban-panel').textContent || '',
+        })""")
+        self.assertEqual(f1["btn4"], "false")
+        self.assertEqual(f1["btnF"], "true")
+        self.assertEqual(f1["visLines"], ["FUSER"])
+        self.assertFalse(f1["tracks4"])
+        self.assertTrue(f1["tracksF"])
+        self.assertEqual(f1["woodBr"], 18, f"1-line FUSER must render 18 wooden bridges: {f1}")
+        self.assertEqual(f1["r2"], 18, f"1-line FUSER must render 18 left 2T rear racks (20 - K7/K20): {f1}")
+        self.assertEqual(f1["r3"], 18, f"1-line FUSER must render 18 right 3T rear racks: {f1}")
+        self.assertEqual(f1["panelCards"], 1)
+        self.assertEqual(f1["hudRows"], 1)
+        self.assertIn("238", f1["kbText"])
+
+        # Also verify 2D mode renders cleanly in 1-Line FUSER mode
+        page.click("#tab-2d")
+        page.wait_for_timeout(140)
+        self.assertEqual(page.evaluate("() => hitStations2d.length"), 20, "2D mode in 1-Line FUSER must draw only 20 FUSER stations")
+
+        # 3. Toggle back to 4 Line AMS -> restores all 4 lines, 72 bridges, 78+78 rear racks & 4-line tracks
+        page.click("#tab-3d")
+        page.wait_for_timeout(100)
+        page.click("#btn-mode-4line")
+        page.wait_for_function("() => currentKey === '4line_recommended' && isFuserOnlyMode === false", timeout=30000)
+        page.wait_for_timeout(160)
+        rest4 = page.evaluate("""() => ({
+          visLines: Object.entries(lineGroups3d).filter(([, g]) => g.visible).length,
+          tracks4: tracks4LineGroup3d.visible,
+          tracksF: tracksFuserGroup3d.visible,
+          woodBr: instWoodBridge.parts[0].im.count,
+          panelCards: document.querySelectorAll('#kanban-panel .kb-card').length,
+        })""")
+        self.assertEqual(rest4["visLines"], 4)
+        self.assertTrue(rest4["tracks4"])
+        self.assertFalse(rest4["tracksF"])
+        self.assertEqual(rest4["woodBr"], 72)
+        self.assertEqual(rest4["panelCards"], 4)
+
+        # 4. Verify Meeting 17/12 Analytics sub-tab in VI and JA (zero banned internal jargon)
+        page.click("#tab-analytics")
+        page.wait_for_timeout(100)
+        page.click("#stab-meeting17")
+        page.wait_for_timeout(120)
+        m17_vi = page.locator("#spanel-meeting17").text_content() or ""
+        self.assertIn("FUSER", m17_vi)
+        self.assertIn("238", m17_vi)
+        self.assertIn("CTU", m17_vi)
+        self.assertIn("AGV", m17_vi)
+        self.assertIn("AMM", m17_vi)
+        self.assertIn("Tầng 2b", m17_vi)
+        for banned in ("P95", "ROP", "SKU", "ControlPoint", "PTHTCT", "Gói "):
+            self.assertNotIn(banned, m17_vi, f"Banned internal jargon {banned!r} leaked into Meeting 17/12 VI panel")
+        page.click("#btn-lang-ja")
+        page.wait_for_timeout(120)
+        m17_ja = page.locator("#spanel-meeting17").text_content() or ""
+        self.assertIn("FUSER", m17_ja)
+        self.assertIn("段階2b", m17_ja)
+        page.click("#btn-lang-vi")
+        page.wait_for_timeout(80)
+        page.click("#tab-3d")
         page.wait_for_timeout(80)
 
 

@@ -494,6 +494,7 @@ function rebuild2DBgCache(cw, ch, dpr) {
   c.setLineDash([]);
 
   for (const ln of geo.lines) {
+    if (typeof activeUnitsSet3d !== 'undefined' && !activeUnitsSet3d.has(ln.unit)) continue;
     const [lx, ly] = worldTo2d(ln.x, ln.z - ln.width / 2, cw, ch);
     const lw = ln.length * s, lh = ln.width * s;
     c.fillStyle = '#f8fafc';
@@ -520,7 +521,15 @@ function rebuild2DBgCache(cw, ch, dpr) {
       c.fillText(`${ln.unit} (20K)`, lx + lw / 2, isUpper ? (ly - 4) : (ly + lh + 10));
     }
   }
-  for (const [tk, pts] of Object.entries(geo.tracks)) {
+  const fuserOnly2d = Boolean(typeof isFuserOnlyMode !== 'undefined' && isFuserOnlyMode && geo.tracks_fuser_only);
+  const wsTrackSet2d = new Set(['upper_through_out', 'lower_through_out', 'shared_trunk_ret']);
+  const trackEntries2d = Object.entries(geo.tracks).filter(([tk]) => !(fuserOnly2d && wsTrackSet2d.has(tk)));
+  if (fuserOnly2d) {
+    for (const tk of ['upper_through_out', 'shared_trunk_ret']) {
+      if (geo.tracks_fuser_only[tk]) trackEntries2d.push([tk, geo.tracks_fuser_only[tk]]);
+    }
+  }
+  for (const [tk, pts] of trackEntries2d) {
     const isRet = tk.endsWith('_ret');
     const isAcr = tk.startsWith('acr_');
     const isAcrLane = isAcr && tk.includes('_lane_');
@@ -533,8 +542,8 @@ function rebuild2DBgCache(cw, ch, dpr) {
       : (isDepEx ? 'rgba(13,148,136,0.90)'
         : (isCtuDep ? (isDepEn ? 'rgba(2,132,199,0.90)' : 'rgba(2,132,199,0.44)')
           : (isAgvDep ? (isDepEn ? 'rgba(217,119,6,0.90)' : 'rgba(217,119,6,0.46)')
-            : (isRet ? 'rgba(194,65,12,0.68)' : 'rgba(15,23,42,0.72)'))));
-    c.lineWidth = isAcr ? (isAcrLane ? 0.95 : 1.25) : ((isDepEn || isDepEx) ? 1.8 : ((isCtuDep || isAgvDep) ? 0.95 : (isRet ? 1.4 : 1.5)));
+            : (isRet ? (fuserOnly2d ? 'rgba(234,88,12,0.92)' : 'rgba(194,65,12,0.68)') : 'rgba(15,23,42,0.72)'))));
+    c.lineWidth = isAcr ? (isAcrLane ? 0.95 : 1.25) : ((isDepEn || isDepEx) ? 1.8 : ((isCtuDep || isAgvDep) ? 0.95 : (isRet ? (fuserOnly2d ? 2.4 : 1.4) : 1.5)));
     c.beginPath();
     pts.forEach((p, idx) => {
       const [px, py] = worldTo2d(p[0], p[1], cw, ch);
@@ -542,16 +551,46 @@ function rebuild2DBgCache(cw, ch, dpr) {
     });
     c.stroke();
   }
-  // 2D directional arrows on 10-lane Total layout.2 ACR grid, CTU/AGV FIFO depots, 4-line corridors (->), & AMM loop
+  if (fuserOnly2d && !cleanViewMode) {
+    const [fx, fy0] = worldTo2d(59.2, -12.5, cw, ch);
+    const [, fy1] = worldTo2d(59.2, 1.5, cw, ch);
+    c.save();
+    c.strokeStyle = 'rgba(234,88,12,0.35)';
+    c.lineWidth = Math.max(5, s * 0.9);
+    c.beginPath(); c.moveTo(fx, fy0); c.lineTo(fx, fy1); c.stroke();
+    const tag = currentLang === 'ja' ? 'FUSER折返し (X=59.2m · -45.6m)' : 'Quay đầu sát FUSER (X=59,2m · -45,6m)';
+    c.font = '700 8.5px "Segoe UI", sans-serif';
+    const tw = c.measureText(tag).width + 10;
+    const tx = Math.min(cw - tw - 6, fx + 8);
+    const ty = (fy0 + fy1) * 0.5 - 8;
+    c.fillStyle = 'rgba(234,88,12,0.92)';
+    c.fillRect(tx, ty, tw, 15);
+    c.fillStyle = '#ffffff';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(tag, tx + 5, ty + 7.5);
+    c.restore();
+  }
+  // 2D directional arrows on 10-lane Total layout.2 ACR grid, CTU/AGV FIFO depots, active corridors (->), & AMM loop
+  const wsArrows2d = fuserOnly2d
+    ? [
+        [47.75, -12.5, Math.PI * 0.5, '#1d4ed8'],
+        [59.2, -8.5, Math.PI, '#ea580c'],
+        [59.2, -2.5, Math.PI, '#ea580c'],
+        [47.75, 1.5, -Math.PI * 0.5, '#ea580c'],
+      ]
+    : [
+        [47.75, -12.5, Math.PI * 0.5, '#1d4ed8'], [68.75, -12.5, Math.PI * 0.5, '#1d4ed8'],
+        [47.75, -5.5, Math.PI * 0.5, '#1d4ed8'], [68.75, -5.5, Math.PI * 0.5, '#1d4ed8'],
+        [54.0, 1.5, -Math.PI * 0.5, '#c2410c'],
+      ];
   for (const [ax, az, ang, col] of [
     [-65.80, -11.5, Math.PI, '#1e293b'], [-67.70, -11.5, 0, '#1e293b'], [-81.0, -0.95, -Math.PI * 0.5, '#1e293b'], [-91.60, -11.5, 0, '#1e293b'], [-81.0, -21.45, Math.PI * 0.5, '#1e293b'],
     [-65.80, 11.5, Math.PI, '#1e293b'], [-67.70, 11.5, 0, '#1e293b'], [-81.0, 21.45, -Math.PI * 0.5, '#1e293b'], [-91.60, 11.5, 0, '#1e293b'], [-81.0, 0.95, Math.PI * 0.5, '#1e293b'],
     [-36.75, 12.7, Math.PI, '#0284c7'], [-41.15, 6.4, -Math.PI * 0.5, '#0284c7'], [-41.15, 13.6, -Math.PI * 0.5, '#0284c7'], [-45.55, 12.7, 0, '#0d9488'],
     [-19.00, -12.75, 0, '#d97706'], [-13.50, -8.0, Math.PI * 0.5, '#d97706'], [-13.50, -13.7, Math.PI * 0.5, '#d97706'], [-8.00, -12.75, Math.PI, '#0d9488'],
     [-49.50, 11.2, Math.PI, '#c2410c'], [-51.60, 20.4, -Math.PI * 0.5, '#16a34a'], [-55.50, 8.8, 0, '#16a34a'],
-    [47.75, -12.5, Math.PI * 0.5, '#1d4ed8'], [68.75, -12.5, Math.PI * 0.5, '#1d4ed8'],
-    [47.75, -5.5, Math.PI * 0.5, '#1d4ed8'], [68.75, -5.5, Math.PI * 0.5, '#1d4ed8'],
-    [54.0, 1.5, -Math.PI * 0.5, '#c2410c'],
+    ...wsArrows2d,
   ]) {
     draw2dTri(ax, az, ang, col);
   }
@@ -617,6 +656,7 @@ function render2D(evalMap, invSnap) {
   hitStations2d = [];
   const pulse2d = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
   for (const st of geo.stations) {
+    if (typeof activeUnitsSet3d !== 'undefined' && !activeUnitsSet3d.has(st.unit)) continue;
     const rz = st.rack_z !== undefined ? st.rack_z : st.z;
     const [px, py] = worldTo2d(st.x, rz, cw, ch);
     const stKey = `${st.unit}|${st.std}`;
@@ -704,6 +744,34 @@ function render2D(evalMap, invSnap) {
     ctx2d.textAlign = 'center';
     ctx2d.textBaseline = 'middle';
     ctx2d.fillText(txtB, cxB, cyB);
+    ctx2d.restore();
+  }
+
+  // Live 2D Kanban status pills per active line (Actual/Target · RUN/STOP)
+  if (!cleanViewMode && typeof computeAllLineKanban === 'function') {
+    const sc2d = DES_TRACES.scenarios[currentKey];
+    const kb2d = computeAllLineKanban(sc2d, simTime);
+    ctx2d.save();
+    ctx2d.font = '700 8.5px ui-monospace, Consolas, monospace';
+    ctx2d.textAlign = 'center';
+    ctx2d.textBaseline = 'middle';
+    for (const ln of geo.lines) {
+      if (typeof activeUnitsSet3d !== 'undefined' && !activeUnitsSet3d.has(ln.unit)) continue;
+      const st = kb2d[ln.unit];
+      if (!st || !st.active) continue;
+      const isUp = ln.corridor === 'UPPER';
+      const [kx, ky] = worldTo2d(ln.x + ln.length * 0.5, isUp ? (ln.z - ln.width * 0.5 - 3.7) : (ln.z + ln.width * 0.5 + 4.1), cw, ch);
+      const stopTxt = st.stoptimeS > 0.5 ? ` · ${Math.round(st.stoptimeS / 60)}m` : '';
+      const badgeTxt = `${st.actual}/${st.target} ${st.isStopped ? 'STOP' : 'RUN'}${stopTxt}`;
+      const tw = ctx2d.measureText(badgeTxt).width + 10;
+      ctx2d.fillStyle = st.isStopped ? 'rgba(220,38,38,0.94)' : 'rgba(15,23,42,0.88)';
+      ctx2d.fillRect(kx - tw * 0.5, ky - 6.5, tw, 13);
+      ctx2d.strokeStyle = st.isStopped ? '#fecaca' : '#38bdf8';
+      ctx2d.lineWidth = 0.9;
+      ctx2d.strokeRect(kx - tw * 0.5, ky - 6.5, tw, 13);
+      ctx2d.fillStyle = st.isStopped ? '#ffffff' : '#fde047';
+      ctx2d.fillText(badgeTxt, kx, ky + 0.5);
+    }
     ctx2d.restore();
   }
 

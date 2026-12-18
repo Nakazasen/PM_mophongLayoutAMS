@@ -115,9 +115,21 @@ function populateScenarioSelect() {
 }
 
 function syncAuxRackVisibility(policy) {
-  if (!instAuxRack) return;
-  const show = (policy || 'flexible') === 'flexible';
-  instAuxRack.commit(show ? auxRackBaseCount : 0);
+  currentRackPolicy3d = policy || 'flexible';
+  if (typeof _commitStationsForActiveUnits === 'function') {
+    _commitStationsForActiveUnits();
+  } else if (instAuxRack) {
+    const show = currentRackPolicy3d === 'flexible';
+    instAuxRack.commit(show ? auxRackBaseCount : 0);
+  }
+}
+
+function syncLineModeSwitch(sc) {
+  const isFuser = Boolean(sc && (sc.fuser_only || (Array.isArray(sc.active_units) && sc.active_units.length === 1 && sc.active_units[0] === 'FUSER')));
+  const b4 = document.getElementById('btn-mode-4line');
+  const b1 = document.getElementById('btn-mode-fuser');
+  if (b4) b4.setAttribute('aria-pressed', isFuser ? 'false' : 'true');
+  if (b1) b1.setAttribute('aria-pressed', isFuser ? 'true' : 'false');
 }
 
 async function loadScenario(key) {
@@ -125,34 +137,68 @@ async function loadScenario(key) {
   const sc = await ensureScenarioLoaded(key);
   if (!sc || mySeq !== scenarioLoadSeq) return;
   currentKey = key;
+  const isFuser = Boolean(sc.fuser_only || (Array.isArray(sc.active_units) && sc.active_units.length === 1 && sc.active_units[0] === 'FUSER'));
+  if (!isFuser && key !== 'custom_live') last4LineKey = key;
   if (selEl.value !== key) selEl.value = key;
-  syncAuxRackVisibility(sc.rack_policy || 'flexible');
+  if (typeof applyLineScope3D === 'function') {
+    applyLineScope3D(sc.active_units, isFuser, sc.rack_policy || 'flexible');
+  } else {
+    syncAuxRackVisibility(sc.rack_policy || 'flexible');
+  }
+  syncLineModeSwitch(sc);
   currentInvIdx = buildInvIndex(sc);
   currentVisIdx = buildVisualIndex(sc);
   lastInvSnapKey = '';
   lastInvSnap = null;
+  if (typeof lastKanbanDomKey !== 'undefined') lastKanbanDomKey = '';
   currentShift = 0;
   const initMode = sc.init_stock_mode || 'steady';
   simTime = (initMode === 'zero' || initMode === 'one_box')
     ? 0
     : (sc.first_stop_s !== null ? Math.min(sc.horizon_s, Math.max(0, sc.first_stop_s - 400)) : 900);
   selectedVehicleId = sc.vehicles[0] ? sc.vehicles[0].id : null;
-  if (currentInvIdx.byStation['CONVEYING ASSY|STD6']) {
+  if (!isFuser && currentInvIdx.byStation['CONVEYING ASSY|STD6']) {
     selectedStationKey = 'CONVEYING ASSY|STD6';
     selectedSkuIdx = currentInvIdx.byStation['CONVEYING ASSY|STD6'][0];
+  } else if (isFuser && currentInvIdx.byStation['FUSER|STD1']) {
+    selectedStationKey = 'FUSER|STD1';
+    selectedSkuIdx = currentInvIdx.byStation['FUSER|STD1'][0];
   } else {
-    const firstKey = Object.keys(currentInvIdx.byStation)[0] || null;
+    const activeSet = currentInvIdx.activeUnits || new Set(['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE']);
+    const firstKey = Object.keys(currentInvIdx.byStation).find(k => activeSet.has(k.split('|')[0])) || Object.keys(currentInvIdx.byStation)[0] || null;
     selectedStationKey = firstKey;
     selectedSkuIdx = firstKey ? currentInvIdx.byStation[firstKey][0] : null;
   }
   const jumpBtn = document.getElementById('btn-jump-stop');
   jumpBtn.disabled = sc.first_stop_s === null;
   syncShiftButtons();
+  map2dBgDirty = true;
   ganttDirty = true;
   rebuild3DVehicles();
   renderTelemetryStatic();
   renderFrame(true);
 }
+
+document.querySelectorAll('#line-mode-switch [data-line-mode]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    const mode = btn.dataset.lineMode;
+    whatIfDirty = false;
+    if (mode === 'fuser') {
+      if (SCENARIO_KEYS.includes('fuser_only_lean')) {
+        loadScenario('fuser_only_lean');
+      } else {
+        whatIfState.line_scope = 'fuser';
+        whatIfState.n_acr = 4; whatIfState.n_ctu = 6; whatIfState.n_agv = 4; whatIfState.n_amm = 1;
+        whatIfState.inbound = 75; whatIfState.ctu_avail = 0.95; whatIfState.line_wait_on_stockout = true;
+        applyWhatIfToCurrentSim();
+      }
+    } else {
+      const target = (last4LineKey && SCENARIO_KEYS.includes(last4LineKey)) ? last4LineKey : '4line_recommended';
+      loadScenario(target);
+    }
+    releaseBtnFocusOnPointer(e);
+  });
+});
 
 selEl.addEventListener('change', e => {
   whatIfDirty = false;
@@ -301,6 +347,15 @@ if (btnToggleAlerts) {
     showAlertLabels3d = !showAlertLabels3d;
     btnToggleAlerts.setAttribute('aria-pressed', showAlertLabels3d ? 'true' : 'false');
     update3DLabelsOverlay();
+    releaseBtnFocusOnPointer(e);
+  });
+}
+const btnToggleKanban = document.getElementById('btn-toggle-kanban');
+if (btnToggleKanban) {
+  btnToggleKanban.addEventListener('click', e => {
+    showKanbanHud = !showKanbanHud;
+    btnToggleKanban.setAttribute('aria-pressed', showKanbanHud ? 'true' : 'false');
+    if (DES_TRACES && DES_TRACES.scenarios[currentKey]) renderKanbanPanel(DES_TRACES.scenarios[currentKey], true);
     releaseBtnFocusOnPointer(e);
   });
 }
@@ -730,6 +785,187 @@ function buildStartupTable(rows) {
   </div>`;
 }
 
+function buildMeeting17Panel() {
+  const ui = tUI();
+  const m17 = ui.meeting17;
+  const isJa = currentLang === 'ja';
+  const f1 = v => isJa ? Number(v || 0).toFixed(1) : Number(v || 0).toFixed(1).replace('.', ',');
+  const f2 = v => isJa ? Number(v || 0).toFixed(2) : Number(v || 0).toFixed(2).replace('.', ',');
+  const sn = (DES_REPORT && DES_REPORT.sensitivity) || {};
+  const pkgs = (DES_REPORT && DES_REPORT.packages) || [];
+  const q8 = sn.q8_fuser_vs_4line || [];
+  const q9 = sn.q9_meeting1217_kaizen || [];
+  const theory = (DES_REPORT && DES_REPORT.delivery_time_theory_min) || {};
+
+  const pkgA = pkgs.find(p => p.key === '4line_lean');
+  const pkgB = pkgs.find(p => p.key === '4line_recommended');
+  const pkgC = pkgs.find(p => p.key === '4line_robust');
+  const fuser15 = q8.find(r => r.key === 'fuser_only_lean') || q8[1] || q8[0];
+
+  // Table A: 1-line FUSER vs 4-line real Line-Stop production
+  const compRows = [];
+  for (const r of q8) compRows.push(r);
+  if (pkgA) compRows.push(pkgA);
+  if (pkgB) compRows.push(pkgB);
+  if (pkgC) compRows.push(pkgC);
+
+  const fmtLineCell = (lp, u) => {
+    const info = lp && lp[u];
+    if (!info || !info.active) return '<span style="color:var(--muted)">—</span>';
+    const act = info.actual_day_mean;
+    const stopM = info.stoptime_min_day_mean;
+    const cls = act >= 235 ? 'pill-ok' : (act >= 225 ? 'pill-warn' : 'pill-crit');
+    return `<span class="pill ${cls}">${f1(act)}</span><span class="fast-sub">${f1(stopM)} ${isJa ? '分' : 'ph'}</span>`;
+  };
+  const aTrs = compRows.map(r => {
+    const fl = r.fleet || {};
+    const lp = r.line_production || {};
+    const actUnits = ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'].filter(u => lp[u] && lp[u].active);
+    const avgStopMin = actUnits.length
+      ? actUnits.reduce((s, u) => s + Number(lp[u].stoptime_min_day_mean || 0), 0) / actUnits.length
+      : 0;
+    const sum5d = actUnits.length
+      ? actUnits.map(u => `${u === 'CONVEYING ASSY' ? 'C' : u[0]}:${Math.round(lp[u].actual_5d_mean || 0)}`).join(' · ')
+      : '—';
+    const ctuBlk = Number((r.states_pct && r.states_pct.CTU && r.states_pct.CTU.Blocked) || 0);
+    const recCls = (r.key === 'fuser_only_lean' || r.key === '4line_recommended') ? ' class="row-rec"' : '';
+    return `<tr${recCls}>
+      <th>${escapeHtml(friendlyRowLabel(r.label, r.key))}</th>
+      <td>${fl.ACR} / ${fl.CTU} / ${fl.AGV} / ${fl.AMM}</td>
+      <td>${f1(ctuBlk)}%</td>
+      <td><b>${f1(avgStopMin)}</b></td>
+      <td>${fmtLineCell(lp, 'FUSER')}</td>
+      <td>${fmtLineCell(lp, 'CONVEYING ASSY')}</td>
+      <td>${fmtLineCell(lp, 'DLP')}</td>
+      <td>${fmtLineCell(lp, 'IMAGE')}</td>
+      <td style="font-size:10.5px">${escapeHtml(sum5d)}</td>
+    </tr>`;
+  }).join('');
+
+  // Table B: CTU / AMM / AGV delivery times in MINUTES (Theory vs 1-line FUSER vs 4-line PA B)
+  const th4 = theory['4line'] || {};
+  const d1 = (fuser15 && fuser15.delivery_time_min) || {};
+  const d4 = (pkgB && pkgB.delivery_time_min) || {};
+  const bTrs = ['CTU', 'AGV', 'AMM'].map(mode => {
+    const tM = th4[mode] || {};
+    const fM = d1[mode] || {};
+    const pM = d4[mode] || {};
+    const unitM = isJa ? '分' : ' ph';
+    return `<tr>
+      <th><b>${mode}</b></th>
+      <td>${f2(tM.lead_avg_min)}${unitM} / <b>${f2(tM.lead_plus_2takt_avg_min)}${unitM}</b></td>
+      <td>${f2(fM.lead_avg_min)} / <b>${f2(fM.lead_p95_min)}</b> / ${f2(fM.lead_max_min)}${unitM}</td>
+      <td>${f2(pM.lead_avg_min)} / <b>${f2(pM.lead_p95_min)}</b> / ${f2(pM.lead_max_min)}${unitM}</td>
+      <td>${f2(tM.cycle_avg_min)}${unitM}</td>
+      <td>${f2(fM.cycle_avg_min)} / <b>${f2(fM.cycle_p95_min)}</b>${unitM}</td>
+      <td>${f2(pM.cycle_avg_min)} / <b>${f2(pM.cycle_p95_min)}</b>${unitM}</td>
+    </tr>`;
+  }).join('');
+
+  // Table C: Root-cause diagnostics (PA B 59 xe)
+  const rc = (pkgB && pkgB.aux && pkgB.aux.root_cause) || { top_stop_skus: [], top_blocking_stations: [] };
+  const cSkuTrs = (rc.top_stop_skus || []).slice(0, 12).map(sk => {
+    const stB = sk.station_ctu_agv_boxes || 0;
+    const capMax = sk.rear_cap_upgraded || 12;
+    const canTxt = sk.mode === 'AMM'
+      ? (isJa ? 'テーブル上配置 (AMM)' : 'Đặt trên bàn (AMM)')
+      : (stB < capMax
+        ? (isJa ? `改造可（残り +${capMax - stB}箱）` : `Nâng 2T→3T được (còn +${capMax - stB} th)`)
+        : (isJa ? '上限12箱到達（要退避ポケット等）' : 'Chạm trần 12 th (cần hốc tránh AGV / tăng pcs)'));
+    const canCls = (sk.mode === 'AMM' || stB < capMax) ? 'pill-ok' : 'pill-warn';
+    return `<tr>
+      <th><b>${escapeHtml(sk.part_no)}</b><span class="fast-sub">${escapeHtml(sk.part_name || '')}</span></th>
+      <td>${escapeHtml(sk.unit)} · ${escapeHtml(sk.process_k || sk.std)}</td>
+      <td>${escapeHtml(sk.mode)}</td>
+      <td><b>${f2(sk.stop_min_day)}</b></td>
+      <td>${f1(sk.stop_min_5d)}</td>
+      <td>${sk.cur_boxes_col_L} ${isJa ? '箱' : 'th'}</td>
+      <td>${stB} / ${capMax}</td>
+      <td><span class="pill ${canCls}">${escapeHtml(canTxt)}</span></td>
+    </tr>`;
+  }).join('');
+
+  const cBlkTrs = (rc.top_blocking_stations || []).slice(0, 10).map(st => `<tr>
+    <th>${escapeHtml(st.unit)}</th>
+    <td><b>${escapeHtml(st.pair_k)}</b></td>
+    <td><b>${f1(st.block_min_day)}</b></td>
+    <td>${f1(st.agv_boxes_day)}</td>
+    <td>${f1(st.ctu_boxes_day)}</td>
+    <td>${st.hot_agv_part ? `${escapeHtml(st.hot_agv_part)} (${escapeHtml(st.hot_agv_k || '')} · ${f1(st.hot_agv_boxes_day)} ${isJa ? '箱/日' : 'th/ngày'})` : '—'}</td>
+  </tr>`).join('');
+
+  // Table D: 3-Tier Kaizen Comparison (Tier 0 PA B baseline vs Tier 1 vs Tier 2a vs Tier 2b)
+  const dRows = [];
+  if (pkgB) dRows.push({ ...pkgB, _tierLabel: isJa ? '段階0 — 現行基準（+2×タクト維持 · 案B 59台）' : 'Tầng 0 — Chuẩn hiện tại (+2×Takt · PA B 59 xe)' });
+  for (const r of q9) dRows.push(r);
+  const dTrs = dRows.map(r => {
+    const lp = r.line_production || {};
+    const dt = (r.delivery_time_min && r.delivery_time_min.CTU) || {};
+    const ctuBlk = Number((r.states_pct && r.states_pct.CTU && r.states_pct.CTU.Blocked) || 0);
+    const lbl = r._tierLabel || friendlyRowLabel(r.label, r.key);
+    const recCls = r.key === 'kaizen_tier2_combo' ? ' class="row-rec"' : '';
+    return `<tr${recCls}>
+      <th>${escapeHtml(lbl)}</th>
+      <td><b>${f1(ctuBlk)}%</b></td>
+      <td>${f2(dt.lead_avg_min)} / <b>${f2(dt.lead_p95_min)}</b></td>
+      <td>${fmtLineCell(lp, 'FUSER')}</td>
+      <td>${fmtLineCell(lp, 'CONVEYING ASSY')}</td>
+      <td>${fmtLineCell(lp, 'DLP')}</td>
+      <td>${fmtLineCell(lp, 'IMAGE')}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+    <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec1Title)}</h3>
+    <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec1Lead)}</p>
+    <div tabindex="0" role="region" aria-labelledby="m17-a-cap" class="table-wrapper">
+      <table class="cal-table">
+        <caption id="m17-a-cap">${escapeHtml(m17.sec1Title)}</caption>
+        <thead><tr>${m17.sec1Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+        <tbody>${aTrs}</tbody>
+      </table>
+    </div>
+    <br>
+    <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec2Title)}</h3>
+    <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec2Lead)}</p>
+    <div tabindex="0" role="region" aria-labelledby="m17-b-cap" class="table-wrapper">
+      <table class="cal-table">
+        <caption id="m17-b-cap">${escapeHtml(m17.sec2Title)}</caption>
+        <thead><tr>${m17.sec2Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+        <tbody>${bTrs}</tbody>
+      </table>
+    </div>
+    <br>
+    <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec3Title)}</h3>
+    <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec3Lead)}</p>
+    <div tabindex="0" role="region" aria-labelledby="m17-c1-cap" class="table-wrapper">
+      <table class="cal-table">
+        <caption id="m17-c1-cap">${escapeHtml(m17.sec3SkuCap)}</caption>
+        <thead><tr>${m17.sec3SkuCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+        <tbody>${cSkuTrs}</tbody>
+      </table>
+    </div>
+    <br>
+    <div tabindex="0" role="region" aria-labelledby="m17-c2-cap" class="table-wrapper">
+      <table class="cal-table">
+        <caption id="m17-c2-cap">${escapeHtml(m17.sec3BlkCap)}</caption>
+        <thead><tr>${m17.sec3BlkCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+        <tbody>${cBlkTrs}</tbody>
+      </table>
+    </div>
+    <br>
+    <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec4Title)}</h3>
+    <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec4Lead)}</p>
+    <div tabindex="0" role="region" aria-labelledby="m17-d-cap" class="table-wrapper">
+      <table class="cal-table">
+        <caption id="m17-d-cap">${escapeHtml(m17.sec4Title)}</caption>
+        <thead><tr>${m17.sec4Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+        <tbody>${dTrs}</tbody>
+      </table>
+    </div>
+    <p class="table-note">${escapeHtml(m17.sec4Note)}</p>`;
+}
+
 function populateAnalytics() {
   const ui = tUI();
   const prevDetails = document.querySelector('#card-diff details');
@@ -770,6 +1006,7 @@ function populateAnalytics() {
           )
         : '')
       + `<p class="table-note">${ui.caps.q5Note}</p>`],
+    ['stab-meeting17', 'spanel-meeting17', buildMeeting17Panel()],
   ];
   const spWrap = document.getElementById('sens-panels');
   spWrap.innerHTML = subDefs.map(([tid, pid, content]) =>

@@ -76,6 +76,33 @@ body {
   font-size: 11px;
   color: var(--muted);
 }
+.line-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+  flex: none;
+}
+.line-mode-switch .chip-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.line-mode-switch .chip-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #ffffff;
+}
+.line-mode-switch .chip-btn[data-line-mode="fuser"][aria-pressed="true"] {
+  background: #ea580c;
+  color: #ffffff;
+}
 .scenario-picker {
   display: flex;
   align-items: center;
@@ -228,6 +255,7 @@ body.is-clean-view .stage-card .fs-playback-bar,
 body.is-clean-view .stage-card .stage-seek-toast,
 body.is-clean-view .stage-card .station-pop,
 body.is-clean-view .stage-card .matecon-pop,
+body.is-clean-view .stage-card .kanban-hud,
 body.is-clean-view .stage-card #labels-3d,
 body.is-clean-view .stage-card #measure-labels-3d {
   display: none !important;

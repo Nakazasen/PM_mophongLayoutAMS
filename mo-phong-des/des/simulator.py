@@ -28,6 +28,7 @@ from des.geometry import (
     AGV_DEPOT_ROWS,
     CTU_CONVEYOR_PRECALL_S,
     DEPOT_STEP_S_PER_M,
+    FUSER_ONLY_RETURN_SAVING_M,
     _acr_aux_slot,
     _acr_home_coords_and_slots,
     _agv_init_slot,
@@ -74,7 +75,8 @@ def _prepare_scenario_shared(skus_bom: list[BomSku], cfg: SimConfig) -> _Scenari
     horizon_s = cal.horizon_wall_s
     total_ticks = cfg.n_shifts * cfg.machines_per_shift
 
-    ctu_boms = [b for b in skus_bom if b.mode == 'CTU']
+    active_set = set(cfg.active_units)
+    ctu_boms = [b for b in skus_bom if b.mode == 'CTU' and b.unit in active_set]
     sku_acr_block: dict[int, int] = {}
     if cfg.acr_block_split is not None:
         n_b2, n_b3, b2_share = cfg.acr_block_split
@@ -145,8 +147,11 @@ class _SeedSimulator:
         self.seed_i = seed_i
         self.seed = seed
         self.rng = random.Random(seed)
+        self.active_unit_set = set(cfg.active_units)
+        self.active_units = tuple(u for u in UNITS_ORDER if u in self.active_unit_set)
+        self.fuser_only = bool(cfg.fuser_only_short_return or (len(self.active_units) == 1 and self.active_units[0] == "FUSER"))
         self.rec_h = self.horizon_s if (cfg.record_trace_shift1 and seed_i == 0) else 0.0
-        self.net = ControlPointNetwork(enable_blocking=cfg.enable_blocking)
+        self.net = ControlPointNetwork(enable_blocking=cfg.enable_blocking, fuser_only=self.fuser_only)
         self.homes = _make_home_positions(cfg.n_acr, cfg.n_ctu, cfg.n_agv, cfg.n_amm, acr_block_of_idx=self.acr_block_of_idx)
         self.acrs = [VehicleTracker(f'ACR_{i + 1}', 'ACR', self.homes['ACR'][i]) for i in range(cfg.n_acr)]
         self.ctus = [VehicleTracker(f'CTU_{i + 1}', 'CTU', self.homes['CTU'][i]) for i in range(cfg.n_ctu)]
@@ -169,19 +174,22 @@ class _SeedSimulator:
         return travel_time_split_s(dist_m, self.cfg.ctu_speed_straight_m_s, corner_m)
 
     def _init_live_skus(self) -> None:
-        # Initialize all 488 SKUs in steady-state (s, Q) renewal phase
+        # Initialize all 488 SKUs in steady-state (s, Q) renewal phase (locked +2xTakt baseline in domain_rules.py)
         eff_policy = "rigid_3_2" if self.cfg.rigid_buffers else self.cfg.rack_policy
         trig_mode = self.cfg.pull_trigger_mode  # "box_place" (Hanazaki rule) | "box_place_1box" | "legacy_piece"
+        extra_box_map = dict(self.cfg.hot_sku_extra_boxes)
+        ret_save_m = FUSER_ONLY_RETURN_SAVING_M if self.fuser_only else 0.0
         self.live_skus: list[LiveSku] = []
         for b in self.skus_bom:
             prep_est = self.cfg.agv_batch_window_s
             if b.mode == "CTU":
                 go_s = self._leg_time(b.ctu_go_m, 9.0)
-                back_s = self._leg_time(b.ctu_back_m, 11.0)
+                bk_m = max(40.0, b.ctu_back_m - (ret_save_m if b.unit == "FUSER" else 0.0))
+                back_s = self._leg_time(bk_m, 11.0)
                 base_lt = self.cfg.acr_cycle_s + self.cfg.conv_total_s + self.cfg.ctu_pick_s + go_s + self.cfg.ctu_swap_s
             elif b.mode == "AGV":
                 go_m = max(40.0, b.agv_go_m - self.cfg.agv_rt_delta_m / 2.0)
-                bk_m = max(40.0, b.agv_back_m - self.cfg.agv_rt_delta_m / 2.0)
+                bk_m = max(40.0, b.agv_back_m - self.cfg.agv_rt_delta_m / 2.0 - (ret_save_m if b.unit == "FUSER" else 0.0))
                 go_s = self._leg_time(go_m, 9.0)
                 back_s = self._leg_time(bk_m, 9.0)
                 prep_est = self.cfg.agv_batch_window_s if self.cfg.agv_max_batch > 1 else self.cfg.agv_load_per_box_s
@@ -189,7 +197,8 @@ class _SeedSimulator:
                 base_lt = prep_est + go_s + agv_line_op_s
             else:  # AMM
                 go_s = self._leg_time(b.amm_go_m, 9.0)
-                back_s = self._leg_time(b.amm_back_m, 9.0)
+                bk_m = max(40.0, b.amm_back_m - (ret_save_m if b.unit == "FUSER" else 0.0))
+                back_s = self._leg_time(bk_m, 9.0)
                 lid_est = self.cfg.amm_open_lid_s * (self.cfg.amm_max_batch if (self.cfg.amm_lid_per_box or self.cfg.amm_lid_per_stop) else 1)
                 trip_handle_est = (
                     self.cfg.amm_wh_flat_swap_s
@@ -216,9 +225,21 @@ class _SeedSimulator:
             max_b = pol.max_boxes
             rop = pol.rop
             rop_lt_use = pol.rop_lt_use
-            init_h = self.rng.uniform(pol.init_lo, pol.init_hi)
+            init_lo = pol.init_lo
+            init_hi = pol.init_hi
+            extra_b = extra_box_map.get(b.part_no, 0)
+            if extra_b > 0:
+                # Diagnostic Tier-1 local buffer upgrade (within 2x3T rear rack ceiling); never mutates domain_rules.py
+                max_b += extra_b
+                rop = min(max_b * b.qty_box - b.usage, rop + extra_b * b.qty_box)
+                rop_lt_use = min((max_b - 1) * b.sec_per_box, rop_lt_use + extra_b * b.sec_per_box)
+                init_lo = min(max_b * b.qty_box, init_lo + extra_b * b.qty_box)
+                init_hi = min(max_b * b.qty_box, init_hi + extra_b * b.qty_box)
+            init_h = self.rng.uniform(init_lo, init_hi)
 
-            if self.cfg.init_stock_mode == "zero":
+            if b.unit not in self.active_unit_set:
+                init_h = float(b.qty_box)
+            elif self.cfg.init_stock_mode == "zero":
                 init_h = 0.0
             elif self.cfg.init_stock_mode == "one_box":
                 init_h = float(b.qty_box)
@@ -273,6 +294,19 @@ class _SeedSimulator:
         self.op_swaps: list[list[int]] = []    # [mode_id, t_ds, st_code]
 
         self.lead_times: dict[str, list[float]] = {"CTU": [], "AGV": [], "AMM": []}
+        self.cycle_times: dict[str, list[float]] = {"CTU": [], "AGV": [], "AMM": []}
+        self.veh_trip_start: dict[str, float] = {}
+        self.line_stopped: dict[str, bool] = {u: False for u in UNITS_ORDER}
+        self.line_stop_start: dict[str, float | None] = {u: None for u in UNITS_ORDER}
+        self.line_stop_last_t: dict[str, float] = {u: 0.0 for u in UNITS_ORDER}
+        self.line_stop_cause: dict[str, int | None] = {u: None for u in UNITS_ORDER}
+        self.line_blocking_skus: dict[str, dict[int, float]] = {u: {} for u in UNITS_ORDER}
+        self.line_machines_shift: dict[str, list[int]] = {u: [0] * self.cfg.n_shifts for u in UNITS_ORDER}
+        self.line_stop_s_shift: dict[str, list[float]] = {u: [0.0] * self.cfg.n_shifts for u in UNITS_ORDER}
+        self.line_stop_cnt_shift: dict[str, list[int]] = {u: [0] * self.cfg.n_shifts for u in UNITS_ORDER}
+        self.line_stop_intervals: dict[str, list[tuple[float, float, int]]] = {u: [] for u in UNITS_ORDER}
+        self.line_stop_sku_s: dict[int, float] = {}
+        self.line_stop_sku_cnt: dict[int, int] = {}
         self.inbound_completed = 0
         self.hancon_supplied = 0
         self.cellcon_consumed_since_hancon = 0
@@ -403,6 +437,11 @@ class _SeedSimulator:
                 self.conv_out_count += 1
                 if self.conv_out_count > self.conv_out_peak:
                     self.conv_out_peak = self.conv_out_count
+                dcause = ""
+            elif dcause == "AGV_BAY_RELEASE":
+                # Diagnostic Tier-2 Kaizen: AGV pulls into side passing bay during line dwell so trailing vehicles pass freely
+                if self.net.enable_blocking and mover.curr_cell is not None:
+                    self._release_cell(mover.curr_cell, mover, now)
                 dcause = ""
             elif dcause.startswith("CONV_AT:"):
                 arr_t = float(dcause[8:])
@@ -794,6 +833,7 @@ class _SeedSimulator:
             v = self.ctus[vid]
             v.trips += 1
             v.boxes += 1
+            self.veh_trip_start[v.vid] = now
             self.max_batch_seen["CTU"] = max(self.max_batch_seen["CTU"], 1)
 
             sk = self.live_skus[sidx]
@@ -912,6 +952,7 @@ class _SeedSimulator:
             vid, depot_lane = picked
             _, bay_xy = self.agv_depot.mark_staging(vid)
             v = self.agvs[vid]
+            self.veh_trip_start[v.vid] = now
             req_t, sidx = self.agv_pending[corr].pop(0)
             self.live_skus[sidx].in_transit_deliv += 1
             proc_key = (self.live_skus[sidx].bom.unit, self.live_skus[sidx].bom.process_k)
@@ -1005,7 +1046,8 @@ class _SeedSimulator:
         for (req_t, sidx), s_pos in zip(items, stop_indices):
             sk = self.live_skus[sidx]
             dlist = dwells_map.setdefault(s_pos, [])
-            dlist.append((self.cfg.agv_xyz_dwell_s, "LoadUnload", full_cnt, empty_cnt, f"Supply @ {sk.bom.unit} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "AGV", agv_gv)), "", 0.0))
+            bay_cause = "AGV_BAY_RELEASE" if (self.cfg.agv_bypass_line_lock and sk.bom.unit in ("DLP", "CONVEYING ASSY")) else ""
+            dlist.append((self.cfg.agv_xyz_dwell_s, "LoadUnload", full_cnt, empty_cnt, f"Supply @ {sk.bom.unit} {sk.bom.std}", ("SKU_DELIVER", (req_t, sidx, "AGV", agv_gv)), bay_cause, 0.0))
             full_cnt -= 1
             if self.cfg.agv_separate_under_table:
                 dlist.append((self.cfg.agv_under_table_travel_s, "LoadedTravel" if full_cnt > 0 else "EmptyTravel", full_cnt, empty_cnt, "→Under Table", None, "", 0.18))
@@ -1077,6 +1119,7 @@ class _SeedSimulator:
             v = self.amms[vid]
             v.trips += 1
             v.boxes += nb
+            self.veh_trip_start[v.vid] = now
             self.max_batch_seen["AMM"] = max(self.max_batch_seen["AMM"], nb)
             if nb > self.cfg.amm_max_batch:
                 self.amm_sequence_violations += 1
@@ -1265,18 +1308,98 @@ class _SeedSimulator:
         self._schedule_sku_supply(sk, now)
         return short
 
+    def _record_line_stop_interval(self, u: str, t0: float, t1: float, cause_sidx: int) -> None:
+        c0 = max(0.0, t0)
+        c1 = min(self.horizon_s, t1)
+        if c1 <= c0 + 1e-9:
+            return
+        self.line_stop_intervals[u].append((c0, c1, cause_sidx))
+        for sh in range(self.cfg.n_shifts):
+            s0 = sh * self.shift_s
+            s1 = (sh + 1) * self.shift_s
+            ov = min(c1, s1) - max(c0, s0)
+            if ov > 1e-9:
+                self.line_stop_s_shift[u][sh] += ov
+
+    def _attribute_blocker_elapsed(self, u: str, now: float) -> None:
+        dt = max(0.0, min(now, self.horizon_s) - self.line_stop_last_t[u])
+        if dt > 1e-9 and self.line_blocking_skus[u]:
+            share = dt / len(self.line_blocking_skus[u])
+            for sidx in self.line_blocking_skus[u]:
+                self.live_skus[sidx].line_stop_s += share
+                self.line_stop_sku_s[sidx] = self.line_stop_sku_s.get(sidx, 0.0) + share
+        self.line_stop_last_t[u] = min(now, self.horizon_s)
+
+    def _try_start_line_cycle(self, u: str, now: float) -> None:
+        """Line-Stop mode (Hanazaki/Yagi): halt line u if ANY SKU on line u is below usage; otherwise consume & run 1 Takt."""
+        if now >= self.horizon_s - 1e-6:
+            return
+        missing: list[LiveSku] = [sk for sk in self.skus_by_unit[u] if sk.on_hand < sk.bom.usage - 1e-9]
+        if missing:
+            self.line_stopped[u] = True
+            self.line_stop_start[u] = now
+            self.line_stop_last_t[u] = now
+            missing.sort(key=lambda s: (s.on_hand / max(1e-9, s.bom.usage), -s.bom.boxes_day, s.bom.idx))
+            self.line_stop_cause[u] = missing[0].bom.idx
+            sh = min(self.cfg.n_shifts - 1, max(0, int(now // self.shift_s)))
+            self.line_stop_cnt_shift[u][sh] += 1
+            for sk in missing:
+                self.line_blocking_skus[u][sk.bom.idx] = now
+                sk.line_stop_events += 1
+                self.line_stop_sku_cnt[sk.bom.idx] = self.line_stop_sku_cnt.get(sk.bom.idx, 0) + 1
+                if self.first_stop_s is None:
+                    self.first_stop_s = now
+                    self.first_stop_info = f"{sk.bom.mode}: {sk.bom.part_no} @ {sk.bom.unit} {sk.bom.std}"
+                if self.rec_h > 0.0 and now <= self.rec_h:
+                    if len(self.inv_stockouts) < 5000:
+                        self.inv_stockouts.append([round(now, 1), sk.bom.idx])
+                    if len(self.stockout_events_log) < 50:
+                        self.stockout_events_log.append({
+                            "t": round(now, 1),
+                            "mode": sk.bom.mode,
+                            "part_no": sk.bom.part_no,
+                            "unit": sk.bom.unit,
+                            "std": sk.bom.std,
+                        })
+                self._schedule_sku_supply(sk, now)
+            self._try_dispatch_acr(now)
+            self._try_dispatch_ctu(now)
+            self._assign_agv_pending(now)
+            self._try_dispatch_amm(now)
+            return
+
+        # All SKUs on line u have sufficient stock -> consume 1 machine and advance 1 Takt
+        for sk in self.skus_by_unit[u]:
+            prev_hand = sk.on_hand
+            sk.on_hand = max(0.0, sk.on_hand - sk.bom.usage)
+            if self.rec_h > 0.0 and now <= self.rec_h and prev_hand > 1e-9:
+                b_before = math.ceil(prev_hand / sk.bom.qty_box - 1e-9)
+                b_after = math.ceil(max(0.0, sk.on_hand) / sk.bom.qty_box - 1e-9)
+                if b_after < b_before:
+                    mid = 0 if sk.bom.mode == "CTU" else (1 if sk.bom.mode == "AGV" else 2)
+                    self.op_swaps.append([mid, int(round(now * 10.0)), self.st_code_of_sku[sk.bom.idx]])
+            self._schedule_sku_supply(sk, now)
+        self._try_dispatch_acr(now)
+        self._try_dispatch_ctu(now)
+        self._assign_agv_pending(now)
+        self._try_dispatch_amm(now)
+        t_end = now + self.cfg.takt_s
+        if t_end <= self.horizon_s + 1e-6:
+            self._push(t_end, "LINE_END_CYCLE", u)
+
     def _seed_initial_orders(self) -> None:
         if self.cal.enabled:
             for sk in self.live_skus:
-                self._schedule_sku_supply(sk, 0.0)
-            for u in UNITS_ORDER:
+                if sk.bom.unit in self.active_unit_set:
+                    self._schedule_sku_supply(sk, 0.0)
+            for u in self.active_units:
                 self._push(self.cal.prod_to_wall(u, self.cfg.takt_s), "LINE_TICK", (u, 1))
         else:
-            # Fire initial PULL orders at t=0.0 in breadth-first waves (Wave 1 = Box #1 of every SKU
-            # interleaved across all 4 lines, then Wave 2..N up to ROP) so no line starves behind
+            # Fire initial PULL orders at t=0.0 in breadth-first waves (Wave 1 = Box #1 of every active SKU
+            # interleaved across active lines, then Wave 2..N up to ROP) so no line starves behind
             # another line's multi-box safety stock during cold start.
             if self.cfg.init_stock_mode != "steady":
-                unit_buckets = [list(self.skus_by_unit[u]) for u in UNITS_ORDER]
+                unit_buckets = [list(self.skus_by_unit[u]) for u in self.active_units]
                 max_len = max((len(b) for b in unit_buckets), default=0)
                 interleaved: list[LiveSku] = []
                 for idx_i in range(max_len):
@@ -1295,7 +1418,11 @@ class _SeedSimulator:
                 self._try_dispatch_ctu(0.0)
                 self._assign_agv_pending(0.0)
                 self._try_dispatch_amm(0.0)
-            self._push(self.cfg.takt_s, "TICK", 1)
+            if self.cfg.line_wait_on_stockout:
+                for u in self.active_units:
+                    self._try_start_line_cycle(u, 0.0)
+            else:
+                self._push(self.cfg.takt_s, "TICK", 1)
 
     def _run_event_loop(self) -> None:
         while self.pq:
@@ -1339,12 +1466,24 @@ class _SeedSimulator:
                 if in_ci is not None and self.rec_h > 0.0 and in_ci < len(self.conv_items):
                     self.conv_items[in_ci][3] = int(round(now * 10.0))
 
+            elif kind == "LINE_END_CYCLE":
+                u_end: str = payload
+                sh_end = min(self.cfg.n_shifts - 1, max(0, int((now - 1e-6) // self.shift_s)))
+                self.line_machines_shift[u_end][sh_end] += 1
+                self._try_start_line_cycle(u_end, now)
+
             elif kind == "TICK":
                 tick_no: int = payload
                 short_units: set[str] = set()
                 for sk in self.live_skus:
+                    if sk.bom.unit not in self.active_unit_set:
+                        continue
                     if self._process_sku_tick(sk, now):
                         short_units.add(sk.bom.unit)
+                sh_tk = min(self.cfg.n_shifts - 1, max(0, int((now - 1e-6) // self.shift_s)))
+                for u_act in self.active_units:
+                    if u_act not in short_units:
+                        self.line_machines_shift[u_act][sh_tk] += 1
                 if tick_no <= self.cfg.machines_per_shift:
                     for su in short_units:
                         self.day1_line_blocked_ticks[su] += 1
@@ -1467,6 +1606,9 @@ class _SeedSimulator:
                     ])
 
             elif kind == "CTU_DEPOT_ENTER":
+                t_st = self.veh_trip_start.pop(self.ctus[payload].vid, None)
+                if t_st is not None and now > t_st:
+                    self.cycle_times["CTU"].append(now - t_st)
                 self.ctu_depot.begin_return_entry(payload, now, self._start_mover, "CTU_DEPOT_ARRIVED")
 
             elif kind == "CTU_DEPOT_ARRIVED":
@@ -1484,6 +1626,9 @@ class _SeedSimulator:
                 self._execute_agv_trip(now, payload)
 
             elif kind == "AGV_DEPOT_ENTER":
+                t_st = self.veh_trip_start.pop(self.agvs[payload].vid, None)
+                if t_st is not None and now > t_st:
+                    self.cycle_times["AGV"].append(now - t_st)
                 self.agv_depot.begin_return_entry(payload, now, self._start_mover, "AGV_DEPOT_ARRIVED")
 
             elif kind == "AGV_DEPOT_ARRIVED":
@@ -1497,7 +1642,10 @@ class _SeedSimulator:
                 self._try_dispatch_amm(now)
 
             elif kind == "AMM_FREE":
-                _, mats_returned = payload
+                amm_vid, mats_returned = payload
+                t_st = self.veh_trip_start.pop(self.amms[amm_vid].vid, None)
+                if t_st is not None and now > t_st:
+                    self.cycle_times["AMM"].append(now - t_st)
                 packed_cnt = 0
                 for m in mats_returned:
                     self.cellcon_empty_buf[m] += 1
@@ -1540,8 +1688,54 @@ class _SeedSimulator:
                         t_beg = max(0.0, t_mid - self.cfg.amm_collect_empty_s)
                         self.v_swaps.append([3, int(round(t_beg * 10.0)), int(round(t_mid * 10.0)), sc_i, g_vidx])
                         self.v_swaps.append([4, int(round(t_mid * 10.0)), int(round(now * 10.0)), sc_i, g_vidx])
+                if self.cfg.line_wait_on_stockout:
+                    u_del = sk.bom.unit
+                    if self.line_stopped[u_del] and sidx in self.line_blocking_skus[u_del] and sk.on_hand >= sk.bom.usage - 1e-9:
+                        self._attribute_blocker_elapsed(u_del, now)
+                        t_blk0 = self.line_blocking_skus[u_del].pop(sidx)
+                        dur_sk = max(0.0, now - t_blk0)
+                        missed_t = max(1, int(math.ceil(dur_sk / self.cfg.takt_s - 1e-9)))
+                        sk.stockout_events += missed_t
+                        sk.stockout_s += dur_sk
+                        self.stop_counter_by_mode[sk.bom.mode][sk.bom.part_no] += missed_t
+                        if t_blk0 <= self.shift_s + 1e-6:
+                            self.day1_stops_total += missed_t
+                        else:
+                            self.day2to5_stops_total += missed_t
+                        if not self.line_blocking_skus[u_del]:
+                            stop_t0 = self.line_stop_start[u_del]
+                            cause_id = self.line_stop_cause[u_del] if self.line_stop_cause[u_del] is not None else sidx
+                            if stop_t0 is not None:
+                                self._record_line_stop_interval(u_del, stop_t0, now, cause_id)
+                            self.line_stopped[u_del] = False
+                            self.line_stop_start[u_del] = None
+                            self.line_stop_cause[u_del] = None
+                            self._try_start_line_cycle(u_del, now)
 
     def _finalize_seed_outputs(self) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        # Flush any lines still stopped at horizon_s under line_wait_on_stockout
+        if self.cfg.line_wait_on_stockout:
+            for u in self.active_units:
+                if self.line_stopped[u]:
+                    self._attribute_blocker_elapsed(u, self.horizon_s)
+                    for sidx_rem, t_blk0 in list(self.line_blocking_skus[u].items()):
+                        sk_r = self.live_skus[sidx_rem]
+                        dur_sk = max(0.0, self.horizon_s - t_blk0)
+                        missed_t = max(1, int(math.ceil(dur_sk / self.cfg.takt_s - 1e-9)))
+                        sk_r.stockout_events += missed_t
+                        sk_r.stockout_s += dur_sk
+                        self.stop_counter_by_mode[sk_r.bom.mode][sk_r.bom.part_no] += missed_t
+                        if t_blk0 <= self.shift_s + 1e-6:
+                            self.day1_stops_total += missed_t
+                        else:
+                            self.day2to5_stops_total += missed_t
+                    self.line_blocking_skus[u].clear()
+                    if self.line_stop_start[u] is not None:
+                        cause_id = self.line_stop_cause[u] if self.line_stop_cause[u] is not None else self.skus_by_unit[u][0].bom.idx
+                        self._record_line_stop_interval(u, self.line_stop_start[u], self.horizon_s, cause_id)
+                    self.line_stopped[u] = False
+                self.day1_line_blocked_ticks[u] = max(0, self.cfg.machines_per_shift - self.line_machines_shift[u][0])
+
         # Flush any still-blocked movers, ACR conveyor-full waiters, or batch-waiting AGVs up to horizon_s
         for wmover, wait_since in self.conv_out_waiters:
             if wait_since < self.horizon_s and wmover.curr_cell is not None:
@@ -1616,13 +1810,79 @@ class _SeedSimulator:
         blk_seed = _summarize_blocking(fleet_groups, self.horizon_s, float(self.cfg.n_shifts), use_sh1=False)
         if self.cfg.init_stock_mode == "zero":
             line_ready_s = {
-                u: round(max((self.first_deliv_t[sk.bom.idx] if self.first_deliv_t[sk.bom.idx] is not None else self.shift_s) for sk in self.skus_by_unit[u]), 1)
+                u: (
+                    round(max((self.first_deliv_t[sk.bom.idx] if self.first_deliv_t[sk.bom.idx] is not None else self.shift_s) for sk in self.skus_by_unit[u]), 1)
+                    if u in self.active_unit_set and self.skus_by_unit[u]
+                    else 0.0
+                )
                 for u in UNITS_ORDER
             }
         else:
             line_ready_s = {u: 0.0 for u in UNITS_ORDER}
         all_lines_ready_s = max(line_ready_s.values()) if line_ready_s else 0.0
-        short_skus_cnt = sum(1 for sk in self.live_skus if sk.stockout_events > 0)
+        short_skus_cnt = sum(1 for sk in self.live_skus if sk.bom.unit in self.active_unit_set and sk.stockout_events > 0)
+
+        def _dist_stats(vals: list[float]) -> dict[str, float]:
+            if not vals:
+                return {"avg": 0.0, "p50": 0.0, "p95": 0.0, "max": 0.0, "n": 0}
+            arr = np.asarray(vals, dtype=float)
+            return {
+                "avg": float(np.mean(arr)),
+                "p50": float(np.percentile(arr, 50)),
+                "p95": float(np.percentile(arr, 95)),
+                "max": float(np.max(arr)),
+                "n": int(len(vals)),
+            }
+
+        lt_stats = {m: _dist_stats(self.lead_times[m]) for m in ("CTU", "AGV", "AMM")}
+        ct_stats = {m: _dist_stats(self.cycle_times[m]) for m in ("CTU", "AGV", "AMM")}
+
+        line_prod_seed: dict[str, dict[str, Any]] = {}
+        for u in UNITS_ORDER:
+            is_act = u in self.active_unit_set
+            machs = self.line_machines_shift[u] if is_act else [0] * self.cfg.n_shifts
+            stops_s = self.line_stop_s_shift[u] if is_act else [0.0] * self.cfg.n_shifts
+            stops_c = self.line_stop_cnt_shift[u] if is_act else [0] * self.cfg.n_shifts
+            ivs = self.line_stop_intervals[u] if is_act else []
+            max_one_s = max((t1 - t0 for t0, t1, _ in ivs), default=0.0)
+            tot_m = sum(machs)
+            tot_stop_s = sum(stops_s)
+            line_prod_seed[u] = {
+                "active": is_act,
+                "plan_day": self.cfg.machines_per_shift if is_act else 0,
+                "actual_per_shift": list(machs),
+                "actual_5d": tot_m,
+                "actual_day_avg": tot_m / max(1, self.cfg.n_shifts),
+                "actual_day_min": min(machs) if machs else 0,
+                "stoptime_s_5d": tot_stop_s,
+                "stoptime_s_day_avg": tot_stop_s / max(1, self.cfg.n_shifts),
+                "stop_events_5d": sum(stops_c),
+                "max_single_stop_s": max_one_s,
+            }
+
+        # Station-cell blocking breakdown (minutes/day vehicles waited behind each line aisle cell)
+        station_blk_seed: dict[str, float] = {}
+        seen_cids: set[int] = set()
+        for (u, sn), cid in self.net.station_cid.items():
+            if cid in seen_cids or u not in self.active_unit_set:
+                continue
+            seen_cids.add(cid)
+            cell = self.net.cells[cid]
+            if cell.total_block_s > 0.0:
+                sn_lo = min(sn, 21 - sn)
+                sn_hi = 21 - sn_lo
+                station_blk_seed[f"{u}|K{sn_lo}/K{sn_hi}"] = (cell.total_block_s / max(1, self.cfg.n_shifts)) / 60.0
+
+        sku_stop_s_seed: dict[int, float] = {}
+        sku_stop_cnt_seed: dict[int, int] = {}
+        for sk in self.live_skus:
+            if sk.bom.unit not in self.active_unit_set:
+                continue
+            s_val = sk.line_stop_s if self.cfg.line_wait_on_stockout else sk.stockout_s
+            c_val = sk.line_stop_events if self.cfg.line_wait_on_stockout else sk.stockout_events
+            if s_val > 0.0 or c_val > 0:
+                sku_stop_s_seed[sk.bom.idx] = s_val
+                sku_stop_cnt_seed[sk.bom.idx] = c_val
 
         seed_metric = {
             "fleet_util_pct": fleet_util_pct,
@@ -1648,10 +1908,16 @@ class _SeedSimulator:
             "ctu_avg_batch": ctu_boxes_tot / max(1, ctu_trips_tot),
             "agv_avg_batch": agv_boxes_tot / max(1, agv_trips_tot),
             "amm_avg_batch": amm_boxes_tot / max(1, amm_trips_tot),
-            "ctu_p95_lt_s": float(np.percentile(self.lead_times["CTU"], 95)) if self.lead_times["CTU"] else 0.0,
-            "ctu_avg_lt_s": float(np.mean(self.lead_times["CTU"])) if self.lead_times["CTU"] else 0.0,
-            "agv_p95_lt_s": float(np.percentile(self.lead_times["AGV"], 95)) if self.lead_times["AGV"] else 0.0,
-            "amm_p95_lt_s": float(np.percentile(self.lead_times["AMM"], 95)) if self.lead_times["AMM"] else 0.0,
+            "ctu_p95_lt_s": lt_stats["CTU"]["p95"],
+            "ctu_avg_lt_s": lt_stats["CTU"]["avg"],
+            "agv_p95_lt_s": lt_stats["AGV"]["p95"],
+            "amm_p95_lt_s": lt_stats["AMM"]["p95"],
+            "lt_stats_s": lt_stats,
+            "ct_stats_s": ct_stats,
+            "line_prod_seed": line_prod_seed,
+            "station_blk_seed": station_blk_seed,
+            "sku_stop_s_seed": sku_stop_s_seed,
+            "sku_stop_cnt_seed": sku_stop_cnt_seed,
             "ctu_breakdowns_shift": sum(v.breakdowns for v in self.ctus) / self.cfg.n_shifts,
             "inbound_per_shift": self.inbound_completed / self.cfg.n_shifts,
             "hancon_per_shift": self.hancon_supplied / self.cfg.n_shifts,
@@ -1701,6 +1967,26 @@ class _SeedSimulator:
                 "init_stock_mode": self.cfg.init_stock_mode,
                 "rack_policy": "rigid_3_2" if self.cfg.rigid_buffers else self.cfg.rack_policy,
                 "pull_trigger_mode": self.cfg.pull_trigger_mode,
+                "active_units": list(self.active_units),
+                "fuser_only": self.fuser_only,
+                "line_wait_on_stockout": self.cfg.line_wait_on_stockout,
+                "line_stops": {
+                    u: [
+                        [int(round(t0 * 10.0)), int(round(min(t1, self.rec_h) * 10.0)), cid]
+                        for (t0, t1, cid) in self.line_stop_intervals[u]
+                        if t0 <= self.rec_h
+                    ]
+                    for u in self.active_units
+                },
+                "line_production": {
+                    u: {
+                        "plan_day": self.cfg.machines_per_shift,
+                        "actual_per_shift": list(self.line_machines_shift[u]),
+                        "stoptime_s_per_shift": [round(x, 1) for x in self.line_stop_s_shift[u]],
+                        "stop_events_per_shift": list(self.line_stop_cnt_shift[u]),
+                    }
+                    for u in self.active_units
+                },
                 "startup": {
                     "line_ready_s": line_ready_s,
                     "all_lines_ready_s": round(all_lines_ready_s, 1),
@@ -1735,6 +2021,102 @@ class _SeedSimulator:
         self._seed_initial_orders()
         self._run_event_loop()
         return self._finalize_seed_outputs()
+
+
+def _build_root_cause_diagnostics(
+    skus_bom: list[BomSku],
+    last_sim: _SeedSimulator,
+    seed_metrics: list[dict[str, Any]],
+    cfg: SimConfig,
+) -> dict[str, Any]:
+    """Build Meeting 2026-12-17 Row-13 root-cause tables: top stopping SKUs/K-stations & top aisle-blocking stations."""
+    n_seeds = max(1, len(seed_metrics))
+    n_shifts = max(1, cfg.n_shifts)
+    active_set = set(cfg.active_units)
+
+    # Current CTU+AGV box count per (unit, std) for Photo-5 rear-rack capacity check (1x2T+1x3T=10 -> max 2x3T=12)
+    st_boxes_map: dict[tuple[str, str], int] = {}
+    st_mode_boxes_day: dict[tuple[str, int, str], float] = {}
+    st_top_agv_part: dict[tuple[str, int], tuple[float, str, str]] = {}
+    for sk in last_sim.live_skus:
+        b = sk.bom
+        if b.unit not in active_set:
+            continue
+        if b.mode in ("CTU", "AGV"):
+            st_boxes_map[(b.unit, b.std)] = st_boxes_map.get((b.unit, b.std), 0) + sk.max_boxes
+        sn_lo = min(b.std_num, 21 - b.std_num)
+        st_mode_boxes_day[(b.unit, sn_lo, b.mode)] = st_mode_boxes_day.get((b.unit, sn_lo, b.mode), 0.0) + b.boxes_day
+        if b.mode == "AGV":
+            prev = st_top_agv_part.get((b.unit, sn_lo))
+            if prev is None or b.boxes_day > prev[0]:
+                st_top_agv_part[(b.unit, sn_lo)] = (b.boxes_day, b.part_no, b.process_k)
+
+    # Aggregate stop seconds & events per SKU across seeds
+    sku_s_sum: dict[int, float] = {}
+    sku_cnt_sum: dict[int, float] = {}
+    for sm in seed_metrics:
+        for sidx, sv in sm["sku_stop_s_seed"].items():
+            sku_s_sum[sidx] = sku_s_sum.get(sidx, 0.0) + sv
+        for sidx, cv in sm["sku_stop_cnt_seed"].items():
+            sku_cnt_sum[sidx] = sku_cnt_sum.get(sidx, 0.0) + cv
+
+    top_stop_skus: list[dict[str, Any]] = []
+    for sidx, tot_s in sorted(sku_s_sum.items(), key=lambda kv: -kv[1])[:15]:
+        sk = last_sim.live_skus[sidx]
+        b = sk.bom
+        st_b = st_boxes_map.get((b.unit, b.std), sk.max_boxes)
+        rear_base = 10
+        rear_max = 12
+        # Station total capacity includes STD upper (1) + under-table/L-rack (2) + 2 rear racks (10 base / 12 upgraded)
+        mean_5d_min = (tot_s / n_seeds) / 60.0
+        mean_day_min = mean_5d_min / n_shifts
+        top_stop_skus.append({
+            "part_no": b.part_no,
+            "part_name": b.part_name,
+            "unit": b.unit,
+            "std": b.std,
+            "process_k": b.process_k,
+            "mode": b.mode,
+            "stop_min_day": round(mean_day_min, 2),
+            "stop_min_5d": round(mean_5d_min, 2),
+            "stop_events_5d": round(sku_cnt_sum.get(sidx, 0.0) / n_seeds, 1),
+            "cur_boxes_col_L": int(sk.max_boxes),
+            "station_ctu_agv_boxes": int(st_b),
+            "rear_cap_base": rear_base,
+            "rear_cap_upgraded": rear_max,
+            "spare_slots_base": max(0, rear_base - st_b),
+            "spare_slots_upgraded": max(0, rear_max - st_b),
+            "can_add_box": (b.mode == "AMM") or (st_b < rear_max),
+            "sec_per_box": round(b.sec_per_box, 1),
+            "boxes_day": round(b.boxes_day, 2),
+        })
+
+    # Aggregate corridor aisle-cell blocking across seeds
+    st_blk_sum: dict[str, float] = {}
+    for sm in seed_metrics:
+        for k_pair, bmin in sm["station_blk_seed"].items():
+            st_blk_sum[k_pair] = st_blk_sum.get(k_pair, 0.0) + bmin
+    top_blocking_stations: list[dict[str, Any]] = []
+    for k_pair, tot_min in sorted(st_blk_sum.items(), key=lambda kv: -kv[1])[:12]:
+        u, pair_lbl = k_pair.split("|", 1)
+        sn_lo = int(pair_lbl.split("/")[0].lstrip("K"))
+        hot_agv = st_top_agv_part.get((u, sn_lo))
+        top_blocking_stations.append({
+            "unit": u,
+            "pair_k": pair_lbl,
+            "block_min_day": round(tot_min / n_seeds, 1),
+            "agv_boxes_day": round(st_mode_boxes_day.get((u, sn_lo, "AGV"), 0.0), 1),
+            "ctu_boxes_day": round(st_mode_boxes_day.get((u, sn_lo, "CTU"), 0.0), 1),
+            "amm_boxes_day": round(st_mode_boxes_day.get((u, sn_lo, "AMM"), 0.0), 1),
+            "hot_agv_part": hot_agv[1] if hot_agv else "",
+            "hot_agv_k": hot_agv[2] if hot_agv else "",
+            "hot_agv_boxes_day": round(hot_agv[0], 1) if hot_agv else 0.0,
+        })
+
+    return {
+        "top_stop_skus": top_stop_skus,
+        "top_blocking_stations": top_blocking_stations,
+    }
 
 
 def run_integrated_scenario(
@@ -1826,6 +2208,11 @@ def run_integrated_scenario(
             "init_stock_mode": cfg.init_stock_mode,
             "enable_calendar": cfg.enable_calendar,
             "lunch_mode": cfg.lunch_mode if cfg.enable_calendar else "none",
+            "active_units": list(cfg.active_units),
+            "fuser_only_short_return": bool(cfg.fuser_only_short_return or (len(cfg.active_units) == 1 and cfg.active_units[0] == "FUSER")),
+            "line_wait_on_stockout": cfg.line_wait_on_stockout,
+            "hot_sku_extra_boxes": [list(x) for x in cfg.hot_sku_extra_boxes],
+            "agv_bypass_line_lock": cfg.agv_bypass_line_lock,
         },
         "util_pct": {fn: round(float(np.mean([m["fleet_util_pct"][fn] for m in seed_metrics])), 1) for fn in ("ACR", "CTU", "AGV", "AMM")},
         "active_no_block_pct": {fn: round(float(np.mean([m["fleet_active_no_blk_pct"][fn] for m in seed_metrics])), 1) for fn in ("ACR", "CTU", "AGV", "AMM")},
@@ -1839,6 +2226,37 @@ def run_integrated_scenario(
             "CTU_p95": round(avg("ctu_p95_lt_s"), 1),
             "AGV_p95": round(avg("agv_p95_lt_s"), 1),
             "AMM_p95": round(avg("amm_p95_lt_s"), 1),
+        },
+        "delivery_time_min": {
+            m: {
+                "lead_avg_min": round(float(np.mean([sm["lt_stats_s"][m]["avg"] for sm in seed_metrics])) / 60.0, 2),
+                "lead_p50_min": round(float(np.mean([sm["lt_stats_s"][m]["p50"] for sm in seed_metrics])) / 60.0, 2),
+                "lead_p95_min": round(float(np.mean([sm["lt_stats_s"][m]["p95"] for sm in seed_metrics])) / 60.0, 2),
+                "lead_max_min": round(float(np.max([sm["lt_stats_s"][m]["max"] for sm in seed_metrics])) / 60.0, 2),
+                "cycle_avg_min": round(float(np.mean([sm["ct_stats_s"][m]["avg"] for sm in seed_metrics])) / 60.0, 2),
+                "cycle_p95_min": round(float(np.mean([sm["ct_stats_s"][m]["p95"] for sm in seed_metrics])) / 60.0, 2),
+                "cycle_max_min": round(float(np.max([sm["ct_stats_s"][m]["max"] for sm in seed_metrics])) / 60.0, 2),
+            }
+            for m in ("CTU", "AGV", "AMM")
+        },
+        "line_production": {
+            u: {
+                "active": bool(seed_metrics[0]["line_prod_seed"][u]["active"]),
+                "plan_day": int(seed_metrics[0]["line_prod_seed"][u]["plan_day"]),
+                "plan_5d": int(seed_metrics[0]["line_prod_seed"][u]["plan_day"]) * cfg.n_shifts,
+                "actual_day_mean": round(float(np.mean([sm["line_prod_seed"][u]["actual_day_avg"] for sm in seed_metrics])), 2),
+                "actual_day_min": int(min(sm["line_prod_seed"][u]["actual_day_min"] for sm in seed_metrics)),
+                "actual_5d_mean": round(float(np.mean([sm["line_prod_seed"][u]["actual_5d"] for sm in seed_metrics])), 1),
+                "missed_day_mean": round(
+                    max(0.0, float(seed_metrics[0]["line_prod_seed"][u]["plan_day"]) - float(np.mean([sm["line_prod_seed"][u]["actual_day_avg"] for sm in seed_metrics]))),
+                    2,
+                ),
+                "stoptime_min_day_mean": round(float(np.mean([sm["line_prod_seed"][u]["stoptime_s_day_avg"] for sm in seed_metrics])) / 60.0, 2),
+                "stoptime_min_5d_mean": round(float(np.mean([sm["line_prod_seed"][u]["stoptime_s_5d"] for sm in seed_metrics])) / 60.0, 1),
+                "stop_events_day_mean": round(float(np.mean([sm["line_prod_seed"][u]["stop_events_5d"] for sm in seed_metrics])) / max(1, cfg.n_shifts), 2),
+                "max_single_stop_min": round(float(np.max([sm["line_prod_seed"][u]["max_single_stop_s"] for sm in seed_metrics])) / 60.0, 2),
+            }
+            for u in UNITS_ORDER
         },
         "stops": {
             "mean_total": round(avg("stops_total"), 1),
@@ -1888,6 +2306,7 @@ def run_integrated_scenario(
                 "short_skus_cnt": round(avg("short_skus_cnt"), 1),
             },
             "key_buffers": key_buffers,
+            "root_cause": _build_root_cause_diagnostics(skus_bom, last_sim, seed_metrics, cfg),
         },
         "invariants": {
             "max_state_error_s": round(float(np.max([m["max_state_err_s"] for m in seed_metrics])), 6),

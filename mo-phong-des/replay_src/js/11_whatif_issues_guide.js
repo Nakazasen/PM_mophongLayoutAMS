@@ -2,19 +2,21 @@
 // Interactive What-If Fleet Simulator (100% In-Browser, Zero CLI for End Users)
 // ---------------------------------------------------------------------------
 const WHATIF_BOUNDS = {
-  n_acr: { min: 6, max: 22, baseB: 14 },
-  n_ctu: { min: 15, max: 35, baseB: 27 },
-  n_agv: { min: 10, max: 25, baseB: 16 },
+  n_acr: { min: 2, max: 22, baseB: 14 },
+  n_ctu: { min: 3, max: 35, baseB: 27 },
+  n_agv: { min: 2, max: 25, baseB: 16 },
   n_amm: { min: 1, max: 4, baseB: 2 },
 };
 
 const WHATIF_PRESETS = {
-  A: { key: '4line_lean', n_acr: 9, n_ctu: 25, n_agv: 15, n_amm: 2, inbound: 0, ctu_avail: 1.0, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194 },
-  B: { key: '4line_recommended', n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2, inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194 },
-  C: { key: '4line_robust', n_acr: 18, n_ctu: 30, n_agv: 17, n_amm: 2, inbound: 516, ctu_avail: 0.90, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194 },
+  A: { key: '4line_lean', line_scope: '4line', line_wait_on_stockout: true, n_acr: 9, n_ctu: 25, n_agv: 15, n_amm: 2, inbound: 0, ctu_avail: 1.0, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194 },
+  B: { key: '4line_recommended', line_scope: '4line', line_wait_on_stockout: true, n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2, inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194 },
+  C: { key: '4line_robust', line_scope: '4line', line_wait_on_stockout: true, n_acr: 18, n_ctu: 30, n_agv: 17, n_amm: 2, inbound: 516, ctu_avail: 0.90, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194 },
+  FUSER1: { key: 'fuser_only_lean', line_scope: 'fuser', line_wait_on_stockout: true, n_acr: 4, n_ctu: 6, n_agv: 4, n_amm: 1, inbound: 75, ctu_avail: 0.95, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194 },
 };
 
 const whatIfState = {
+  line_scope: '4line', line_wait_on_stockout: true,
   n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2,
   inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady', rack_policy: 'flexible', pull_trigger_mode: 'box_place', amm_max_batch: 5, conv_s: 194,
   n_shifts: 1,
@@ -28,6 +30,7 @@ let whatIfShellLang = '';
 
 function whatIfSignature(st) {
   return [
+    st.line_scope || '4line', st.line_wait_on_stockout !== false ? 1 : 0,
     st.n_acr, st.n_ctu, st.n_agv, st.n_amm,
     st.inbound, st.ctu_avail, st.init_stock_mode, st.rack_policy || 'flexible', st.pull_trigger_mode || 'box_place',
     st.amm_max_batch, st.conv_s, st.n_shifts,
@@ -37,6 +40,8 @@ function whatIfSignature(st) {
 function activeWhatIfPreset(st) {
   for (const [k, p] of Object.entries(WHATIF_PRESETS)) {
     if (
+      (st.line_scope || '4line') === p.line_scope &&
+      (st.line_wait_on_stockout !== false) === p.line_wait_on_stockout &&
       st.n_acr === p.n_acr && st.n_ctu === p.n_ctu && st.n_agv === p.n_agv && st.n_amm === p.n_amm &&
       st.inbound === p.inbound && Math.abs(st.ctu_avail - p.ctu_avail) < 0.001 &&
       st.init_stock_mode === p.init_stock_mode && (st.rack_policy || 'flexible') === p.rack_policy &&
@@ -77,7 +82,13 @@ function findExactDesRecord(st) {
     const ammB = Number(p.amm_max_batch ?? 5);
     const convS = Number(p.conv_total_s ?? 194);
     const convCap = Number(p.conv_out_capacity ?? 20);
+    const pFuser = Boolean(p.fuser_only_short_return || (Array.isArray(p.active_units) && p.active_units.length === 1 && p.active_units[0] === 'FUSER'));
+    const stFuser = (st.line_scope || '4line') === 'fuser';
+    const pWait = Boolean(p.line_wait_on_stockout);
+    const stWait = st.line_wait_on_stockout !== false;
     if (
+      pFuser === stFuser && pWait === stWait &&
+      !(Array.isArray(p.hot_sku_extra_boxes) && p.hot_sku_extra_boxes.length) && !p.agv_bypass_line_lock &&
       Math.abs(inb - st.inbound) <= 1.0 && Math.abs(ctuA - st.ctu_avail) <= 0.005 &&
       initM === st.init_stock_mode && rackP === stRackP && pullM === stPullM && ammB === st.amm_max_batch && Math.abs(convS - st.conv_s) <= 1.0 &&
       convCap === 20 && !p.acr_block_split &&
@@ -98,8 +109,10 @@ function executeInBrowserSimNow() {
   const res = runBrowserDES(whatIfState);
   browserSimSnapshot = { sig, elapsed_s: res.elapsed_s, summary: res.summary, n_shifts: whatIfState.n_shifts };
   const tot = whatIfState.n_acr + whatIfState.n_ctu + whatIfState.n_agv + whatIfState.n_amm;
-  SCENARIO_LABELS.vi.custom_live = `Tùy chỉnh (${tot} xe: ${whatIfState.n_acr} ACR · ${whatIfState.n_ctu} CTU · ${whatIfState.n_agv} AGV · ${whatIfState.n_amm} AMM)`;
-  SCENARIO_LABELS.ja.custom_live = `カスタム構成（${tot}台：ACR ${whatIfState.n_acr}・CTU ${whatIfState.n_ctu}・AGV ${whatIfState.n_agv}・AMM ${whatIfState.n_amm}）`;
+  const scopeVi = whatIfState.line_scope === 'fuser' ? '1 line FUSER · ' : '';
+  const scopeJa = whatIfState.line_scope === 'fuser' ? 'FUSER単独・' : '';
+  SCENARIO_LABELS.vi.custom_live = `Tùy chỉnh (${scopeVi}${tot} xe: ${whatIfState.n_acr} ACR · ${whatIfState.n_ctu} CTU · ${whatIfState.n_agv} AGV · ${whatIfState.n_amm} AMM)`;
+  SCENARIO_LABELS.ja.custom_live = `カスタム構成（${scopeJa}${tot}台：ACR ${whatIfState.n_acr}・CTU ${whatIfState.n_ctu}・AGV ${whatIfState.n_agv}・AMM ${whatIfState.n_amm}）`;
   DES_TRACES.scenarios.custom_live = res.trace;
   if (!SCENARIO_KEYS.includes('custom_live')) SCENARIO_KEYS.unshift('custom_live');
   populateScenarioSelect();
@@ -183,6 +196,7 @@ function evaluateWhatIf(st) {
       },
       stops_mean: stMean,
       stops_seeds: s.stops ? `${s.stops.seeds_with_stop}/${s.stops.n_seeds}` : '0/1',
+      line_production: s.line_production || null,
       door_h: Number(s.doorway ? s.doorway.passages_per_h : 203.6),
       door_peak: Number(s.doorway ? s.doorway.peak_passages_per_h : 230),
       agv_usd: st.n_agv * 8857,
@@ -206,6 +220,7 @@ function evaluateWhatIf(st) {
       },
       stops_mean: stMean,
       stops_seeds: exact.stops ? `${exact.stops.seeds_with_stop}/${exact.stops.n_seeds}` : '0/5',
+      line_production: exact.line_production || null,
       door_h: Number(exact.doorway ? exact.doorway.passages_per_h : 203.6),
       door_peak: Number(exact.doorway ? exact.doorway.peak_passages_per_h : 230),
       agv_usd: st.n_agv * 8857,
@@ -318,14 +333,16 @@ function buildWhatIfShell() {
 
   const presets = isJa
     ? [
-        { key: 'A', title: '案A（出庫のみ・最小構成）', tot: '51台', fleet: 'ACR 9 · CTU 25 · AGV 15 · AMM 2', desc: '入庫は別直で実施、CTU稼働率100%（不具合ゼロ）を前提とした最小構成。' },
-        { key: 'B', title: '案B（推奨・標準構成）', tot: '59台', fleet: 'ACR 14 · CTU 27 · AGV 16 · AMM 2', desc: '実運用標準：入庫 300箱/日 をACR共用、CTU稼働率95%（小停止5%許容）。' },
-        { key: 'C', title: '案C（高余裕・1:1入出庫）', tot: '67台', fleet: 'ACR 18 · CTU 30 · AGV 17 · AMM 2', desc: '入庫 516箱/日（2ピーク）、CTU稼働率90%、AMM 5個/回でも停止ゼロ。' },
+        { key: 'A', title: '案A（出庫のみ・最小構成）', tot: '51台', fleet: 'ACR 9 · CTU 25 · AGV 15 · AMM 2', desc: '入庫は別直で実施、CTU稼働率100%（不具合ゼロ）の最小構成。' },
+        { key: 'B', title: '案B（推奨・標準構成）', tot: '59台', fleet: 'ACR 14 · CTU 27 · AGV 16 · AMM 2', desc: '実運用標準：入庫 300箱/日 をACR共用、CTU稼働率95%。' },
+        { key: 'C', title: '案C（高余裕・1:1入出庫）', tot: '67台', fleet: 'ACR 18 · CTU 30 · AGV 17 · AMM 2', desc: '入庫 516箱/日（2ピーク）、CTU稼働率90%、AMM 5個/回。' },
+        { key: 'FUSER1', title: 'FUSER 1ライン検証', tot: '15台', fleet: 'ACR 4 · CTU 6 · AGV 4 · AMM 1', desc: 'FUSER単独（帰還レーンX=59.2m短縮・入庫75箱/日・CTU 95%）。' },
       ]
     : [
-        { key: 'A', title: 'Phương án A (Chỉ xuất hàng)', tot: '51 xe', fleet: '9 ACR · 25 CTU · 15 AGV · 2 AMM', desc: 'Nhập kho thực hiện riêng ngoài giờ SX, giả định CTU chạy ổn định 100% không lỗi.' },
-        { key: 'B', title: 'Phương án B (Đề xuất thực tế)', tot: '59 xe', fleet: '14 ACR · 27 CTU · 16 AGV · 2 AMM', desc: 'Khuyên dùng: ACR vừa xuất vừa nhập 300 th/ngày, dự phòng CTU ổn định 95%.' },
-        { key: 'C', title: 'Phương án C (Dự phòng cao)', tot: '67 xe', fleet: '18 ACR · 30 CTU · 17 AGV · 2 AMM', desc: 'Nhập cân bằng 516 th/ngày (2 khung cao điểm), CTU 90%, AMM 5 hộp/chuyến.' },
+        { key: 'A', title: 'Phương án A (Chỉ xuất hàng)', tot: '51 xe', fleet: '9 ACR · 25 CTU · 15 AGV · 2 AMM', desc: 'Nhập kho thực hiện riêng ngoài giờ SX, giả định CTU 100% không lỗi.' },
+        { key: 'B', title: 'Phương án B (Đề xuất thực tế)', tot: '59 xe', fleet: '14 ACR · 27 CTU · 16 AGV · 2 AMM', desc: 'Khuyên dùng: ACR vừa xuất vừa nhập 300 th/ngày, CTU ổn định 95%.' },
+        { key: 'C', title: 'Phương án C (Dự phòng cao)', tot: '67 xe', fleet: '18 ACR · 30 CTU · 17 AGV · 2 AMM', desc: 'Nhập cân bằng 516 th/ngày (2 khung cao điểm), CTU 90%, AMM 5 hộp.' },
+        { key: 'FUSER1', title: 'Chỉ 1 Line FUSER', tot: '15 xe', fleet: '4 ACR · 6 CTU · 4 AGV · 1 AMM', desc: 'Kiểm chứng riêng FUSER (dịch vòng về sát FUSER X=59,2 m · nhập 75 th).' },
       ];
 
   const fleetMeta = isJa
@@ -389,9 +406,24 @@ function buildWhatIfShell() {
 
           <div class="whatif-cond-grid">
             <div class="whatif-field">
+              <label for="wi-line-scope">${isJa ? '対象ライン範囲（帰還レーン連動）' : 'Phạm vi dây chuyền (tự dịch tuyến quay đầu)'}</label>
+              <select id="wi-line-scope">
+                <option value="4line">${isJa ? '4ライン全体（488品番 · 帰還 X=82.0m）' : 'Cả 4 line AMS (488 mã · vòng về X=82,0 m)'}</option>
+                <option value="fuser">${isJa ? 'FUSER 1ライン検証（127品番 · 帰還 X=59.2m短縮）' : 'Chỉ 1 line FUSER (127 mã · vòng về sát FUSER X=59,2 m)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
+              <label for="wi-line-wait">${isJa ? '欠品時のライン動作' : 'Chế độ dừng dây chuyền khi thiếu hàng'}</label>
+              <select id="wi-line-wait">
+                <option value="1">${isJa ? '実稼働連動（欠品したライン全体を停止・推奨）' : 'Dừng dây chuyền thật chờ hàng về (chuẩn)'}</option>
+                <option value="0">${isJa ? '欠品回数カウントのみ（ライン非停止・旧対照）' : 'Chỉ đếm lượt thiếu (không dừng line · đối chiếu cũ)'}</option>
+              </select>
+            </div>
+            <div class="whatif-field">
               <label for="wi-inbound">${isJa ? 'ACR共用 入庫量' : 'Nhập kho dùng chung ACR'}</label>
               <select id="wi-inbound">
                 <option value="0">${isJa ? '0箱/日（別直入庫・案A）' : '0 th/ngày (nhập ngoài giờ SX · PA A)'}</option>
+                <option value="75">${isJa ? '75箱/日（FUSER単独標準）' : '75 th/ngày (chuẩn riêng 1 line FUSER)'}</option>
                 <option value="150">${isJa ? '150箱/日' : '150 th/ngày'}</option>
                 <option value="300">${isJa ? '300箱/日（推奨・案B）' : '300 th/ngày (đề xuất · PA B)'}</option>
                 <option value="516">${isJa ? '516箱/日（2ピーク・案C）' : '516 th/ngày (2 khung cao điểm · PA C)'}</option>
@@ -476,6 +508,8 @@ function buildWhatIfShell() {
     btn.addEventListener('click', () => {
       const p = WHATIF_PRESETS[btn.dataset.preset];
       if (!p) return;
+      whatIfState.line_scope = p.line_scope || '4line';
+      whatIfState.line_wait_on_stockout = p.line_wait_on_stockout !== false;
       whatIfState.n_acr = p.n_acr;
       whatIfState.n_ctu = p.n_ctu;
       whatIfState.n_agv = p.n_agv;
@@ -520,6 +554,8 @@ function buildWhatIfShell() {
       onParamChanged(false);
     });
   };
+  bindSel('wi-line-scope', 'line_scope', String);
+  bindSel('wi-line-wait', 'line_wait_on_stockout', v => v === '1');
   bindSel('wi-inbound', 'inbound', Number);
   bindSel('wi-ctu-avail', 'ctu_avail', Number);
   bindSel('wi-init-stock', 'init_stock_mode', String);
@@ -559,6 +595,8 @@ function updateWhatIfView() {
   }
 
   const syncSel = (id, val) => { const s = document.getElementById(id); if (s) s.value = String(val); };
+  syncSel('wi-line-scope', whatIfState.line_scope || '4line');
+  syncSel('wi-line-wait', whatIfState.line_wait_on_stockout !== false ? '1' : '0');
   syncSel('wi-inbound', whatIfState.inbound);
   syncSel('wi-ctu-avail', whatIfState.ctu_avail);
   syncSel('wi-init-stock', whatIfState.init_stock_mode);
@@ -680,6 +718,12 @@ function updateWhatIfView() {
         <div class="whatif-kpi-val">${ev.agv_usd.toLocaleString('en-US')} USD <span style="font-size:11px;font-weight:400;color:var(--muted);">(${dUsd >= 0 ? '+' : ''}${dUsd.toLocaleString('en-US')})</span></div>
       </div>
     </div>
+    ${ev.line_production ? `<div class="whatif-kpi-row">${['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'].filter(u => ev.line_production[u] && ev.line_production[u].active).map(u => {
+      const lp = ev.line_production[u];
+      const actStr = isJa ? Number(lp.actual_day_mean).toFixed(1) : Number(lp.actual_day_mean).toFixed(1).replace('.', ',');
+      const stStr = isJa ? Number(lp.stoptime_min_day_mean).toFixed(1) : Number(lp.stoptime_min_day_mean).toFixed(1).replace('.', ',');
+      return `<div class="whatif-kpi-box"><div class="whatif-kpi-lbl">Kanban ${escapeHtml(u)}</div><div class="whatif-kpi-val">${actStr} / 238 <span style="font-size:11px;font-weight:500;color:var(--muted);">(${isJa ? '停止 ' : 'dừng '}${stStr}${isJa ? '分/日' : ' ph/ngày'})</span></div></div>`;
+    }).join('')}</div>` : ''}
     <div style="font-weight:700;font-size:12.5px;margin-block-end:6px;">${isJa ? 'この構成で起きること：' : 'Điều gì xảy ra với cấu hình này:'}</div>
     <ul class="whatif-notes">${notes.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
   `;
@@ -1570,6 +1614,16 @@ function applyLanguage(lang, rerender = true) {
   document.getElementById('brand-title').textContent = ui.brandTitle;
   document.getElementById('brand-sub').textContent = ui.brandSub;
   document.getElementById('lbl-scenario').textContent = ui.lblScenario;
+  const lmSw = document.getElementById('line-mode-switch');
+  if (lmSw) lmSw.setAttribute('aria-label', ui.lineModeAria);
+  const bM4 = document.getElementById('btn-mode-4line');
+  if (bM4) { bM4.textContent = ui.btnMode4Line; bM4.title = ui.btnMode4LineTitle; }
+  const bMF = document.getElementById('btn-mode-fuser');
+  if (bMF) { bMF.textContent = ui.btnModeFuser; bMF.title = ui.btnModeFuserTitle; }
+  const bKb = document.getElementById('btn-toggle-kanban');
+  if (bKb) { bKb.textContent = ui.btnToggleKanban; bKb.title = ui.btnToggleKanbanTitle; }
+  const hKb = document.getElementById('hdr-kanban');
+  if (hKb) hKb.textContent = ui.hdrKanban;
   document.getElementById('tab-3d').textContent = ui.tab3d;
   document.getElementById('tab-2d').textContent = ui.tab2d;
   document.getElementById('tab-whatif').textContent = ui.tabWhatif;

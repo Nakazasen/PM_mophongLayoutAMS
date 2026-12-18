@@ -362,6 +362,11 @@ function renderTelemetryStatic() {
     stopEl.innerHTML = `<span class="pill pill-crit">${ui.stopAtPill(sc.first_stop_s.toFixed(0))}</span>`;
     document.getElementById('kpi-stop-sub').textContent = sc.first_stop_info;
   }
+  const kbBadge = document.getElementById('kanban-mode-badge');
+  if (kbBadge) {
+    kbBadge.textContent = sc.line_wait_on_stockout ? ui.kanbanStopMode : ui.kanbanNoWaitMode;
+  }
+  renderKanbanPanel(sc);
 
   document.getElementById('kpi-door').textContent = ui.doorRate(sc.door_passages_h);
   document.getElementById('kpi-door-sub').textContent = ui.doorPeakSub(sc.door_peak_h);
@@ -375,11 +380,15 @@ function renderTelemetryStatic() {
     const pMode = sc.pull_trigger_mode || 'box_place';
     const lr = stInfo.line_ready_s || {};
     const mm = stInfo.day1_missed_machines || {};
-    const lineShort = [['FUSER', 'F'], ['CONVEYING ASSY', 'C'], ['DLP', 'D'], ['IMAGE', 'I']];
+    const activeUnitsArr = Array.isArray(sc.active_units) && sc.active_units.length ? sc.active_units : ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'];
+    const lineShort = [['FUSER', 'F'], ['CONVEYING ASSY', 'C'], ['DLP', 'D'], ['IMAGE', 'I']].filter(([u]) => activeUnitsArr.includes(u));
     const linesStr = lineShort.map(([u, tag]) => `${tag} ${((lr[u] || 0) / 60).toFixed(0)}m`).join(' / ');
     const missStr = lineShort.map(([u, tag]) => `${tag} ${mm[u] || 0}`).join(' / ');
+    const readyLine = (activeUnitsArr.length === 1 && (stInfo.all_lines_ready_s || 0) <= 0)
+      ? (currentLang === 'ja' ? 'FUSER ライン 07:45 即稼働（待ち0分）' : 'Line FUSER sẵn sàng chạy ngay tại 07:45 (0 ph chờ)')
+      : ui.startupReady((stInfo.all_lines_ready_s || 0) / 60, linesStr);
     stBox.className = 'startup-box' + ((mode === 'zero' || rPol === 'rigid_3_2' || pMode === 'box_place_1box') ? ' is-crit' : '');
-    stBox.innerHTML = `<strong>${escapeHtml(ui.startupTitle(mode, rPol, pMode))}</strong><div>${escapeHtml(ui.startupReady((stInfo.all_lines_ready_s || 0) / 60, linesStr))}</div><div class="startup-meta">${escapeHtml(ui.startupMissed(missStr, stInfo.day1_stops || 0, stInfo.day2to5_stops || 0, stInfo.short_skus_cnt || 0))}</div>`;
+    stBox.innerHTML = `<strong>${escapeHtml(ui.startupTitle(mode, rPol, pMode))}</strong><div>${escapeHtml(readyLine)}</div><div class="startup-meta">${escapeHtml(ui.startupMissed(missStr, stInfo.day1_stops || 0, stInfo.day2to5_stops || 0, stInfo.short_skus_cnt || 0))}</div>`;
     stBox.hidden = false;
   } else if (stBox) {
     stBox.hidden = true;
@@ -528,12 +537,11 @@ function renderStdInspector(sc) {
       : (sm === 'ORI'
         ? (isJa ? 'STD上段：ORI（CTU）' : 'Tầng trên STD: ORI (CTU)')
         : (isJa ? 'STD上段：非ORI（AGV）' : 'Tầng trên STD: 非ORI (AGV)'));
-    const tiers = stMeta.rearTiers || stMeta.rear_tiers || 2;
     const activePol = (sc && sc.rack_policy) || 'flexible';
     const auxActive = Boolean(stMeta.hasAuxRack || stMeta.aux_rack) && activePol === 'flexible';
     const rearLbl = isJa
-      ? `後方棚：${tiers}段${tiers === 3 ? '（上段傾斜）' : ''}${auxActive ? '＋補助棚' : ''}`
-      : `Giá sau: ${tiers} tầng${tiers === 3 ? ' (tầng 3 nghiêng)' : ''}${auxActive ? ' + giá phụ' : ''}`;
+      ? (auxActive ? '後方棚：2段→3段改造済＋3段棚（最大12箱）' : '後方棚：2段棚＋3段棚（10箱・最大3段×2＝12箱可）')
+      : (auxActive ? 'Giá sau: 2 tầng (nâng 3T) + 3 tầng (tối đa 12 th)' : 'Giá sau: 2 tầng + 3 tầng (10 th · nâng tối đa 12 th)');
     const f11 = stMeta.fast11_codes || [];
     const f11Pill = f11.length
       ? `<span class="std-rack-pill is-hot">${isJa ? `高消費品番（${f11.length}件）` : `Nhóm mã nhanh (${f11.length})`}</span>`
@@ -678,12 +686,11 @@ function renderStationPop(sc) {
     const supLbl = sm === 'ORI+NON_ORI'
       ? (isJa ? 'STD上段: ORI＋非ORI' : 'STD: ORI + 非ORI')
       : (sm === 'ORI' ? (isJa ? 'STD上段: ORI (CTU)' : 'STD: ORI (CTU)') : (isJa ? 'STD上段: 非ORI (AGV)' : 'STD: 非ORI (AGV)'));
-    const tiers = stMeta.rearTiers || stMeta.rear_tiers || 2;
     const activePol = sc.rack_policy || 'flexible';
     const auxActive = Boolean(stMeta.hasAuxRack || stMeta.aux_rack) && activePol === 'flexible';
     const rearLbl = isJa
-      ? `後方棚: ${tiers}段${auxActive ? '＋補助棚' : ''}`
-      : `Giá sau: ${tiers} tầng${auxActive ? ' + giá phụ' : ''}`;
+      ? (auxActive ? '後方棚: 2段→3段改造済＋3段棚 (12箱)' : '後方棚: 2段棚＋3段棚 (10箱・最大12箱可)')
+      : (auxActive ? 'Giá sau: 2 tầng (nâng 3T) + 3 tầng (12 th)' : 'Giá sau: 2 tầng + 3 tầng (10 th · tối đa 12 th)');
     const f11 = stMeta.fast11_codes || [];
     const f11Pill = f11.length
       ? `<span class="std-rack-pill is-hot">${isJa ? `高消費品番 (${f11.length})` : `Nhóm mã nhanh (${f11.length})`}</span>`
@@ -1216,6 +1223,105 @@ function openMateconInspector(id) {
   renderMateconPop(lastEvalMap);
 }
 
+function fmtKanbanHms(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+let lastKanbanDomKey = '';
+function renderKanbanPanel(sc, force = false) {
+  const panelEl = document.getElementById('kanban-panel');
+  const hudEl = document.getElementById('kanban-hud');
+  if (!sc || typeof computeAllLineKanban !== 'function') return;
+  const ui = tUI();
+  const kbMap = computeAllLineKanban(sc, simTime);
+  const units = ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'].filter(u => kbMap[u] && kbMap[u].active);
+  const showHud = Boolean(typeof showKanbanHud !== 'undefined' ? showKanbanHud : true) && !cleanViewMode;
+  if (hudEl) hudEl.hidden = !showHud;
+
+  const keyParts = [currentLang, showHud ? 1 : 0, units.length];
+  for (const u of units) {
+    const st = kbMap[u];
+    keyParts.push(u, st.plan, st.target, st.actual, Math.round(st.stoptimeS), st.isStopped ? 1 : 0, st.stopStKey || '');
+  }
+  const domKey = keyParts.join('|');
+  if (!force && domKey === lastKanbanDomKey) return;
+  lastKanbanDomKey = domKey;
+
+  const shortName = u => u === 'CONVEYING ASSY' ? 'CONVEYING' : u;
+  if (panelEl) {
+    panelEl.classList.toggle('is-single', units.length === 1);
+    panelEl.innerHTML = units.map(u => {
+      const st = kbMap[u];
+      const lagCls = st.actual < st.target ? (st.isStopped ? ' is-stop' : ' is-lag') : '';
+      const stopCls = (st.isStopped || st.stoptimeS > 0.5) ? ' is-stop' : '';
+      const pill = st.isStopped
+        ? `<span class="kb-pill is-stop">${escapeHtml(ui.kanbanStop)}</span>`
+        : `<span class="kb-pill is-run">${escapeHtml(ui.kanbanRun)}</span>`;
+      const causeHtml = st.isStopped && st.stopInfo
+        ? `<div class="kb-card-cause" title="${escapeHtml(st.stopInfo)}">${escapeHtml(st.stopInfo)}</div>`
+        : '';
+      return `<div class="kb-card${st.isStopped ? ' is-stopped' : ''}" data-kb-unit="${escapeHtml(u)}" data-kb-st="${escapeHtml(st.stopStKey || '')}" data-kb-sku="${st.stopSidx >= 0 ? st.stopSidx : ''}">
+        <div class="kb-card-top"><span class="kb-card-title">${escapeHtml(shortName(u))}</span>${pill}</div>
+        <div class="kb-card-grid">
+          <span class="kb-card-lbl">Plan</span><span class="kb-card-val">${st.plan}</span>
+          <span class="kb-card-lbl">Target</span><span class="kb-card-val">${st.target}</span>
+          <span class="kb-card-lbl">Actual</span><span class="kb-card-val${lagCls}">${st.actual}</span>
+          <span class="kb-card-lbl">Stoptime</span><span class="kb-card-val${stopCls}">${fmtKanbanHms(st.stoptimeS)}</span>
+        </div>
+        ${causeHtml}
+      </div>`;
+    }).join('');
+  }
+  if (hudEl && showHud) {
+    const rowsHtml = units.map(u => {
+      const st = kbMap[u];
+      const lagCls = st.actual < st.target ? (st.isStopped ? ' is-stop' : ' is-lag') : '';
+      const stopCls = (st.isStopped || st.stoptimeS > 0.5) ? ' is-stop' : '';
+      const pill = st.isStopped
+        ? `<span class="kb-pill is-stop">${escapeHtml(ui.kanbanStop)}</span>`
+        : `<span class="kb-pill is-run">${escapeHtml(ui.kanbanRun)}</span>`;
+      return `<div class="kb-hud-row${st.isStopped ? ' is-stopped' : ''}" data-kb-unit="${escapeHtml(u)}" data-kb-st="${escapeHtml(st.stopStKey || '')}" data-kb-sku="${st.stopSidx >= 0 ? st.stopSidx : ''}">
+        <span class="kb-ln">${escapeHtml(shortName(u))}</span>
+        <span class="kb-num">${st.plan}</span>
+        <span class="kb-num">${st.target}</span>
+        <span class="kb-num${lagCls}">${st.actual}</span>
+        <span class="kb-num${stopCls}">${fmtKanbanHms(st.stoptimeS)}</span>
+        ${pill}
+      </div>`;
+    }).join('');
+    hudEl.innerHTML = `<div class="kb-hud-strip">
+      <div class="kb-hud-hdr"><span>Line</span><span>Plan</span><span>Tgt</span><span>Act</span><span>Stop</span><span></span></div>
+      ${rowsHtml}
+    </div>`;
+  }
+}
+
+(function wireKanbanClicks() {
+  const onKanbanClick = e => {
+    const row = e.target.closest('[data-kb-unit]');
+    if (!row) return;
+    const unit = row.dataset.kbUnit;
+    const stKey = row.dataset.kbSt;
+    const skuStr = row.dataset.kbSku;
+    if (stKey && stationByKey[stKey]) {
+      openStationPop(stKey, skuStr !== '' ? Number(skuStr) : null, null, true);
+      return;
+    }
+    if (activeView === '3d' && DES_TRACES && DES_TRACES.geometry && DES_TRACES.geometry.lines) {
+      const ln = DES_TRACES.geometry.lines.find(l => l.unit === unit);
+      if (ln) focusCameraOn(ln.x + ln.length * 0.5, ln.z, 19, 20);
+    }
+  };
+  for (const id of ['kanban-panel', 'kanban-hud']) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', onKanbanClick);
+  }
+})();
+
 function updateTelemetryLive(evalMap, invSnap, forceDom = false) {
   lastEvalMap = evalMap;
   const ui = tUI();
@@ -1237,6 +1343,7 @@ function updateTelemetryLive(evalMap, invSnap, forceDom = false) {
   if (!forceDom && nowMs - lastLiveDomMs < 350) return;
   lastLiveDomMs = nowMs;
 
+  renderKanbanPanel(sc, forceDom);
   if (donutCumMode) renderDonuts(sc, true);
   if (invSnap) renderWatchlist(invSnap);
   if (forceDom || nowMs - lastStdDomMs >= 800) {

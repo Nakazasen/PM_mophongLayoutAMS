@@ -24,6 +24,8 @@ SHUTTER_Z_OUT = -0.8
 SHUTTER_Z_RET = 1.5
 CORRIDOR_WEST_SPLIT_X = 34.0
 CORRIDOR_EAST_X = 82.0
+FUSER_ONLY_EAST_X = 59.2  # Shifted East turnaround lane right behind FUSER (when running 1-line FUSER mode)
+FUSER_ONLY_RETURN_SAVING_M = round(2.0 * (CORRIDOR_EAST_X - FUSER_ONLY_EAST_X), 2)  # 45.6 m saved on return leg
 
 # Warehouse spatial landmarks — exact 1:1 Total layout.2 & PTHTCT coordinates
 EV_CORRIDOR_X = -34.5          # Yellow vertical EV aisle (col 70..73, X = -36..-33 m)

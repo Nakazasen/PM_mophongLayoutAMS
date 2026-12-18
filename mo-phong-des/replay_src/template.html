@@ -15,6 +15,10 @@ __STYLE_CSS__
     <h1 id="brand-title">Mô phỏng 4 line AMS</h1>
     <span id="brand-sub">Chạy ngoại tuyến: 4 loại xe và 80 giá STD</span>
   </div>
+  <div class="line-mode-switch" id="line-mode-switch" role="group" aria-label="Phạm vi dây chuyền">
+    <button type="button" class="chip-btn" id="btn-mode-4line" data-line-mode="4line" aria-pressed="true" title="Chạy đầy đủ cả 4 dây chuyền AMS (488 mã linh kiện)">4 Line AMS</button>
+    <button type="button" class="chip-btn" id="btn-mode-fuser" data-line-mode="fuser" aria-pressed="false" title="Kiểm chứng riêng 1 line FUSER — tự động ẩn 3 line kia và dịch tuyến quay đầu về ngay cuối FUSER (X = 59,2 m)">Chỉ 1 Line FUSER</button>
+  </div>
   <div class="scenario-picker">
     <label for="scenario-select" id="lbl-scenario">Phương án:</label>
     <select id="scenario-select"></select>
@@ -65,6 +69,7 @@ __STYLE_CSS__
               <button type="button" class="chip-btn" id="btn-std-inv" data-std-mode="inv" aria-pressed="true">Tồn kho trực tiếp</button>
               <button type="button" class="chip-btn" id="btn-std-heat" data-std-mode="heat" aria-pressed="false">Tải thùng/ngày</button>
               <button type="button" class="chip-btn" id="btn-toggle-alerts" aria-pressed="true" title="Bật hoặc tắt các hộp báo gọi xe trên mô hình 3D">Nhãn gọi xe</button>
+              <button type="button" class="chip-btn" id="btn-toggle-kanban" aria-pressed="true" title="Bật hoặc tắt bảng Kanban thực tích nổi trên góc khung hình">Kanban</button>
               <button type="button" class="chip-btn" id="btn-measure" aria-pressed="false" title="Kéo đo chiều dài (m) và diện tích (m²) tỷ lệ thật 1:1 trên 3D và 2D">Đo kích thước</button>
             </div>
             <div class="hud-group hud-group-right" id="fleet-filters" aria-label="Ẩn hoặc hiện từng loại xe">
@@ -87,6 +92,7 @@ __STYLE_CSS__
           </div>
           <div class="matecon-pop" id="matecon-pop" hidden role="dialog" aria-label="Thông tin máy Matecon"></div>
           <div class="station-pop" id="station-pop" hidden role="dialog" aria-label="Danh sách linh kiện công đoạn"></div>
+          <div class="kanban-hud" id="kanban-hud" role="region" aria-label="Bảng Kanban thực tích các dây chuyền"></div>
           <div class="hud-bottom">
             <span class="hud-badge" id="hud-activity">Đang mở mô hình 3D...</span>
             <span class="hud-badge" id="hud-door">Cửa cuốn: đang tính...</span>
@@ -170,6 +176,12 @@ __STYLE_CSS__
           </div>
 
           <div class="startup-box" id="startup-box" hidden></div>
+
+          <div class="section-hdr">
+            <h2 id="hdr-kanban">Bảng Kanban thực tích từng line</h2>
+            <span class="mono-note" id="kanban-mode-badge">Takt 115s</span>
+          </div>
+          <div class="kanban-panel" id="kanban-panel" role="region" aria-label="Kanban thực tích từng line"></div>
 
           <div class="section-hdr">
             <h2 id="hdr-util">Tỷ lệ xe hoạt động</h2>
@@ -275,6 +287,7 @@ __STYLE_CSS__
           <button type="button" role="tab" id="stab-q4" aria-selected="false" tabindex="-1">Tỷ lệ lỗi và sạc CTU</button>
           <button type="button" role="tab" id="stab-amm" aria-selected="false" tabindex="-1">Thao tác tay gắp AMM</button>
           <button type="button" role="tab" id="stab-init" aria-selected="false" tabindex="-1">Tồn đầu Ngày 1</button>
+          <button type="button" role="tab" id="stab-meeting17" aria-selected="false" tabindex="-1">Đối chiếu 1 line FUSER &amp; Sản lượng (17/12)</button>
         </div>
         <div class="sub-panels" id="sens-panels"></div>
       </div>
