@@ -87,10 +87,10 @@ def load_evidence_images() -> dict[str, str]:
     """Extract and compress primary evidence directly from the 3 read-only sources."""
     imgs: dict[str, str] = {}
     with zipfile.ZipFile(SRC_EXCEL) as z1:
-        imgs["kyocera_table"] = img_bytes_to_data_uri(z1.read("xl/media/image5.png"), max_w=1120, quality=78)
-        imgs["amm_robot"] = img_bytes_to_data_uri(z1.read("xl/media/image6.png"), max_w=420, quality=82, bg=(248, 250, 252))
-        imgs["uline_single"] = img_bytes_to_data_uri(z1.read("xl/media/image9.png"), max_w=1080, quality=80)
-        imgs["han_c_rack"] = img_bytes_to_data_uri(z1.read("xl/media/image15.png"), max_w=1120, quality=78)
+        imgs["kyocera_table"] = img_bytes_to_data_uri(z1.read("xl/media/image6.png"), max_w=1120, quality=78)
+        imgs["amm_robot"] = img_bytes_to_data_uri(z1.read("xl/media/image7.png"), max_w=420, quality=82, bg=(248, 250, 252))
+        imgs["uline_single"] = img_bytes_to_data_uri(z1.read("xl/media/image10.png"), max_w=1080, quality=80)
+        imgs["han_c_rack"] = img_bytes_to_data_uri(z1.read("xl/media/image16.png"), max_w=1120, quality=78)
     with zipfile.ZipFile(SRC_FLEXSIM) as z2:
         imgs["flex_table"] = img_bytes_to_data_uri(z2.read("xl/media/image1.png"), max_w=1080, quality=78)
         imgs["flex_param"] = img_bytes_to_data_uri(z2.read("xl/media/image2.png"), max_w=1040, quality=78)
@@ -489,10 +489,10 @@ def svg_stockout_race() -> str:
     bars = [
         ("3V2L700140 — Sức trụ 3 thùng", 0, 1035, "#0f766e", "3 th × 3 cái × 115 s = 1.035 s (17,25 phút)"),
         ("– Khi hết thùng 1 mới gọi", 0, 690, "#0284c7", "Còn 2 th = 690 s (thiếu ngay cả khi không chờ!)"),
-        ("Thời gian cấp CTU (không chờ)", 0, 944, "#1d4ed8", "340+97+97+13+384+13 = 944 s (2,74 thùng)"),
-        ("Thời gian cấp CTU (95% chuyến)", 0, 1415, "#dc2626", "Mô phỏng PA B = 1.415 s (4,10 th > 3 th → DỪNG!)"),
-        ("3V2XC29011 (AGV) — 2 thùng", 0, 690, "#d97706", "2 th × 3 cái = 690 s (cạn khi AGV gom 300 s!)"),
-        ("Thời gian cấp AGV (95% chuyến)", 0, 861, "#b45309", "300 s gom + 100 s lấy + đi gốc A + 100 s ≈ 861 s!"),
+        ("Thời gian cấp CTU (không chờ)", 0, 880, "#1d4ed8", "340+97+97+13+320+13 = 880 s (2,55 th @ 30 m/phút)"),
+        ("Thời gian cấp CTU (95% chuyến)", 0, 1320, "#dc2626", "Mô phỏng PA B ≈ 1.320 s (3,83 th > 3 th → DỪNG!)"),
+        ("3V2XC29011 (AGV) — 2 thùng", 0, 690, "#d97706", "2 th × 3 cái = 690 s (cạn khi AGV gom 2–3 thùng!)"),
+        ("Thời gian cấp AGV (95% chuyến)", 0, 760, "#b45309", "Chuẩn bị 100–300 s (tức thời) + đi gốc A + 100 s"),
     ]
     out = [f'<svg viewBox="0 0 {w} {h}" class="svg-diagram" role="img" aria-label="So sánh thời gian trụ tồn kho và thời gian cấp phát trong mô phỏng">']
     out.append(f'<rect x="0" y="0" width="{w}" height="{h}" rx="10" fill="#ffffff" stroke="#dbe2ea"/>')
@@ -596,7 +596,7 @@ SEG_LABELS_VI = {
     "LOWER_DLP": "Hành lang DLP (AGV 100s chắn CTU)",
     "UPPER_CONVEYING": "Hành lang CONVEYING (1 làn)",
     "UPPER_FUSER": "Hành lang FUSER (1 làn)",
-    "AGV_BATCH_WAIT": "AGV chờ gom hàng (300 s)",
+    "AGV_BATCH_WAIT": "AGV chuẩn bị / gom hàng (tức thời 100–300 s)",
     "CTU_MINOR_STOP": "CTU dừng lỗi nhỏ (95%)",
     "EMPTY_BAY": "Điểm 32 trả vỏ CTU (13 s)",
     "TRUNK_RET": "Đường về chung phía Nam",
@@ -1543,13 +1543,13 @@ def build_html() -> None:
   <section class="card" id="dist">
     <div class="sec-head">
       <h2><span class="sec-num">2</span>Quãng đường 3 đội xe trên <code>Total layout.2</code></h2>
-      <span class="sec-tag">CTU (<code>P/S</code>) · AMM (<code>T/U</code>) · AGV (<code>V/W</code>) · 25 m/phút · Sạc 20 s (cột <code>R</code>)</span>
+      <span class="sec-tag">CTU (<code>P/S</code> · 30 m/phút) · AMM (<code>T/U</code> · 25 m/phút) · AGV (<code>V/W</code> · 25 m/phút) · Sạc 20 s (cột <code>R</code>)</span>
     </div>
     <div class="callout ok">
       Toàn bộ <b>488/488 dòng</b> trong tệp nguồn <code>Dữ liệu mô phỏng 4 line 1 (2).xlsx</code> đã được tách riêng quãng đường theo đúng vị trí điểm sạc của từng đội xe:
-      <b>CTU</b> xuất phát từ vòng xanh dương <code>C</code> (<code>280,5–334,0 m</code>, TB theo tải <b>314,20 m = 754,1 s</b>),
-      <b>AMM</b> từ vòng xanh lá <code>A</code> (<code>309,3–371,9 m</code>, TB <b>332,93 m = 799,0 s</b>, thao tác trọn gói <code>127 s/cellcon</code> tại cột <code>X</code>),
-      và <b>AGV</b> từ vòng vàng <code>A</code> sát cửa cuốn (<code>235,0–263,3 m</code>, TB <b>245,04 m = 588,1 s</b>, ngắn hơn AMM <b>85,9 m/vòng</b>).
+      <b>CTU</b> xuất phát từ vòng xanh dương <code>C</code> tốc độ trung bình <b>30 m/phút</b> (<code>280,5–334,0 m</code>, TB theo tải <b>314,20 m = 628,4 s</b>),
+      <b>AMM</b> từ vòng xanh lá <code>A</code> tốc độ <b>25 m/phút</b> (<code>309,3–371,9 m</code>, TB <b>332,93 m = 799,0 s</b>, thao tác trọn gói <code>127 s/cellcon</code> tại cột <code>X</code>),
+      và <b>AGV</b> từ vòng vàng <code>A</code> sát cửa cuốn tốc độ <b>25 m/phút</b> (<code>235,0–263,3 m</code>, TB <b>245,04 m = 588,1 s</b>, ngắn hơn AMM <b>85,9 m/vòng</b>).
     </div>
 
     <div class="tbl-wrap">
@@ -1572,7 +1572,7 @@ def build_html() -> None:
             <td class="num">189</td>
             <td class="num">97,0–166,0 m</td>
             <td class="num">147,0–207,0 m</td>
-            <td class="num">673,2–801,6 s <span class="muted">(280,5–334,0 m)</span></td>
+            <td class="num">561,0–668,0 s <span class="muted">(280,5–334,0 m @ 30 m/phút)</span></td>
             <td class="num c-amm">309,3–371,9 m</td>
             <td class="num c-agv">235,0–263,3 m</td>
           </tr>
@@ -1611,7 +1611,7 @@ def build_html() -> None:
             <td><code>T</code> đi · <code>U</code> về (<code>309,3–371,9 m</code>)</td>
             <td class="num"><b>20 s</b> (75/75)</td>
             <td>Trọn gói <b>127 s/cellcon</b> (<code>điều kiện!A33</code>, cột <code>X</code>)</td>
-            <td>Chỉ dùng khay trên (<b>tối đa 6 hộp</b>), thu vỏ tầng 1 trước → cấp tầng 2/3 sau</td>
+            <td>Chỉ dùng khay trên (<b>tối đa 5 hộp cùng 1 nhánh</b>), thu vỏ tầng 1 trước → cấp tầng 2/3 sau</td>
           </tr>
           <tr>
             <td><span class="pill pill-amber">AGV</span></td>
@@ -1620,7 +1620,7 @@ def build_html() -> None:
             <td><code>V</code> đi · <code>W</code> về (<code>235,0–263,3 m</code>)</td>
             <td class="num"><b>20 s</b> (224/224)</td>
             <td>Nhận kho <b>100 s/thùng</b> + cấp &amp; thu vỏ <b>100 s/thùng</b> (<code>A32</code>)</td>
-            <td>Gom tối đa <b>3 thùng khác công đoạn</b> trong <code>300 s</code> · rẽ lên ở điểm <code>33</code></td>
+            <td>Gom tức thời tối đa <b>3 thùng khác công đoạn cùng 1 nhánh</b> (100/200/300 s theo thời điểm, không chờ gom) · rẽ lên ở điểm <code>33</code></td>
           </tr>
         </tbody>
       </table>
@@ -1762,15 +1762,15 @@ def build_html() -> None:
             <td><span class="pill pill-blue">CTU</span></td>
             <td>Oricon / Hancon<br><span class="muted">(chạy 1 đổi 1)</span></td>
             <td>Cửa xuất băng tải từ <code>ACR Block 2 &amp; 3</code> (<code>340 s</code> ACR + <code>97 s</code> băng tải; lấy <code>13 s</code>)</td>
-            <td>Tầng trên <b>giá STD</b> (đổi đồng thời <code>13 s</code>; đặt kèm Giá Ori tại 55 trạm)</td>
-            <td>Thu tầng dưới <b>giá STD</b> (<code>空ORI</code>) → trả tại <b>điểm <code>32</code></b> (<code>13 s</code>)</td>
+            <td>Tầng trên <b>giá STD</b> bằng mặt bàn (để trống khi nghỉ, chỉ giao nhận tức thời <code>13 s</code>; lưu trữ trên Giá Ori 2 bên hông, lối thoát <code>600 mm</code>)</td>
+            <td>Thu tầng dưới <b>giá STD</b> (2 vị trí trống chờ trả <code>空ORI</code>) → trả tại <b>điểm <code>32</code></b> (<code>13 s</code>)</td>
           </tr>
           <tr>
             <td><span class="pill pill-amber">AGV</span></td>
-            <td>非Oricon<br><span class="muted">(gom ≤3 khác CĐ / 300 s)</span></td>
+            <td>非Oricon<br><span class="muted">(gom tức thời ≤3 cùng nhánh)</span></td>
             <td>Vòng vàng <code>A</code> sát cửa cuốn (<code>V+W 235–263 m</code>; nhận kho <b>100 s/thùng</b>)</td>
-            <td><b>Giá STD</b> (hoặc gầm bàn nếu thùng lớn) — tổng cấp &amp; thu <b>100 s/thùng</b></td>
-            <td>Tách điểm dừng thu vỏ tại <b>gầm bàn thao tác</b> (<code>空 非ORI</code>)</td>
+            <td>Cấp tức thời vào <b>Giá STD</b> (để trống khi nghỉ) → lưu trên Giá AGV 2 bên hông — tổng cấp &amp; thu <b>100 s/thùng</b></td>
+            <td>Chỉ trả vỏ rỗng tại <b>gầm bàn dưới chân công nhân</b> (<code>空 非ORI</code>)</td>
           </tr>
           <tr>
             <td><span class="pill pill-ok">AMM</span></td>
@@ -1928,7 +1928,7 @@ def build_html() -> None:
         <div class="sub">Không lỗi 100%: <b>25</b> · 95% (PA B): <b>27</b> · 90% (PA C): <b>30 xe</b></div>
       </div>
       <div class="kpi k-agv">
-        <div class="lbl">AGV (gom ≤3 khác CĐ / 300 s)</div>
+        <div class="lbl">AGV (gom tức thời ≤3 cùng nhánh)</div>
         <div class="val" style="color:var(--agv)">{pkg_a['fleet']['AGV']} · {pkg_b['fleet']['AGV']} · {pkg_c['fleet']['AGV']} <small>xe</small></div>
         <div class="sub">Gốc A (<code>V+W</code>) · 100+100 s/th · PA B <b>16 xe = {fmt_vi(pkg_b['agv_capex_usd'],0)} USD*</b></div>
       </div>
@@ -1972,7 +1972,7 @@ def build_html() -> None:
           <tbody>{"".join(pkg_rows_html)}</tbody>
         </table>
       </div>
-      <p class="muted">Các mức sàn tính tay lý thuyết (chạy 100%, chưa tính chờ đường/tắc): <code>ACR = 6,41</code> · <code>CTU = 15,34</code> · <code>AGV = 10,62</code> (mẻ thực tế <code>2,10 th/chuyến</code>) · <code>AMM = 0,34</code>. Chi tiết từng kịch bản thay đổi thông số:</p>
+      <p class="muted">Các mức sàn tính tay lý thuyết (chạy 100%, chưa tính chờ đường/tắc): <code>ACR = 6,41</code> · <code>CTU = 12,72</code> (30 m/phút) · <code>AGV = 10,62</code> · <code>AMM = 0,34</code>. Sức chứa trạm K theo sheet <code>Tổng hợp</code>: <b>TB 2 Cellcon &amp; 9 ngoài Cellcon · Tối đa 3 Cellcon &amp; 11 ngoài Cellcon</b> (lòng line <code>0,86 m</code>, lối thoát sau công nhân <code>600 mm</code>). Chi tiết từng kịch bản thay đổi thông số:</p>
 
       <details>
         <summary>Mở rộng: Độ nhạy nhập kho dùng chung ACR (11 kịch bản · từ 0 đến 516 thùng/ngày &amp; chia Block 2/3)</summary>
@@ -2010,7 +2010,7 @@ def build_html() -> None:
         <table>
           <thead>
             <tr>
-              <th>Kịch bản AGV (gom tối đa 3 thùng · cửa sổ 300 s)</th>
+              <th>Kịch bản AGV (gom tức thời tối đa 3 thùng cùng nhánh · 100/200/300 s)</th>
               <th class="num">AGV</th>
               <th class="num">Tỷ lệ chạy</th>
               <th class="num">Chờ đường/gom</th>
@@ -2172,7 +2172,7 @@ def build_html() -> None:
         <ul style="margin:4px 0 0; padding-left:16px; font-size:12px">
           <li><b>Lượng nhập kho dùng chung ACR:</b> tách ngoài giờ SX (<code>0 th/ngày → 9 ACR</code>) hay nhập song song (<code>300 → 14 ACR</code>, <code>516 → 18 ACR</code>).</li>
           <li><b>Kế hoạch giảm lỗi CTU:</b> nâng từ mức chạy thử <code>27,3%</code> lên ổn định <code>90–95%</code>.</li>
-          <li><b>Băng tải xuất kho (<code>97 s</code> hay <code>194 s</code>)</b> &amp; quy tắc gom tối đa <code>300 s</code> của AGV.</li>
+          <li><b>Băng tải xuất kho (<code>97 s</code> hay <code>194 s</code>)</b> &amp; quy tắc gom tức thời cùng nhánh của AGV/AMM (<code>100/200/300 s</code> theo thời điểm, không chờ <code>300 s</code>).</li>
           <li><b>Rà lại 3 điểm số đo trong <code>(2).xlsx</code>:</b> 2 nhánh AGV, <code>AMM IMAGE STD18</code>, <code>AMM FUSER STD11–18</code>.</li>
           <li><b>Duyệt tăng sức chứa cho 4 mã vỏ lớn</b> (<code>5–9</code> thùng) &amp; bổ sung báo giá <code>ACR, CTU, AMM</code>.</li>
         </ul>

@@ -34,20 +34,52 @@ async function decodeGzJson(b64) {
 const glbBytesMap = {};
 
 function unpackScenarioSegs(sc, encoding) {
-  if (encoding !== 'delta_cs_cm_v1' || !sc || sc._unpacked) return sc;
+  if ((encoding !== 'delta_cs_cm_v1' && encoding !== 'delta_cs_cm_v2') || !sc || sc._unpacked) return sc;
+  const isV2 = encoding === 'delta_cs_cm_v2';
   const vehs = sc.vehicles || [];
   for (let vi = 0; vi < vehs.length; vi++) {
     const segs = vehs[vi].segs || [];
     let curCs = 0;
+    let px = 0, pz = 0, pf = 0, pe = 0, pn = 0;
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i];
       const t0Cs = curCs + s[0];
       const t1Cs = t0Cs + s[1];
       curCs = t1Cs;
-      s[0] = t0Cs * 0.01;
-      s[1] = t1Cs * 0.01;
-      const pts = s[3];
-      for (let j = 0; j < pts.length; j++) pts[j] *= 0.01;
+      if (!isV2) {
+        s[0] = t0Cs * 0.01;
+        s[1] = t1Cs * 0.01;
+        const pts = s[3];
+        for (let j = 0; j < pts.length; j++) pts[j] *= 0.01;
+      } else {
+        const pEnc = s[3];
+        let ptsCm;
+        if (pEnc === 0) {
+          ptsCm = [px, pz];
+        } else if (pEnc[0] === null) {
+          ptsCm = pEnc.slice(1);
+          px = ptsCm[ptsCm.length - 2];
+          pz = ptsCm[ptsCm.length - 1];
+        } else {
+          ptsCm = [px, pz];
+          let cx = px, cz = pz;
+          for (let j = 0; j < pEnc.length; j += 2) {
+            cx += pEnc[j];
+            cz += pEnc[j + 1];
+            ptsCm.push(cx, cz);
+          }
+          px = cx;
+          pz = cz;
+        }
+        const ptsM = new Array(ptsCm.length);
+        for (let j = 0; j < ptsCm.length; j++) ptsM[j] = ptsCm[j] * 0.01;
+        if (s.length === 7) {
+          pf = s[4]; pe = s[5]; pn = s[6];
+        } else if (s.length === 5) {
+          pn = s[4];
+        }
+        segs[i] = [t0Cs * 0.01, t1Cs * 0.01, s[2], ptsM, pf, pe, pn];
+      }
     }
   }
   sc._unpacked = true;
@@ -142,9 +174,17 @@ const UI_TEXT = {
     tab3d: 'Xem 3D',
     tab2d: 'Sơ đồ 2D',
     tabWhatif: 'Thử chỉnh số xe',
+    tabCountermeasures: 'Đối sách dừng line',
     tabAnalytics: 'Bảng số liệu',
     tabIssues: 'Điểm vấn đề',
     tabGuide: 'Hướng dẫn dùng',
+    qnavAria: 'Tra nhanh thông số 17/12',
+    qnavDelivery: '⏱ Phút cấp hàng',
+    qnavDeliveryTitle: 'Xem thời gian cấp phát CTU / AMM / AGV theo phút, từng line và từng công đoạn',
+    qnavRootcause: '🔍 Mã/K tắc & trần',
+    qnavRootcauseTitle: 'Xem mã linh kiện & ca thao tác gây tắc, sức chứa trạm K (TB 9 · Tối đa 11 th ngoài Cellcon & tối đa 3 Cellcon · lối thoát 600 mm) và giải pháp thay thế',
+    qnavCm: '🛠 Đối sách dừng line',
+    qnavCmTitle: 'Mở riêng chức năng mô phỏng Đối sách 1 (buffer đầu ngày) & Đối sách 2 (tăng buffer riêng mã lỗi)',
     optGroupMain: 'Phương án đủ 4 line (488 mã linh kiện)',
     optGroupBench: 'Kiểm chứng khớp mẫu FlexSim cũ (chỉ 23 mã FUSER)',
     fbTitle: 'Trình duyệt này chưa bật đồ họa 3D.',
@@ -270,7 +310,7 @@ const UI_TEXT = {
     btnStateAll: 'Hiện tất cả',
     hdrBlocking: 'Chi tiết chờ đường / kẹt (TB 5 ngày)',
     blkTrack: 'Kẹt đường',
-    blkBatch: 'Chờ gom 300s',
+    blkBatch: 'Chờ gom AGV',
     blkMinor: 'Lỗi nhỏ',
     blkUnitMin: 'ph',
     blkTopHdr: 'Top điểm kẹt nặng nhất (phút/ngày · % tổng chờ):',
@@ -310,20 +350,40 @@ const UI_TEXT = {
     meeting17: {
       sec1Title: 'A. Đối chiếu chạy riêng 1 line FUSER và đồng bộ 4 line (dừng dây chuyền thật khi thiếu hàng)',
       sec1Lead: 'Giữ nguyên tuyệt đối công thức gọi hàng đường thông + 2×Takt (+3,8 phút) theo yêu cầu thiết kế. Khi bất kỳ mã nào trên 1 dây chuyền cạn tồn, toàn bộ dây chuyền đó dừng lại chờ hàng về (các dây chuyền khác và xe vẫn chạy bình thường). Chế độ 1 line FUSER tự động dịch tuyến quay đầu về sát cuối FUSER (X = 59,2 m, rút ngắn 45,6 m lượt về).',
-      sec1Cols: ['Kịch bản đối chiếu', 'Đội xe (ACR/CTU/AGV/AMM)', 'Kẹt đường CTU', 'Dừng TB / ngày (phút)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)', 'Tổng 5 ngày (/line)'],
-      sec2Title: 'B. Thời gian cấp hàng CTU / AMM / AGV tính bằng PHÚT (Lý thuyết so với 1 line FUSER và 4 line PA B)',
+      sec1Cols: ['Kịch bản đối chiếu', 'Đội xe (ACR/CTU/AGV/AMM)', 'Kẹt đường (CTU / AGV)', 'Dừng TB / ngày (ph · lần)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)', 'Tổng 5 ngày (/line)'],
+      sec1LogSummary: 'Nhật ký từng đợt dừng dây chuyền cụ thể (PA B · 5 ngày · bấm vào dòng để nhảy tới đúng giây & trạm trên 3D)',
+      sec1LogCols: ['Ngày · Giờ xưởng', 'Line', 'Ca thao tác', 'Mã linh kiện', 'Loại xe', 'Thời lượng dừng (ph)', 'Xem 3D'],
+      sec2Title: 'B. Thời gian cấp hàng CTU / AMM / AGV tính bằng PHÚT (Tổng thể · Theo từng line · Phân rã từng công đoạn)',
       sec2Lead: 'Tách rõ 2 đại lượng: Thời gian chờ cấp (từ lúc phát lệnh gọi đến khi xe giao xong thùng vào giá) và Chu kỳ 1 vòng xe (từ lúc xe rời bãi đến lúc quay về bãi hoàn tất 1 chuyến). Số liệu ở cột 95% thể hiện 95% số chuyến giao hoàn tất trong ngưỡng thời gian này.',
       sec2Cols: ['Loại xe', 'Lý thuyết chờ cấp (TB / +2×Takt)', '1 line FUSER chờ cấp (TB / 95% / Max)', '4 line PA B chờ cấp (TB / 95% / Max)', 'Lý thuyết vòng xe (TB)', '1 line FUSER vòng xe (TB / 95%)', '4 line PA B vòng xe (TB / 95%)'],
-      sec3Title: 'C. Phân tích nguyên nhân gốc gây dừng line (Phương án B · 59 xe · giữ nguyên +2×Takt)',
-      sec3Lead: 'Hai bảng dưới chỉ rõ đúng mã linh kiện & công đoạn gây dừng nhiều nhất (kèm sức chứa 2 giá sau theo thực tế: 1 giá 2 tầng + 1 giá 3 tầng = 10 thùng, cải tạo lên 2 giá 3 tầng tối đa 12 thùng) và các cặp công đoạn K bị AGV dừng 100 s/thùng chắn đường lâu nhất.',
-      sec3SkuCap: 'Top mã linh kiện gây dừng dây chuyền nhiều nhất (Phương án B · 59 xe)',
-      sec3SkuCols: ['Mã linh kiện', 'Line · Công đoạn', 'Loại xe', 'Dừng/ngày (ph)', 'Dừng 5 ngày (ph)', 'Cột L hiện tại', 'Tổng thùng tại K / Trần 12', 'Khả năng nâng giá 2T→3T'],
-      sec3BlkCap: 'Top cặp công đoạn K gây kẹt hành lang 1 làn nặng nhất (phút chờ/ngày)',
-      sec3BlkCols: ['Line', 'Cặp công đoạn K', 'Tổng xe chờ/ngày (ph)', 'Tải AGV (th/ngày)', 'Tải CTU (th/ngày)', 'Mã AGV nóng nhất tại cặp K'],
-      sec4Title: 'D. Cây giải pháp cải thiện 3 tầng cho bài toán 4 line (đối chiếu sản lượng thực tích / 238 máy/ngày)',
-      sec4Lead: 'Không thay đổi công thức chuẩn +2×Takt trên toàn cục; so sánh riêng Tầng 0 (chuẩn hiện tại), Tầng 1 (chỉ cải tạo giá 2 tầng → 3 tầng và tăng +1 thùng cục bộ cho mã nóng trong trần ≤12 thùng/K), Tầng 2a (thêm hốc tránh AGV tại DLP & CONVEYING mà không tăng thùng nào), và Tầng 2b (kết hợp cả hai).',
-      sec4Cols: ['Tầng giải pháp cải thiện', 'Kẹt CTU (%)', 'Chờ cấp CTU (TB / 95% ph)', 'FUSER (/238 · ph dừng)', 'CONVEYING (/238 · ph dừng)', 'DLP (/238 · ph dừng)', 'IMAGE (/238 · ph dừng)'],
-      sec4Note: 'Nguyên tắc hiện trường khi cải tạo giá sau (Ảnh 5): mỗi trạm K gồm 1 giá 2 tầng + 1 giá 3 tầng (tổng 10 thùng); trường hợp mã nóng cần đặt thêm thùng, cải tạo giá 2 tầng thành tối đa 3 tầng (tối đa 12 thùng/K không tốn thêm diện tích sàn). Khi trạm K đã chạm trần 12 thùng/K, giải pháp sạch nhất là thêm hốc tránh AGV tại hành lang DLP & CONVEYING hoặc tăng số pcs/thùng thay vì kê tràn ra lối đi.',
+      sec2LineCap: 'B2. Thời gian chờ cấp theo TỪNG LINE (4 line PA B · 59 xe · phút — giải thích vì sao line xa dễ chạm ngưỡng +2×Takt)',
+      sec2LineCols: ['Dây chuyền (thứ tự gần → xa)', 'CTU chờ cấp (TB / 95% / Max ph)', 'AGV chờ cấp (TB / 95% / Max ph)', 'AMM chờ cấp (TB / 95% / Max ph)'],
+      sec2StageCap: 'B3. Phân rã từng công đoạn trong 1 vòng xe (4 line PA B · phút / chuyến)',
+      sec2StageCols: ['Loại xe', 'Chở đầy (ph)', 'Chạy rỗng (ph)', 'Kẹt đường (ph)', 'Chờ gom (ph)', 'Lỗi nhỏ (ph)', 'Giao/nhận (ph)', 'Sạc 20s (ph)', 'Tổng 1 vòng (ph)', 'Thùng/ch · Chuyến/ngày'],
+      sec2VehCap: 'B4. Quản lý thời gian chạy từng xe cụ thể (ACR / CTU / AGV / AMM theo STT)',
+      sec2VehLead: 'Theo dõi chi tiết số chuyến/ngày, cỡ mẻ trung bình, thời gian 1 vòng (TB / 95% / Max) và phân rã thời gian từng công đoạn cho từng xe cụ thể. Bấm “Theo xe 3D” để mở 3D và bám theo đúng xe đó.',
+      sec2VehCols: ['Xe (STT)', 'Đội', 'Chuyến/ngày', 'Thùng/ch', 'Vòng xe TB / 95% / Max (ph)', 'Chở đầy / Rỗng / Kẹt / Giao / Sạc (ph)', 'Hoạt động (%)', 'Theo xe 3D'],
+      sec3Title: 'C. Phân tích nguyên nhân gốc gây dừng line, sức chứa trạm K (TB 9 · Tối đa 11 th) và giải pháp khi không đổi được mặt bằng',
+      sec3Lead: 'Hai bảng dưới chỉ rõ 100% mã linh kiện & ca thao tác gây dừng theo từng phương án (đối chiếu tiêu chuẩn sheet Tổng hợp: TB 2 Cellcon & 9 ngoài Cellcon · Tối đa 3 Cellcon trên bàn & 11 thùng ngoài Cellcon/K tại giá hông trái/phải với lối thoát 600 mm; STD & gầm STD để trống giao/trả vỏ) và các cặp công đoạn K bị AGV dừng 100 s/thùng chắn đường lâu nhất. Chọn Phương án / lọc từng dây chuyền và bấm Soi 3D để nhảy tới đúng trạm.',
+      sec3SkuCap: 'C1. Danh sách mã linh kiện & ca thao tác gây dừng dây chuyền',
+      sec3SkuCols: ['Mã linh kiện', 'Line · Ca thao tác', 'Loại xe', 'Dừng/ngày (ph)', 'Dừng 5 ngày (ph)', 'Hiện tại (cột L)', 'Tổng tại K / 11', 'Tối đa mã này (trần 11 th)', 'Khả năng tăng buffer', 'Xem'],
+      sec3BlkCap: 'C2. Top cặp công đoạn K gây kẹt hành lang 1 làn nặng nhất (phút chờ/ngày)',
+      sec3BlkCols: ['Line', 'Cặp công đoạn K', 'Tổng xe chờ/ngày (ph)', 'Tải AGV (th/ngày)', 'Tải CTU (th/ngày)', 'Mã AGV nóng nhất tại cặp K', 'Xem'],
+      sec3AltTitle: 'Nếu vị trí K đã chạm trần tối đa 11 thùng ngoài Cellcon (hoặc 3 Cellcon/bàn) hay không đổi được mặt bằng thì làm gì?',
+      sec3AltItems: [
+        '1. Đối sách 1 (Buffer đầu ngày): Cấp sẵn thùng AGV đầu ngày trước 07:45 cho các cặp K gây tắc nặng (CONVEYING K2/K19, K3/K18; DLP K6/K15, K3/K18, K4/K17; FUSER K10/K11) để giảm số lần AGV dừng 100 s/thùng chắn hành lang 1 làn.',
+        '2. Đối sách 2 (Tăng buffer kẹt & lỗi riêng mã lỗi): Giữ nguyên mặc định ×2 Takt cho các mã không lỗi, chỉ nâng hệ số lên ×4–×6 Takt cho riêng nhóm mã gây lỗi — phần lớn mã 1 thùng chỉ gọi xe sớm hơn bên trong cùng 1 thùng mà hầu như không tốn thêm ô giá.',
+        '3. Thêm hốc tránh AGV (Tầng 2a): Mở điểm tránh dọc hành lang giữa DLP & CONVEYING để CTU không phải xếp hàng sau AGV dừng 100 s/thùng (không tăng thêm bất kỳ thùng nào trên giá).',
+        '4. Rút ngắn thao tác / tăng đóng gói: Rút thời gian cấp + thu vỏ AGV từ 100 s xuống 50–60 s, tăng số pcs/thùng ở mã cực nóng, hoặc tận dụng khung nghỉ trưa 11:30–12:30 để nạp đầy giá và xả hàng chờ.',
+      ],
+      sec3AltBtn: 'Mở chức năng Đối sách dừng line (ĐS1 & ĐS2)',
+      sec4DistTitle: 'D. Quan hệ Quãng đường → Ngưỡng gọi hàng (+2×Takt) theo từng line & Công cụ tính thử nhanh',
+      sec4DistLead: 'Định lượng trực tiếp ảnh hưởng của khoảng cách từ kho AMS / bãi AGV đến từng line (FUSER → DLP → CONVEYING → IMAGE) lên thời gian cấp đường thông (CTU 30 m/phút, AGV/AMM 25 m/phút), ngưỡng gọi hàng và số thùng phải đặt trên line.',
+      sec4DistCols: ['Dây chuyền', 'Loại xe', 'Số mã', 'Quãng đường đi (TB / Max m)', 'Đường thông (ph)', 'Ngưỡng +2×Takt (ph)', 'Tổng thùng trên line', 'Mã > 1 thùng'],
+      sec4Title: 'E. Tổng hợp so sánh Cây cải thiện 3 tầng & Đối sách 1 / Đối sách 2 (trung bình 5 lượt × 5 ngày)',
+      sec4Lead: 'Không thay đổi công thức chuẩn +2×Takt trên toàn cục; so sánh đồng bộ Tầng 0 (chuẩn hiện tại), Tầng 1 (thêm cục bộ +1 thùng trong trần tối đa 11 th/K ngoài Cellcon), Tầng 2a (hốc tránh AGV), Tầng 2b (kết hợp), cùng Đối sách 1 (buffer đầu ngày) và Đối sách 2 (tăng ×4 / ×6 Takt riêng mã gây lỗi).',
+      sec4Cols: ['Phương án cải thiện / Đối sách', 'Kẹt CTU (%)', 'Chờ cấp CTU (TB / 95% ph)', 'FUSER (/238 · ph dừng)', 'CONVEYING (/238 · ph dừng)', 'DLP (/238 · ph dừng)', 'IMAGE (/238 · ph dừng)'],
+      sec4Note: 'Sức chứa trạm K theo sheet Tổng hợp: TB 2 Cellcon & 9 ngoài Cellcon · Tối đa 3 Cellcon (trên bàn) & 11 thùng ngoài Cellcon/K (giá hông trái/phải, chừa lối thoát 600 mm; STD & gầm STD để trống giao/trả vỏ). Khi trạm K chạm trần 11 thùng/K, ưu tiên áp dụng Đối sách 1 (buffer đầu ngày), Đối sách 2 (nới hệ số riêng mã lỗi), hốc tránh AGV tại DLP & CONVEYING hoặc tăng số pcs/thùng.',
     },
     unitVeh: n => `${n} xe`,
     noStopPill: 'Không dừng line',
@@ -356,14 +416,14 @@ const UI_TEXT = {
     tblCols: f => ['Phương án', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f} (chờ)`, 'AGV (th/ch)', 'AMM (hộp/ch)', 'Chờ CTU (95%)', 'Cửa cuốn (2 chiều)', 'Dừng line (5 ngày)'],
     p95Title: '95% số lần gọi thùng Oricon được CTU giao xong trong khoảng thời gian này (chỉ 5% chuyến kẹt nặng hoặc lỗi mới lâu hơn)',
     pkgTitle: '1. So sánh các phương án xe cho cả 4 line (488 mã, 1.095,07 thùng/ngày)',
-    pkgLead: 'Áp đúng điều kiện khách hàng trong Dữ liệu mô phỏng 4 line 1 (2).xlsx trên đường 1 làn không vượt (giữ khoảng cách an toàn 2 m, không xuyên nhau): tốc độ 25 m/phút, sạc 20 s, ACR và CTU chạy 1 đổi 1 (1 thùng đầy đổi 1 vỏ rỗng, từ gốc C, trả vỏ điểm 32 mất 13 s), AGV xuất phát từ gốc A sát cửa cuốn (quãng đường đi/về 235–263 m, nhận 100 s + cấp và thu vỏ 100 s/thùng khóa làn giữa, qua điểm 32 không dừng), AMM trọn gói 127 s/hộp Cellcon. Dòng tô xanh là phương án đề xuất.',
+    pkgLead: 'Áp đúng điều kiện khách hàng trong Dữ liệu mô phỏng 4 line 1 (2).xlsx trên đường 1 làn không vượt (giữ khoảng cách an toàn 2 m, không xuyên nhau): tốc độ CTU 30 m/phút, AGV/AMM 25 m/phút, sạc 20 s, ACR và CTU chạy 1 đổi 1 (1 thùng đầy đổi 1 vỏ rỗng, từ gốc C, trả vỏ điểm 32 mất 13 s), AGV xuất phát từ gốc A sát cửa cuốn (quãng đường đi/về 235–263 m, gom tức thời theo thời điểm 1/2/3 thùng cùng 1 nhánh trong 100/200/300 s không chờ 300 s, cấp và thu vỏ 100 s/thùng khóa làn giữa, qua điểm 32 không dừng), AMM chỉ gom cùng 1 nhánh trọn gói 127 s/hộp Cellcon. Dòng tô xanh là phương án đề xuất.',
     pkgCap: 'Kết quả trung bình qua 5 lượt chạy thử (mỗi lượt 5 ngày liên tiếp, 0 va chạm)',
     pkgNote: 'Ghi chú: Cột <b>Chờ CTU (95%)</b> là mức thời gian mà 95% số lần gọi thùng Oricon nhận được hàng (chỉ 5% chuyến kẹt đường hoặc lỗi mới lâu hơn). Riêng chi phí AGV mới tham khảo (8.857 USD/xe = 5.218 thân + 3.639 khung tự động): 15 xe là <b>132.855 USD</b>, 16 xe là <b>141.712 USD</b>, 17 xe là <b>150.569 USD</b> (chưa gồm ACR, CTU, AMM).',
     caps: {
       acr: 'Thử tăng số ACR (chỉ xuất hàng + cấp Hancon, chưa tính nhập kho)',
-      ctu: 'Thử tăng số CTU (1 thùng đầy đổi 1 vỏ rỗng, tốc độ 25 m/phút, sạc 20 s theo dữ liệu khách hàng, không lỗi 100%)',
-      agv: 'Thử tăng số AGV (quãng đường đi/về từ gốc A, 25 m/phút, gom tối đa 3 thùng khác công đoạn, nhận 100 s + cấp và thu vỏ 100 s/thùng, sạc 20 s)',
-      amm: 'Thử tăng số AMM (khay trên tối đa 5 hộp Cellcon, trọn gói 127 s/hộp, sạc 20 s)',
+      ctu: 'Thử tăng số CTU (1 thùng đầy đổi 1 vỏ rỗng, tốc độ CTU 30 m/phút, sạc 20 s, không lỗi 100%)',
+      agv: 'Thử tăng số AGV (quãng đường đi/về từ gốc A, 25 m/phút, gom tức thời cùng 1 nhánh ≤3 thùng khác công đoạn trong 100/200/300 s không chờ 300 s, cấp và thu vỏ 100 s/thùng, sạc 20 s)',
+      amm: 'Thử tăng số AMM (khay trên tối đa 5 hộp Cellcon chỉ gom cùng 1 nhánh, 25 m/phút, trọn gói 127 s/hộp, sạc 20 s)',
       q1: 'Ảnh hưởng của lượng thùng nhập kho dùng chung ACR (và khi chia 2 khu Block 2, Block 3)',
       q2: 'So sánh thời gian băng tải xuất kho (97 s hay 194 s), sức chứa băng tải (20 hay 8 thùng, chặn ngược ACR) và tải cấp Hancon',
       q2Note: 'Sức chứa vật lý băng tải xuất kho AMS: <b>20 thùng Oricon</b> (4 vị trí chờ tại cửa xuất CTU + 16 vị trí tích lũy trên băng tải chính phía Đông, bước 0,75 m). Ở trạng thái vận hành ổn định (Phương án B), lượng thùng đỉnh khoảng 14/20 thùng nên không chặn ngược ACR; nếu thu hẹp vùng đệm còn 8 thùng (hoặc dồn tải khởi động đầu Ngày 1 = 0), băng tải sẽ đầy và chặn trực tiếp ACR tại cổng xả Block 2/3 (mục <b>Đầy băng tải ra</b>).',
@@ -389,7 +449,7 @@ const UI_TEXT = {
     calRefOk: (tr, cr, ar) => `Không dừng, ${tr} chuyến (CTU ${cr.join(' đến ')}%, ACR ${ar.join(' đến ')}%)`,
     diffTitle: '4. Kiểm tra file Excel nguồn duy nhất (Dữ liệu mô phỏng 4 line 1 (2).xlsx)',
     diffToggle: 'Bấm để mở chi tiết',
-    diffFixed: 'Toàn bộ dự án dùng duy nhất file Dữ liệu mô phỏng 4 line 1 (2).xlsx: 0 lỗi #, 0 link ngoài, 0 mã trùng cờ, 0 lỗi STD19; đủ 488/488 quãng đường đi/về riêng cho CTU, AMM, AGV và đầy đủ điều kiện vận hành (25 m/phút, sạc 20 s, AGV nhận 100 s + cấp và thu vỏ 100 s/thùng, AMM 127 s/hộp Cellcon).',
+    diffFixed: 'Toàn bộ dự án dùng duy nhất file Dữ liệu mô phỏng 4 line 1 (2).xlsx: 0 lỗi #, 0 link ngoài, 0 mã trùng cờ, 0 lỗi STD19; đủ 488/488 quãng đường đi/về riêng cho CTU, AMM, AGV và đầy đủ điều kiện vận hành (CTU 30 m/phút, AGV/AMM 25 m/phút, sạc 20 s, AGV gom tức thời cùng 1 nhánh 100/200/300 s + cấp thu vỏ 100 s/thùng, AMM chỉ gom cùng 1 nhánh 127 s/hộp Cellcon, sức chứa trạm K theo sheet Tổng hợp: TB 2/9 · Tối đa 3 Cellcon & 11 ngoài Cellcon).',
     diffFile: 'File nguồn',
     diffHash: 'Mã kiểm tra tệp',
     diffClean: 'Trạng thái kiểm tra',
@@ -414,9 +474,17 @@ const UI_TEXT = {
     tab3d: '3D表示',
     tab2d: '2D平面図',
     tabWhatif: '台数調整',
+    tabCountermeasures: 'ライン停止対策',
     tabAnalytics: '集計表',
     tabIssues: '検討課題',
     tabGuide: '使い方',
+    qnavAria: '12/17 項目クイック移動',
+    qnavDelivery: '⏱ 供給時間(分)',
+    qnavDeliveryTitle: 'CTU・AMM・AGVの供給時間（分）・ライン別・工程内訳を表示',
+    qnavRootcause: '🔍 渋滞品番・上限',
+    qnavRootcauseTitle: '停止原因品番・工程、工程容量基準（平均2/9・最大3 Cellcon & 11箱/K・避難通路600mm）および代替対策を表示',
+    qnavCm: '🛠 ライン停止対策',
+    qnavCmTitle: '対策1（朝一バッファ）と対策2（異常品番のみ倍率拡大）の専用シミュレーターを開く',
     optGroupMain: '4ライン全体案（488品番）',
     optGroupBench: '旧FlexSim試算との照合（FUSER単独 23品番）',
     fbTitle: 'このブラウザでは3D表示（WebGL）を起動できません。',
@@ -542,7 +610,7 @@ const UI_TEXT = {
     btnStateAll: '全て表示',
     hdrBlocking: '待機・渋滞の内訳（5日平均）',
     blkTrack: '通路渋滞',
-    blkBatch: '300s混載待',
+    blkBatch: '混載待',
     blkMinor: '小停止',
     blkUnitMin: '分',
     blkTopHdr: '主な渋滞箇所（分/直・待機比率）：',
@@ -582,20 +650,40 @@ const UI_TEXT = {
     meeting17: {
       sec1Title: 'A. FUSER単独1ライン vs 4ライン同期（欠品時ライン停止連動による実績生産数）',
       sec1Lead: '顧客指定の発注基準「基本供給時間 + 2×タクト（+3.8分）」を厳守した上で、いずれかの品番が欠品したライン全体を部品到着まで完全停止させて実績生産数（/238台/日）と停止時間（分/日）を計測。FUSER単独モードでは帰還レーンをFUSER東端（X=59.2m）へ移動し、復路を45.6m短縮しています。',
-      sec1Cols: ['検証ケース', '車両構成 (ACR/CTU/AGV/AMM)', 'CTU渋滞率', '平均停止/日 (分)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)', '5日間合計 (/ライン)'],
-      sec2Title: 'B. CTU・AMM・AGV 部品供給所要時間【分】（理論値 vs FUSER 1ライン vs 4ライン案B）',
+      sec1Cols: ['検証ケース', '車両構成 (ACR/CTU/AGV/AMM)', '渋滞率 (CTU / AGV)', '平均停止/日 (分・回)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)', '5日間合計 (/ライン)'],
+      sec1LogSummary: 'ライン停止イベント時系列ログ（案B・5日間・行クリックで3Dの該当時刻・工程へ移動）',
+      sec1LogCols: ['日・時刻', 'ライン', '工程', '品番', '車種', '停止時間 (分)', '3D確認'],
+      sec2Title: 'B. CTU・AMM・AGV 部品供給所要時間【分】（全体・ライン別・1周内訳）',
       sec2Lead: '発注から棚到着までの「供給リードタイム」と、車両が待機所を出て帰還するまでの「1周サイクルタイム」を分単位で分離表示（95%列は全搬送の95%がこの時間以内に完了）。',
       sec2Cols: ['車種', '理論リードタイム (平均 / +2×タクト)', 'FUSER 1ライン リードタイム (平均 / 95% / 最大)', '4ライン案B リードタイム (平均 / 95% / 最大)', '理論サイクル (平均)', 'FUSER 1ライン サイクル (平均 / 95%)', '4ライン案B サイクル (平均 / 95%)'],
-      sec3Title: 'C. ライン停止の根本原因分析（案B・59台・+2×タクト基準維持）',
-      sec3Lead: '停止時間が長い品番・工程（後方棚の実態：2段棚＋3段棚＝10箱、2段棚を3段棚へ改造時 最大12箱/工程との余力比較）と、1車線中央通路でAGV 100秒停車により最も渋滞が発生する工程ペアを特定します。',
-      sec3SkuCap: 'ライン停止時間 上位品番（案B・59台）',
-      sec3SkuCols: ['品番', 'ライン・工程', '車種', '停止/日 (分)', '5日停止 (分)', '現行箱数(L列)', '工程計箱数 / 上限12', '2段→3段改造余力'],
-      sec3BlkCap: '1車線通路の渋滞時間 上位工程ペア（分/日）',
-      sec3BlkCols: ['ライン', '工程ペア', '待機計/日 (分)', 'AGV負荷 (箱/日)', 'CTU負荷 (箱/日)', '最頻AGV品番'],
-      sec4Title: 'D. 4ライン実績回復のための3段階改善案（+2×タクト全体基準は不変）',
-      sec4Lead: '全体の発注基準は変えず、段階0（現行基準）・段階1（後方2段→3段改造の上限12箱内で上位高消費品番のみ+1箱）・段階2a（箱数変更ゼロでDLP/CONVEYINGへAGV退避ポケット設置）・段階2b（併用）を比較します。',
-      sec4Cols: ['改善段階', 'CTU渋滞 (%)', 'CTU供給時間 (平均 / 95% 分)', 'FUSER (/238・停止分)', 'CONVEYING (/238・停止分)', 'DLP (/238・停止分)', 'IMAGE (/238・停止分)'],
-      sec4Note: '現場棚改造の基準（写真5）：各工程の後方棚は2段＋3段（計10箱）で、必要時は2段棚を最大3段棚へ改造可能（床面積を増やさず最大12箱/工程）。上限12箱に達した工程では、通路はみ出し配置ではなくAGV退避ポケット設置または入数見直しを推奨します。',
+      sec2LineCap: 'B2. ライン別 供給リードタイム（4ライン案B・59台・分 — 遠方ラインほど+2×タクト超過しやすい要因）',
+      sec2LineCols: ['ライン（近い→遠い）', 'CTU 供給時間 (平均 / 95% / 最大 分)', 'AGV 供給時間 (平均 / 95% / 最大 分)', 'AMM 供給時間 (平均 / 95% / 最大 分)'],
+      sec2StageCap: 'B3. 1周サイクルタイムの作業内訳（4ライン案B・分 / 回）',
+      sec2StageCols: ['車種', '実車 (分)', '空車 (分)', '通路渋滞 (分)', '混載待 (分)', '小停止 (分)', '荷役 (分)', '充電20s (分)', '1周合計 (分)', '箱/回・回/日'],
+      sec2VehCap: 'B4. 個別車両ごとの稼働・サイクル時間管理（ACR / CTU / AGV / AMM 番号別）',
+      sec2VehLead: '全車両（ACR・CTU・AGV・AMM）の1日便数・平均積載数・1周時間（平均 / 95% / 最大）・工程別内訳を一覧表示します。「3D追従」を押すと3D画面で対象車両を追跡します。',
+      sec2VehCols: ['車両 (番号)', '車種', '便/日', '箱/便', '1周 平均 / 95% / 最大 (分)', '実車 / 空車 / 渋滞 / 荷役 / 充電 (分)', '稼働率 (%)', '3D追従'],
+      sec3Title: 'C. ライン停止の根本原因・工程容量基準（平均9・最大11箱/K）・レイアウト変更不可時の代替策',
+      sec3Lead: '各案（案A・案B・案C・FUSER 1ライン）ごとに停止を起こした全品番・工程（Tổng hợpシート基準：平均2 Cellcon＆9箱・最大3 Cellcon＆11箱/K、両側ラック・避難通路600mm、STD・STD下は受渡・空箱返却用に空け）および1車線中央通路の渋滞上位工程ペアを特定します。ライン別絞り込みや全件展開、3D確認が可能です。',
+      sec3SkuCap: 'C1. ライン停止原因の全品番・工程リスト',
+      sec3SkuCols: ['品番', 'ライン・工程', '車種', '停止/日 (分)', '5日停止 (分)', '現行箱数(L列)', '工程計 / 上限11', '当該品番 最大(上限11箱)', 'バッファ追加可否', '確認'],
+      sec3BlkCap: 'C2. 1車線通路の渋滞時間 上位工程ペア（分/日）',
+      sec3BlkCols: ['ライン', '工程ペア', '待機計/日 (分)', 'AGV負荷 (箱/日)', 'CTU負荷 (箱/日)', '最頻AGV品番', '確認'],
+      sec3AltTitle: '工程が容量上限11箱/K（Cellcon除く・台上最大3 Cellcon）到達時／レイアウト変更不可の場合の代替対策',
+      sec3AltItems: [
+        '1. 対策1（朝一バッファ配置）：渋滞上位の工程ペア（CONVEYING K2/K19・K3/K18、DLP K6/K15・K3/K18・K4/K17、FUSER K10/K11）に07:45前にAGV箱を先行配置し、1車線100秒停車を減らす。',
+        '2. 対策2（異常品番のみ渋滞・異常余裕拡大）：正常品番は×2タクトのまま維持し、停止原因品番のみ×4〜×6タクトへ拡大（1箱品番の大半は箱数ゼロ増で早期呼出のみ）。',
+        '3. AGV退避ポケット設置（段階2a）：DLP・CONVEYING中央通路に退避スペースを設け、棚箱数ゼロ増でCTUの後続詰まりを解消。',
+        '4. 荷役短縮・入数見直し・昼休憩補充：AGV荷役を100秒→50〜60秒へ短縮、高消費品番の入数増、または11:30–12:30の昼休憩中補充を活用。',
+      ],
+      sec3AltBtn: 'ライン停止対策（対策1・対策2）シミュレーターを開く',
+      sec4DistTitle: 'D. 距離 → 発注基準（+2×タクト）の関係（ライン別集計・簡易計算機）',
+      sec4DistLead: '倉庫から各ライン（FUSER → DLP → CONVEYING → IMAGE）までの搬送距離が、基本供給時間（CTU 30 m/分・AGV/AMM 25 m/分）・発注基準・ライン上箱数に与える影響を一覧化します。',
+      sec4DistCols: ['ライン', '車種', '品番数', '往路距離 (平均 / 最大 m)', '基本供給 (分)', '+2×タクト基準 (分)', 'ライン上総箱数', '複数箱品番'],
+      sec4Title: 'E. 3段階改善案および対策1・対策2の総合比較（5回試行×5日間平均）',
+      sec4Lead: '全体の発注基準（+2×タクト）は変えず、段階0（現行基準）・段階1（上限11箱/K内での個別+1箱）・段階2a（AGV退避ポケット）・段階2b（併用）・対策1（朝一バッファ）・対策2（異常品番のみ×4/×6タクト）を横並び比較します。',
+      sec4Cols: ['改善案 / ライン停止対策', 'CTU渋滞 (%)', 'CTU供給時間 (平均 / 95% 分)', 'FUSER (/238・停止分)', 'CONVEYING (/238・停止分)', 'DLP (/238・停止分)', 'IMAGE (/238・停止分)'],
+      sec4Note: 'Tổng hợpシート基準の工程容量：平均2 Cellcon＆9箱・最大3 Cellcon（作業台上）＆11箱/K（両側ラック・避難通路600mm、STDおよびSTD下は受渡・空箱返却用に空け）。上限11箱/K到達時は対策1・対策2、AGV退避ポケット設置または入数見直しを推奨します。',
     },
     unitVeh: n => `${n} 台`,
     noStopPill: 'ライン停止なし',
@@ -628,14 +716,14 @@ const UI_TEXT = {
     tblCols: f => ['案・条件', 'ACR/CTU/AGV/AMM', 'ACR %', 'CTU %', 'AGV %', 'AMM %', `${f}（待機）`, 'AGV(箱/回)', 'AMM(個/回)', 'CTU待ち(95%)', 'シャッター(往復)', 'ライン停止(5直)'],
     p95Title: 'CTU供給要求の95%がこの時間以内に完了',
     pkgTitle: '1. 4ライン全体 構成案の比較（488品番・1,095.07箱/直）',
-    pkgLead: '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）および 1車線追越不可・2m間隔保持ネットワーク準拠：速度 25 m/分・充電 20秒、ACR・CTUは1対1（原点C、32番で空オリコン返却13秒）、AGVは原点A発着（往復 235～263 m、受入100秒＋ライン中央通路を専有する供給・空箱回収100秒/箱、32番は無停車通過）、AMMは127秒/セルコン。青行が推奨案です。',
+    pkgLead: '顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）および 1車線追越不可・2m間隔保持ネットワーク準拠：速度 CTU 30 m/分・AGV/AMM 25 m/分・充電 20秒、ACR・CTUは1対1（原点C、32番で空オリコン返却13秒）、AGVは原点A発着（往復 235～263 m、同一系統のみ即時混載1/2/3箱＝100/200/300秒・300秒待ちなし、ライン中央通路を専有する供給・空箱回収100秒/箱、32番は無停車通過）、AMMは同一系統のみ混載・127秒/セルコン。青行が推奨案です。',
     pkgCap: '5回独立試行の平均結果（各5直連続稼働・接触ゼロ検証済）',
     pkgNote: '注記：<b>CTU待ち(95%)</b>は供給要求の95%が完了するまでの時間です。AGV新規導入費の参考値（1台 8,857 USD = 本体 5,218 + 自動枠 3,639）：15台 <b>132,855 USD</b>、16台 <b>141,712 USD</b>、17台 <b>150,569 USD</b>（ACR・CTU・AMMは未計上）。',
     caps: {
       acr: 'ACR台数の比較（出庫 + Hancon補充、入庫なし）',
-      ctu: 'CTU台数の比較（1対1、速度 25 m/分、充電20秒、稼働率100%）',
-      agv: 'AGV台数の比較（原点AのV/W距離、25 m/分、別工程のみ最大3箱、受入100秒＋供給回収100秒、充電20秒）',
-      amm: 'AMM台数の比較（上段のみセルコン最大5個、127秒/個、充電20秒）',
+      ctu: 'CTU台数の比較（1対1、速度 30 m/分、充電20秒、稼働率100%）',
+      agv: 'AGV台数の比較（原点AのV/W距離、25 m/分、同一系統・別工程のみ即時混載最大3箱＝100/200/300秒・待ちゼロ、供給回収100秒、充電20秒）',
+      amm: 'AMM台数の比較（上段のみ同一系統セルコン最大5個、25 m/分、127秒/個、充電20秒）',
       q1: 'ACR共用入庫量（およびBlock 2/3分割）の影響',
       q2: '出庫コンベア時間（97秒 vs 194秒）・物理積載上限（20箱 vs 8箱、ACR逆流ブロック）・Hancon補充の有無',
       q2Note: 'AMS出庫コンベアの物理上限：<b>オリコン20箱</b>（CTU出庫口4箇所＋東側主コンベア16箇所、ピッチ 0.75 m）。通常稼働（案B）では最大約14/20箱でACRブロックは0回ですが、バッファを8箱へ狭めた場合や1日目初期在庫=0の一斉出庫時は満杯となり、Block 2/3出口でACRが直接待機（<b>出庫コンベア満杯</b>）します。',
@@ -661,7 +749,7 @@ const UI_TEXT = {
     calRefOk: (tr, cr, ar) => `停止なし、${tr}回（CTU ${cr.join('～')}%、ACR ${ar.join('～')}%）`,
     diffTitle: '4. 基準Excelファイル検証（Dữ liệu mô phỏng 4 line 1 (2).xlsx）',
     diffToggle: 'クリックして詳細を表示',
-    diffFixed: 'プロジェクト全体で単一ファイル Dữ liệu mô phỏng 4 line 1 (2).xlsx を基準化：数式エラー0件・外部リンク0件・重複フラグ0件・STD19誤記0件。全488品番の車種別往復距離（CTU・AMM・AGV）と稼働条件（25 m/分、充電20秒、AGV 100+100秒/箱、AMM 127秒/個）を反映済み。',
+    diffFixed: 'プロジェクト全体で単一ファイル Dữ liệu mô phỏng 4 line 1 (2).xlsx を基準化：数式エラー0件・外部リンク0件・重複フラグ0件・STD19誤記0件。全488品番の車種別往復距離（CTU・AMM・AGV）と稼働条件（CTU 30 m/分・AGV/AMM 25 m/分、充電20秒、AGV同一系統即時混載100/200/300秒＋供給回収100秒/箱、AMM同一系統127秒/個、工程容量平均2/9・最大3/11箱）を反映済み。',
     diffFile: '基準ファイル',
     diffHash: '確認コード',
     diffClean: '検証結果',
@@ -695,9 +783,15 @@ const SCENARIO_LABELS = {
     'fuser_only_outbound': 'Chỉ 1 Line FUSER (Chỉ xuất hàng · 12 xe): 3 ACR, 5 CTU, 3 AGV, 1 AMM',
     'fuser_only_buffer': 'Chỉ 1 Line FUSER (Dự phòng cao · 19 xe): 5 ACR, 7 CTU, 5 AGV, 2 AMM',
     '4line_rec_no_wait': 'Phương án B (Đối chiếu chế độ không dừng line): 59 xe',
-    'kaizen_tier1_local_buf': 'Cải thiện Tầng 1 — Nâng giá 2T→3T (+1 thùng cục bộ mã nóng trong trần 12 th) · PA B',
+    'kaizen_tier1_local_buf': 'Cải thiện Tầng 1 — Thêm +1 thùng cục bộ trong trần 11 th/K · PA B',
     'kaizen_tier2_agv_bay': 'Cải thiện Tầng 2a — Giữ nguyên +2×Takt · Thêm hốc tránh AGV tại DLP & CONVEYING · PA B',
-    'kaizen_tier2_combo': 'Cải thiện Tầng 2b — Kết hợp Nâng giá 2T→3T + Hốc tránh AGV · PA B',
+    'kaizen_tier2_combo': 'Cải thiện Tầng 2b — Kết hợp Thêm cục bộ trần 11 th/K + Hốc tránh AGV · PA B',
+    'ds1_morning_agv_half': 'Đối sách 1a — Buffer đầu ngày nửa ca (3,8h · 6 cặp K tắc) · PA B',
+    'ds1_morning_agv_full': 'Đối sách 1b — Buffer đầu ngày cả ngày (7,6h · 6 cặp K tắc) · PA B',
+    'ds2_fault_x4_takt': 'Đối sách 2a — Tăng buffer kẹt & lỗi lên ×4 Takt riêng mã gây lỗi · PA B',
+    'ds2_fault_x6_takt': 'Đối sách 2b — Tăng buffer kẹt & lỗi lên ×6 Takt riêng mã gây lỗi · PA B',
+    'ds_combo_ds1_ds2': 'Kết hợp Đối sách 1a (buffer đầu ngày 3,8h) + Đối sách 2b (×6 Takt mã lỗi) · PA B',
+    'ds_combo_ds2_bay': 'Kết hợp Đối sách 2b (×6 Takt mã lỗi) + Hốc tránh AGV (DLP & CONV) · PA B',
     '4line_rec_init0': 'Phương án B · Đầu Ngày 1 = 0 (trống 488 mã): đo thời gian chờ khởi động',
     '4line_rec_init1': 'Phương án B · Đầu Ngày 1 = sẵn 1 thùng/mã: kiểm tra mã nhanh bị hụt',
     '4line_lean': 'Phương án A (Chỉ xuất hàng): 51 xe — nhập kho ngoài giờ SX, CTU 100%',
@@ -717,9 +811,15 @@ const SCENARIO_LABELS = {
     'fuser_only_outbound': 'FUSER 1ライン検証（出庫のみ 12台）：ACR 3・CTU 5・AGV 3・AMM 1',
     'fuser_only_buffer': 'FUSER 1ライン検証（余裕構成 19台）：ACR 5・CTU 7・AGV 5・AMM 2',
     '4line_rec_no_wait': '案B（対照：欠品時非停止モード）：59台',
-    'kaizen_tier1_local_buf': '改善段階1 — 後方2段→3段改造（上限12箱内で高消費品番+1箱）・案B',
+    'kaizen_tier1_local_buf': '改善段階1 — 上限11箱/K内で高消費品番へ+1箱追加・案B',
     'kaizen_tier2_agv_bay': '改善段階2a — +2×タクト維持・DLP/CONVEYINGへAGV退避ポケット設置・案B',
-    'kaizen_tier2_combo': '改善段階2b — 後方棚改造＋AGV退避ポケット併用・案B',
+    'kaizen_tier2_combo': '改善段階2b — 上限11箱/K内追加＋AGV退避ポケット併用・案B',
+    'ds1_morning_agv_half': '対策1a — 朝一バッファ半日分（3.8h・渋滞6工程ペア）・案B',
+    'ds1_morning_agv_full': '対策1b — 朝一バッファ終日分（7.6h・渋滞6工程ペア）・案B',
+    'ds2_fault_x4_takt': '対策2a — 異常品番のみ渋滞・異常余裕を×4タクトへ拡大・案B',
+    'ds2_fault_x6_takt': '対策2b — 異常品番のみ渋滞・異常余裕を×6タクトへ拡大・案B',
+    'ds_combo_ds1_ds2': '対策1a（朝一3.8h）＋対策2b（異常品番×6タクト）併用・案B',
+    'ds_combo_ds2_bay': '対策2b（異常品番×6タクト）＋AGV退避ポケット併用・案B',
     '4line_rec_init0': '案B・1日目初期在庫 = 0（488品番空）：立上り待ち時間測定',
     '4line_rec_init1': '案B・1日目初期在庫 = 各1箱：高消費品番の欠品検証',
     '4line_lean': '案A（出庫のみ）：51台（別直入庫、CTU稼働率100%）',
@@ -779,7 +879,7 @@ const SEG_LABELS = {
     LOWER_IMAGE: 'Hành lang giữa IMAGE',
     EMPTY_BAY: 'Điểm trả vỏ Oricon (32)',
     CTU_CHARGE_Q: 'Cổng lấy hàng / Sạc pin',
-    AGV_BATCH_WAIT: 'Chờ gom hàng 300 s (AGV)',
+    AGV_BATCH_WAIT: 'Chờ gom hàng (AGV · đối chiếu cũ)',
     CTU_MINOR_STOP: 'Xử lý lỗi nhỏ CTU',
   },
   ja: {
@@ -798,7 +898,7 @@ const SEG_LABELS = {
     LOWER_IMAGE: 'IMAGE 中央通路',
     EMPTY_BAY: '空オリコン返却口（32番）',
     CTU_CHARGE_Q: '受取口・充電待ち',
-    AGV_BATCH_WAIT: 'AGV 300秒混載待ち',
+    AGV_BATCH_WAIT: 'AGV混載待機（旧条件比較）',
     CTU_MINOR_STOP: 'CTU 小停止復旧',
   },
 };
@@ -899,6 +999,17 @@ function friendlyNote(raw) {
     '→AGV Charge A': '33番右折→AGV充電A（シャッター横）へ帰還',
     '→CTU Charge C': '32番返却済→EV横断→CTU充電Cへ帰還',
     '→AMM Charge A & HAN_C棚': 'EV通過→AMM充電A・HAN_C棚へ帰還',
+    'Bãi→C→1': 'CTU待機所→充電C→1番受取口へ移動',
+    'Bãi→A→HAN_C棚': 'AMM待機所→充電A→HAN_C棚へ移動',
+    '→Bãi chờ CTU': 'CTU待機所へ帰還',
+    '→Bãi chờ AMM': '空箱仕分け済→AMM待機所へ帰還',
+    'Ret→Phân loại vỏ P/S': '空セルコン回収済→EV横の分類位置へ帰還',
+    'CTU→Bãi chờ': 'CTU待機レーンへ進入',
+    'AGV→Bãi chờ': 'AGV待機レーンへ進入',
+    'AMM→Bãi chờ': 'AMM待機レーンへ進入',
+    'CTU dồn hàng bãi': 'CTU待機レーンでFIFO前進',
+    'AGV dồn hàng bãi': 'AGV待機レーンでFIFO前進',
+    'AMM dồn hàng bãi': 'AMM待機レーンでFIFO前進',
   } : {
     'Idle at home': 'Đang nghỉ tại bãi',
     'WCS turnaround': 'Đồng bộ lệnh WMS / chuẩn bị lượt mới',
@@ -917,6 +1028,17 @@ function friendlyNote(raw) {
     '→AGV Charge A': 'Qua 33 rẽ Bắc về điểm sạc AGV (A vàng)',
     '→CTU Charge C': 'Sau trả vỏ 32 qua EV về điểm sạc CTU (C xanh)',
     '→AMM Charge A & HAN_C棚': 'Qua EV về điểm sạc AMM (A xanh lá) và giá HAN_C棚',
+    'Bãi→C→1': 'Từ bãi chờ CTU → sạc C → cửa nhận hàng 1',
+    'Bãi→A→HAN_C棚': 'Từ bãi chờ AMM → sạc A → đầu Đông HAN_C棚',
+    '→Bãi chờ CTU': 'Quay về bãi chờ CTU (FIFO)',
+    '→Bãi chờ AMM': 'Sau phân loại vỏ P/S → qua EV về bãi chờ AMM (FIFO)',
+    'Ret→Phân loại vỏ P/S': 'Chở vỏ Cellcon rỗng về trạm phân loại P/S cạnh EV',
+    'CTU→Bãi chờ': 'CTU vào làn bãi chờ tuần tự FIFO',
+    'AGV→Bãi chờ': 'AGV vào làn bãi chờ tuần tự FIFO',
+    'AMM→Bãi chờ': 'AMM vào làn bãi chờ tuần tự FIFO',
+    'CTU dồn hàng bãi': 'CTU tiến dồn hàng FIFO trong bãi chờ',
+    'AGV dồn hàng bãi': 'AGV tiến dồn hàng FIFO trong bãi chờ',
+    'AMM dồn hàng bãi': 'AMM tiến dồn hàng FIFO trong bãi chờ',
   };
   if (exact[s]) return exact[s];
   let m;
@@ -1281,6 +1403,8 @@ function buildInvIndex(sc) {
   const ordersBySku = Array.from({ length: n }, () => []);
   const dispatchesBySku = Array.from({ length: n }, () => []);
   const deliveriesBySku = Array.from({ length: n }, () => []);
+  const deliveriesDetailBySku = Array.from({ length: n }, () => []);
+  const prestagesBySku = Array.from({ length: n }, () => []);
   const stockoutsBySku = Array.from({ length: n }, () => []);
   const activeUnits = new Set(
     Array.isArray(sc.active_units) && sc.active_units.length
@@ -1320,6 +1444,17 @@ function buildInvIndex(sc) {
   for (const dv of (inv.deliveries || [])) {
     if (dv[1] < n) deliveriesBySku[dv[1]].push([dv[0], dv[2], dv[3]]);
   }
+  for (const dd of (inv.deliveries_detail || [])) {
+    if (dd && dd[2] < n) deliveriesDetailBySku[dd[2]].push(dd);
+  }
+  for (let i = 0; i < n; i++) {
+    if (deliveriesDetailBySku[i].length > 1) {
+      deliveriesDetailBySku[i].sort((a, b) => a[1] - b[1]);
+    }
+  }
+  for (const pr of (inv.prestages || [])) {
+    if (pr[1] < n) prestagesBySku[pr[1]].push([pr[0], pr[2]]);
+  }
   for (const so of (inv.stockouts || [])) {
     if (so[1] < n) stockoutsBySku[so[1]].push(so[0]);
   }
@@ -1335,6 +1470,8 @@ function buildInvIndex(sc) {
     ordersBySku,
     dispatchesBySku,
     deliveriesBySku,
+    deliveriesDetailBySku,
+    prestagesBySku,
     stockoutsBySku,
     vehicles: sc.vehicles || [],
   };
@@ -1355,17 +1492,23 @@ function evalSkuAt(invIdx, sidx, t) {
   const effNow = invIdx.lineWait ? Math.max(0, t - cumLineStopBefore(invIdx, sk.unit, t)) : t;
   const kNow = Math.floor((effNow + 1e-6) / taktS);
   const dels = invIdx.deliveriesBySku[sidx];
+  const pres = invIdx.prestagesBySku ? invIdx.prestagesBySku[sidx] : [];
   const sos = invIdx.stockoutsBySku[sidx];
   const ords = invIdx.ordersBySku[sidx];
   const disps = invIdx.dispatchesBySku[sidx];
 
   const dCnt = upperBoundEv(dels, t);
+  const pCnt = pres.length ? upperBoundEv(pres, t) : 0;
   const soCnt = upperBoundNum(sos, t);
   let cpT = 0;
   let cpHand = sk.init_hand;
   if (dCnt > 0 && dels[dCnt - 1][0] >= cpT) {
     cpT = dels[dCnt - 1][0];
     cpHand = dels[dCnt - 1][2];
+  }
+  if (pCnt > 0 && pres[pCnt - 1][0] >= cpT) {
+    cpT = pres[pCnt - 1][0];
+    cpHand = pres[pCnt - 1][1];
   }
   if (soCnt > 0 && sos[soCnt - 1] >= cpT) {
     cpT = sos[soCnt - 1];
@@ -1561,9 +1704,9 @@ function samplePolyline(flatPts, frac) {
 function evalVehicleAt(v, t) {
   const seg = findSegmentAt(v.segs, t, v);
   if (!seg) {
-    // Hold idle CTU/AGV at the exact depot bay where they last parked (zero teleport back to t=0 home)
+    // Hold idle CTU/AGV/AMM at the exact depot bay where they last parked (zero teleport back to t=0 home)
     let hx = v.home[0], hz = v.home[1];
-    if ((v.fleet === 'CTU' || v.fleet === 'AGV') && v.segs.length > 0 && t >= v.segs[0][0]) {
+    if ((v.fleet === 'CTU' || v.fleet === 'AGV' || v.fleet === 'AMM') && v.segs.length > 0 && t >= v.segs[0][0]) {
       const ci = v._ci !== undefined ? v._ci : (v.segs.length - 1);
       const prevSeg = (ci >= 0 && ci < v.segs.length && v.segs[ci][1] <= t) ? v.segs[ci] : null;
       if (prevSeg && prevSeg[3].length >= 2) {
@@ -1571,7 +1714,7 @@ function evalVehicleAt(v, t) {
         hz = prevSeg[3][prevSeg[3].length - 1];
       }
     }
-    // At home/depot bay: ACR B3 faces South (0) & B2 faces North (PI); CTU faces West (-PI/2); AGV faces East (+PI/2)
+    // At home/depot bay: ACR B3 faces South (0) & B2 faces North (PI); CTU faces West (-PI/2); AGV faces East (+PI/2); AMM faces South (0)
     const homeYaw = v.fleet === 'ACR'
       ? (hz < 0 ? 0 : Math.PI)
       : (v.fleet === 'CTU' ? -Math.PI * 0.5 : (v.fleet === 'AGV' ? Math.PI * 0.5 : 0));
@@ -1596,6 +1739,9 @@ function evalVehicleAt(v, t) {
     } else if (v.fleet === 'AMM' && Math.abs(x - (-49.50)) < 0.85 && Math.abs(z - 17.60) < 0.85) {
       // AMM charging at Green Circle A: strictly SOUTH along BA122..BA134 lane
       yaw = 0;
+    } else if (v.fleet === 'AMM' && Math.abs(x - (-29.0)) < 0.85 && Math.abs(z - 2.35) < 0.85) {
+      // AMM unloading empty Cellcon beside orange P/S sorter (空CELL-C分類位置 + Baffa): face WEST (-PI/2) toward sorter
+      yaw = -Math.PI * 0.5;
     } else {
       let foundYaw = false;
       for (let pj = v._ci - 1; pj >= Math.max(0, v._ci - 4); pj--) {
@@ -1667,6 +1813,7 @@ function wireTablist(tablistEl, onSelect) {
 
 const panelSim = document.getElementById('panel-sim');
 const panelWhatif = document.getElementById('panel-whatif');
+const panelCountermeasures = document.getElementById('panel-countermeasures');
 const panelAnalytics = document.getElementById('panel-analytics');
 const panelIssues = document.getElementById('panel-issues');
 const panelGuide = document.getElementById('panel-guide');
@@ -1676,17 +1823,22 @@ const camPresetsEl = document.getElementById('cam-presets');
 const stageTipEl = document.getElementById('stage-tip');
 
 const activateMainTab = wireTablist(document.getElementById('main-tablist'), id => {
-  if (id === 'tab-whatif' || id === 'tab-analytics' || id === 'tab-issues' || id === 'tab-guide') {
+  if (id === 'tab-whatif' || id === 'tab-countermeasures' || id === 'tab-analytics' || id === 'tab-issues' || id === 'tab-guide') {
     if (cleanViewMode) setCleanViewMode(false);
     if (typeof stopVideoTour === 'function' && videoTour.active) stopVideoTour();
     if (typeof stopFollowCam === 'function' && followCam.active) stopFollowCam();
     if (typeof hideDonutInspect === 'function') hideDonutInspect();
     activeView = id === 'tab-whatif' ? 'whatif'
-      : (id === 'tab-analytics' ? 'analytics'
-        : (id === 'tab-issues' ? 'issues' : 'guide'));
+      : (id === 'tab-countermeasures' ? 'countermeasures'
+        : (id === 'tab-analytics' ? 'analytics'
+          : (id === 'tab-issues' ? 'issues' : 'guide')));
     panelSim.setAttribute('hidden', 'until-found');
     panelWhatif.toggleAttribute('hidden', activeView !== 'whatif');
     if (activeView !== 'whatif') panelWhatif.setAttribute('hidden', 'until-found');
+    if (panelCountermeasures) {
+      panelCountermeasures.toggleAttribute('hidden', activeView !== 'countermeasures');
+      if (activeView !== 'countermeasures') panelCountermeasures.setAttribute('hidden', 'until-found');
+    }
     panelAnalytics.toggleAttribute('hidden', activeView !== 'analytics');
     if (activeView !== 'analytics') panelAnalytics.setAttribute('hidden', 'until-found');
     panelIssues.toggleAttribute('hidden', activeView !== 'issues');
@@ -1694,10 +1846,12 @@ const activateMainTab = wireTablist(document.getElementById('main-tablist'), id 
     panelGuide.toggleAttribute('hidden', activeView !== 'guide');
     if (activeView !== 'guide') panelGuide.setAttribute('hidden', 'until-found');
     if (activeView === 'whatif') renderWhatIf();
+    if (activeView === 'countermeasures' && typeof renderCountermeasures === 'function') renderCountermeasures();
     if (activeView === 'issues') renderIssues();
   } else {
     activeView = id === 'tab-3d' ? '3d' : '2d';
     panelWhatif.setAttribute('hidden', 'until-found');
+    if (panelCountermeasures) panelCountermeasures.setAttribute('hidden', 'until-found');
     panelAnalytics.setAttribute('hidden', 'until-found');
     panelIssues.setAttribute('hidden', 'until-found');
     panelGuide.setAttribute('hidden', 'until-found');
@@ -1724,6 +1878,7 @@ const activateMainTab = wireTablist(document.getElementById('main-tablist'), id 
 });
 
 panelWhatif.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-whatif'), false));
+if (panelCountermeasures) panelCountermeasures.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-countermeasures'), false));
 panelAnalytics.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-analytics'), false));
 panelIssues.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-issues'), false));
 panelGuide.addEventListener('beforematch', () => activateMainTab(document.getElementById('tab-guide'), false));

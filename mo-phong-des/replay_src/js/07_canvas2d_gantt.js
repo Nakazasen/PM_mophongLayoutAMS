@@ -502,14 +502,69 @@ function rebuild2DBgCache(cw, ch, dpr) {
     c.lineWidth = 1.3;
     c.fillRect(lx, ly, lw, lh);
     c.strokeRect(lx, ly, lw, lh);
-    const [, ay] = worldTo2d(ln.x, ln.z - 0.85, cw, ch);
-    c.fillStyle = 'rgba(148,163,184,0.28)';
-    c.fillRect(lx + 0.5, ay, lw - 1.0, 1.70 * s);
-    // 2 Green U-line end bridges (West & East) + 2 finished-goods carts at Northwest K20
+    // Exact 0.86 m center vehicle aisle (|z - cz| = 0.00 -> 0.43 m) + crisp white aisle boundary stripes
+    const [, ayN] = worldTo2d(ln.x, ln.z - 0.43, cw, ch);
+    const [, ayS] = worldTo2d(ln.x, ln.z + 0.43, cw, ch);
+    c.fillStyle = 'rgba(148,163,184,0.34)';
+    c.fillRect(lx + 0.5, ayN, lw - 1.0, ayS - ayN);
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = Math.max(1.2, s * 0.05);
+    c.beginPath();
+    c.moveTo(lx + 0.5, ayN); c.lineTo(lx + lw - 0.5, ayN);
+    c.moveTo(lx + 0.5, ayS); c.lineTo(lx + lw - 0.5, ayS);
+    c.stroke();
+
+    // Per-station 1:1 2D layout: flush STD + green workbench at ±0.43 m, open 600 mm operator escape corridor,
+    // and perpendicular side-column Giá Ori (cyan) + Giá AGV (orange) aligned behind STD!
+    const lineSts2d = geo.stations.filter(st => st.unit === ln.unit);
+    for (const st of lineSts2d) {
+      const isSouth = st.std_num <= 10;
+      const dir = isSouth ? 1 : -1;
+      const stdSide = st.std_side || (st.std_num === 10 ? 'E' : 'W');
+      const isEastStd = stdSide === 'E';
+      const specEq = st.special_equip || '';
+      const compactGia = (specEq === 'k17_press_chk' || specEq === 'k19_unit_clean');
+      const skipBridge = (specEq === 'k7_clean_glue' || specEq === 'k20_final_chk');
+      const stdX = compactGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
+      const wbX = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
+      const rawSideX = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
+      const oriX = Math.max(ln.x + 0.46, Math.min(ln.x + ln.length - 0.46, rawSideX));
+      const rackW = compactGia ? 0.44 : 0.84;
+
+      const drawRect2d = (cxW, czW, wM, dM, fill, stroke, lwPx = 0.65) => {
+        const [rx, ry] = worldTo2d(cxW - wM * 0.5, czW - dM * 0.5, cw, ch);
+        const rw = Math.max(1.4, wM * s), rd = Math.max(1.4, dM * s);
+        if (fill) { c.fillStyle = fill; c.fillRect(rx, ry, rw, rd); }
+        if (stroke) { c.strokeStyle = stroke; c.lineWidth = lwPx; c.strokeRect(rx, ry, rw, rd); }
+      };
+
+      // 1) Open 600 mm (0.60 m) pale-green operator escape corridor behind workbench (|z - cz| = 1.28 -> 2.58 m)
+      drawRect2d(wbX, ln.z + dir * 1.93, 0.60, 1.30, 'rgba(134,239,172,0.45)', null, 0);
+      // 2) Flush green workbench (width 1.00 m, |z - cz| = 0.43 -> 1.28 m): rear KIT/Cellcon + front green ESD top
+      drawRect2d(wbX, ln.z + dir * 0.63, 1.00, 0.40, '#cbd5e1', '#475569', 0.55);
+      drawRect2d(wbX, ln.z + dir * 1.055, 1.00, 0.45, '#22c55e', '#15803d', 0.60);
+      // 3) Flush empty STD rack (0.46 x 0.82 m, |z - cz| = 0.43 -> 1.25 m, zero protrusion!)
+      drawRect2d(stdX, ln.z + dir * 0.84, 0.46, 0.82, '#e2e8f0', '#475569', 0.65);
+      // 4) Side-column Giá Ori (cyan, 1.34..1.90 m) + Giá AGV (orange, 1.98..2.54 m) aligned behind STD
+      if (!skipBridge) {
+        drawRect2d(oriX, ln.z + dir * 1.62, rackW, 0.56, 'rgba(56,189,248,0.82)', '#0284c7', 0.60);
+        drawRect2d(oriX, ln.z + dir * 2.26, rackW, 0.56, 'rgba(251,146,60,0.84)', '#c2410c', 0.60);
+      }
+      // 5) Operator marker standing at (wbX, cz + dir * 1.60) inside open 600 mm corridor
+      const [ox2, oy2] = worldTo2d(wbX, ln.z + dir * 1.60, cw, ch);
+      c.fillStyle = '#1d4ed8';
+      c.beginPath();
+      c.arc(ox2, oy2, Math.max(1.3, s * 0.16), 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // 2 Green U-line end bridges (West & East KIT pulley gantries spanning ±0.89 m across 0.86 m aisle) + 2 finished-goods carts at K20
     const brW = Math.max(2.0, s * 0.35);
+    const [, brY0] = worldTo2d(ln.x, ln.z - 0.89, cw, ch);
+    const [, brY1] = worldTo2d(ln.x, ln.z + 0.89, cw, ch);
     c.fillStyle = '#4ade80';
-    c.fillRect(lx + 0.5, ly + lh * 0.18, brW, lh * 0.64);
-    c.fillRect(lx + lw - brW - 0.5, ly + lh * 0.18, brW, lh * 0.64);
+    c.fillRect(lx + 0.5, brY0, brW, brY1 - brY0);
+    c.fillRect(lx + lw - brW - 0.5, brY0, brW, brY1 - brY0);
     const [fgx, fgy] = worldTo2d(ln.x - 1.15, ln.z - 2.48, cw, ch);
     c.fillStyle = '#84cc16';
     c.fillRect(fgx, fgy, Math.max(2.4, s * 0.96), Math.max(2.4, s * 0.94));
@@ -535,15 +590,19 @@ function rebuild2DBgCache(cw, ch, dpr) {
     const isAcrLane = isAcr && tk.includes('_lane_');
     const isCtuDep = tk.startsWith('ctu_depot_');
     const isAgvDep = tk.startsWith('agv_depot_');
-    const isDepEn = (isCtuDep || isAgvDep) && tk.endsWith('_en');
-    const isDepEx = (isCtuDep || isAgvDep) && tk.endsWith('_ex');
+    const isAmmDep = tk.startsWith('amm_depot_');
+    const isAmmSort = tk === 'amm_sorter_bypass';
+    const isDepEn = (isCtuDep || isAgvDep || isAmmDep) && tk.endsWith('_en');
+    const isDepEx = (isCtuDep || isAgvDep || isAmmDep) && tk.endsWith('_ex');
     c.strokeStyle = isAcr
       ? (isAcrLane ? 'rgba(30,41,59,0.52)' : 'rgba(15,23,42,0.82)')
       : (isDepEx ? 'rgba(13,148,136,0.90)'
         : (isCtuDep ? (isDepEn ? 'rgba(2,132,199,0.90)' : 'rgba(2,132,199,0.44)')
           : (isAgvDep ? (isDepEn ? 'rgba(217,119,6,0.90)' : 'rgba(217,119,6,0.46)')
-            : (isRet ? (fuserOnly2d ? 'rgba(234,88,12,0.92)' : 'rgba(194,65,12,0.68)') : 'rgba(15,23,42,0.72)'))));
-    c.lineWidth = isAcr ? (isAcrLane ? 0.95 : 1.25) : ((isDepEn || isDepEx) ? 1.8 : ((isCtuDep || isAgvDep) ? 0.95 : (isRet ? (fuserOnly2d ? 2.4 : 1.4) : 1.5)));
+            : (isAmmDep ? (isDepEn ? 'rgba(22,163,74,0.90)' : 'rgba(22,163,74,0.54)')
+              : (isAmmSort ? 'rgba(22,163,74,0.78)'
+                : (isRet ? (fuserOnly2d ? 'rgba(234,88,12,0.92)' : 'rgba(194,65,12,0.68)') : 'rgba(15,23,42,0.72)'))))));
+    c.lineWidth = isAcr ? (isAcrLane ? 0.95 : 1.25) : ((isDepEn || isDepEx) ? 1.8 : ((isCtuDep || isAgvDep || isAmmDep || isAmmSort) ? 1.05 : (isRet ? (fuserOnly2d ? 2.4 : 1.4) : 1.5)));
     c.beginPath();
     pts.forEach((p, idx) => {
       const [px, py] = worldTo2d(p[0], p[1], cw, ch);
@@ -589,7 +648,7 @@ function rebuild2DBgCache(cw, ch, dpr) {
     [-65.80, 11.5, Math.PI, '#1e293b'], [-67.70, 11.5, 0, '#1e293b'], [-81.0, 21.45, -Math.PI * 0.5, '#1e293b'], [-91.60, 11.5, 0, '#1e293b'], [-81.0, 0.95, Math.PI * 0.5, '#1e293b'],
     [-36.75, 12.7, Math.PI, '#0284c7'], [-41.15, 6.4, -Math.PI * 0.5, '#0284c7'], [-41.15, 13.6, -Math.PI * 0.5, '#0284c7'], [-45.55, 12.7, 0, '#0d9488'],
     [-19.00, -12.75, 0, '#d97706'], [-13.50, -8.0, Math.PI * 0.5, '#d97706'], [-13.50, -13.7, Math.PI * 0.5, '#d97706'], [-8.00, -12.75, Math.PI, '#0d9488'],
-    [-49.50, 11.2, Math.PI, '#c2410c'], [-51.60, 20.4, -Math.PI * 0.5, '#16a34a'], [-55.50, 8.8, 0, '#16a34a'],
+    [-47.55, 10.9, Math.PI, '#16a34a'], [-48.52, 15.5, -Math.PI * 0.5, '#0d9488'], [-28.0, 2.35, -Math.PI * 0.5, '#16a34a'], [-51.60, 20.4, -Math.PI * 0.5, '#16a34a'], [-55.50, 8.8, 0, '#16a34a'],
     ...wsArrows2d,
   ]) {
     draw2dTri(ax, az, ang, col);
@@ -652,44 +711,47 @@ function render2D(evalMap, invSnap) {
 
   const geo = DES_TRACES.geometry;
 
-  // 80 STD rack status boxes along inner North/South edges (Live Inventory OR Load Heatmap)
+  // 80 STD dynamic status overlays along flush inner corridor edge (|z - cz| = 0.84 m: Live Inventory OR Load Heatmap)
   hitStations2d = [];
   const pulse2d = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
   for (const st of geo.stations) {
     if (typeof activeUnitsSet3d !== 'undefined' && !activeUnitsSet3d.has(st.unit)) continue;
-    const rz = st.rack_z !== undefined ? st.rack_z : st.z;
+    const dir2d = st.std_num <= 10 ? 1 : -1;
+    const rz = st.z + dir2d * 0.84;
     const [px, py] = worldTo2d(st.x, rz, cw, ch);
     const stKey = `${st.unit}|${st.std}`;
     const isSel = stKey === selectedStationKey;
-    const bw = Math.max(4.5, s * 1.38);
-    const bh = Math.max(3.5, s * 0.72);
-    let col = cleanViewMode
-      ? '#64748b'
-      : (st.tot_b >= 50 ? '#dc2626' : st.tot_b >= 25 ? '#f97316' : st.tot_b >= 10 ? '#eab308' : '#22c55e');
-    let stCode = 0;
-    if (!cleanViewMode && stdColorMode === 'inv' && invSnap) {
-      const info = invSnap.stationStatus[stKey];
-      stCode = info ? info.status : 0;
-      col = invStatusColorCss(stCode);
-    }
-    ctx2d.fillStyle = col;
-    ctx2d.fillRect(px - bw / 2, py - bh / 2, bw, bh);
-    if (!cleanViewMode && stdColorMode === 'inv' && (stCode === 1 || stCode === 2 || stCode === 3)) {
+    const bw = Math.max(4.5, s * 1.56);
+    const bh = Math.max(3.2, s * 0.80);
+    if (!cleanViewMode) {
+      let col = st.tot_b >= 50 ? '#dc2626' : st.tot_b >= 25 ? '#f97316' : st.tot_b >= 10 ? '#eab308' : '#22c55e';
+      let stCode = 0;
+      if (stdColorMode === 'inv' && invSnap) {
+        const info = invSnap.stationStatus[stKey];
+        stCode = info ? info.status : 0;
+        col = invStatusColorCss(stCode);
+      }
       ctx2d.save();
-      ctx2d.strokeStyle = stCode === 2 ? '#dc2626' : stCode === 3 ? '#059669' : '#d97706';
-      ctx2d.lineWidth = stCode === 2 ? 2.2 : 1.5;
-      ctx2d.globalAlpha = 0.45 + 0.55 * pulse2d;
-      ctx2d.strokeRect(px - bw / 2 - 1.5, py - bh / 2 - 1.5, bw + 3, bh + 3);
+      ctx2d.globalAlpha = (stdColorMode === 'inv' && stCode > 0) ? 0.68 : 0.42;
+      ctx2d.fillStyle = col;
+      ctx2d.fillRect(px - bw / 2, py - bh / 2, bw, bh);
       ctx2d.restore();
+      if (stdColorMode === 'inv' && (stCode === 1 || stCode === 2 || stCode === 3)) {
+        ctx2d.save();
+        ctx2d.strokeStyle = stCode === 2 ? '#dc2626' : stCode === 3 ? '#059669' : '#d97706';
+        ctx2d.lineWidth = stCode === 2 ? 2.2 : 1.5;
+        ctx2d.globalAlpha = 0.45 + 0.55 * pulse2d;
+        ctx2d.strokeRect(px - bw / 2 - 1.5, py - bh / 2 - 1.5, bw + 3, bh + 3);
+        ctx2d.restore();
+      }
+      if (isSel) {
+        ctx2d.strokeStyle = '#0f172a';
+        ctx2d.lineWidth = 2.0;
+        ctx2d.strokeRect(px - bw / 2 - 2, py - bh / 2 - 2, bw + 4, bh + 4);
+      }
     }
-    if (!cleanViewMode && isSel) {
-      ctx2d.strokeStyle = '#0f172a';
-      ctx2d.lineWidth = 2.0;
-      ctx2d.strokeRect(px - bw / 2 - 2, py - bh / 2 - 2, bw + 4, bh + 4);
-    }
-    const dir2d = st.std_num <= 10 ? 1 : -1;
-    const [hpx, hpy] = worldTo2d(st.x, st.z + dir2d * 1.56, cw, ch);
-    hitStations2d.push({ stKey, px: hpx, py: hpy, bw: Math.max(11, s * 1.94), bh: Math.max(12, s * 2.02) });
+    const [hpx, hpy] = worldTo2d(st.x, st.z + dir2d * 1.505, cw, ch);
+    hitStations2d.push({ stKey, px: hpx, py: hpy, bw: Math.max(11, s * 1.94), bh: Math.max(12, s * 2.14) });
   }
 
   // Animated 2D Dispatch Signal Beams (waiting STD -> assigned ACR/CTU/AGV/AMM)
@@ -928,11 +990,13 @@ const ctxGanttBg = ganttBgCanvas.getContext('2d');
 const tipEl = document.getElementById('floating-tip');
 const GANTT_LABEL_W = 68;
 const GANTT_ROW_H = 14;
+const GANTT_LINE_ROW_H = 10;
 const GANTT_TOP_H = 20;
 let ganttVehicles = [];
+let ganttActiveLines = [];
 let ganttDragging = false;
 let ganttDirty = true;
-let ganttLayout = { wrapW: 320, totalH: 100, plotW: 240, shStart: 0, shSpan: 27370, dpr: 1 };
+let ganttLayout = { wrapW: 320, totalH: 100, plotW: 240, shStart: 0, shSpan: 27370, dpr: 1, vehTopY: 20 };
 
 function activeShiftBounds(sc) {
   const shiftS = sc.shift_s || 27370;
@@ -958,8 +1022,13 @@ function rebuildGanttCache() {
   const sc = DES_TRACES.scenarios[currentKey];
   if (!sc) return;
   ganttVehicles = sc.vehicles.filter(v => visibleFleets.has(v.fleet));
+  ganttActiveLines = (sc.line_wait_on_stockout && sc.line_stops)
+    ? (Array.isArray(sc.active_units) && sc.active_units.length ? sc.active_units : ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE']).filter(u => u in sc.line_stops)
+    : [];
+  const lineBandH = ganttActiveLines.length ? (ganttActiveLines.length * GANTT_LINE_ROW_H + 3) : 0;
+  const vehTopY = GANTT_TOP_H + lineBandH;
   const wrapW = Math.max(320, document.getElementById('gantt-scroll').clientWidth);
-  const totalH = GANTT_TOP_H + Math.max(1, ganttVehicles.length) * GANTT_ROW_H + 6;
+  const totalH = vehTopY + Math.max(1, ganttVehicles.length) * GANTT_ROW_H + 6;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const cwPx = Math.round(wrapW * dpr);
   const chPx = Math.round(totalH * dpr);
@@ -975,7 +1044,7 @@ function rebuildGanttCache() {
 
   const plotW = wrapW - GANTT_LABEL_W - 10;
   const { shStart, shEnd, shSpan } = activeShiftBounds(sc);
-  ganttLayout = { wrapW, totalH, plotW, shStart, shSpan, dpr };
+  ganttLayout = { wrapW, totalH, plotW, shStart, shSpan, dpr, vehTopY };
 
   ctxGanttBg.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctxGanttBg.fillStyle = '#ffffff';
@@ -1020,16 +1089,45 @@ function rebuildGanttCache() {
     }
   }
 
+  // Line RUN / STOP status strips right above vehicle rows (correlates line stops with track blocking!)
+  const scaleX = plotW / shSpan;
+  if (ganttActiveLines.length) {
+    ctxGanttBg.font = '700 8.5px ui-monospace, Consolas, monospace';
+    ctxGanttBg.textAlign = 'left';
+    for (let li = 0; li < ganttActiveLines.length; li++) {
+      const u = ganttActiveLines[li];
+      const y = GANTT_TOP_H + li * GANTT_LINE_ROW_H;
+      ctxGanttBg.fillStyle = '#f0fdf4';
+      ctxGanttBg.fillRect(0, y, wrapW, GANTT_LINE_ROW_H);
+      ctxGanttBg.fillStyle = '#bbf7d0';
+      ctxGanttBg.fillRect(GANTT_LABEL_W, y + 1.5, plotW, GANTT_LINE_ROW_H - 3);
+      const ivs = (sc.line_stops && sc.line_stops[u]) || [];
+      ctxGanttBg.fillStyle = '#dc2626';
+      for (let k = 0; k < ivs.length; k++) {
+        const s0 = ivs[k][0] * 0.1, s1 = ivs[k][1] * 0.1;
+        if (s1 <= shStart || s0 >= shEnd) continue;
+        const c0 = Math.max(shStart, s0), c1 = Math.min(shEnd, s1);
+        const sx = GANTT_LABEL_W + (c0 - shStart) * scaleX;
+        const sw = Math.max(2.0, (c1 - c0) * scaleX);
+        ctxGanttBg.fillRect(sx, y + 1.5, sw, GANTT_LINE_ROW_H - 3);
+      }
+      ctxGanttBg.fillStyle = '#065f46';
+      const shortU = u === 'CONVEYING ASSY' ? 'CONV' : u;
+      ctxGanttBg.fillText(`● ${shortU}`, 4, y + 8);
+    }
+    ctxGanttBg.fillStyle = '#cbd5e1';
+    ctxGanttBg.fillRect(0, vehTopY - 2, wrapW, 1.5);
+  }
+
   // Vehicle rows — zero save()/restore() in segment loop, strictly sliced to active shift
   const filtering = selectedStates.size > 0;
   const idleAlpha = filtering && !selectedStates.has(5) ? 0.28 : 1.0;
-  const scaleX = plotW / shSpan;
   ctxGanttBg.font = '600 9.5px ui-monospace, Consolas, monospace';
   ctxGanttBg.textAlign = 'left';
 
   for (let i = 0; i < ganttVehicles.length; i++) {
     const v = ganttVehicles[i];
-    const y = GANTT_TOP_H + i * GANTT_ROW_H;
+    const y = vehTopY + i * GANTT_ROW_H;
     ctxGanttBg.globalAlpha = 1.0;
     ctxGanttBg.fillStyle = v.id === selectedVehicleId ? '#dbeafe' : (i % 2 === 0 ? '#f8fafc' : '#ffffff');
     ctxGanttBg.fillRect(0, y, wrapW, GANTT_ROW_H);
@@ -1102,7 +1200,7 @@ function scrubGanttFromEvent(e) {
   const plotW = Math.max(1, r.width - GANTT_LABEL_W - 10);
   const frac = Math.max(0, Math.min(1, (e.clientX - r.left - GANTT_LABEL_W) / plotW));
   simTime = shStart + frac * shSpan;
-  const rowIdx = Math.floor((e.clientY - r.top - GANTT_TOP_H) / GANTT_ROW_H);
+  const rowIdx = Math.floor((e.clientY - r.top - ganttLayout.vehTopY) / GANTT_ROW_H);
   if (rowIdx >= 0 && rowIdx < ganttVehicles.length && ganttVehicles[rowIdx].id !== selectedVehicleId) {
     selectedVehicleId = ganttVehicles[rowIdx].id;
     if (followCam.active) startFollowVehicle(selectedVehicleId, followCam.pov);
@@ -1122,15 +1220,48 @@ canvasGantt.addEventListener('pointermove', e => {
   const sc = DES_TRACES.scenarios[currentKey];
   const { shStart, shSpan } = activeShiftBounds(sc);
   const r = canvasGantt.getBoundingClientRect();
-  const rowIdx = Math.floor((e.clientY - r.top - GANTT_TOP_H) / GANTT_ROW_H);
+  const yRel = e.clientY - r.top;
   const plotW = Math.max(1, r.width - GANTT_LABEL_W - 10);
   const xIn = e.clientX - r.left - GANTT_LABEL_W;
-  if (rowIdx < 0 || rowIdx >= ganttVehicles.length || xIn < 0 || xIn > plotW) {
+  if (xIn < 0 || xIn > plotW) {
+    tipEl.hidden = true;
+    return;
+  }
+  const tHover = shStart + (xIn / plotW) * shSpan;
+  // Hover tooltip for Line RUN / STOP status strip
+  if (ganttActiveLines.length && yRel >= GANTT_TOP_H && yRel < ganttLayout.vehTopY - 2) {
+    const li = Math.floor((yRel - GANTT_TOP_H) / GANTT_LINE_ROW_H);
+    const u = ganttActiveLines[li];
+    if (u) {
+      const ivs = (sc.line_stops && sc.line_stops[u]) || [];
+      let hit = null;
+      for (let k = 0; k < ivs.length; k++) {
+        if (tHover >= ivs[k][0] * 0.1 - 15 && tHover <= ivs[k][1] * 0.1 + 15) { hit = ivs[k]; break; }
+      }
+      tipEl.hidden = false;
+      tipEl.style.left = Math.min(window.innerWidth - 300, e.clientX + 12) + 'px';
+      tipEl.style.top = Math.max(8, e.clientY - 68) + 'px';
+      if (hit) {
+        const skRaw = DES_TRACES && DES_TRACES.skus ? DES_TRACES.skus[hit[2]] : null;
+        const partTxt = skRaw ? `${skRaw[0]} (${skRaw[3]} · ${MODE_NAMES[skRaw[5]] || ''})` : `#${hit[2]}`;
+        const dMin = ((hit[1] - hit[0]) * 0.1 / 60).toFixed(2);
+        tipEl.innerHTML = currentLang === 'ja'
+          ? `<strong>${escapeHtml(u)}：ライン停止</strong><br>原因：${escapeHtml(partTxt)}<br>停止時間：<b>${dMin} 分</b>`
+          : `<strong>${escapeHtml(u)}: DỪNG LINE</strong><br>Nguyên nhân: ${escapeHtml(partTxt)}<br>Thời lượng: <b>${dMin} phút</b>`;
+      } else {
+        tipEl.innerHTML = currentLang === 'ja'
+          ? `<strong>${escapeHtml(u)}</strong>：通常稼働中（Takt 115s）`
+          : `<strong>${escapeHtml(u)}</strong>: Đang sản xuất bình thường (Takt 115s)`;
+      }
+      return;
+    }
+  }
+  const rowIdx = Math.floor((yRel - ganttLayout.vehTopY) / GANTT_ROW_H);
+  if (rowIdx < 0 || rowIdx >= ganttVehicles.length) {
     tipEl.hidden = true;
     return;
   }
   const v = ganttVehicles[rowIdx];
-  const tHover = shStart + (xIn / plotW) * shSpan;
   const seg = findSegmentAt(v.segs, tHover);
   tipEl.hidden = false;
   tipEl.style.left = Math.min(window.innerWidth - 300, e.clientX + 12) + 'px';

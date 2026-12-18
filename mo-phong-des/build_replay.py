@@ -85,6 +85,83 @@ def _gzip_b64_json(obj: object) -> str:
     return base64.b64encode(gzip.compress(raw, compresslevel=9)).decode("ascii")
 
 
+def _prune_report_for_replay(report: dict[str, object]) -> dict[str, object]:
+    """Strip unused per-SKU stop logs & per-vehicle lists from non-displayed grid/Q1-Q7 rows."""
+    import copy
+
+    rep = copy.deepcopy(report)
+    keep_sens = {"q8_fuser_vs_4line", "q9_meeting1217_kaizen"}
+
+    def _trim_row(row: dict[str, object]) -> None:
+        row.pop("vehicle_stats", None)
+        aux = row.get("aux")
+        if isinstance(aux, dict):
+            aux.pop("root_cause", None)
+
+    grids = rep.get("grids")
+    if isinstance(grids, dict):
+        for rows in grids.values():
+            if isinstance(rows, list):
+                for row in rows:
+                    if isinstance(row, dict):
+                        _trim_row(row)
+    sens = rep.get("sensitivity")
+    if isinstance(sens, dict):
+        for skey, rows in sens.items():
+            if skey in keep_sens or not isinstance(rows, list):
+                continue
+            for row in rows:
+                if isinstance(row, dict):
+                    _trim_row(row)
+    return rep
+
+
+def _reencode_scenario_v2(sc: dict[str, object], src_encoding: str) -> dict[str, object]:
+    """Losslessly compact delta_cs_cm_v1 vehicle segments into delta_cs_cm_v2 (exact 0.01 s / 0.01 m)."""
+    if src_encoding != "delta_cs_cm_v1":
+        return sc
+    out = dict(sc)
+    new_vehs = []
+    for v in sc.get("vehicles", []):
+        nv = dict(v)
+        segs_out = []
+        px: int | None = None
+        pz: int | None = None
+        pf: int | None = None
+        pe: int | None = None
+        pn: int | None = None
+        for s in v.get("segs", []):
+            dt, dur, st, pts, full, emp, nid = s
+            npts = len(pts)
+            if npts == 2 and px is not None and pts[0] == px and pts[1] == pz:
+                p_enc: object = 0
+                end_x, end_z = px, pz
+            elif npts >= 4 and px is not None and pts[0] == px and pts[1] == pz:
+                deltas: list[int] = []
+                cx, cz = px, pz
+                for k in range(2, npts, 2):
+                    nx, nz = pts[k], pts[k + 1]
+                    deltas.append(nx - cx)
+                    deltas.append(nz - cz)
+                    cx, cz = nx, nz
+                p_enc = deltas
+                end_x, end_z = cx, cz
+            else:
+                p_enc = [None, *pts]
+                end_x, end_z = pts[-2], pts[-1]
+            if full == pf and emp == pe and nid == pn:
+                segs_out.append([dt, dur, st, p_enc])
+            elif full == pf and emp == pe:
+                segs_out.append([dt, dur, st, p_enc, nid])
+            else:
+                segs_out.append([dt, dur, st, p_enc, full, emp, nid])
+            px, pz, pf, pe, pn = end_x, end_z, full, emp, nid
+        nv["segs"] = segs_out
+        new_vehs.append(nv)
+    out["vehicles"] = new_vehs
+    return out
+
+
 def _assemble_html_template() -> str:
     tpl_path = REPLAY_SRC_DIR / "template.html"
     css_files = sorted((REPLAY_SRC_DIR / "styles").glob("*.css"))
@@ -176,6 +253,8 @@ def build_replay() -> Path:
     geo_payload = dict(traces["geometry"])
     geo_payload["stations"] = fresh_geo["stations"]
     geo_payload["charging_points"] = fresh_geo["charging_points"]
+    geo_payload["zones"] = fresh_geo["zones"]
+    geo_payload["tracks"] = fresh_geo["tracks"]
     geo_payload["tracks_fuser_only"] = fresh_geo["tracks_fuser_only"]
     wh_payload = dict(geo_payload.get("warehouse", {}))
     wh_payload["main_conveyors"] = fresh_geo["warehouse"]["main_conveyors"]
@@ -183,8 +262,10 @@ def build_replay() -> Path:
     wh_payload["matecon_pcs"] = fresh_geo["warehouse"]["matecon_pcs"]
     geo_payload["warehouse"] = wh_payload
 
+    src_enc = traces.get("trace_encoding", "raw")
+    out_enc = "delta_cs_cm_v2" if src_enc == "delta_cs_cm_v1" else src_enc
     traces_meta = {
-        "trace_encoding": traces.get("trace_encoding", "raw"),
+        "trace_encoding": out_enc,
         "states": traces["states"],
         "colors": traces["colors"],
         "note_pool": traces.get("note_pool", []),
@@ -197,9 +278,9 @@ def build_replay() -> Path:
         "scenario_labels": {k: sc.get("label", k) for k, sc in scenarios.items()},
     }
     traces_meta_gz_b64 = _gzip_b64_json(traces_meta)
-    scenario_chunks = {k: _gzip_b64_json(sc) for k, sc in scenarios.items()}
+    scenario_chunks = {k: _gzip_b64_json(_reencode_scenario_v2(sc, src_enc)) for k, sc in scenarios.items()}
 
-    report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    report = _prune_report_for_replay(json.loads(REPORT_PATH.read_text(encoding="utf-8")))
     report_gz_b64 = _gzip_b64_json(report)
     glbs, svgs, three_js, orbit_js = _load_assets()
 

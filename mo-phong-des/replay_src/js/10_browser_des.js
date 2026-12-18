@@ -103,12 +103,19 @@ const AGV_DEPOT_ROWS_JS = 6;
 const AGV_DEPOT_COLS_JS = 5;
 const AGV_DEPOT_BAY_XS_JS = [-9.83, -11.67, -13.50, -15.33, -17.17];
 const AGV_DEPOT_ZS_JS = [-8.0, -9.9, -11.8, -13.7, -15.6, -17.5];
+const AMM_DEPOT_ROWS_JS = 1;
+const AMM_DEPOT_COLS_JS = 4;
+const AMM_DEPOT_X_JS = -47.55;
+const AMM_DEPOT_BAY_ZS_JS = [13.6, 11.8, 10.0, 8.2];
 
 function ctuInitSlotJS(idx) {
   return [Math.floor(idx / CTU_DEPOT_COLS_JS) % CTU_DEPOT_ROWS_JS, idx % CTU_DEPOT_COLS_JS];
 }
 function agvInitSlotJS(idx) {
   return [idx % AGV_DEPOT_ROWS_JS, Math.floor(idx / AGV_DEPOT_ROWS_JS) % AGV_DEPOT_COLS_JS];
+}
+function ammInitSlotJS(idx) {
+  return [Math.floor(idx / AMM_DEPOT_COLS_JS) % AMM_DEPOT_ROWS_JS, idx % AMM_DEPOT_COLS_JS];
 }
 
 function makeHomePositionsJS(nAcr, nCtu, nAgv, nAmm, acrBlkOfIdx) {
@@ -132,9 +139,8 @@ function makeHomePositionsJS(nAcr, nCtu, nAgv, nAmm, acrBlkOfIdx) {
     agv.push([AGV_DEPOT_BAY_XS_JS[p], AGV_DEPOT_ZS_JS[r]]);
   }
   for (let i = 0; i < nAmm; i++) {
-    amm.push(i < 3
-      ? [-47.4, Math.round((9.6 + i * 2.4) * 100) * 0.01]
-      : [Math.round((-45.0 + (i - 3) * 2.1) * 100) * 0.01, 19.6]);
+    const [, p] = ammInitSlotJS(i);
+    amm.push([AMM_DEPOT_X_JS, AMM_DEPOT_BAY_ZS_JS[p]]);
   }
   return { ACR: acr, acrSlots, CTU: ctu, AGV: agv, AMM: amm };
 }
@@ -150,6 +156,8 @@ class VehicleTrackerJS {
     this.trips = 0;
     this.boxes = 0;
     this.breakdowns = 0;
+    this.cycleTimesS = [];
+    this._tripStartT = null;
     this.trace = [];
     this._meta = [];
   }
@@ -423,7 +431,8 @@ const BDES_EV = {
   HANCON_DELIV: 13, AGV_DEPART: 14, AGV_FREE: 15, AMM_DEADLINE: 16,
   AMM_FREE: 17, SKU_DELIVER: 18, ACR_RETURNED: 19, INBOUND_PICKED: 20,
   CTU_DEPOT_ENTER: 21, CTU_DEPOT_ARRIVED: 22, AGV_DEPOT_ENTER: 23, AGV_DEPOT_ARRIVED: 24,
-  LINE_END_CYCLE: 25,
+  LINE_END_CYCLE: 25, AMM_DEPOT_ENTER: 26, AMM_DEPOT_ARRIVED: 27, AMM_SORTER_SORTED: 28,
+  DAY_MORNING_PRESTAGE: 29,
 };
 const FUSER_ONLY_RETURN_SAVING_M_JS = 45.6;
 
@@ -474,6 +483,10 @@ function _createBrowserDesNetwork(simNet, baseSPerM) {
   const agvExCids = Array.from({ length: AGV_DEPOT_ROWS_JS }, (_, r) => byName[`AGV_EX_${r}`]);
   const agvBayCids = Array.from({ length: AGV_DEPOT_ROWS_JS }, (_, r) =>
     Array.from({ length: AGV_DEPOT_COLS_JS }, (_, p) => byName[`AGV_B_${r}_${p}`]));
+  const ammEnCids = Array.from({ length: AMM_DEPOT_ROWS_JS }, (_, r) => byName[`AMM_EN_${r}`]);
+  const ammExCids = Array.from({ length: AMM_DEPOT_ROWS_JS }, (_, r) => byName[`AMM_EX_${r}`]);
+  const ammBayCids = Array.from({ length: AMM_DEPOT_ROWS_JS }, (_, r) =>
+    Array.from({ length: AMM_DEPOT_COLS_JS }, (_, p) => byName[`AMM_B_${r}_${p}`]));
 
   const buildRouteCells = (fleet, corrStops, depotLane = -1) => {
     let seq;
@@ -485,6 +498,10 @@ function _createBrowserDesNetwork(simNet, baseSPerM) {
       seq = [agvBayCids[depotLane][0]];
       for (let r = depotLane; r >= 0; r--) seq.push(agvExCids[r]);
       seq = seq.concat(chains.agv_out_prefix, chains.shutter_ws_out);
+    } else if (fleet === 'AMM' && depotLane >= 0) {
+      seq = [ammBayCids[depotLane][0]];
+      for (let r = depotLane; r >= 0; r--) seq.push(ammExCids[r]);
+      seq = seq.concat(chains.amm_depot_to_hanc, chains.amm_main_out, chains.shutter_ws_out);
     } else {
       seq = fleet === 'CTU'
         ? chains.ctu_out_prefix.concat(chains.shutter_ws_out)
@@ -512,7 +529,7 @@ function _createBrowserDesNetwork(simNet, baseSPerM) {
     for (const c of chains.cross_to_pt33) seq.push(c);
     const suf = fleet === 'CTU'
       ? (depotLane >= 0 ? chains.ctu_ret_to_depot : chains.ctu_ret_suffix)
-      : (fleet === 'AGV' ? chains.agv_ret_suffix : chains.amm_ret_suffix);
+      : (fleet === 'AGV' ? chains.agv_ret_suffix : (depotLane >= 0 ? chains.amm_ret_to_depot : chains.amm_ret_suffix));
     for (const c of suf) seq.push(c);
     return { seq, stopPos };
   };
@@ -673,12 +690,12 @@ function _createBrowserDesNetwork(simNet, baseSPerM) {
     return { seq, bayIdx, portIdx, chargeIdx, lane, neededDir, aisleExitIdx, turn1Idx, turn2Idx, needsTurn };
   };
 
-  const buildScaledSteps = (seq, firstStIdx, lastStIdx, targetGoS, targetBackS, dwellsMap, cargoList, retPrioSet, goStartIdx = 0) => {
+  const buildScaledSteps = (seq, firstStIdx, lastStIdx, targetGoS, targetBackS, dwellsMap, cargoList, retPrioSet, goStartIdx = 0, stepSPerM = baseSPerM) => {
     const nSeq = seq.length;
     const baseTs = new Float64Array(nSeq);
     let lineGo = 0, extGo = 0, lineBk = 0, extBk = 0;
     for (let k = 1; k < nSeq; k++) {
-      const bt = cellDist(seq[k - 1], seq[k]) * baseSPerM;
+      const bt = cellDist(seq[k - 1], seq[k]) * stepSPerM;
       baseTs[k] = bt;
       if (k > goStartIdx && k <= firstStIdx) {
         if (cellIsLine[seq[k]]) lineGo += bt; else extGo += bt;
@@ -709,7 +726,7 @@ function _createBrowserDesNetwork(simNet, baseSPerM) {
 
   return {
     cells, cellIsLine, byName, chains, stationCid, watchers,
-    ctuEnCids, ctuExCids, ctuBayCids, agvEnCids, agvExCids, agvBayCids,
+    ctuEnCids, ctuExCids, ctuBayCids, agvEnCids, agvExCids, agvBayCids, ammEnCids, ammExCids, ammBayCids,
     allCauses: simNet.all_causes,
     cellDist, canEnter, buildRouteCells, buildAcrRouteCells, buildScaledSteps,
   };
@@ -854,7 +871,7 @@ class BrowserDesSim {
     this.nAcr = Math.max(1, Math.min(30, Math.round(cfg.n_acr)));
     this.nCtu = Math.max(1, Math.min(36, Math.round(cfg.n_ctu)));
     this.nAgv = Math.max(1, Math.min(30, Math.round(cfg.n_agv)));
-    this.nAmm = Math.max(1, Math.min(8, Math.round(cfg.n_amm)));
+    this.nAmm = Math.max(1, Math.min(AMM_DEPOT_ROWS_JS * AMM_DEPOT_COLS_JS, Math.round(cfg.n_amm)));
     this.nShifts = cfg.n_shifts >= 5 ? 5 : 1;
     this.taktS = Number(polP.takt_s ?? 115.0);
     this.delayMarginTakts = Number(polP.delay_margin_takts ?? 2.0);
@@ -872,8 +889,19 @@ class BrowserDesSim {
     this.initStockMode = cfg.init_stock_mode || 'steady';
     this.rackPolicy = cfg.rack_policy || 'flexible';
     this.pullTriggerMode = cfg.pull_trigger_mode || 'box_place';
+    this.hotSkuExtraMap = new Map(Array.isArray(cfg.hot_sku_extra_boxes) ? cfg.hot_sku_extra_boxes : []);
+    this.morningPrestageByPart = new Map(Array.isArray(cfg.morning_prestage_extra_boxes) ? cfg.morning_prestage_extra_boxes : []);
+    this.faultDelayMap = new Map(Array.isArray(cfg.fault_sku_delay_takts) ? cfg.fault_sku_delay_takts : []);
+    this.agvBypassLineLock = Boolean(cfg.agv_bypass_line_lock);
+    this.morningPrestageMap = new Map();
 
-    this.baseSPerM = 60.0 / 25.0;
+    this.speedMPerMin = Number(polP.speed_m_per_min ?? 25.0);
+    this.ctuSpeedMPerMin = Number(polP.ctu_speed_m_per_min ?? 30.0);
+    this.baseSPerM = 60.0 / this.speedMPerMin;
+    this.ctuSPerM = 60.0 / this.ctuSpeedMPerMin;
+    this.agvInstantBatch = cfg.agv_instant_batch !== undefined
+      ? Boolean(cfg.agv_instant_batch)
+      : (polP.agv_instant_batch !== undefined ? Boolean(polP.agv_instant_batch) : true);
     this.acrSPerM = 1.0 / ACR_SPEED_M_S_JS;
     this.acrCycleS = Number(polP.acr_cycle_s ?? 340.0);
     this.ctuPickS = Number(polP.ctu_pick_s ?? 13.0);
@@ -921,6 +949,10 @@ class BrowserDesSim {
       this.net, 'AGV', this.agvs, this.net.agvEnCids, this.net.agvBayCids, this.net.agvExCids,
       this.net.byName.AGV_CHARGE_A, agvInitSlotJS, AGV_DEPOT_ROWS_JS, depotSPerM, startMoverBound
     );
+    this.ammDepot = _createBrowserDesDepotManager(
+      this.net, 'AMM', this.amms, this.net.ammEnCids, this.net.ammBayCids, this.net.ammExCids,
+      this.net.byName.WH_RET_EV_15, ammInitSlotJS, AMM_DEPOT_ROWS_JS, depotSPerM, startMoverBound
+    );
 
     this.convOutCount = 0;
     this.convOutWaiters = [];
@@ -930,7 +962,14 @@ class BrowserDesSim {
     this.invOrders = [];
     this.invDispatches = [];
     this.invDeliveries = [];
+    this.invDeliveriesDetail = [];
+    this.invPrestages = [];
     this.invStockouts = [];
+    this.leadTimes = [[], [], []];
+    this.leadTimesByLine = {};
+    for (const u of UNITS_ORDER_JS) this.leadTimesByLine[u] = [[], [], []];
+    this.cycleTimes = [[], [], []];
+    this.vehTripStart = new Map();
     this.stockoutLog = [];
     this.firstDelivT = new Array(this.nSkus).fill(null);
     this.day1Missed = { 'FUSER': 0, 'CONVEYING ASSY': 0, 'DLP': 0, 'IMAGE': 0 };
@@ -967,7 +1006,7 @@ class BrowserDesSim {
     this.hanconSortedFull = { P: 0, S: 0 };
     this.hanconBaffaRecycled = 0;
 
-    const estCtuCycle = 813.0;
+    const estCtuCycle = 59.0 + 754.0 * (25.0 / this.ctuSpeedMPerMin);
     this.ctuFailProb = 0.0;
     this.ctuEffMttr = 0.0;
     if (this.ctuAvail <= 0.30) {
@@ -1050,9 +1089,10 @@ class BrowserDesSim {
       const partNo = r[0], unit = r[2], std = r[3], stdNum = r[4], modeIdx = r[5], usage = r[6], qtyBox = r[7];
       const mode = MODE_NAMES_JS[modeIdx];
       const corr = (unit === 'FUSER' || unit === 'CONVEYING ASSY') ? 'UPPER' : 'LOWER';
-      const goS = sm[0] * this.baseSPerM;
+      const sPerM = modeIdx === 0 ? this.ctuSPerM : this.baseSPerM;
+      const goS = sm[0] * sPerM;
       const backM = (this.fuserOnly && unit === 'FUSER') ? Math.max(40.0, sm[1] - FUSER_ONLY_RETURN_SAVING_M_JS) : sm[1];
-      const backS = backM * this.baseSPerM;
+      const backS = backM * sPerM;
       const secPerBox = (qtyBox / usage) * this.taktS;
       let baseLt = 0.0;
       if (modeIdx === 0) {
@@ -1064,15 +1104,36 @@ class BrowserDesSim {
         const tripHandle = this.ammMaxBatch * (this.ammWhLoadS + this.ammWhDropS + this.ammOpenLidS + this.ammCollectS + this.ammSupplyS);
         baseLt = goS + tripHandle + this.ammSafetyS;
       }
-      const pol = computeSkuPullPolicyJS(modeIdx, usage, qtyBox, secPerBox, baseLt, policyOpts);
-      const maxB = pol.maxB;
-      const rop = pol.rop;
-      let initH = this.rngUniform(pol.initLo, pol.initHi);
-      if (this.initStockMode === 'zero') initH = 0.0;
+      const skuDelayTakts = this.faultDelayMap.has(partNo) ? Number(this.faultDelayMap.get(partNo)) : this.delayMarginTakts;
+      const pol = computeSkuPullPolicyJS(modeIdx, usage, qtyBox, secPerBox, baseLt, {
+        ...policyOpts,
+        delayMarginTakts: skuDelayTakts,
+      });
+      let maxB = pol.maxB;
+      let rop = pol.rop;
+      let initLo = pol.initLo;
+      let initHi = pol.initHi;
+      const extraB = Number(this.hotSkuExtraMap.get(partNo) || 0);
+      if (extraB > 0) {
+        maxB += extraB;
+        rop = Math.min(maxB * qtyBox - usage, rop + extraB * qtyBox);
+        initLo = Math.min(maxB * qtyBox, initLo + extraB * qtyBox);
+        initHi = Math.min(maxB * qtyBox, initHi + extraB * qtyBox);
+      }
+      let initH = this.rngUniform(initLo, initHi);
+      if (!this.activeUnitSet.has(unit)) initH = qtyBox;
+      else if (this.initStockMode === 'zero') initH = 0.0;
       else if (this.initStockMode === 'one_box') initH = qtyBox;
+      const preB = Math.round(Number(this.morningPrestageByPart.get(partNo) || 0));
+      if (preB > 0 && this.activeUnitSet.has(unit)) {
+        this.morningPrestageMap.set(i, preB);
+        maxB += preB;
+        initH += preB * qtyBox;
+      }
       const sk = {
         idx: i, partNo, unit, std, stdNum, modeIdx, mode, corr, usage, qtyBox,
         processK: sm[2], cellconMat: sm[3], goS, backS, rop, maxB, onHand: initH,
+        delayTakts: skuDelayTakts,
         onOrder: 0, inTransitDeliv: 0, stockoutEvents: 0,
       };
       this.liveSkus[i] = sk;
@@ -1151,6 +1212,9 @@ class BrowserDesSim {
           return;
         }
         this.convOutCount += 1;
+        dcause = '';
+      } else if (dcause === 'AGV_BAY_RELEASE') {
+        if (mover.currCell >= 0) this._releaseCell(mover.currCell, mover, now);
         dcause = '';
       } else if (typeof dcause === 'string' && dcause.startsWith('CONV_AT:')) {
         const arrT = Number(dcause.slice(8));
@@ -1326,6 +1390,7 @@ class BrowserDesSim {
         const reqT = item[0], jobType = item[1], sidx = item[2], inCidx = item[3]; // 0=OUT, 1=HANC, 2=INB
         const v = this.acrs[vid];
         v.trips += 1; v.boxes += 1;
+        v._tripStartT = now;
         const [rackIdx, face, bayZ, lane] = this._acrTargetForJob(blk, jobType, sidx);
         this.acrAisleLock[blk][lane] += 1;
         const isInb = jobType === 2;
@@ -1418,6 +1483,8 @@ class BrowserDesSim {
       this.ctuDepot.markDeparting(vid);
       const v = this.ctus[vid];
       v.trips += 1; v.boxes += 1;
+      v._tripStartT = now;
+      const ctuTripCtx = { batchNb: 1, tDisp: now, loaded0: v.busyS[0], empty0: v.busyS[1], blk0: v.busyS[2], op0: v.busyS[3], tracker: v };
       const sk = this.liveSkus[sidx];
       sk.inTransitDeliv += 1;
       const ctuGv = this.vehOff.CTU + vid;
@@ -1440,7 +1507,7 @@ class BrowserDesSim {
       if (downS > 0 && !downOnLine) dm.set(0, [[downS, 2, 0, 0, `CTU staging reset ${Math.round(downS)}s`, null, 'CTU_MINOR_STOP', 0]]);
       const stDwells = [];
       if (downS > 0 && downOnLine) stDwells.push([downS, 2, 1, 0, `CTU minor stop ${Math.round(downS)}s`, null, 'CTU_MINOR_STOP', 0]);
-      stDwells.push([this.ctuSwapS, 3, 1, 1, `Swap 1-1 @ ${sk.unit} ${sk.std}`, [BDES_EV.SKU_DELIVER, [reqT, sidx, 0, ctuGv]], '', 0]);
+      stDwells.push([this.ctuSwapS, 3, 1, 1, `Swap 1-1 @ ${sk.unit} ${sk.std}`, [BDES_EV.SKU_DELIVER, [reqT, sidx, 0, ctuGv, 1, 1, ctuTripCtx]], '', 0]);
       dm.set(stIdx, stDwells);
       dm.set(pt32Idx, [[this.ctuEmptyDropS, 3, 0, 1, 'Drop empty Oricon @ 32', [BDES_EV.PT32_DROP, sidx], '', 0]]);
       const cg = new Array(seq.length);
@@ -1451,7 +1518,7 @@ class BrowserDesSim {
         else cg[k] = [1, 0, 0, '→Bãi chờ CTU'];
       }
       const targetBkS = Math.max(60.0, sk.backS - 42.0);
-      const steps = this.net.buildScaledSteps(seq, stIdx, stIdx, sk.goS, targetBkS, dm, cg, new Set([xingAmmIdx]), 0);
+      const steps = this.net.buildScaledSteps(seq, stIdx, stIdx, sk.goS, targetBkS, dm, cg, new Set([xingAmmIdx]), 0, this.ctuSPerM);
       this._startMover(v, steps, now, [BDES_EV.CTU_DEPOT_ENTER, vid], true, true);
     }
   }
@@ -1468,30 +1535,32 @@ class BrowserDesSim {
         this.agvPending[cn].sort((a, b) => (this._agvUrgency(a[1]) - this._agvUrgency(b[1])) || (a[0] - b[0]));
       }
     }
-    for (let si = 0; si < this.agvStaging.length; si++) {
-      const st = this.agvStaging[si];
-      const q = this.agvPending[st.corr];
-      let i = 0;
-      while (i < q.length && st.items.length < this.agvMaxBatch) {
-        const [reqT, sidx] = q[i];
-        const sk = this.liveSkus[sidx];
-        const pKey = `${sk.unit}|${sk.processK}`;
-        if (st.usedProcs.has(pKey)) { i++; continue; }
-        const candStart = Math.max(now, st.loaderFree);
-        const candDone = candStart + this.agvLoadBoxS;
-        if (candDone > st.startT + this.agvBatchWinS + 1e-9) break;
-        q.splice(i, 1);
-        sk.inTransitDeliv += 1;
-        const v = this.agvs[st.vid];
-        if (candStart > st.loaderFree + 1e-9) v.addInterval(st.loaderFree, candStart, 2, this.horizonS, [st.bayXy], st.items.length, 0, 'Wait batch window', 'AGV_BATCH_WAIT');
-        v.addInterval(candStart, candDone, 3, this.horizonS, [st.bayXy], st.items.length + 1, 0, `Pick+Scan ${sk.partNo}`, '');
-        this.invDispatches.push([Math.round(candStart * 10) * 0.1, sidx, this.vehOff.AGV + st.vid, 1]);
-        st.items.push([reqT, sidx]);
-        st.usedProcs.add(pKey);
-        st.loaderFree = candDone;
-        if (st.items.length === this.agvMaxBatch || candDone > st.departT) {
-          st.departT = candDone;
-          this.push(candDone, BDES_EV.AGV_DEPART, st.id);
+    if (!this.agvInstantBatch) {
+      for (let si = 0; si < this.agvStaging.length; si++) {
+        const st = this.agvStaging[si];
+        const q = this.agvPending[st.corr];
+        let i = 0;
+        while (i < q.length && st.items.length < this.agvMaxBatch) {
+          const [reqT, sidx] = q[i];
+          const sk = this.liveSkus[sidx];
+          const pKey = `${sk.unit}|${sk.processK}`;
+          if (st.usedProcs.has(pKey)) { i++; continue; }
+          const candStart = Math.max(now, st.loaderFree);
+          const candDone = candStart + this.agvLoadBoxS;
+          if (candDone > st.startT + this.agvBatchWinS + 1e-9) break;
+          q.splice(i, 1);
+          sk.inTransitDeliv += 1;
+          const v = this.agvs[st.vid];
+          if (candStart > st.loaderFree + 1e-9) v.addInterval(st.loaderFree, candStart, 2, this.horizonS, [st.bayXy], st.items.length, 0, 'Wait batch window', 'AGV_BATCH_WAIT');
+          v.addInterval(candStart, candDone, 3, this.horizonS, [st.bayXy], st.items.length + 1, 0, `Pick+Scan ${sk.partNo}`, '');
+          this.invDispatches.push([Math.round(candStart * 10) * 0.1, sidx, this.vehOff.AGV + st.vid, 1]);
+          st.items.push([reqT, sidx]);
+          st.usedProcs.add(pKey);
+          st.loaderFree = candDone;
+          if (st.items.length === this.agvMaxBatch || candDone > st.departT) {
+            st.departT = candDone;
+            this.push(candDone, BDES_EV.AGV_DEPART, st.id);
+          }
         }
       }
     }
@@ -1504,6 +1573,7 @@ class BrowserDesSim {
       const [vid, depotLane] = picked;
       const [, bayXy] = this.agvDepot.markStaging(vid);
       const v = this.agvs[vid];
+      v._tripStartT = now;
       const [reqT, sidx] = this.agvPending[corr].shift();
       const sk = this.liveSkus[sidx];
       sk.inTransitDeliv += 1;
@@ -1511,7 +1581,11 @@ class BrowserDesSim {
       v.addInterval(now, loadEnd, 3, this.horizonS, [bayXy], 1, 0, `Pick+Scan ${sk.partNo}`, '');
       this.invDispatches.push([Math.round(now * 10) * 0.1, sidx, this.vehOff.AGV + vid, 1]);
       const stId = this.evSeq + 1;
-      const stRec = { id: stId, vid, depotLane, bayXy, corr, startT: now, loaderFree: loadEnd, departT: Math.max(now + this.agvBatchWinS, loadEnd), items: [[reqT, sidx]], usedProcs: new Set([`${sk.unit}|${sk.processK}`]) };
+      const stRec = {
+        id: stId, vid, depotLane, bayXy, corr, startT: now, loaderFree: loadEnd,
+        departT: this.agvInstantBatch ? loadEnd : Math.max(now + this.agvBatchWinS, loadEnd),
+        items: [[reqT, sidx]], usedProcs: new Set([`${sk.unit}|${sk.processK}`]),
+      };
       this.agvStaging.push(stRec);
       const q = this.agvPending[corr];
       let i = 0;
@@ -1521,7 +1595,7 @@ class BrowserDesSim {
         const pk2 = `${sk2.unit}|${sk2.processK}`;
         if (stRec.usedProcs.has(pk2)) { i++; continue; }
         const cStart = stRec.loaderFree, cDone = cStart + this.agvLoadBoxS;
-        if (cDone > stRec.startT + this.agvBatchWinS + 1e-9) break;
+        if (!this.agvInstantBatch && cDone > stRec.startT + this.agvBatchWinS + 1e-9) break;
         q.splice(i, 1);
         sk2.inTransitDeliv += 1;
         v.addInterval(cStart, cDone, 3, this.horizonS, [bayXy], stRec.items.length + 1, 0, `Pick+Scan ${sk2.partNo}`, '');
@@ -1530,7 +1604,9 @@ class BrowserDesSim {
         stRec.usedProcs.add(pk2);
         stRec.loaderFree = cDone;
       }
-      if (stRec.items.length === this.agvMaxBatch || stRec.loaderFree > stRec.departT) stRec.departT = stRec.loaderFree;
+      if (this.agvInstantBatch || stRec.items.length === this.agvMaxBatch || stRec.loaderFree > stRec.departT) {
+        stRec.departT = stRec.loaderFree;
+      }
       this.push(stRec.departT, BDES_EV.AGV_DEPART, stId);
     }
   }
@@ -1543,10 +1619,14 @@ class BrowserDesSim {
     this.agvStaging.splice(mIdx, 1);
     const vid = st.vid, v = this.agvs[vid];
     this.agvDepot.markDeparting(vid);
-    if (now > st.loaderFree + 1e-9) v.addInterval(st.loaderFree, now, 2, this.horizonS, [st.bayXy], st.items.length, 0, 'Wait batch cutoff', 'AGV_BATCH_WAIT');
+    if (!this.agvInstantBatch && now > st.loaderFree + 1e-9) {
+      v.addInterval(st.loaderFree, now, 2, this.horizonS, [st.bayXy], st.items.length, 0, 'Wait batch cutoff', 'AGV_BATCH_WAIT');
+    }
+    const agvLegacyWait = this.agvInstantBatch ? 0.0 : Math.max(0.0, now - st.loaderFree);
     const items = st.items.slice().sort((a, b) => stationRouteOrderJS(this.liveSkus[a[1]].unit, this.liveSkus[a[1]].stdNum) - stationRouteOrderJS(this.liveSkus[b[1]].unit, this.liveSkus[b[1]].stdNum));
     const nb = items.length;
     v.trips += 1; v.boxes += nb;
+    const agvTripCtx = { batchNb: nb, tStart: st.startT, tDepart: now, legacyBatchWait: agvLegacyWait, loaded0: v.busyS[0], empty0: v.busyS[1], blk0: v.busyS[2], op0: v.busyS[3], tracker: v };
     const firstSk = this.liveSkus[items[0][1]], lastSk = this.liveSkus[items[nb - 1][1]];
     const stopPairs = items.map(x => [this.liveSkus[x[1]].unit, this.liveSkus[x[1]].stdNum]);
     const { seq, stopPos } = this.net.buildRouteCells('AGV', [[firstSk.corr, stopPairs]], st.depotLane);
@@ -1564,7 +1644,8 @@ class BrowserDesSim {
       const sPos = stopIndices[j], sk = this.liveSkus[sidx];
       let dl = dm.get(sPos);
       if (!dl) { dl = []; dm.set(sPos, dl); }
-      dl.push([this.agvXyzDwellS, 3, fullCnt, emptyCnt, `Supply @ ${sk.unit} ${sk.std}`, [BDES_EV.SKU_DELIVER, [reqT, sidx, 1, agvGv]], '', 0]);
+      const bayCause = (this.agvBypassLineLock && (sk.unit === 'DLP' || sk.unit === 'CONVEYING ASSY')) ? 'AGV_BAY_RELEASE' : '';
+      dl.push([this.agvXyzDwellS, 3, fullCnt, emptyCnt, `Supply @ ${sk.unit} ${sk.std}`, [BDES_EV.SKU_DELIVER, [reqT, sidx, 1, agvGv, nb, j + 1, agvTripCtx]], bayCause, 0]);
       fullCnt -= 1;
       dl.push([this.agvUtTravelS, fullCnt > 0 ? 0 : 1, fullCnt, emptyCnt, '→Under Table', null, '', 0.18]);
       dl.push([this.agvXyzDwellS, 3, fullCnt, emptyCnt + 1, 'Collect empty (Under Table)', null, '', 0.18]);
@@ -1587,29 +1668,41 @@ class BrowserDesSim {
     this._startMover(v, steps, now, [BDES_EV.AGV_DEPOT_ENTER, vid], true, true);
   }
 
-  // AMM Dispatch (Upper HAN-CON <= ammMaxBatch Cellcon, 127s/cellcon)
+  // AMM Dispatch (Upper HAN-CON <= ammMaxBatch Cellcon, 127s/cellcon, sequential 1-way FIFO depot)
   _tryDispatchAmm(now) {
     const byName = this.net.byName;
     while (this.ammPending.length) {
-      const vid = this._findFreeVeh(this.amms, now);
-      if (vid < 0) break;
+      const picked = this.ammDepot.pickHead(now);
+      if (!picked) break;
       this.ammPending.sort((a, b) => a[0] - b[0]);
       const earliestDl = this.ammPending[0][0];
-      if (!(this.ammPending.length >= this.ammMaxBatch || now >= earliestDl - 1e-6)) break;
       const leadCorr = this.liveSkus[this.ammPending[0][2]].corr;
-      const sameC = this.ammPending.filter(x => this.liveSkus[x[2]].corr === leadCorr);
-      const otherC = this.ammPending.filter(x => this.liveSkus[x[2]].corr !== leadCorr);
-      const chosen = sameC.length >= this.ammMaxBatch ? sameC.slice(0, this.ammMaxBatch) : sameC.concat(otherC.slice(0, this.ammMaxBatch - sameC.length));
+      const upperC = this.ammPending.filter(x => this.liveSkus[x[2]].corr === 'UPPER');
+      const lowerC = this.ammPending.filter(x => this.liveSkus[x[2]].corr === 'LOWER');
+      let sameC = leadCorr === 'UPPER' ? upperC : lowerC;
+      if (now >= earliestDl - 1e-6) {
+        // Deadline reached for leadCorr -> strictly dispatch sameC only
+      } else if (sameC.length >= this.ammMaxBatch) {
+        // Lead corridor reached full batch
+      } else if (upperC.length >= this.ammMaxBatch) {
+        sameC = upperC;
+      } else if (lowerC.length >= this.ammMaxBatch) {
+        sameC = lowerC;
+      } else {
+        break;
+      }
+      const [vid, depotLane] = picked;
+      this.ammDepot.markDeparting(vid);
+      const chosen = sameC.slice(0, this.ammMaxBatch);
       const chosenSet = new Set(chosen);
       this.ammPending = this.ammPending.filter(x => !chosenSet.has(x));
-      const items = chosen.slice().sort((a, b) => {
-        const ca = this.liveSkus[a[2]].corr === leadCorr ? 0 : 1;
-        const cb = this.liveSkus[b[2]].corr === leadCorr ? 0 : 1;
-        if (ca !== cb) return ca - cb;
-        return stationRouteOrderJS(this.liveSkus[a[2]].unit, this.liveSkus[a[2]].stdNum) - stationRouteOrderJS(this.liveSkus[b[2]].unit, this.liveSkus[b[2]].stdNum);
-      });
+      const items = chosen.slice().sort((a, b) =>
+        stationRouteOrderJS(this.liveSkus[a[2]].unit, this.liveSkus[a[2]].stdNum) - stationRouteOrderJS(this.liveSkus[b[2]].unit, this.liveSkus[b[2]].stdNum)
+      );
       const nb = items.length, v = this.amms[vid];
       v.trips += 1; v.boxes += nb;
+      v._tripStartT = now;
+      const ammTripCtx = { batchNb: nb, tDisp: now, loaded0: v.busyS[0], empty0: v.busyS[1], blk0: v.busyS[2], op0: v.busyS[3], tracker: v };
       this.hanconRackLevel = Math.max(0, this.hanconRackLevel - 1);
       this.hanconRackMin = Math.min(this.hanconRackMin, this.hanconRackLevel);
       const corrGroups = [];
@@ -1619,7 +1712,7 @@ class BrowserDesSim {
         else corrGroups[corrGroups.length - 1][1].push(it);
       }
       const corrStops = corrGroups.map(([cn, gis]) => [cn, gis.map(it => [this.liveSkus[it[2]].unit, this.liveSkus[it[2]].stdNum])]);
-      const { seq, stopPos } = this.net.buildRouteCells('AMM', corrStops);
+      const { seq, stopPos } = this.net.buildRouteCells('AMM', corrStops, depotLane);
       const stopIndices = [];
       for (let g = 0; g < corrGroups.length; g++) {
         for (const it of corrGroups[g][1]) stopIndices.push(stopPos.get(`${g}|${this.liveSkus[it[2]].unit}|${this.liveSkus[it[2]].stdNum}`));
@@ -1627,12 +1720,16 @@ class BrowserDesSim {
       const firstSk = this.liveSkus[items[0][2]], lastSk = this.liveSkus[items[nb - 1][2]];
       const firstStIdx = stopIndices[0], lastStIdx = stopIndices[nb - 1];
       const ammChgIdx = seq.indexOf(byName.AMM_CHARGE_A);
-      const cellPickIdx = byName.CELLCON_PICK !== undefined ? seq.indexOf(byName.CELLCON_PICK) : 0;
+      const hancIdx = seq.indexOf(byName.HANC_LOAD);
+      const cellPickIdx = byName.CELLCON_PICK !== undefined ? seq.indexOf(byName.CELLCON_PICK) : hancIdx;
+      const sorterDropIdx = seq.indexOf(byName.AMM_SORTER_DROP);
       const whTotalLoad = nb * this.ammWhLoadS;
-      const whHancSwap = cellPickIdx > 0 ? Math.min(15.0, whTotalLoad * 0.35) : 0.0;
+      const whHancSwap = cellPickIdx > hancIdx ? Math.min(15.0, whTotalLoad * 0.35) : 0.0;
       const whCellPick = Math.max(0.0, whTotalLoad - whHancSwap);
+      const whDrop = nb * this.ammWhDropS;
       const dm = new Map();
-      if (whHancSwap > 0) dm.set(0, [[whHancSwap, 3, 0, 1, 'Pull empty HAN-CON @ HAN_C棚', null, '', 0]]);
+      if (this.ammChargeS > 0) dm.set(ammChgIdx, [[this.ammChargeS, 4, 0, 0, 'Charge 20s @A (AMM)', null, '', 0]]);
+      if (whHancSwap > 0) dm.set(hancIdx, [[whHancSwap, 3, 0, 1, 'Pull empty HAN-CON @ HAN_C棚', null, '', 0]]);
       if (whCellPick > 0) dm.set(cellPickIdx, [[whCellPick, 3, nb, 0, `Pick ${nb} Cellcon @ 4 CELL-CON`, null, '', 0]]);
       let fullCnt = nb, emptyCnt = 0;
       const matsReturned = [];
@@ -1647,28 +1744,30 @@ class BrowserDesSim {
         dl.push([this.ammOpenLidS, 3, fullCnt, emptyCnt, 'Open HAN-CON lid (12s)', null, '', 0]);
         dl.push([this.ammCollectS, 3, fullCnt, emptyCnt + 1, `Collect empty Cellcon (${sk.cellconMat})`, null, '', 0]);
         emptyCnt += 1;
-        dl.push([this.ammSupplyS, 3, fullCnt, emptyCnt, `Supply ${sk.partNo} (On Table)`, [BDES_EV.SKU_DELIVER, [reqT, sidx, 2, ammGv]], '', 0]);
+        dl.push([this.ammSupplyS, 3, fullCnt, emptyCnt, `Supply ${sk.partNo} (On Table)`, [BDES_EV.SKU_DELIVER, [reqT, sidx, 2, ammGv, nb, j + 1, ammTripCtx]], '', 0]);
         fullCnt -= 1;
         matsReturned.push(sk.cellconMat || 'P');
         cargoAfter.set(sPos, [fullCnt, emptyCnt]);
       }
-      const chgDl = dm.get(ammChgIdx) || [];
-      chgDl.push([this.ammChargeS, 4, 0, emptyCnt, 'Charge 20s @A (AMM)', null, '', 0]);
-      dm.set(ammChgIdx, chgDl);
-      const dropDl = dm.get(seq.length - 1) || [];
-      dropDl.push([nb * this.ammWhDropS, 3, 0, emptyCnt, 'Drop/sort empty HAN-CON', null, '', 0]);
-      dm.set(seq.length - 1, dropDl);
+      if (whDrop > 0) {
+        const dropDl = dm.get(sorterDropIdx) || [];
+        dropDl.push([whDrop, 3, 0, emptyCnt, 'Drop/sort empty HAN-CON', [BDES_EV.AMM_SORTER_SORTED, matsReturned], '', 0]);
+        dm.set(sorterDropIdx, dropDl);
+      }
       const cg = new Array(seq.length);
       let curF = nb, curE = 0;
       for (let k = 0; k < seq.length; k++) {
-        if (k < cellPickIdx) cg[k] = [1, 0, 1, '空HAN-C→4 giá CELL-CON'];
+        if (k <= hancIdx) cg[k] = [1, 0, 0, 'Bãi→A→HAN_C棚'];
+        else if (k <= cellPickIdx) cg[k] = [1, 0, 1, '空HAN-C→4 giá CELL-CON'];
         else if (k <= firstStIdx) cg[k] = [0, curF, curE, `AMM(${nb}c)→${firstSk.unit} ${firstSk.std}`];
         else if (k <= lastStIdx) cg[k] = [curF > 0 ? 0 : 1, curF, curE, `AMM→next (${curF}f/${curE}e)`];
-        else cg[k] = [1, 0, curE, '→AMM Charge A & HAN_C棚'];
+        else if (k <= sorterDropIdx) cg[k] = [1, 0, curE, 'Ret→Phân loại vỏ P/S'];
+        else cg[k] = [1, 0, 0, '→Bãi chờ AMM'];
         if (cargoAfter.has(k)) { [curF, curE] = cargoAfter.get(k); }
       }
-      const steps = this.net.buildScaledSteps(seq, firstStIdx, lastStIdx, firstSk.goS, lastSk.backS, dm, cg, null);
-      this._startMover(v, steps, now, [BDES_EV.AMM_FREE, [vid, matsReturned]]);
+      const ammTargetBkS = Math.max(60.0, lastSk.backS - 27.0);
+      const steps = this.net.buildScaledSteps(seq, firstStIdx, lastStIdx, firstSk.goS, ammTargetBkS, dm, cg, null);
+      this._startMover(v, steps, now, [BDES_EV.AMM_DEPOT_ENTER, [vid, whDrop > 0 ? [] : matsReturned]], true, true);
     }
   }
 
@@ -1681,7 +1780,7 @@ class BrowserDesSim {
       this.agvPending[sk.corr].push([now, sk.idx]);
     } else {
       const tte = (sk.onHand / sk.usage) * this.taktS;
-      const estSvc = this.ammMaxBatch * (this.ammWhLoadS + this.ammOpenLidS + this.ammCollectS + this.ammSupplyS) + sk.goS + this.ammSafetyS + 2.0 * this.taktS;
+      const estSvc = this.ammMaxBatch * (this.ammWhLoadS + this.ammOpenLidS + this.ammCollectS + this.ammSupplyS) + sk.goS + this.ammSafetyS + (sk.delayTakts ?? 2.0) * this.taktS;
       const dl = Math.max(now, now + tte - estSvc);
       this.ammPending.push([dl, now, sk.idx]);
       this.push(dl, BDES_EV.AMM_DEADLINE, null);
@@ -1772,14 +1871,7 @@ class BrowserDesSim {
     this.lineStopped[unit] = false;
     this.lineStopStart[unit] = null;
     this.lineStopCause[unit] = null;
-    const endT = now + this.taktS;
-    if (endT <= this.horizonS + 1e-6) {
-      this.push(endT, BDES_EV.LINE_END_CYCLE, unit);
-    }
-  }
-
-  _handleLineEndCycle(unit, now) {
-    const list = this.skusByUnit[unit] || [];
+    // Match Python simulator.py 1:1: consume 1 machine & trigger PULL orders at start of Takt cycle
     for (let i = 0; i < list.length; i++) {
       const sk = list[i];
       const prev = sk.onHand;
@@ -1791,13 +1883,20 @@ class BrowserDesSim {
       }
       while (sk.onHand + sk.onOrder * sk.qtyBox <= sk.rop + 1e-9) this._fireSkuOrder(sk, now);
     }
-    const shIdx = Math.min(this.nShifts - 1, Math.max(0, Math.floor((now - 1e-6) / this.shiftS)));
-    this.lineMachinesShift[unit][shIdx] += 1;
-    this.lineMachinesTotal[unit] += 1;
     this._tryDispatchAcr(now);
     this._tryDispatchCtu(now);
     this._assignAgvPending(now);
     this._tryDispatchAmm(now);
+    const endT = now + this.taktS;
+    if (endT <= this.horizonS + 1e-6) {
+      this.push(endT, BDES_EV.LINE_END_CYCLE, unit);
+    }
+  }
+
+  _handleLineEndCycle(unit, now) {
+    const shIdx = Math.min(this.nShifts - 1, Math.max(0, Math.floor((now - 1e-6) / this.shiftS)));
+    this.lineMachinesShift[unit][shIdx] += 1;
+    this.lineMachinesTotal[unit] += 1;
     this._tryStartLineCycle(unit, now);
   }
 
@@ -1842,8 +1941,8 @@ class BrowserDesSim {
     if (tickNo < this.totalTicks) this.push((tickNo + 1) * this.taktS, BDES_EV.TICK, tickNo + 1);
   }
 
-  _handleAmmFree(now, pl) {
-    const matsRet = Array.isArray(pl) ? (pl[1] || []) : [];
+  _processAmmSortedMats(matsRet) {
+    if (!matsRet || !matsRet.length) return;
     let packedCnt = 0;
     for (let mi = 0; mi < matsRet.length; mi++) {
       const m = matsRet[mi] === 'S' ? 'S' : 'P';
@@ -1861,17 +1960,59 @@ class BrowserDesSim {
       this.hanconRackLevel = Math.max(0, this.hanconRackLevel - (packedCnt - 1));
       this.hanconRackMin = Math.min(this.hanconRackMin, this.hanconRackLevel);
     }
+  }
+
+  _handleAmmFree(now, pl) {
+    const matsRet = Array.isArray(pl) ? (pl[1] || []) : [];
+    this._processAmmSortedMats(matsRet);
     this._tryDispatchAmm(now);
   }
 
   _handleSkuDeliver(now, pl) {
-    const [, sidx, modeIdx, gVidx] = pl;
+    const [reqT, sidx, modeIdx, gVidx, batchNb = 1, stopRank = 1, tripCtx = null] = pl;
     const sk = this.liveSkus[sidx];
     if (this.firstDelivT[sidx] === null) this.firstDelivT[sidx] = now;
     sk.onHand += sk.qtyBox;
     sk.onOrder -= 1;
     if ((modeIdx === 0 || modeIdx === 1) && sk.inTransitDeliv > 0) sk.inTransitDeliv -= 1;
+    const ltS = Math.max(0, now - reqT);
+    this.leadTimes[modeIdx].push(ltS);
+    if (this.leadTimesByLine[sk.unit]) this.leadTimesByLine[sk.unit][modeIdx].push(ltS);
     this.invDeliveries.push([Math.round(now * 10) * 0.1, sidx, gVidx, Math.round(sk.onHand * 100) * 0.01]);
+    let prepS = 0, travelS = 0, blockS = 0, opS = 0;
+    if (tripCtx && tripCtx.tracker) {
+      const tr = tripCtx.tracker;
+      if (modeIdx === 0) {
+        travelS = Math.max(0, tr.busyS[0] - tripCtx.loaded0);
+        blockS = Math.max(0, tr.busyS[2] - tripCtx.blk0);
+        opS = this.ctuSwapS;
+        prepS = Math.max(0, ltS - travelS - blockS - opS);
+      } else if (modeIdx === 1) {
+        const prevStops = Math.max(0, stopRank - 1);
+        const utS = prevStops * this.agvUtTravelS;
+        travelS = Math.max(0, (tr.busyS[0] - tripCtx.loaded0) + (tr.busyS[1] - tripCtx.empty0) - utS);
+        blockS = Math.max(0, (tr.busyS[2] - tripCtx.blk0) + (tripCtx.legacyBatchWait || 0));
+        opS = Math.max(0, (tr.busyS[3] - tripCtx.op0) + utS);
+        prepS = Math.max(0, ltS - travelS - blockS - opS);
+      } else {
+        travelS = Math.max(0, tr.busyS[0] - tripCtx.loaded0);
+        blockS = Math.max(0, tr.busyS[2] - tripCtx.blk0);
+        opS = stopRank * (this.ammOpenLidS + this.ammCollectS + this.ammSupplyS);
+        prepS = Math.max(0, ltS - travelS - blockS - opS);
+      }
+    }
+    this.invDeliveriesDetail.push([
+      Math.round(reqT * 10),
+      Math.round(now * 10),
+      sidx,
+      gVidx,
+      batchNb,
+      stopRank,
+      Number(prepS.toFixed(1)),
+      Number(travelS.toFixed(1)),
+      Number(blockS.toFixed(1)),
+      Number(opS.toFixed(1)),
+    ]);
     const scI = this.stCodeOfSku[sidx];
     if (modeIdx === 0) {
       this.vSwaps.push([0, Math.round(Math.max(0, now - this.ctuSwapS) * 10), Math.round(now * 10), scI, gVidx]);
@@ -1908,6 +2049,7 @@ class BrowserDesSim {
   _runEventLoop() {
     const onCtuHeadReady = t => this._tryDispatchCtu(t);
     const onAgvHeadReady = t => this._assignAgvPending(t);
+    const onAmmHeadReady = t => this._tryDispatchAmm(t);
     while (this.pq.length) {
       const ev = this.pq.pop();
       const now = ev[0], kind = ev[2], pl = ev[3];
@@ -1919,6 +2061,7 @@ class BrowserDesSim {
         this._releaseCell(pCid, m, now);
         if (this.ctuDepot.bayToRc.has(pCid)) this.ctuDepot.onBayReleased(pCid, m.tracker.vid, now, BDES_EV.CTU_DEPOT_ARRIVED);
         else if (this.agvDepot.bayToRc.has(pCid)) this.agvDepot.onBayReleased(pCid, m.tracker.vid, now, BDES_EV.AGV_DEPOT_ARRIVED);
+        else if (this.ammDepot.bayToRc.has(pCid)) this.ammDepot.onBayReleased(pCid, m.tracker.vid, now, BDES_EV.AMM_DEPOT_ARRIVED);
         const onArr = m.steps[sIdx].onArrive;
         if (onArr) this.push(now, onArr[0], onArr[1]);
         this._runDwellOrAdvance(m, now);
@@ -1944,6 +2087,11 @@ class BrowserDesSim {
         this.acrQueues[blkIn].push([now, 2, idxIn, inCidx]);
         this._tryDispatchAcr(now);
       } else if (kind === BDES_EV.INBOUND_DONE || kind === BDES_EV.ACR_RETURNED) {
+        const vAcr = this.acrs[pl];
+        if (vAcr && vAcr._tripStartT !== null) {
+          vAcr.cycleTimesS.push(Math.max(0, now - vAcr._tripStartT));
+          vAcr._tripStartT = null;
+        }
         this._tryDispatchAcr(now);
       } else if (kind === BDES_EV.ACR_CONV_DROP) {
         const [visBlk, reqT, jobType, sidx] = pl;
@@ -1976,6 +2124,13 @@ class BrowserDesSim {
       } else if (kind === BDES_EV.PT32_DROP) {
         this.convItems.push([4, Math.round(Math.max(0, now - this.ctuEmptyDropS) * 10), Math.round(now * 10), Math.round((now + 45) * 10), pl]);
       } else if (kind === BDES_EV.CTU_DEPOT_ENTER) {
+        const vCtu = this.ctus[pl];
+        if (vCtu && vCtu._tripStartT !== null) {
+          const cycS = Math.max(0, now - vCtu._tripStartT);
+          vCtu.cycleTimesS.push(cycS);
+          this.cycleTimes[0].push(cycS);
+          vCtu._tripStartT = null;
+        }
         this.ctuDepot.beginReturnEntry(pl, now, BDES_EV.CTU_DEPOT_ARRIVED);
       } else if (kind === BDES_EV.CTU_DEPOT_ARRIVED) {
         this.ctuDepot.onStepArrived(pl[0], pl[1], pl[2], now, BDES_EV.CTU_DEPOT_ARRIVED, onCtuHeadReady);
@@ -1987,6 +2142,13 @@ class BrowserDesSim {
       } else if (kind === BDES_EV.AGV_DEPART) {
         this._executeAgvTrip(now, pl);
       } else if (kind === BDES_EV.AGV_DEPOT_ENTER) {
+        const vAgv = this.agvs[pl];
+        if (vAgv && vAgv._tripStartT !== null) {
+          const cycS = Math.max(0, now - vAgv._tripStartT);
+          vAgv.cycleTimesS.push(cycS);
+          this.cycleTimes[1].push(cycS);
+          vAgv._tripStartT = null;
+        }
         this.agvDepot.beginReturnEntry(pl, now, BDES_EV.AGV_DEPOT_ARRIVED);
       } else if (kind === BDES_EV.AGV_DEPOT_ARRIVED) {
         this.agvDepot.onStepArrived(pl[0], pl[1], pl[2], now, BDES_EV.AGV_DEPOT_ARRIVED, onAgvHeadReady);
@@ -1994,8 +2156,35 @@ class BrowserDesSim {
         this._assignAgvPending(now);
       } else if (kind === BDES_EV.AMM_DEADLINE) {
         this._tryDispatchAmm(now);
+      } else if (kind === BDES_EV.AMM_SORTER_SORTED) {
+        this._processAmmSortedMats(pl);
+      } else if (kind === BDES_EV.AMM_DEPOT_ENTER) {
+        const ammVid = Array.isArray(pl) ? pl[0] : pl;
+        const matsRet = Array.isArray(pl) ? (pl[1] || []) : [];
+        const vAmm = this.amms[ammVid];
+        if (vAmm && vAmm._tripStartT !== null) {
+          const cycS = Math.max(0, now - vAmm._tripStartT);
+          vAmm.cycleTimesS.push(cycS);
+          this.cycleTimes[2].push(cycS);
+          vAmm._tripStartT = null;
+        }
+        this._processAmmSortedMats(matsRet);
+        this.ammDepot.beginReturnEntry(ammVid, now, BDES_EV.AMM_DEPOT_ARRIVED);
+      } else if (kind === BDES_EV.AMM_DEPOT_ARRIVED) {
+        this.ammDepot.onStepArrived(pl[0], pl[1], pl[2], now, BDES_EV.AMM_DEPOT_ARRIVED, onAmmHeadReady);
       } else if (kind === BDES_EV.AMM_FREE) {
         this._handleAmmFree(now, pl);
+      } else if (kind === BDES_EV.DAY_MORNING_PRESTAGE) {
+        for (const [sidxP, preB] of this.morningPrestageMap.entries()) {
+          const skP = this.liveSkus[sidxP];
+          if (!this.activeUnitSet.has(skP.unit)) continue;
+          const targetEff = skP.rop + (preB + 1) * skP.qtyBox;
+          const curEff = skP.onHand + skP.onOrder * skP.qtyBox;
+          if (curEff < targetEff) {
+            skP.onHand += (targetEff - curEff);
+            this.invPrestages.push([Math.round(now * 10) * 0.1, sidxP, Math.round(skP.onHand * 100) * 0.01]);
+          }
+        }
       } else if (kind === BDES_EV.SKU_DELIVER) {
         this._handleSkuDeliver(now, pl);
       }
@@ -2036,14 +2225,17 @@ class BrowserDesSim {
       }
     }
     for (const st of this.agvStaging) {
-      if (st.loaderFree < this.horizonS) this.agvs[st.vid].addInterval(st.loaderFree, this.horizonS, 2, this.horizonS, [st.bayXy], st.items.length, 0, 'Wait batch cutoff', 'AGV_BATCH_WAIT');
+      if (!this.agvInstantBatch && st.loaderFree < this.horizonS) {
+        this.agvs[st.vid].addInterval(st.loaderFree, this.horizonS, 2, this.horizonS, [st.bayXy], st.items.length, 0, 'Wait batch cutoff', 'AGV_BATCH_WAIT');
+      }
     }
 
-    // Finalize vehicles, utilization, doorway & blocking summary
+    // Finalize vehicles, utilization, per-vehicle stats, doorway & blocking summary
     const fleetGroups = { ACR: this.acrs, CTU: this.ctus, AGV: this.agvs, AMM: this.amms };
     const utilPct = {};
     const statesPct = {};
     const vehTraces = [];
+    const vehicleStats = [];
     for (const fn of FLEETS) {
       const flist = fleetGroups[fn];
       const totals = [0, 0, 0, 0, 0, 0];
@@ -2052,7 +2244,39 @@ class BrowserDesSim {
         for (let s = 0; s < 6; s++) totals[s] += v.busyS[s];
         const vPct = {};
         for (let s = 0; s < 6; s++) vPct[STATES[s]] = Number(((v.busyS[s] / this.horizonS) * 100).toFixed(1));
-        vehTraces.push({ id: v.vid, fleet: v.fleet, home: v.home, pct: vPct, util: Number(((act / this.horizonS) * 100).toFixed(1)), segs: v.exportedSegs() });
+        const actUtil = Number(((act / this.horizonS) * 100).toFixed(1));
+        vehTraces.push({ id: v.vid, fleet: v.fleet, home: v.home, pct: vPct, util: actUtil, segs: v.exportedSegs() });
+        const trips = v.trips;
+        const cArr = v.cycleTimesS.slice().sort((a, b) => a - b);
+        let cAvg = 0, cP95 = 0, cMax = 0;
+        if (cArr.length) {
+          let cSum = 0;
+          for (let ci = 0; ci < cArr.length; ci++) cSum += cArr[ci];
+          cAvg = (cSum / cArr.length) / 60.0;
+          cP95 = cArr[Math.min(cArr.length - 1, Math.floor((cArr.length - 1) * 0.95))] / 60.0;
+          cMax = cArr[cArr.length - 1] / 60.0;
+        } else if (trips > 0) {
+          cAvg = (act / trips) / 60.0;
+          cP95 = cAvg;
+          cMax = cAvg;
+        }
+        const tripDenomMin = trips > 0 ? (trips * 60.0) : 1.0;
+        vehicleStats.push({
+          id: v.vid,
+          fleet: v.fleet,
+          trips_day: Number((trips / this.nShifts).toFixed(2)),
+          boxes_day: Number((v.boxes / this.nShifts).toFixed(2)),
+          avg_batch: trips > 0 ? Number((v.boxes / trips).toFixed(2)) : 0,
+          cycle_avg_min: Number(cAvg.toFixed(2)),
+          cycle_p95_min: Number(cP95.toFixed(2)),
+          cycle_max_min: Number(cMax.toFixed(2)),
+          loaded_min: trips > 0 ? Number((v.busyS[0] / tripDenomMin).toFixed(2)) : 0,
+          empty_min: trips > 0 ? Number((v.busyS[1] / tripDenomMin).toFixed(2)) : 0,
+          block_min: trips > 0 ? Number((v.busyS[2] / tripDenomMin).toFixed(2)) : 0,
+          op_min: trips > 0 ? Number((v.busyS[3] / tripDenomMin).toFixed(2)) : 0,
+          charge_min: trips > 0 ? Number((v.busyS[4] / tripDenomMin).toFixed(2)) : 0,
+          active_util_pct: actUtil,
+        });
       }
       const denom = flist.length * this.horizonS;
       const fObj = {};
@@ -2140,6 +2364,10 @@ class BrowserDesSim {
         conv_s: this.convTotalS,
         amm_max_batch: this.ammMaxBatch,
         agv_batch_win_s: this.agvBatchWinS,
+        ctu_speed_m_per_min: this.ctuSpeedMPerMin,
+        speed_m_per_min: this.speedMPerMin,
+        agv_instant_batch: this.agvInstantBatch,
+        fault_sku_delay_takts: Array.from(this.faultDelayMap.entries()),
       },
       startup: {
         line_ready_s: lineReadyS,
@@ -2158,17 +2386,63 @@ class BrowserDesSim {
       door_peak_h: doorPeak,
       blocked_summary: blkSummary,
       vehicles: vehTraces,
+      vehicle_stats: vehicleStats,
       inv: {
         sku_cfg: this.invSkuCfg,
         orders: this.invOrders,
         dispatches: this.invDispatches,
         deliveries: this.invDeliveries,
+        deliveries_detail: this.invDeliveriesDetail,
+        prestages: this.invPrestages,
         stockouts: this.invStockouts,
       },
       conv_items: this.convItems,
       v_swaps: this.vSwaps,
       op_swaps: this.opSwaps,
     };
+    const calcDistMin = (arr, cycArr = null) => {
+      const out = { lead_avg_min: 0, lead_p50_min: 0, lead_p95_min: 0, lead_max_min: 0, n: 0 };
+      if (arr && arr.length) {
+        const s = arr.slice().sort((a, b) => a - b);
+        let sum = 0;
+        for (let i = 0; i < s.length; i++) sum += s[i];
+        const q = p => s[Math.min(s.length - 1, Math.floor((s.length - 1) * p))];
+        out.lead_avg_min = Number(((sum / s.length) / 60).toFixed(2));
+        out.lead_p50_min = Number((q(0.50) / 60).toFixed(2));
+        out.lead_p95_min = Number((q(0.95) / 60).toFixed(2));
+        out.lead_max_min = Number((s[s.length - 1] / 60).toFixed(2));
+        out.n = s.length;
+      }
+      if (cycArr) {
+        if (cycArr.length) {
+          const cs = cycArr.slice().sort((a, b) => a - b);
+          let csum = 0;
+          for (let i = 0; i < cs.length; i++) csum += cs[i];
+          const cq = p => cs[Math.min(cs.length - 1, Math.floor((cs.length - 1) * p))];
+          out.cycle_avg_min = Number(((csum / cs.length) / 60).toFixed(2));
+          out.cycle_p95_min = Number((cq(0.95) / 60).toFixed(2));
+          out.cycle_max_min = Number((cs[cs.length - 1] / 60).toFixed(2));
+        } else {
+          out.cycle_avg_min = 0;
+          out.cycle_p95_min = 0;
+          out.cycle_max_min = 0;
+        }
+      }
+      return out;
+    };
+    const deliveryTimeMin = {
+      CTU: calcDistMin(this.leadTimes[0], this.cycleTimes[0]),
+      AGV: calcDistMin(this.leadTimes[1], this.cycleTimes[1]),
+      AMM: calcDistMin(this.leadTimes[2], this.cycleTimes[2]),
+    };
+    const deliveryTimeByLineMin = {};
+    for (const u of UNITS_ORDER_JS) {
+      deliveryTimeByLineMin[u] = {
+        CTU: calcDistMin(this.leadTimesByLine[u][0]),
+        AGV: calcDistMin(this.leadTimesByLine[u][1]),
+        AMM: calcDistMin(this.leadTimesByLine[u][2]),
+      };
+    }
     const summary = {
       fleet: { ACR: this.nAcr, CTU: this.nCtu, AGV: this.nAgv, AMM: this.nAmm },
       total_vehicles: totalVeh,
@@ -2176,6 +2450,9 @@ class BrowserDesSim {
       util_pct: utilPct,
       states_pct: statesPct,
       stops: { mean_total: stopsTotal, seeds_with_stop: stopsTotal > 0 ? 1 : 0, n_seeds: 1 },
+      delivery_time_min: deliveryTimeMin,
+      delivery_time_by_line_min: deliveryTimeByLineMin,
+      vehicle_stats: vehicleStats,
       line_production: lineProdSummary,
       doorway: { passages_per_h: doorH, peak_passages_per_h: doorPeak },
       aux: {
@@ -2195,6 +2472,12 @@ class BrowserDesSim {
       for (const u of this.activeUnits) this._tryStartLineCycle(u, 0.0);
     } else {
       this.push(this.taktS, BDES_EV.TICK, 1);
+    }
+    if (this.morningPrestageMap.size > 0) {
+      for (let sh = 1; sh < this.nShifts; sh++) {
+        const tPre = sh * this.shiftS - 0.001;
+        if (tPre > 0 && tPre < this.horizonS) this.push(tPre, BDES_EV.DAY_MORNING_PRESTAGE, sh);
+      }
     }
     this._runEventLoop();
     return this._finalizeOutput();

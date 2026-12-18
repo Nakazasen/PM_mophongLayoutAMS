@@ -89,6 +89,8 @@ function findExactDesRecord(st) {
     if (
       pFuser === stFuser && pWait === stWait &&
       !(Array.isArray(p.hot_sku_extra_boxes) && p.hot_sku_extra_boxes.length) && !p.agv_bypass_line_lock &&
+      !(Array.isArray(p.morning_prestage_extra_boxes) && p.morning_prestage_extra_boxes.length) &&
+      !(Array.isArray(p.fault_sku_delay_takts) && p.fault_sku_delay_takts.length) &&
       Math.abs(inb - st.inbound) <= 1.0 && Math.abs(ctuA - st.ctu_avail) <= 0.005 &&
       initM === st.init_stock_mode && rackP === stRackP && pullM === stPullM && ammB === st.amm_max_batch && Math.abs(convS - st.conv_s) <= 1.0 &&
       convCap === 20 && !p.acr_block_split &&
@@ -150,7 +152,7 @@ async function applyWhatIfToCurrentSim() {
   // Exact match for Day-1 init0/init1, Fast-11 rack policies, or Hanazaki pull trigger variants on Phương án B (59 xe)
   const rp = whatIfState.rack_policy || 'flexible';
   const pm = whatIfState.pull_trigger_mode || 'box_place';
-  if (whatIfState.n_acr === 14 && whatIfState.n_ctu === 27 && whatIfState.n_agv === 16 && whatIfState.n_amm === 2 && whatIfState.inbound === 300 && Math.abs(whatIfState.ctu_avail - 0.95) < 0.001 && whatIfState.amm_max_batch === 6 && whatIfState.conv_s === 194) {
+  if (whatIfState.n_acr === 14 && whatIfState.n_ctu === 27 && whatIfState.n_agv === 16 && whatIfState.n_amm === 2 && whatIfState.inbound === 300 && Math.abs(whatIfState.ctu_avail - 0.95) < 0.001 && whatIfState.amm_max_batch === 5 && whatIfState.conv_s === 194) {
     if (pm === 'box_place' && rp === 'flexible' && whatIfState.init_stock_mode === 'zero' && ('4line_rec_init0' in DES_SCENARIO_GZ_B64)) { await loadScenario('4line_rec_init0'); return; }
     if (pm === 'box_place' && rp === 'flexible' && whatIfState.init_stock_mode === 'one_box' && ('4line_rec_init1' in DES_SCENARIO_GZ_B64)) { await loadScenario('4line_rec_init1'); return; }
     if (pm === 'box_place' && whatIfState.init_stock_mode === 'steady' && rp === 'three_tier_only' && whatIfState.n_shifts === 1) { await loadScenario('fast11_three_tier'); return; }
@@ -196,6 +198,7 @@ function evaluateWhatIf(st) {
       },
       stops_mean: stMean,
       stops_seeds: s.stops ? `${s.stops.seeds_with_stop}/${s.stops.n_seeds}` : '0/1',
+      delivery_time_min: s.delivery_time_min || null,
       line_production: s.line_production || null,
       door_h: Number(s.doorway ? s.doorway.passages_per_h : 203.6),
       door_peak: Number(s.doorway ? s.doorway.peak_passages_per_h : 230),
@@ -220,6 +223,7 @@ function evaluateWhatIf(st) {
       },
       stops_mean: stMean,
       stops_seeds: exact.stops ? `${exact.stops.seeds_with_stop}/${exact.stops.n_seeds}` : '0/5',
+      delivery_time_min: exact.delivery_time_min || null,
       line_production: exact.line_production || null,
       door_h: Number(exact.doorway ? exact.doorway.passages_per_h : 203.6),
       door_peak: Number(exact.doorway ? exact.doorway.peak_passages_per_h : 230),
@@ -307,8 +311,8 @@ function buildWhatIfNotes(st, ev, isJa) {
 
   if (u.AGV > 80.5) {
     notes.push(isJa
-      ? `AGV（${st.n_agv}台・稼働率 ${u.AGV}%）：安全目安80%を超えています。別工程最大3箱・300秒混載待ちと100秒/箱の荷役が重なり、非オリコン品番の補充が遅れやすくなります。`
-      : `AGV (${st.n_agv} xe, tải ${u.AGV}%): đã vượt ngưỡng an toàn 80% do thời gian chờ gom 300 s (≤3 thùng khác công đoạn) và cấp+thu vỏ 100 s/thùng.`);
+      ? `AGV（${st.n_agv}台・稼働率 ${u.AGV}%）：安全目安80%を超えています。同一系統・別工程のみ即時混載（100/200/300秒、300秒待ちなし）と100秒/箱の荷役が重なり、非オリコン品番の補充が遅れやすくなります。`
+      : `AGV (${st.n_agv} xe, tải ${u.AGV}%): đã vượt ngưỡng an toàn 80% khi gom tức thời cùng 1 nhánh (≤3 thùng khác công đoạn, 100/200/300 s không chờ 300 s) và cấp+thu vỏ 100 s/thùng.`);
   }
 
   if (st.n_amm === 1) {
@@ -348,15 +352,15 @@ function buildWhatIfShell() {
   const fleetMeta = isJa
     ? [
         { key: 'n_acr', name: 'ACR', role: 'AMS倉庫内の入出庫・Hancon補充（Block 2 & 3）' },
-        { key: 'n_ctu', name: 'CTU', role: 'オリコン箱を1対1で4ラインへ供給・32番へ空箱返却' },
-        { key: 'n_agv', name: 'AGV', role: '非オリコン箱（別工程最大3箱混載・100+100秒/箱）' },
-        { key: 'n_amm', name: 'AMM', role: 'セルコン小物箱（HAN-CON棚 ⇄ 4ライン・127秒/個）' },
+        { key: 'n_ctu', name: 'CTU', role: 'オリコン箱を1対1で4ラインへ供給・32番へ空箱返却（30 m/分）' },
+        { key: 'n_agv', name: 'AGV', role: '非オリコン箱（25 m/分・同一系統/別工程のみ即時混載 100/200/300秒・供給回収100秒/箱）' },
+        { key: 'n_amm', name: 'AMM', role: 'セルコン小物箱（25 m/分・同一系統のみ最大5個・127秒/個）' },
       ]
     : [
         { key: 'n_acr', name: 'ACR', role: 'Lấy & cất thùng trong kho AMS (Block 2 & 3) + cấp vỏ Cellcon' },
-        { key: 'n_ctu', name: 'CTU', role: 'Chở thùng Oricon 1 đổi 1 ra 4 line, trả vỏ tại điểm 32' },
-        { key: 'n_agv', name: 'AGV', role: 'Chở thùng ngoài Oricon (gom ≤3 khác công đoạn, 100+100 s/thùng)' },
-        { key: 'n_amm', name: 'AMM', role: 'Chở hộp Cellcon từ 4 giá Cellcon ra 4 line (127 s/hộp)' },
+        { key: 'n_ctu', name: 'CTU', role: 'Chở thùng Oricon 1 đổi 1 ra 4 line, trả vỏ điểm 32 (30 m/phút)' },
+        { key: 'n_agv', name: 'AGV', role: 'Chở thùng ngoài Oricon (25 m/phút, gom tức thời cùng 1 nhánh ≤3 thùng trong 100/200/300 s, cấp thu 100 s/th)' },
+        { key: 'n_amm', name: 'AMM', role: 'Chở hộp Cellcon từ 4 giá Cellcon (25 m/phút, chỉ gom cùng 1 nhánh ≤5 hộp, 127 s/hộp)' },
       ];
 
   const titleTxt = isJa
@@ -718,6 +722,13 @@ function updateWhatIfView() {
         <div class="whatif-kpi-val">${ev.agv_usd.toLocaleString('en-US')} USD <span style="font-size:11px;font-weight:400;color:var(--muted);">(${dUsd >= 0 ? '+' : ''}${dUsd.toLocaleString('en-US')})</span></div>
       </div>
     </div>
+    ${ev.delivery_time_min ? `<div class="whatif-kpi-row" style="grid-template-columns:repeat(3,minmax(0,1fr));">${['CTU', 'AGV', 'AMM'].map(m => {
+      const dm = ev.delivery_time_min[m];
+      if (!dm) return '';
+      const aStr = isJa ? Number(dm.lead_avg_min).toFixed(1) : Number(dm.lead_avg_min).toFixed(1).replace('.', ',');
+      const pStr = isJa ? Number(dm.lead_p95_min).toFixed(1) : Number(dm.lead_p95_min).toFixed(1).replace('.', ',');
+      return `<div class="whatif-kpi-box"><div class="whatif-kpi-lbl">${m} ${isJa ? '供給時間 (平均 / 95%)' : 'cấp phát (TB / 95%)'}</div><div class="whatif-kpi-val">${aStr} / ${pStr} ${isJa ? '分' : 'ph'}</div></div>`;
+    }).join('')}</div>` : ''}
     ${ev.line_production ? `<div class="whatif-kpi-row">${['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'].filter(u => ev.line_production[u] && ev.line_production[u].active).map(u => {
       const lp = ev.line_production[u];
       const actStr = isJa ? Number(lp.actual_day_mean).toFixed(1) : Number(lp.actual_day_mean).toFixed(1).replace('.', ',');
@@ -757,7 +768,8 @@ function computeFastOverflowParts(planMode) {
   const rawSkus = DES_TRACES.skus;
   const skuSim = DES_TRACES.sku_sim;
   const taktS = 115.0;
-  const speedMs = 25.0 / 60.0;
+  const ctuSpeedMs = 30.0 / 60.0;
+  const agvSpeedMs = 25.0 / 60.0;
   const pkgs = (DES_REPORT && DES_REPORT.packages) || [];
   const pkgKey = planMode === 'A' ? '4line_lean' : (planMode === 'C' ? '4line_robust' : '4line_recommended');
   const pkgObj = pkgs.find(p => p.key === pkgKey) || null;
@@ -788,7 +800,7 @@ function computeFastOverflowParts(planMode) {
     const secPerBox = (qtyBox / Math.max(1e-6, usage)) * taktS;
     const stKey = `${unit}|${std}`;
     if (modeIdx === 0) {
-      const goS = goM / speedMs;
+      const goS = goM / ctuSpeedMs;
       const baseLt = 340.0 + convS + 13.0 + goS + 13.0;
       const threshLt = baseLt + 2.0 * taktS;
       const threshPcs = Math.max(usage, Math.ceil(threshLt / taktS) * usage);
@@ -802,7 +814,7 @@ function computeFastOverflowParts(planMode) {
         });
       }
     } else {
-      const goS = Math.max(40.0, goM) / speedMs;
+      const goS = Math.max(40.0, goM) / agvSpeedMs;
       const baseLt = agvWinS + goS + 100.0;
       const threshLt = baseLt + 2.0 * taktS;
       const threshPcs = Math.max(usage, Math.ceil(threshLt / taktS) * usage);
@@ -901,14 +913,14 @@ function renderIssues() {
     const condHtml = p.mode === 'CTU'
       ? (p.baseLt > p.secPerBox
         ? (isJa
-          ? `1箱届けて空箱1箱回収（渋滞なし供給 ${fmt1(p.baseLt / 60)}分 > 1箱消費 ${fmt1(p.secPerBox / 60)}分）、コンベア194s・片道1車線・${planNoteJa}`
-          : `Chở 1 thùng đầy đổi 1 vỏ rỗng (đường thông ${fmt1(p.baseLt / 60)} ph > hết 1 thùng sau ${fmt1(p.secPerBox / 60)} ph), băng tải 194 s, đường 1 làn, ${planNoteVi}`)
+          ? `1箱届けて空箱1箱回収（30m/分・渋滞なし供給 ${fmt1(p.baseLt / 60)}分 > 1箱消費 ${fmt1(p.secPerBox / 60)}分）、コンベア194s・片道1車線・${planNoteJa}`
+          : `Chở 1 thùng đầy đổi 1 vỏ rỗng (30 m/phút, đường thông ${fmt1(p.baseLt / 60)} ph > hết 1 thùng sau ${fmt1(p.secPerBox / 60)} ph), băng tải 194 s, đường 1 làn, ${planNoteVi}`)
         : (isJa
-          ? `1箱届けて空箱1箱回収（渋滞・余裕込 ${fmt1(p.threshLt / 60)}分 > 1箱消費 ${fmt1(p.secPerBox / 60)}分）、コンベア194s・片道1車線・${planNoteJa}`
-          : `Chở 1 thùng đầy đổi 1 vỏ rỗng (kèm kẹt & dự phòng ${fmt1(p.threshLt / 60)} ph > hết 1 thùng sau ${fmt1(p.secPerBox / 60)} ph), băng tải 194 s, đường 1 làn, ${planNoteVi}`))
+          ? `1箱届けて空箱1箱回収（30m/分・渋滞・余裕込 ${fmt1(p.threshLt / 60)}分 > 1箱消費 ${fmt1(p.secPerBox / 60)}分）、コンベア194s・片道1車線・${planNoteJa}`
+          : `Chở 1 thùng đầy đổi 1 vỏ rỗng (30 m/phút, kèm kẹt & dự phòng ${fmt1(p.threshLt / 60)} ph > hết 1 thùng sau ${fmt1(p.secPerBox / 60)} ph), băng tải 194 s, đường 1 làn, ${planNoteVi}`))
       : (isJa
-        ? `同一工程(${escapeHtml(p.procK)})は混載不可・最大300s混載待ち・供給回収100s/箱・片道1車線（渋滞・余裕込 ${fmt1(p.threshLt / 60)}分）`
-        : `Không gom 2 thùng cùng công đoạn (${escapeHtml(p.procK)}), chờ gom tối đa 300 s/chuyến, cấp & thu vỏ 100 s/thùng, đường 1 làn (kèm kẹt & dự phòng ${fmt1(p.threshLt / 60)} ph)`);
+        ? `同一系統・別工程(${escapeHtml(p.procK)})のみ即時混載（100/200/300s・待ちゼロ・安全上限300s）・25m/分・供給回収100s/箱・1車線（余裕込 ${fmt1(p.threshLt / 60)}分）`
+        : `Chỉ gom cùng 1 nhánh & khác công đoạn (${escapeHtml(p.procK)}), gom tức thời 100/200/300 s (không chờ 300 s, biên an toàn 300 s), 25 m/phút, cấp & thu vỏ 100 s/thùng, 1 làn (dự phòng ${fmt1(p.threshLt / 60)} ph)`);
     return `<tr>
       <td class="num-col">${idx + 1}</td>
       <td><span class="badge-mode ${modeCls}">${p.mode}</span></td>
@@ -1007,8 +1019,8 @@ function renderIssues() {
           <tr><td><b>1. ACR共用入庫量</b></td><td>記載なし</td><td>0 / 300 / 516箱/日が未確定</td><td>ACRが <b>9台 → 14台 → 18台</b>（最大9台差）</td></tr>
           <tr><td><b>2. AMMロボット作業</b></td><td>127秒/セルコン (A33)</td><td>技術試算は 180秒/個（蓋60+供給60+回収60）</td><td>2台なら余裕、1台に減らすとライン停止発生</td></tr>
           <tr><td><b>3. AMS出庫コンベア</b></td><td>97秒 (A27・片道/往復不明)</td><td>安全側で往復194秒を採用</td><td>CTU発注点・待ち時間に影響</td></tr>
-          <tr><td><b>4. カーブ実測速度</b></td><td>一律 25 m/分</td><td>CTU実測は直線30・カーブ9.87 m/分（AGV/AMM未測）</td><td>曲がり角が多いルートで所要時間に差が出る可能性</td></tr>
-          <tr><td><b>5. AGV 300秒混載窓</b></td><td>300秒例示 (A15–A21)</td><td>300秒で打ち切るか延長するか未明記</td><td>平均混載率 ${fmt2(agvBatchB)}箱 vs 2.67箱/回に影響</td></tr>
+          <tr><td><b>4. 走行速度（CTU / AGV・AMM）</b></td><td>CTU 30 m/分・AGV/AMM 25 m/分</td><td>CTU実測の直線・カーブ平均 30 m/分を反映済</td><td>CTUサイクル短縮とリードタイム改善に反映</td></tr>
+          <tr><td><b>5. AGV即時混載・同一系統ルール</b></td><td>即時混載 100/200/300秒</td><td>呼出時点の同一系統キューを即時混載（300秒待ちゼロ）・AMMも同一系統のみ</td><td>平均混載率 ${fmt2(agvBatchB)}箱/回（不要な待機ゼロ）</td></tr>
         </tbody>
       </table>`,
     },
@@ -1102,8 +1114,8 @@ function renderIssues() {
           <tr><td><b>1. Nhập kho dùng chung ACR</b></td><td>Không ghi</td><td>Chưa chốt (0 / 300 / 516 th/ngày)</td><td>Số ACR lệch tới <b>9 xe</b> (9 → 14 → 18 xe)</td></tr>
           <tr><td><b>2. Thao tác tay gắp AMM</b></td><td>127 s/cellcon (A33)</td><td>Dự kiến kỹ thuật 180 s (60+60+60 s)</td><td>2 AMM vẫn dư; giảm còn 1 AMM sẽ <b>dừng line</b></td></tr>
           <tr><td><b>3. Băng tải xuất kho AMS</b></td><td>97 s (A27, chưa rõ 1 hay 2 chiều)</td><td>Mô phỏng tính thận trọng 194 s</td><td>Đổi thời gian chờ và ngưỡng gọi hàng CTU</td></tr>
-          <tr><td><b>4. Tốc độ vào cua thực tế</b></td><td>Đều 25 m/phút</td><td>CTU đo thật thẳng 30, cua 9,87 m/ph (AGV/AMM chưa đo)</td><td>Tuyến nhiều khúc cua có thể chậm hơn mức tính đều</td></tr>
-          <tr><td><b>5. Thời gian chờ gom AGV 300 s</b></td><td>Nêu ví dụ 300 s (mục A15–A21)</td><td>Cắt cứng 300 s hay gia hạn thêm khi có thùng mới?</td><td>Đổi số thùng gom/chuyến (${fmt2(agvBatchB)} so với 2,67 th/chuyến)</td></tr>
+          <tr><td><b>4. Tốc độ chạy (CTU / AGV·AMM)</b></td><td>CTU 30 m/phút · AGV/AMM 25 m/phút</td><td>Đã áp dụng tốc độ TB thẳng & cua của CTU là 30 m/phút</td><td>Rút ngắn thời gian cấp và chu kỳ vòng xe CTU</td></tr>
+          <tr><td><b>5. AGV gom tức thời & cùng 1 nhánh</b></td><td>Gom tức thời 100/200/300 s</td><td>Gom ngay lệnh chờ tại cùng thời điểm (không chờ 300 s), AGV & AMM chỉ gom cùng 1 nhánh</td><td>Cỡ mẻ thực tế ${fmt2(agvBatchB)} th/chuyến (0 s chờ thừa)</td></tr>
         </tbody>
       </table>`,
     },
@@ -1219,8 +1231,8 @@ function renderIssues() {
         ? '0. 確定した払い出し方式の検証（作業台に箱を置いた時点で残数減算開始・全3種統一）'
         : '0. Đối chiếu quy tắc gọi hàng mới (Đặt thùng lên bàn thao tác → đếm ngược gọi thùng tiếp · áp dụng cả 3 loại thùng)'}</h2>
       <p class="lead">${isJa
-        ? `オリコン（CTU）・非オリコン（AGV）・セルコン（AMM）の全488品番を「作業台に新しい箱を置いた時点から、生産ペース115秒/台ごとに残数を自動減算し、要求条件の基本供給時間＋渋滞・異常余裕 2×タクト（230秒）分の残数に到達したタイミングで＋1箱を自動呼出する」方式へ統一しました（AMMは最大5個/回・余裕900秒なし、AGVは混載待300s＋往路＋供給回収100s）。案Bでは ${leanB1BoxCnt}/488品番（${(leanB1BoxCnt / 4.88).toFixed(1)}%）が工程1箱保持となり、複数箱が必要なのは超高速${fastBCnt}品番（先頭：K6 3V2L700140 ${bufTop1}箱、K18 3V2XC29011 ${bufTop2}箱、K11 3V2ND29010 ${bufTop3}箱、DLP K15 3V2L712010 ${bufTop4}箱）のみです。`
-        : `Toàn bộ 488 mã (thùng Oricon, ngoài Oricon, hộp Cellcon) đã thống nhất theo công thức bảng yêu cầu: khi công nhân đặt thùng mới lên bàn thao tác, hệ thống tự bắt đầu đếm ngược theo nhịp 115 giây/máy và gọi thêm 1 thùng tại ngưỡng = Thời gian cấp đường thông + 2×Takt (230 giây) (AGV: chờ gom 300s + đi + cấp & thu vỏ 100s; CTU: ACR 340s + băng tải 194s + đổi thùng 26s + đi; AMM: đi + thao tác 5×127s, tối đa 5 hộp/chuyến, bỏ dự phòng 900s). Ở Phương án B, ${leanB1BoxCnt}/488 mã (${(leanB1BoxCnt / 4.88).toFixed(1).replace('.', ',')}%) chỉ giữ 1 thùng trên công đoạn; chỉ còn ${fastBCnt} mã tiêu thụ nhanh (dẫn đầu: K6 3V2L700140 ${bufTop1} thùng, K18 3V2XC29011 ${bufTop2} thùng, K11 3V2ND29010 ${bufTop3} thùng, DLP K15 3V2L712010 ${bufTop4} thùng) cần giữ nhiều hơn 1 thùng.`}</p>
+        ? `オリコン（CTU・30m/分）・非オリコン（AGV・25m/分）・セルコン（AMM・25m/分）の全488品番を「作業台に新しい箱を置いた時点から、生産ペース115秒/台ごとに残数を自動減算し、基本供給時間＋渋滞・異常余裕 2×タクト（230秒）分の残数に到達したタイミングで＋1箱を自動呼出する」方式へ統一しました（AGVは同一系統のみ即時混載100/200/300s・300s待ちなし・基準安全上限300s、AMMは同一系統のみ最大5個/回）。工程容量はTổng hợpシート準拠（平均2 Cellcon＆9箱・最大3 Cellcon＆11箱/K・避難通路600mm）。案Bでは ${leanB1BoxCnt}/488品番（${(leanB1BoxCnt / 4.88).toFixed(1)}%）が工程1箱保持となり、複数箱が必要なのは超高速${fastBCnt}品番（先頭：K6 3V2L700140 ${bufTop1}箱、K18 3V2XC29011 ${bufTop2}箱、K11 3V2ND29010 ${bufTop3}箱、DLP K15 3V2L712010 ${bufTop4}箱）のみです。`
+        : `Toàn bộ 488 mã (thùng Oricon CTU 30 m/phút, ngoài Oricon AGV 25 m/phút, hộp Cellcon AMM 25 m/phút) đã thống nhất theo quy tắc: khi công nhân đặt thùng mới lên bàn thao tác, hệ thống tự bắt đầu đếm ngược theo nhịp 115 giây/máy và gọi thêm 1 thùng tại ngưỡng = Thời gian cấp đường thông + 2×Takt (230 giây) (AGV gom tức thời cùng 1 nhánh 100/200/300 s không chờ 300 s, biên an toàn ngưỡng 300 s + đi + cấp thu 100 s; CTU: ACR 340 s + băng tải 194 s + đổi thùng 26 s + đi ở 30 m/phút; AMM: chỉ gom cùng 1 nhánh ≤5 hộp, đi + thao tác k×127 s). Sức chứa trạm K theo sheet Tổng hợp: TB 2 Cellcon & 9 ngoài Cellcon · Tối đa 3 Cellcon & 11 ngoài Cellcon (lối thoát 600 mm). Ở Phương án B, ${leanB1BoxCnt}/488 mã (${(leanB1BoxCnt / 4.88).toFixed(1).replace('.', ',')}%) chỉ giữ 1 thùng trên công đoạn; chỉ còn ${fastBCnt} mã tiêu thụ nhanh (dẫn đầu: K6 3V2L700140 ${bufTop1} thùng, K18 3V2XC29011 ${bufTop2} thùng, K11 3V2ND29010 ${bufTop3} thùng, DLP K15 3V2L712010 ${bufTop4} thùng) cần giữ nhiều hơn 1 thùng.`}</p>
       <div tabindex="0" role="region" aria-labelledby="q7-pull-cap" class="table-wrapper">
         <table class="q7-table" id="q7-pull-table">
           <caption id="q7-pull-cap">${isJa
@@ -1254,22 +1266,22 @@ function renderIssues() {
     : (issuesFastPlanMode === 'C' ? 'Phương án C (CTU 90% · 18 ACR)' : 'Phương án B đề xuất (CTU 95% · 14 ACR)');
 
   const glossaryItems = isJa ? [
-    { t: '基本供給時間 ＋ 渋滞・異常余裕 2×タクト（230秒）', d: '要求条件ファイル通りの基本供給時間（<b>CTU</b>：ACR 340s＋コンベア194s＋交換26s＋往路、<b>AGV</b>：混載待300s＋往路＋供給回収100s、<b>AMM</b>：往路＋5×127s）に、渋滞・異常余裕として一律 <b>2×タクト（2×115s＝230秒）</b> を加算して発注点を算出します。' },
+    { t: '基本供給時間 ＋ 渋滞・異常余裕 2×タクト（230秒）', d: '基準時間（<b>CTU 30m/分</b>：ACR 340s＋コンベア194s＋交換26s＋往路、<b>AGV 25m/分</b>：準備k×100s［安全上限300s］＋往路＋供給回収100s、<b>AMM 25m/分</b>：往路＋同一系統k×127s）に、渋滞・異常余裕として <b>2×タクト（230秒）</b> を加算して発注点を算出します。' },
     { t: '発注点（自動呼出のしきい値）', d: '次の1箱を自動呼出する残数の目安です。<b>切上げ((基本供給時間 + 230秒) ÷ 115秒/台) × 1台あたり使用数</b> で算出し、残数がこの値以下になると車両を自動配車します。' },
     { t: '作業台配置からの省スペース補充（PULL）', d: '作業台に新しい箱を置いた時点から <b>115秒/台</b> ごとに残数を自動カウントダウンし、発注点に達した時点で＋1箱を呼出します。案Bでは <b>${leanB1BoxCnt}/488品番</b> が工程1箱保持で成立します。' },
     { t: '生産ペース（タクト 115秒/台）', d: '各ラインが <b>115秒ごとに1台</b> 生産する速度です（実稼働7.6時間で <b>238台/日</b>、休憩10:00・昼11:30–12:30・15:00はラインと車両が同時停止）。' },
-    { t: '4車種と3種類の箱', d: '<b>ACR</b>（AMS倉庫内）、<b>CTU</b>（<b>ORI-CON</b> を1箱届けて空箱1箱を回収する1対1搬送）、<b>AGV</b>（<b>非ORI-CON</b> を最大300秒待ちで別工程最大3箱混載）、<b>AMM</b>（小物箱 <b>CELL-CON</b> を <b>HAN-CON</b> に最大5個載せて搬送）。' },
+    { t: '4車種と3種類の箱（同一系統ルール・即時混載）', d: '<b>ACR</b>（AMS倉庫内）、<b>CTU（30m/分）</b>（<b>ORI-CON</b> を1対1搬送）、<b>AGV（25m/分）</b>（<b>非ORI-CON</b> を同一系統・別工程のみ即時混載 100/200/300s・300s待ちゼロ）、<b>AMM（25m/分）</b>（小物箱 <b>CELL-CON</b> を同一系統のみ最大5個載せて搬送）。' },
     { t: 'CTU稼働安定率（100% / 95% / 90%）と稼働率（≤80%）', d: '<b>CTU稼働安定率</b> は小停止（平均3分復旧）を除いた正常稼働割合（95%＝5%分の小停止を想定）。各車種の <b>稼働率（%）</b> はピーク余裕のため <b>80%以下</b> を安全目安としています。' },
-    { t: 'STD棚・後方1〜3段棚・補助棚', d: '<b>STD棚</b> はライン横の供給口（計80箇所）、<b>後方棚</b> は消費量に応じた1〜3段の保管棚です。<b>補助棚</b> は4箱以上必要な超高速工程のみ追加します。' },
+    { t: '工程容量基準（Tổng hợpシート・避難通路600mm）', d: '両側ラック（左右・避難通路 <b>600 mm</b>）：<b>平均9・最大11箱/K（Cellcon除く）</b>、作業台：<b>平均2・最大3 Cellcon</b>。<b>STD棚・STD下</b> は受渡・空箱返却用に空けます。' },
     { t: 'HAN_C棚・Baffa・Matecon PC', d: '<b>HAN_C棚</b> は空HAN-CON 96箱の重力スライド棚、<b>Baffa</b> はEV3横の空CELL-CON仕分け用バッファコンベア、<b>Matecon（ACR/CTU）</b> はAMSコンベア南端の制御PC 2台です。' },
   ] : [
-    { t: 'Công thức ngưỡng gọi hàng chuẩn: Đường thông + 2×Takt (230 s)', d: 'Tính đúng theo bảng yêu cầu khách hàng: <b>CTU</b> = ACR 340s + Băng tải 194s + Đổi thùng 26s + Đi; <b>AGV</b> = Chờ gom 300s + Đi + Cấp & thu vỏ 100s; <b>AMM</b> = Đi + Thao tác 5×127s (bỏ dự phòng 900s). Phần kẹt đường & lỗi đặt cố định <b>+ 2×Takt (2×115s = 230 s)</b> cho cả 3 loại xe.' },
+    { t: 'Công thức ngưỡng gọi hàng chuẩn: Đường thông + 2×Takt (230 s)', d: 'Tính đúng theo thông số chuẩn: <b>CTU (30 m/phút)</b> = ACR 340s + Băng tải 194s + Đổi thùng 26s + Đi; <b>AGV (25 m/phút)</b> = Soạn k×100s (gom tức thời không chờ 300s, biên an toàn 300s) + Đi + Cấp & thu vỏ 100s; <b>AMM (25 m/phút)</b> = Đi + Thao tác k×127s (chỉ gom cùng 1 nhánh ≤5 hộp). Phần kẹt đường & lỗi mặc định <b>+ 2×Takt (230 s)</b>.' },
     { t: 'Ngưỡng gọi hàng (điểm phát lệnh gọi xe)', d: 'Số pcs linh kiện còn lại trên công đoạn làm mốc gọi thùng mới. Tính bằng: <b>Làm tròn lên((Đường thông + 230 s) ÷ 115 giây/máy) × số pcs/máy</b>. Tồn kho giảm tới mức này là xe tự động xuất phát.' },
     { t: 'Cách gọi bù khi đặt thùng lên bàn (kéo bù gọn nhẹ / PULL)', d: 'Khi công nhân đặt thùng mới lên bàn thao tác, hệ thống bắt đầu đếm ngược lượng hàng còn lại theo nhịp <b>115 giây/máy</b> (chưa gọi xe ngay), tới ngưỡng mới gọi thêm 1 thùng. Với công thức +2×Takt, có <b>${leanB1BoxCnt}/488 mã</b> chỉ cần giữ đúng <b>1 thùng</b> trên công đoạn.' },
     { t: 'Nhịp sản xuất (Takt 115 giây/máy)', d: 'Cứ mỗi <b>115 giây</b>, mỗi dây chuyền hoàn thành 1 máy (tương đương <b>238 máy/ngày</b> trong 7,6 giờ chạy thực tế; các khung nghỉ 10:00, trưa 11:30–12:30 và 15:00 dây chuyền và xe cùng tạm dừng).' },
-    { t: '4 loại xe & 3 loại thùng linh kiện', d: '<b>ACR</b> (lấy/cất thùng trong kho AMS), <b>CTU</b> (chở thùng <b>Oricon / ORI-CON</b> chạy 1 đổi 1: mang 1 thùng đầy đổi lấy 1 vỏ rỗng), <b>AGV</b> (chở thùng <b>ngoài Oricon / 非ORI-CON</b>, chờ gom tối đa 300 giây/chuyến để chở tối đa 3 thùng khác công đoạn), <b>AMM</b> (chở hộp nhỏ <b>Cellcon</b> xếp trong thùng <b>HAN-CON</b>, tối đa 5 hộp/chuyến).' },
+    { t: '4 loại xe & 3 loại thùng (gom tức thời · cùng 1 nhánh)', d: '<b>ACR</b> (lấy/cất thùng trong kho AMS), <b>CTU (30 m/phút)</b> (chở thùng <b>Oricon</b> 1 đổi 1), <b>AGV (25 m/phút)</b> (chở thùng <b>ngoài Oricon</b>, gom tức thời theo thời điểm 100/200/300 s không chờ 300 s, chỉ gom cùng 1 nhánh & khác công đoạn ≤3 thùng), <b>AMM (25 m/phút)</b> (chở hộp nhỏ <b>Cellcon</b> chỉ gom cùng 1 nhánh ≤5 hộp).' },
     { t: 'Độ ổn định CTU (100% / 95% / 90%) & Tỷ lệ hoạt động (≤80%)', d: '<b>Độ ổn định CTU</b> là phần trăm thời gian xe chạy bình thường không dừng lỗi nhỏ (95% nghĩa là dự phòng 5% thời gian sửa lỗi, trung bình 3 phút/lần). <b>Tỷ lệ hoạt động (%)</b> mỗi đội xe nên giữ <b>từ 80% trở xuống</b> để còn dư sức tải giờ cao điểm.' },
-    { t: 'Giá STD, giá sau 1–3 tầng & giá phụ', d: '<b>Giá STD</b> là kệ nhận thùng cạnh bàn thao tác (80 giá cho 4 line). <b>Giá sau</b> đặt sau lưng công nhân có 1 đến 3 tầng tùy mức tiêu thụ. <b>Giá phụ</b> chỉ cần kê thêm ở các trạm siêu nhanh cần từ 4 thùng trở lên.' },
+    { t: 'Sức chứa trạm K theo sheet Tổng hợp (lối thoát 600 mm)', d: '<b>Giá hông trái/phải (chừa lối thoát 600 mm)</b>: <b>TB 9 · Tối đa 11 thùng ngoài Cellcon/K</b>; <b>Bàn thao tác</b>: <b>TB 2 · Tối đa 3 Cellcon</b>; <b>STD & gầm STD</b> để trống phục vụ giao thùng và trả vỏ.' },
     { t: 'Giá HAN_C棚, Baffa & máy tính Matecon', d: '<b>Giá HAN_C棚</b> là kệ trượt chứa 96 vỏ thùng HAN-CON rỗng; <b>Baffa</b> là băng tải đệm tại trạm phân loại vỏ nhựa (P) / kim loại (S) cạnh thang máy EV3; <b>Matecon ACR / CTU</b> là 2 máy tính điều phối lệnh ở đầu Nam băng tải kho AMS.' },
   ];
 
@@ -1290,8 +1302,8 @@ function renderIssues() {
       </div>
       <details class="issues-glossary" id="issues-glossary-box"${issuesGlossaryOpen ? ' open' : ''}>
         <summary>${isJa
-          ? '用語と計算基準のかんたん解説（基本時間＋2×タクト 230秒・115秒/台・1対1搬送・300秒混載待ち・AMM最大5個…）— クリックで開閉'
-          : 'Giải thích nhanh các thuật ngữ & cách tính (Đường thông + 2×Takt 230s, nhịp 115 giây/máy, chạy 1 đổi 1, chờ gom 300 s, AMM 5 hộp…) — Bấm để xem'}</summary>
+          ? '用語と計算基準のかんたん解説（CTU 30m/分・AGV/AMM 25m/分・AGV即時混載100/200/300s・同一系統ルール・工程容量 最大3/11箱…）— クリックで開閉'
+          : 'Giải thích nhanh các thuật ngữ & cách tính (CTU 30 m/phút, AGV/AMM 25 m/phút, AGV gom tức thời 100/200/300 s, cùng 1 nhánh, sức chứa K TB 2/9 · Max 3/11…) — Bấm để xem'}</summary>
         <dl class="glossary-grid">
           ${glossaryItems.map(g => `<div class="glossary-item"><dt>${g.t}</dt><dd>${g.d}</dd></div>`).join('')}
         </dl>
@@ -1322,8 +1334,8 @@ function renderIssues() {
       <div tabindex="0" role="region" aria-labelledby="fast-parts-cap" class="table-wrapper fast-table-wrap">
         <table class="fast-table">
           <caption id="fast-parts-cap">${isJa
-            ? `対象 ${visibleFast.length}/${allFast.length} 品番（生産ペース 115秒/台・238台/日・速度 25 m/分・${activePlanLblJa}）`
-            : `Hiển thị ${visibleFast.length}/${allFast.length} mã tiêu thụ nhanh (nhịp 115 giây/máy · 238 máy/ngày · tốc độ 25 m/phút · ${activePlanLblVi})`}</caption>
+            ? `対象 ${visibleFast.length}/${allFast.length} 品番（生産ペース 115秒/台・238台/日・CTU 30 m/分・AGV/AMM 25 m/分・${activePlanLblJa}）`
+            : `Hiển thị ${visibleFast.length}/${allFast.length} mã tiêu thụ nhanh (nhịp 115 giây/máy · 238 máy/ngày · CTU 30 m/phút · AGV/AMM 25 m/phút · ${activePlanLblVi})`}</caption>
           <thead>
             <tr>
               <th class="num-col">#</th>
@@ -1507,20 +1519,28 @@ function renderGuide() {
       <div class="guide-card full">
         <h2>5. よく出る用語・計算基準のかんたん辞典</h2>
         <table class="guide-table"><tbody>
-          <tr><th>基本供給時間 ＋ 2×タクト（230秒）</th><td>要求条件ファイル通りの基本供給時間（<b>CTU</b>：ACR 340s＋コンベア194s＋交換26s＋往路、<b>AGV</b>：混載待300s＋往路＋供給回収100s、<b>AMM</b>：往路＋5×127s）に、渋滞・異常余裕として <b>2×タクト（230秒）</b> を加算して発注点を決めています。</td></tr>
+          <tr><th>基本供給時間 ＋ 2×タクト（230秒）</th><td><b>CTU（30 m/分）</b>：ACR 340s＋コンベア194s＋交換26s＋往路、<b>AGV（25 m/分）</b>：即時混載 k×100s（100/200/300s・300s待ちなし、安全上限300s）＋往路＋供給回収100s、<b>AMM（25 m/分）</b>：往路＋同一系統 k×127s（最大5個）。渋滞・異常余裕 <b>2×タクト（230秒）</b> を加算して発注点を決めています。</td></tr>
           <tr><th>発注点（呼出のしきい値）</th><td>次の1箱を自動呼出する残数の目安です。<b>切上げ((基本供給時間 + 230秒) ÷ 115秒/台) × 1台あたり使用数</b> で算出し、残数がこの値以下になると自動で車両を配車します。</td></tr>
-          <tr><th>省スペース補充方式（PULL）</th><td>作業台に新しい箱を置いた時点から <b>115秒/台</b> ごとに残数を自動カウントダウンし、発注点に達したら＋1箱を呼出します。<b>481/488品番</b> が工程1箱保持となり、超高速7品番のみ予備箱を置きます。</td></tr>
+          <tr><th>省スペース補充方式（PULL）</th><td>作業台に新しい箱を置いた時点から <b>115秒/台</b> ごとに残数を自動カウントダウンし、発注点に達したら＋1箱を呼出します。各品番をクリックすると直近実績便の動的所要時間と車両IDを確認できます。</td></tr>
           <tr><th>生産ペース（タクト 115秒/台）</th><td>各ラインが <b>115秒ごとに1台</b> 生産する速度です（実稼働7.6時間で <b>238台/日</b>、休憩10:00・昼11:30–12:30・15:00はラインと車両が同時停止）。</td></tr>
-          <tr><th>4車種と3種類の箱</th><td><b>ACR</b>（AMS倉庫内入出庫）、<b>CTU</b>（<b>ORI-CON</b> を1箱届けて空箱1箱を持ち帰る1対1搬送）、<b>AGV</b>（<b>非ORI-CON</b> を最大300秒待ちで別工程最大3箱混載）、<b>AMM</b>（小物箱 <b>CELL-CON</b> を <b>HAN-CON</b> に最大5個載せて搬送）。</td></tr>
+          <tr><th>4車種と3種類の箱（同一系統・即時混載）</th><td><b>ACR</b>（AMS倉庫内入出庫）、<b>CTU（30 m/分）</b>（<b>ORI-CON</b> を1対1搬送）、<b>AGV（25 m/分）</b>（<b>非ORI-CON</b> を同一系統・別工程のみ即時混載 100/200/300秒・待ちゼロ）、<b>AMM（25 m/分）</b>（小物箱 <b>CELL-CON</b> を同一系統のみ最大5個載せて搬送）。</td></tr>
           <tr><th>CTU稼働安定率（95%）と稼働率（≤80%）</th><td><b>CTU稼働安定率</b> は小停止（平均3分復旧）を除いた正常稼働割合（95%＝5%の小停止を想定）。各車種の <b>稼働率（%）</b> はピーク余裕を残すため <b>80%以下</b> を安全目安としています。</td></tr>
-          <tr><th>STD棚・後方1〜3段棚・補助棚</th><td><b>STD棚</b> はライン横の供給口（計80箇所）、<b>後方棚</b> は消費量に応じた1〜3段の保管棚です。<b>補助棚</b> は1日50箱超の超高速4工程（4〜8箱必要）のみ追加します。</td></tr>
+          <tr><th>工程容量基準（Tổng hợpシート）</th><td>両側ラック（左右・避難通路 <b>600 mm</b>）：<b>平均9・最大11箱/K（Cellcon除く）</b>、作業台：<b>平均2・最大3 Cellcon</b>。<b>STD棚・STD下</b> は受渡・空箱返却用に空けます。</td></tr>
           <tr><th>HAN_C棚・Baffa・Matecon PC</th><td><b>HAN_C棚</b> は空HAN-CON 96箱の重力スライド棚、<b>Baffa</b> はEV3横の空CELL-CON仕分け用バッファコンベア、<b>Matecon（ACR/CTU）</b> はAMSコンベア南端の制御PC 2台です。</td></tr>
         </tbody></table>
       </div>
       <div class="guide-card full">
-        <h2>6. 推奨の確認手順（約2分）</h2>
+        <h2>6. 12/17会議項目のクイック参照（どこを押せば見られるか）</h2>
+        <table class="guide-table"><tbody>
+          <tr><th>CTU・AMM・AGV の供給時間（分）と個別車両管理（B4）</th><td>右サイドバーの <b>⏱ 供給時間(分)</b> ボタン、または <b>集計表 → FUSER 1ライン対照・実績生産数 (12/17) → セクションB</b>（全体・ライン別・1周内訳・<b>表B4 個別車両ごとの稼働管理＋3D追従ボタン</b>）。<b>台数調整</b>タブの結果欄にも即時表示されます。</td></tr>
+          <tr><th>停止原因の品番・工程・容量上限(11箱/K)</th><td>右サイドバーの <b>🔍 渋滞品番・上限</b> ボタン、または <b>集計表 → 12/17タブ → セクションC</b>。案別（案A・案B・案C・FUSER 1ライン）・ライン別の絞り込みや全品番展開に対応し、各行の <b>3D確認</b> ボタンで該当棚へ直行できます。Tổng hợp基準（平均9・最大11箱/K、Cellcon最大3箱）到達時の代替策一覧も併記しています。</td></tr>
+          <tr><th>ライン停止対策（対策1・対策2）</th><td>上部タブの <b>ライン停止対策</b>（または右サイドバーの <b>🛠 ライン停止対策</b>）から、<b>対策1（朝一バッファ）</b>・<b>対策2（停止原因品番のみ倍率拡大）</b>を個別に試算し、そのまま3D/2Dで確認できます。</td></tr>
+        </tbody></table>
+      </div>
+      <div class="guide-card full">
+        <h2>7. 推奨の確認手順（約2分）</h2>
         <ol class="guide-steps">
-          <li><b>推奨案の動きを確認（45秒）：</b>初期表示の <b>案B（推奨）：59台</b> のまま <b>3D表示</b> で倍率 <b>60x</b>・<b>再生</b> を押します。<b>待機・渋滞</b> にチェックを入れると、AGVの100秒/箱停車による DLP・CONVEYING・FUSER 中央通路の連なり待ちと、AGV 300秒混載待ちを即座に区別できます。</li>
+          <li><b>推奨案の動きを確認（45秒）：</b>初期表示の <b>案B（推奨）：59台</b> のまま <b>3D表示</b> で倍率 <b>60x</b>・<b>再生</b> を押します。<b>待機・渋滞</b> にチェックを入れると、AGVの100秒/箱停車による DLP・CONVEYING・FUSER 中央通路の連なり待ちを確認できます。</li>
           <li><b>台数を自由に変えてそのまま3D/2Dで確認（30秒）：</b><b>台数調整</b> タブで <b>案A・案B・案C</b> を切り替えたり、各車種の <b>− / +</b> を1台ずつ動かすとブラウザ内で自動的に実シミュレーションが走り、<b>3D表示</b> や <b>2D平面図</b> で変更後の台数の動きをそのまま確認できます。</li>
           <li><b>集計表で条件を比較（45秒）：</b><b>集計表</b> タブの表1で <b>51台・59台・67台</b> および旧構成（19台）を比較します。入庫量やCTU不具合率の影響は、表2の <b>ACR入庫量</b>・<b>CTU稼働率・充電</b> タブで確認できます。</li>
         </ol>
@@ -1536,7 +1556,7 @@ function renderGuide() {
         <li>Ở ô <b>Phương án</b> trên thanh đầu trang, chọn phương án muốn xem (mặc định đang mở sẵn <b>Phương án B đề xuất: 59 xe</b>).</li>
         <li>Chọn chế độ <b>Xem 3D</b> (đúng tỷ lệ 1:1 <code>Total layout.2</code>: kho AMS 8 dãy dọc + vòng băng tải thuận chiều kim đồng hồ ↻, thùng xuất nắp xanh dương / thùng nhập nắp xanh lá, 2 trạm sạc ACR + 3 điểm sạc CTU/AMM/AGV và 4 line chạy xuyên giữa) hoặc <b>Sơ đồ 2D</b> (nhẹ máy, dễ soi vị trí xe).</li>
         <li>Bấm nút xanh <b>Chạy</b> ở thanh điều khiển bên dưới (hoặc phím <b>Space</b>). Mặc định đang đặt tốc độ <b>5x</b> (phù hợp trình chiếu thực tế; có thể đổi <b>1x–600x</b>) để thấy xe nối đuôi trên đường 1 làn không vượt (giữ khoảng cách 2 m, tuyệt đối không xuyên nhau). Dùng phím <b>← / →</b> để tua lùi/tiến <b>5 giây</b> mô phỏng (giữ <b>Shift + ← / →</b> để tua <b>±60 giây</b>) ở cả màn hình thường lẫn toàn màn hình.</li>
-        <li>Tích vào ô <b>Chờ đường / kẹt</b> ở khung <b>Ý nghĩa màu sắc</b> bên phải để làm nổi bật riêng các xe đang bị chờ trên bản đồ 2D/3D và lịch trình xe, đồng thời xem chi tiết <b>% kẹt đường, chờ gom 300 s, lỗi nhỏ CTU</b> và Top đoạn đường tắc nặng nhất ở khung ngay bên dưới.</li>
+        <li>Tích vào ô <b>Chờ đường / kẹt</b> ở khung <b>Ý nghĩa màu sắc</b> bên phải để làm nổi bật riêng các xe đang bị chờ trên bản đồ 2D/3D và lịch trình xe, đồng thời xem chi tiết <b>% kẹt đường, lỗi nhỏ CTU</b> và Top đoạn đường tắc nặng nhất ở khung ngay bên dưới.</li>
       </ol>
     </div>
     <div class="guide-card">
@@ -1581,18 +1601,26 @@ function renderGuide() {
     <div class="guide-card full">
       <h2>5. Giải thích dễ hiểu các thuật ngữ &amp; cách tính trong mô phỏng</h2>
       <table class="guide-table"><tbody>
-        <tr><th>Đường thông + 2×Takt (230 s)</th><td>Lấy đúng thời gian cấp khi đường thông theo bảng dữ liệu mô phỏng (<b>CTU</b>: ACR 340s + Băng tải 194s + Đổi thùng 26s + Đi; <b>AGV</b>: Chờ gom 300s + Đi + Cấp & thu vỏ 100s; <b>AMM</b>: Đi + Thao tác 5×127s, bỏ dự phòng 900s), rồi cộng cố định <b>2×Takt (2×115s = 230 s)</b> dự phòng kẹt đường & lỗi.</td></tr>
+        <tr><th>Đường thông + 2×Takt (230 s)</th><td><b>CTU (30 m/phút)</b>: ACR 340s + Băng tải 194s + Đổi thùng 26s + Đi; <b>AGV (25 m/phút)</b>: Gom tức thời k×100s (100/200/300 s, không chờ 300 s, biên an toàn 300 s) + Đi + Cấp & thu vỏ 100s; <b>AMM (25 m/phút)</b>: Đi + Thao tác k×127s (chỉ gom cùng 1 nhánh ≤5 hộp). Cộng cố định <b>2×Takt (230 s)</b> dự phòng kẹt đường & lỗi.</td></tr>
         <tr><th>Ngưỡng gọi hàng</th><td>Số pcs linh kiện còn lại trên công đoạn để hệ thống tự động gọi thùng mới. Tính bằng: <b>Làm tròn lên((Đường thông + 230 s) ÷ 115 giây/máy) × số pcs/máy</b>. Khi tồn kho giảm tới mức này, xe sẽ tự xuất phát mang thêm 1 thùng.</td></tr>
-        <tr><th>Gọi bù khi đặt thùng lên bàn (kéo bù / PULL)</th><td>Khi công nhân đặt thùng mới lên bàn thao tác, hệ thống bắt đầu đếm ngược số pcs còn lại theo nhịp <b>115 giây/máy</b> (chưa gọi xe ngay), tới ngưỡng mới gọi thêm 1 thùng. Nhờ công thức mới, <b>481/488 mã</b> chỉ giữ đúng <b>1 thùng</b> trên công đoạn; chỉ 7 mã tiêu thụ nhanh mới cần giữ thêm thùng dự phòng.</td></tr>
+        <tr><th>Gọi bù khi đặt thùng lên bàn (kéo bù / PULL)</th><td>Khi công nhân đặt thùng mới lên bàn thao tác, hệ thống bắt đầu đếm ngược số pcs còn lại theo nhịp <b>115 giây/máy</b> (chưa gọi xe ngay), tới ngưỡng mới gọi thêm 1 thùng. Bấm từng mã tại trạm K sẽ hiện chi tiết thời gian thực tế của chuyến giao gần nhất và đúng mã xe phụ trách.</td></tr>
         <tr><th>Nhịp sản xuất (Takt 115 giây/máy)</th><td>Cứ mỗi <b>115 giây</b>, mỗi dây chuyền lắp xong 1 máy thành phẩm (tương đương <b>238 máy/ngày</b> trong 7,6 giờ chạy thực tế; các khung nghỉ 10:00, trưa 11:30–12:30 và 15:00 dây chuyền và xe cùng tạm dừng).</td></tr>
-        <tr><th>4 loại xe &amp; 3 loại thùng hàng</th><td><b>ACR</b> (lấy/cất thùng trong kho AMS), <b>CTU</b> (chở thùng <b>Oricon / ORI-CON</b> chạy 1 đổi 1: mang 1 thùng đầy ra đổi lấy 1 vỏ rỗng mang về), <b>AGV</b> (chở thùng <b>ngoài Oricon / 非ORI-CON</b>, chờ gom tối đa 300 giây/chuyến để chở tối đa 3 thùng khác công đoạn), <b>AMM</b> (xe robot chở hộp nhỏ <b>Cellcon</b> xếp trong thùng <b>HAN-CON</b>, tối đa 5 hộp/chuyến).</td></tr>
+        <tr><th>4 loại xe &amp; 3 loại thùng hàng (cùng 1 nhánh · gom tức thời)</th><td><b>ACR</b> (lấy/cất thùng trong kho AMS), <b>CTU (30 m/phút)</b> (chở thùng <b>Oricon</b> chạy 1 đổi 1), <b>AGV (25 m/phút)</b> (chở thùng <b>ngoài Oricon</b>, gom tức thời theo thời điểm 100/200/300 s không chờ 300 s, chỉ gom cùng 1 nhánh & khác công đoạn ≤3 thùng), <b>AMM (25 m/phút)</b> (chở hộp nhỏ <b>Cellcon</b> chỉ gom cùng 1 nhánh ≤5 hộp/chuyến).</td></tr>
         <tr><th>Độ ổn định CTU (95%) &amp; Tỷ lệ hoạt động (≤80%)</th><td><b>Độ ổn định CTU</b> là tỷ lệ thời gian xe chạy bình thường không gặp lỗi nhỏ (95% nghĩa là dự phòng 5% thời gian dừng sửa lỗi, trung bình 3 phút/lần). <b>Tỷ lệ hoạt động (%)</b> mỗi đội xe nên giữ từ <b>80% trở xuống</b> để còn dư công suất cho giờ cao điểm.</td></tr>
-        <tr><th>Giá STD, giá sau 1–3 tầng &amp; giá phụ</th><td><b>Giá STD</b> là kệ nhận thùng nằm cạnh bàn thao tác (80 giá cho 4 line). <b>Giá sau</b> đặt sau lưng công nhân có 1 đến 3 tầng tùy lượng tiêu thụ. <b>Giá phụ</b> chỉ cần kê bổ sung ở 4 trạm tiêu thụ trên 50 thùng/ngày (cần giữ 4–8 thùng).</td></tr>
+        <tr><th>Sức chứa trạm K theo sheet Tổng hợp</th><td><b>Giá hông trái/phải (lối thoát 600 mm)</b>: <b>TB 9 · Tối đa 11 thùng ngoài Cellcon/K</b>; <b>Bàn thao tác</b>: <b>TB 2 · Tối đa 3 Cellcon</b>; <b>STD &amp; gầm STD</b> để trống phục vụ giao thùng và trả vỏ.</td></tr>
         <tr><th>Giá HAN_C棚, Baffa &amp; Matecon</th><td><b>Giá HAN_C棚</b> là kệ trượt chứa 96 vỏ thùng HAN-CON rỗng; <b>Baffa</b> là băng tải đệm tại trạm phân loại vỏ nhựa (P) / kim loại (S) cạnh thang máy EV3; <b>Matecon ACR / CTU</b> là 2 máy tính điều phối lệnh ở đầu Nam băng tải kho AMS.</td></tr>
       </tbody></table>
     </div>
     <div class="guide-card full">
-      <h2>6. Gợi ý trình tự xem nhanh (khoảng 2 phút)</h2>
+      <h2>6. Bấm vào đâu để xem nhanh các thông số quan trọng (Biên bản 17/12)?</h2>
+      <table class="guide-table"><tbody>
+        <tr><th>CTU / AMM / AGV cấp phát bao nhiêu phút &amp; bảng quản lý từng xe (B4)?</th><td>Bấm nút <b>⏱ Phút cấp hàng</b> ngay góc trên cột phải (hoặc mở <b>Bảng số liệu → Đối chiếu 1 line FUSER &amp; Sản lượng (17/12) → Mục B</b>): có đủ bảng tổng thể, theo từng line <code>FUSER / DLP / CONVEYING / IMAGE</code>, phân rã từng công đoạn (phút) và <b>Bảng B4 quản lý thời gian chạy từng xe cụ thể (ACR/CTU/AGV/AMM theo STT + nút Theo xe 3D)</b>. Tab <b>Thử chỉnh số xe</b> cũng hiển thị ngay 3 ô phút cấp phát.</td></tr>
+        <tr><th>Tắc do linh kiện nào, ca thao tác nào &amp; tăng tối đa bao nhiêu thùng?</th><td>Bấm nút <b>🔍 Mã/K tắc &amp; trần</b> ngay cột phải (hoặc <b>Bảng số liệu → tab 17/12 → Mục C</b>): chọn theo từng phương án (PA A / PA B / PA C / 1 line FUSER), lọc theo dây chuyền, mặc định hiện Top 12 và bấm <b>Xem đủ tất cả 100%</b> để xem toàn bộ mã gây dừng kèm sức chứa theo sheet Tổng hợp (<b>TB 2 Cellcon &amp; 9 ngoài Cellcon · Tối đa 3 Cellcon &amp; 11 ngoài Cellcon/K, lối thoát 600 mm</b>), Top cặp K kẹt 1 làn, bấm <b>Soi 3D</b> để nhảy thẳng tới đúng vị trí, cùng hộp liệt kê giải pháp khi không đổi được mặt bằng. Ngoài ra bấm <b>Mục A2</b> (nhật ký từng đợt dừng) hoặc chạm thẳng vào dòng đỏ trên <b>biểu đồ Gantt</b> để xem đúng khoảnh khắc dừng line.</td></tr>
+        <tr><th>Chạy riêng Đối sách 1 &amp; Đối sách 2 cho dừng line</th><td>Bấm tab <b>Đối sách dừng line</b> trên thanh đầu trang (hoặc nút <b>🛠 Đối sách dừng line</b> ở cột phải): bật/tắt độc lập hoặc kết hợp <b>Đối sách 1</b> (mô phỏng lượng thùng buffer đầu ngày tại các ca thao tác gây tắc) và <b>Đối sách 2</b> (tăng hệ số kẹt đường &amp; lỗi ×3…×8 Takt cho riêng nhóm mã gây lỗi, giữ nguyên ×2 Takt cho các mã còn lại), rồi bấm <b>Xem trực tiếp trên 3D</b>.</td></tr>
+      </tbody></table>
+    </div>
+    <div class="guide-card full">
+      <h2>7. Gợi ý trình tự xem nhanh (khoảng 2 phút)</h2>
       <ol class="guide-steps">
         <li><b>Xem phương án đề xuất (45 giây):</b> Giữ nguyên <b>Phương án B (Đề xuất): 59 xe</b> ở tab <b>Xem 3D</b> hoặc <b>Sơ đồ 2D</b>, bấm tốc độ <b>60x</b> rồi bấm <b>Chạy</b>. Tích vào ô <b>Chờ đường / kẹt</b> để nhìn rõ dòng xe nối đuôi sau AGV dừng 100 s/thùng dọc hành lang giữa DLP, CONVEYING và FUSER (tuyệt đối 0 xe xuyên nhau).</li>
         <li><b>Tự chỉnh số xe rồi xem thẳng trên 3D/2D (30 giây):</b> Chuyển sang tab <b>Thử chỉnh số xe</b>, bấm chọn nhanh <b>Phương án A / B / C</b> hoặc nhích từng nút <b>− / +</b> cho ACR, CTU, AGV, AMM. Trình duyệt sẽ tự chạy mô phỏng thật ngay lập tức; bấm <b>Xem trực tiếp trên 3D</b> hoặc <b>Sơ đồ 2D</b> là thấy ngay đúng số xe vừa chỉnh đang chạy trên xưởng.</li>
@@ -1627,9 +1655,19 @@ function applyLanguage(lang, rerender = true) {
   document.getElementById('tab-3d').textContent = ui.tab3d;
   document.getElementById('tab-2d').textContent = ui.tab2d;
   document.getElementById('tab-whatif').textContent = ui.tabWhatif;
+  const tabCmEl = document.getElementById('tab-countermeasures');
+  if (tabCmEl) tabCmEl.textContent = ui.tabCountermeasures;
   document.getElementById('tab-analytics').textContent = ui.tabAnalytics;
   document.getElementById('tab-issues').textContent = ui.tabIssues;
   document.getElementById('tab-guide').textContent = ui.tabGuide;
+  const qnWrap = document.getElementById('quick-nav-17');
+  if (qnWrap) qnWrap.setAttribute('aria-label', ui.qnavAria);
+  const bQDel = document.getElementById('btn-jump-delivery');
+  if (bQDel) { bQDel.textContent = ui.qnavDelivery; bQDel.title = ui.qnavDeliveryTitle; }
+  const bQRc = document.getElementById('btn-jump-rootcause');
+  if (bQRc) { bQRc.textContent = ui.qnavRootcause; bQRc.title = ui.qnavRootcauseTitle; }
+  const bQCm = document.getElementById('btn-jump-cm');
+  if (bQCm) { bQCm.textContent = ui.qnavCm; bQCm.title = ui.qnavCmTitle; }
   document.getElementById('fb-title').textContent = ui.fbTitle;
   document.getElementById('fb-desc').innerHTML = ui.fbDesc;
   document.getElementById('btn-switch-2d').textContent = ui.btnSwitch2d;
@@ -1783,6 +1821,7 @@ function applyLanguage(lang, rerender = true) {
   populateScenarioSelect();
   populateAnalytics();
   renderWhatIf();
+  if (typeof renderCountermeasures === 'function') renderCountermeasures();
   renderIssues();
   renderGuide();
   syncShiftButtons();

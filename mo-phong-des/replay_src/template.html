@@ -27,6 +27,7 @@ __STYLE_CSS__
     <button type="button" role="tab" id="tab-3d" aria-selected="true" tabindex="0">Xem 3D</button>
     <button type="button" role="tab" id="tab-2d" aria-selected="false" tabindex="-1">Sơ đồ 2D</button>
     <button type="button" role="tab" id="tab-whatif" aria-selected="false" tabindex="-1">Thử chỉnh số xe</button>
+    <button type="button" role="tab" id="tab-countermeasures" aria-selected="false" tabindex="-1">Đối sách dừng line</button>
     <button type="button" role="tab" id="tab-analytics" aria-selected="false" tabindex="-1">Bảng số liệu</button>
     <button type="button" role="tab" id="tab-issues" aria-selected="false" tabindex="-1">Điểm vấn đề</button>
     <button type="button" role="tab" id="tab-guide" aria-selected="false" tabindex="-1">Hướng dẫn dùng</button>
@@ -175,6 +176,12 @@ __STYLE_CSS__
             </div>
           </div>
 
+          <div class="quick-nav-17" id="quick-nav-17" role="group" aria-label="Tra nhanh thông số 17/12">
+            <button type="button" class="qnav-btn" id="btn-jump-delivery" title="Xem thời gian cấp phát CTU / AMM / AGV theo phút, từng line và từng công đoạn">⏱ Phút cấp hàng</button>
+            <button type="button" class="qnav-btn" id="btn-jump-rootcause" title="Xem toàn bộ mã linh kiện &amp; ca thao tác gây tắc, trần tối đa 10 thùng/K và giải pháp">🔍 Mã/K tắc &amp; trần</button>
+            <button type="button" class="qnav-btn is-accent" id="btn-jump-cm" title="Mở riêng chức năng mô phỏng Đối sách 1 (buffer đầu ngày) &amp; Đối sách 2 (tăng buffer mã lỗi)">🛠 Đối sách dừng line</button>
+          </div>
+
           <div class="startup-box" id="startup-box" hidden></div>
 
           <div class="section-hdr">
@@ -271,6 +278,10 @@ __STYLE_CSS__
 
   <section class="main-panel" role="tabpanel" id="panel-whatif" aria-labelledby="tab-whatif" hidden="until-found">
     <div class="analytics-inner" id="whatif-inner"></div>
+  </section>
+
+  <section class="main-panel" role="tabpanel" id="panel-countermeasures" aria-labelledby="tab-countermeasures" hidden="until-found">
+    <div class="analytics-inner" id="cm-inner"></div>
   </section>
 
   <section class="main-panel" role="tabpanel" id="panel-analytics" aria-labelledby="tab-analytics" hidden="until-found">

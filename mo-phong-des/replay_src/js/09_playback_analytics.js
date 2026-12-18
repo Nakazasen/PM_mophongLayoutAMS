@@ -177,6 +177,11 @@ async function loadScenario(key) {
   rebuild3DVehicles();
   renderTelemetryStatic();
   renderFrame(true);
+  if (typeof _syncMeeting17WithActiveScenario === 'function') {
+    _syncMeeting17WithActiveScenario(key);
+  } else if (typeof _refreshMeeting17VehStats === 'function') {
+    _refreshMeeting17VehStats();
+  }
 }
 
 document.querySelectorAll('#line-mode-switch [data-line-mode]').forEach(btn => {
@@ -785,6 +790,431 @@ function buildStartupTable(rows) {
   </div>`;
 }
 
+let sensTabActFn = null;
+let meeting17Wired = false;
+let m17RcScenarioKey = '4line_recommended';
+let m17RcUnitFilter = 'ALL';
+let m17RcExpandAll = false;
+let m17VehFleetFilter = 'ALL';
+
+function _resolveActiveMeeting17Record() {
+  const isJa = currentLang === 'ja';
+  const pkgs = (DES_REPORT && DES_REPORT.packages) || [];
+  const sn = (DES_REPORT && DES_REPORT.sensitivity) || {};
+  const q8 = sn.q8_fuser_vs_4line || [];
+  const q9 = sn.q9_meeting1217_kaizen || [];
+  const allRecs = [...pkgs, ...q8, ...q9];
+  const fuserRec = q8.find(r => r && r.key === 'fuser_only_lean') || null;
+  const pkgB = pkgs.find(p => p && p.key === '4line_recommended') || null;
+  const isFuserActive = Boolean(currentKey === 'fuser_only_lean' || (typeof isFuserOnlyMode !== 'undefined' && isFuserOnlyMode));
+
+  const labelFor = (rec, key) => {
+    if (key === 'fuser_only_lean') return isJa ? 'FUSER単独 · 15台' : 'Chỉ 1 Line FUSER · 15 xe';
+    if (key === '4line_lean') return isJa ? '案A · 51台' : 'Phương án A · 51 xe';
+    if (key === '4line_recommended') return isJa ? '案B · 59台（推奨）' : 'Phương án B · 59 xe (Đề xuất)';
+    if (key === '4line_robust') return isJa ? '案C · 67台' : 'Phương án C · 67 xe';
+    if (rec && rec.label) return friendlyRowLabel(rec.label, key);
+    return key || '';
+  };
+
+  if (currentKey === 'custom_live') {
+    const curSc = (DES_TRACES && DES_TRACES.scenarios && DES_TRACES.scenarios.custom_live) || null;
+    if (curSc) {
+      return {
+        rec: curSc,
+        scenKey: 'custom_live',
+        isFuser: Boolean(curSc.fuser_only || (Array.isArray(curSc.active_units) && curSc.active_units.length === 1 && curSc.active_units[0] === 'FUSER')),
+        label: curSc.label || (isJa ? 'カスタム実行' : 'Mô phỏng tùy chỉnh'),
+      };
+    }
+  }
+  const exact = allRecs.find(r => r && r.key === currentKey) || null;
+  if (exact) {
+    return {
+      rec: exact,
+      scenKey: exact.key,
+      isFuser: exact.key.startsWith('fuser_only_') || isFuserActive,
+      label: labelFor(exact, exact.key),
+    };
+  }
+  if (isFuserActive && fuserRec) {
+    return { rec: fuserRec, scenKey: fuserRec.key, isFuser: true, label: labelFor(fuserRec, fuserRec.key) };
+  }
+  return { rec: pkgB, scenKey: '4line_recommended', isFuser: false, label: labelFor(pkgB, '4line_recommended') };
+}
+
+function _syncMeeting17WithActiveScenario(key) {
+  const validRcKeys = new Set(['4line_recommended', '4line_lean', '4line_robust', 'fuser_only_lean']);
+  if (validRcKeys.has(key)) {
+    m17RcScenarioKey = key;
+    m17RcUnitFilter = 'ALL';
+    m17RcExpandAll = false;
+  } else if (typeof isFuserOnlyMode !== 'undefined' && isFuserOnlyMode) {
+    m17RcScenarioKey = 'fuser_only_lean';
+    m17RcUnitFilter = 'ALL';
+    m17RcExpandAll = false;
+  }
+  const m17Inner = document.querySelector('#spanel-meeting17 .sub-panel-inner');
+  if (m17Inner && DES_REPORT && typeof buildMeeting17Panel === 'function') {
+    m17Inner.innerHTML = buildMeeting17Panel();
+    if (typeof _renderDistCalcResult === 'function') _renderDistCalcResult();
+  } else if (typeof _refreshMeeting17VehStats === 'function') {
+    _refreshMeeting17VehStats();
+  }
+}
+
+function _resolveMeeting17VehStats() {
+  const curSc = (DES_TRACES && DES_TRACES.scenarios && DES_TRACES.scenarios[currentKey]) || null;
+  const active = _resolveActiveMeeting17Record();
+  if (active.rec && Array.isArray(active.rec.vehicle_stats) && active.rec.vehicle_stats.length) {
+    return { list: active.rec.vehicle_stats, scenKey: active.scenKey, label: active.label };
+  }
+  if (curSc && Array.isArray(curSc.vehicle_stats) && curSc.vehicle_stats.length) {
+    return { list: curSc.vehicle_stats, scenKey: currentKey, label: active.label || curSc.label || currentKey };
+  }
+  const pkgs = (DES_REPORT && DES_REPORT.packages) || [];
+  const pkgB = pkgs.find(p => p && p.key === '4line_recommended') || null;
+  if (pkgB && Array.isArray(pkgB.vehicle_stats) && pkgB.vehicle_stats.length) {
+    return {
+      list: pkgB.vehicle_stats,
+      scenKey: '4line_recommended',
+      label: currentLang === 'ja' ? '案B · 59台（推奨）' : 'Phương án B · 59 xe (Đề xuất)',
+    };
+  }
+  return { list: [], scenKey: currentKey || '4line_recommended', label: '' };
+}
+
+function _buildMeeting17VehStatsHtml() {
+  const ui = tUI();
+  const m17 = ui.meeting17;
+  const isJa = currentLang === 'ja';
+  const f1 = v => isJa ? Number(v || 0).toFixed(1) : Number(v || 0).toFixed(1).replace('.', ',');
+  const f2 = v => isJa ? Number(v || 0).toFixed(2) : Number(v || 0).toFixed(2).replace('.', ',');
+  const { list, scenKey, label } = _resolveMeeting17VehStats();
+  const fleetOrder = { ACR: 0, CTU: 1, AGV: 2, AMM: 3 };
+  const sortedAll = list.slice().sort((a, b) => {
+    const fa = fleetOrder[a.fleet] ?? 9;
+    const fb = fleetOrder[b.fleet] ?? 9;
+    if (fa !== fb) return fa - fb;
+    const na = parseInt(String(a.id || '').replace(/\D+/g, ''), 10) || 0;
+    const nb = parseInt(String(b.id || '').replace(/\D+/g, ''), 10) || 0;
+    return na - nb;
+  });
+  const counts = { ACR: 0, CTU: 0, AGV: 0, AMM: 0 };
+  for (const v of sortedAll) {
+    if (counts[v.fleet] !== undefined) counts[v.fleet] += 1;
+  }
+  if (m17VehFleetFilter !== 'ALL' && !counts[m17VehFleetFilter]) m17VehFleetFilter = 'ALL';
+  const visible = m17VehFleetFilter === 'ALL'
+    ? sortedAll
+    : sortedAll.filter(v => v.fleet === m17VehFleetFilter);
+
+  const fleetBtnsHtml = [
+    `<button type="button" class="m17-rc-btn${m17VehFleetFilter === 'ALL' ? ' is-active' : ''}" data-m17-veh-fleet="ALL" aria-pressed="${m17VehFleetFilter === 'ALL' ? 'true' : 'false'}">${isJa ? 'すべて' : 'Tất cả'}<span class="rc-cnt">(${sortedAll.length})</span></button>`,
+    ...FLEETS.map(fn => {
+      const act = m17VehFleetFilter === fn;
+      return `<button type="button" class="m17-rc-btn${act ? ' is-active' : ''}" data-m17-veh-fleet="${fn}" aria-pressed="${act ? 'true' : 'false'}">${fn}<span class="rc-cnt">(${counts[fn] || 0})</span></button>`;
+    }),
+  ].join('');
+
+  const rowsHtml = visible.length
+    ? visible.map(v => {
+      const stg = typeof normalizeVehStageMin === 'function'
+        ? normalizeVehStageMin(v)
+        : {
+          ld: Number(v.loaded_min || 0), em: Number(v.empty_min || 0),
+          bk: Number(v.block_min || 0), op: Number(v.op_min || 0), ch: Number(v.charge_min || 0),
+        };
+      const utilVal = Number(v.active_util_pct || 0);
+      const uCls = utilVal > 85 ? 'pill-crit' : (utilVal > 80 ? 'pill-warn' : 'pill-ok');
+      return `<tr>
+        <th><b>${escapeHtml(v.id)}</b></th>
+        <td>${escapeHtml(v.fleet)}</td>
+        <td><b>${f1(v.trips_day)}</b></td>
+        <td>${f2(v.avg_batch)}</td>
+        <td>${f1(v.cycle_avg_min)} / <b>${f1(v.cycle_p95_min)}</b> / ${f1(v.cycle_max_min)}</td>
+        <td>${f2(stg.ld)} / ${f2(stg.em)} / <b>${f2(stg.bk)}</b> / ${f2(stg.op)} / ${f2(stg.ch)}</td>
+        <td><span class="pill ${uCls}">${f1(utilVal)}%</span></td>
+        <td><button type="button" class="btn-jump-3d" data-m17-follow-veh="${escapeHtml(v.id)}" data-m17-follow-scen="${escapeHtml(scenKey)}">${isJa ? '3D追従' : 'Theo xe 3D'}</button></td>
+      </tr>`;
+    }).join('')
+    : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:12px;">${isJa ? '個別車両データがありません（台数調整・対策を実行すると即時生成されます）' : 'Chưa có dữ liệu chi tiết từng xe (chạy mô phỏng trực tiếp để hiển thị ngay)'}</td></tr>`;
+
+  const capTxt = label ? `${m17.sec2VehCap} — ${label}` : m17.sec2VehCap;
+  return `
+    <div class="m17-b4-toolbar">
+      <div class="m17-rc-row">
+        <span class="m17-rc-lbl">${isJa ? '車種フィルタ：' : 'Lọc đội xe:'}</span>
+        ${fleetBtnsHtml}
+      </div>
+      <div class="m17-b4-meta">${escapeHtml(m17.sec2VehLead)}</div>
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="m17-b4-cap" class="table-wrapper" style="max-block-size:420px;">
+      <table class="cal-table" id="m17-b4-table">
+        <caption id="m17-b4-cap">${escapeHtml(capTxt)}</caption>
+        <thead><tr>${m17.sec2VehCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+}
+
+function _refreshMeeting17VehStats() {
+  const host = document.getElementById('m17-b4-body');
+  if (host) host.innerHTML = _buildMeeting17VehStatsHtml();
+}
+
+function _getMeeting17RcScenario(key) {
+  const pkgs = (DES_REPORT && DES_REPORT.packages) || [];
+  const q8 = (DES_REPORT && DES_REPORT.sensitivity && DES_REPORT.sensitivity.q8_fuser_vs_4line) || [];
+  const all = [...pkgs, ...q8];
+  return all.find(r => r && r.key === key)
+    || pkgs.find(r => r && r.key === '4line_recommended')
+    || pkgs[0]
+    || null;
+}
+
+function _buildMeeting17RootCauseHtml() {
+  const ui = tUI();
+  const m17 = ui.meeting17;
+  const isJa = currentLang === 'ja';
+  const f1 = v => isJa ? Number(v || 0).toFixed(1) : Number(v || 0).toFixed(1).replace('.', ',');
+  const f2 = v => isJa ? Number(v || 0).toFixed(2) : Number(v || 0).toFixed(2).replace('.', ',');
+  const unitBox = isJa ? '箱' : ' th';
+  const unitM = isJa ? '分' : ' ph';
+
+  const planDefs = [
+    { key: '4line_recommended', vi: 'Phương án B · 59 xe (Đề xuất)', ja: '案B · 59台（推奨）' },
+    { key: '4line_lean', vi: 'Phương án A · 51 xe', ja: '案A · 51台' },
+    { key: '4line_robust', vi: 'Phương án C · 67 xe', ja: '案C · 67台' },
+    { key: 'fuser_only_lean', vi: 'Chỉ 1 line FUSER · 15 xe', ja: 'FUSER 1ライン · 15台' },
+  ];
+  const validPlans = planDefs.map(d => ({ ...d, rec: _getMeeting17RcScenario(d.key) })).filter(d => d.rec && d.rec.key === d.key);
+  let activePlan = validPlans.find(d => d.key === m17RcScenarioKey) || validPlans[0] || null;
+  if (activePlan) m17RcScenarioKey = activePlan.key;
+  const scRec = activePlan ? activePlan.rec : _getMeeting17RcScenario('4line_recommended');
+  const rcKey = (scRec && scRec.key) || '4line_recommended';
+  const rc = (scRec && scRec.aux && scRec.aux.root_cause) || { top_stop_skus: [], top_blocking_stations: [] };
+  const allSkus = rc.top_stop_skus || [];
+  const allBlk = rc.top_blocking_stations || [];
+
+  const activeUnits = rcKey === 'fuser_only_lean'
+    ? ['FUSER']
+    : ['FUSER', 'CONVEYING ASSY', 'DLP', 'IMAGE'];
+  if (m17RcUnitFilter !== 'ALL' && !activeUnits.includes(m17RcUnitFilter)) {
+    m17RcUnitFilter = 'ALL';
+  }
+
+  const unitCounts = {};
+  for (const u of activeUnits) unitCounts[u] = 0;
+  for (const sk of allSkus) {
+    if (Object.prototype.hasOwnProperty.call(unitCounts, sk.unit)) unitCounts[sk.unit] += 1;
+  }
+
+  const planBtnsHtml = validPlans.map(d => {
+    const cnt = Number((d.rec.aux && d.rec.aux.root_cause && d.rec.aux.root_cause.total_fault_sku_count) || 0);
+    const activeCls = d.key === rcKey ? ' is-active' : '';
+    const lbl = isJa ? d.ja : d.vi;
+    const cntTxt = isJa ? `(${cnt}品番)` : `(${cnt} mã)`;
+    return `<button type="button" class="m17-rc-btn${activeCls}" data-m17-rc-scen="${escapeHtml(d.key)}" aria-pressed="${d.key === rcKey ? 'true' : 'false'}">${escapeHtml(lbl)}<span class="rc-cnt">${escapeHtml(cntTxt)}</span></button>`;
+  }).join('');
+
+  const lineBtnsHtml = [
+    `<button type="button" class="m17-rc-btn${m17RcUnitFilter === 'ALL' ? ' is-active' : ''}" data-m17-rc-unit="ALL" aria-pressed="${m17RcUnitFilter === 'ALL' ? 'true' : 'false'}">${isJa ? '全ライン' : 'Tất cả'}<span class="rc-cnt">(${allSkus.length})</span></button>`,
+    ...activeUnits.map(u => {
+      const act = m17RcUnitFilter === u;
+      return `<button type="button" class="m17-rc-btn${act ? ' is-active' : ''}" data-m17-rc-unit="${escapeHtml(u)}" aria-pressed="${act ? 'true' : 'false'}">${escapeHtml(u)}<span class="rc-cnt">(${unitCounts[u] || 0})</span></button>`;
+    }),
+  ].join('');
+
+  const filteredSkus = m17RcUnitFilter === 'ALL' ? allSkus : allSkus.filter(s => s.unit === m17RcUnitFilter);
+  const totalStopMin = filteredSkus.reduce((acc, s) => acc + Number(s.stop_min_day || 0), 0);
+  const DEFAULT_TOP = 12;
+  const showAll = m17RcExpandAll || filteredSkus.length <= DEFAULT_TOP;
+  const visibleSkus = showAll ? filteredSkus : filteredSkus.slice(0, DEFAULT_TOP);
+  const shownStopMin = visibleSkus.reduce((acc, s) => acc + Number(s.stop_min_day || 0), 0);
+  const sharePct = totalStopMin > 1e-9 ? (shownStopMin * 100.0 / totalStopMin) : 100.0;
+
+  let summaryTxt;
+  if (filteredSkus.length === 0) {
+    summaryTxt = isJa
+      ? '選択中の案・ラインではライン停止を起こした品番はありません（0品番・0.0分/日）。'
+      : 'Không có mã linh kiện nào gây dừng dây chuyền trong phương án / bộ lọc đang chọn (0 mã · 0,0 ph/ngày).';
+  } else if (showAll) {
+    summaryTxt = isJa
+      ? `全 <b>${filteredSkus.length} / ${filteredSkus.length} 品番</b>を表示中（停止時間 <b>100%</b> · 合計 ${f1(totalStopMin)}${unitM}/日）`
+      : `Đang hiện đủ <b>${filteredSkus.length} / ${filteredSkus.length} mã gây dừng</b> (<b>100%</b> tổng thời gian dừng · ${f1(totalStopMin)}${unitM}/ngày)`;
+  } else {
+    summaryTxt = isJa
+      ? `上位 <b>${visibleSkus.length} / ${filteredSkus.length} 品番</b>を表示中 — 停止時間の <b>${f1(sharePct)}%</b>（${f1(shownStopMin)} / ${f1(totalStopMin)}${unitM}/日）`
+      : `Đang hiện Top <b>${visibleSkus.length} / ${filteredSkus.length} mã gây dừng</b> — chiếm <b>${f1(sharePct)}%</b> tổng thời gian dừng (${f1(shownStopMin)} / ${f1(totalStopMin)}${unitM}/ngày)`;
+  }
+
+  const toggleBtnHtml = filteredSkus.length > DEFAULT_TOP
+    ? `<button type="button" class="m17-rc-toggle-btn" id="btn-m17-rc-toggle">${showAll
+      ? (isJa ? `上位 ${DEFAULT_TOP} 件に折りたたむ` : `Thu gọn Top ${DEFAULT_TOP}`)
+      : (isJa ? `全 ${filteredSkus.length} 品番をすべて表示（100%）` : `Xem đủ tất cả ${filteredSkus.length} mã gây dừng (100%)`)}</button>`
+    : '';
+
+  const capMax = 11;
+  const cellconMax = 3;
+  const cSkuTrs = visibleSkus.length
+    ? visibleSkus.map(sk => {
+      const stB = Number(sk.station_ctu_agv_boxes || 0);
+      const curL = Number(sk.cur_boxes_col_L || 1);
+      const spare11 = Math.max(0, capMax - stB);
+      const maxB11 = sk.mode === 'AMM'
+        ? cellconMax
+        : (sk.max_boxes_cap11 !== undefined
+          ? Number(sk.max_boxes_cap11)
+          : curL + spare11);
+      const canTxt = sk.mode === 'AMM'
+        ? (isJa ? `台上可（Cellcon最大 ${cellconMax}箱）` : `Trên bàn (tối đa ${cellconMax} Cellcon)`)
+        : (stB < capMax
+          ? (isJa ? `上限11箱内で可（残 +${spare11}箱）` : `Tăng được trong trần 11 th (còn +${spare11} th)`)
+          : (isJa ? '11箱/K上限到達（代替策要）' : 'Chạm trần 11 th/K (cần đối sách)'));
+      const canCls = (sk.mode === 'AMM' || stB < capMax) ? 'pill-ok' : 'pill-warn';
+      const stKey = `${sk.unit}|${sk.std}`;
+      return `<tr>
+        <th><b>${escapeHtml(sk.part_no)}</b><span class="fast-sub">${escapeHtml(sk.part_name || '')}</span></th>
+        <td>${escapeHtml(sk.unit)} · <b>${escapeHtml(sk.process_k || sk.std)}</b><span class="fast-sub">${escapeHtml(sk.std)}</span></td>
+        <td>${escapeHtml(sk.mode)}</td>
+        <td><b>${f2(sk.stop_min_day)}</b></td>
+        <td>${f1(sk.stop_min_5d)}</td>
+        <td>${curL}${unitBox}</td>
+        <td>${stB} / ${capMax}</td>
+        <td><b>${maxB11}${unitBox}</b></td>
+        <td><span class="pill ${canCls}">${escapeHtml(canTxt)}</span></td>
+        <td><button type="button" class="btn-jump-3d" data-m17-jump-st="${escapeHtml(stKey)}" data-m17-part="${escapeHtml(sk.part_no)}" data-m17-scen="${escapeHtml(rcKey)}">${isJa ? '3D確認' : 'Soi 3D'}</button></td>
+      </tr>`;
+    }).join('')
+    : `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:12px;">${isJa ? '該当品番なし（停止ゼロ）' : 'Không có mã nào gây dừng dây chuyền (0 mã)'}</td></tr>`;
+
+  const filteredBlk = m17RcUnitFilter === 'ALL' ? allBlk : allBlk.filter(b => b.unit === m17RcUnitFilter);
+  const cBlkTrs = filteredBlk.length
+    ? filteredBlk.slice(0, 10).map(st => {
+      const firstK = String(st.pair_k || 'K1').split('/')[0].replace(/^K/i, '');
+      const stKey = `${st.unit}|STD${firstK}`;
+      return `<tr>
+        <th>${escapeHtml(st.unit)}</th>
+        <td><b>${escapeHtml(st.pair_k)}</b></td>
+        <td><b>${f1(st.block_min_day)}</b></td>
+        <td>${f1(st.agv_boxes_day)}</td>
+        <td>${f1(st.ctu_boxes_day)}</td>
+        <td>${st.hot_agv_part ? `${escapeHtml(st.hot_agv_part)} (${escapeHtml(st.hot_agv_k || '')} · ${f1(st.hot_agv_boxes_day)} ${isJa ? '箱/日' : 'th/ngày'})` : '—'}</td>
+        <td><button type="button" class="btn-jump-3d" data-m17-jump-st="${escapeHtml(stKey)}" data-m17-part="${escapeHtml(st.hot_agv_part || '')}" data-m17-scen="${escapeHtml(rcKey)}">${isJa ? '3D確認' : 'Soi 3D'}</button></td>
+      </tr>`;
+    }).join('')
+    : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:10px;">${isJa ? '該当する渋滞工程ペアなし' : 'Không có cặp K nào bị kẹt trong bộ lọc đang chọn'}</td></tr>`;
+
+  const planLbl = activePlan ? (isJa ? activePlan.ja : activePlan.vi) : rcKey;
+  const totalDenom = rcKey === 'fuser_only_lean' ? 127 : 488;
+  const c1Cap = isJa
+    ? `${m17.sec3SkuCap} — ${planLbl}（全停止要因 ${allSkus.length} / ${totalDenom} 品番）`
+    : `${m17.sec3SkuCap} — ${planLbl} (tổng ${allSkus.length} / ${totalDenom} mã phát sinh dừng)`;
+  const c2Cap = `${m17.sec3BlkCap} — ${planLbl}`;
+
+  return `
+    <div class="m17-rc-toolbar">
+      <div class="m17-rc-row">
+        <span class="m17-rc-lbl">${isJa ? '対象案：' : 'Phương án:'}</span>
+        ${planBtnsHtml}
+      </div>
+      <div class="m17-rc-row">
+        <span class="m17-rc-lbl">${isJa ? 'ライン絞込：' : 'Lọc theo line:'}</span>
+        ${lineBtnsHtml}
+      </div>
+    </div>
+    <div class="m17-rc-summary-bar">
+      <span id="m17-rc-summary">${summaryTxt}</span>
+      ${toggleBtnHtml}
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="m17-c1-cap" class="table-wrapper" style="max-block-size:${showAll ? '540px' : '440px'};">
+      <table class="cal-table" id="m17-c1-table">
+        <caption id="m17-c1-cap">${escapeHtml(c1Cap)}</caption>
+        <thead><tr>${m17.sec3SkuCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+        <tbody>${cSkuTrs}</tbody>
+      </table>
+    </div>
+    <br>
+    <div tabindex="0" role="region" aria-labelledby="m17-c2-cap" class="table-wrapper">
+      <table class="cal-table" id="m17-c2-table">
+        <caption id="m17-c2-cap">${escapeHtml(c2Cap)}</caption>
+        <thead><tr>${m17.sec3BlkCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+        <tbody>${cBlkTrs}</tbody>
+      </table>
+    </div>`;
+}
+
+function _refreshMeeting17RootCause() {
+  const host = document.getElementById('m17-rc-body');
+  if (host) host.innerHTML = _buildMeeting17RootCauseHtml();
+}
+
+function _findSkuIdxByPartNo(partNo) {
+  if (!partNo || !DES_TRACES || !Array.isArray(DES_TRACES.skus)) return null;
+  for (let i = 0; i < DES_TRACES.skus.length; i++) {
+    if (DES_TRACES.skus[i][0] === partNo) return i;
+  }
+  return null;
+}
+
+function openMeeting17Section(anchorId) {
+  const tabAn = document.getElementById('tab-analytics');
+  if (tabAn) activateMainTab(tabAn, false);
+  const subBtn = document.getElementById('stab-meeting17');
+  if (subBtn && sensTabActFn) sensTabActFn(subBtn, false);
+  else showSubPanel('stab-meeting17');
+  if (anchorId) {
+    requestAnimationFrame(() => {
+      const target = document.getElementById(anchorId);
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+}
+
+function _renderDistCalcResult() {
+  const outEl = document.getElementById('m17-dist-calc-out');
+  if (!outEl) return;
+  const isJa = currentLang === 'ja';
+  const f1 = v => isJa ? Number(v).toFixed(1) : Number(v).toFixed(1).replace('.', ',');
+  const f2 = v => isJa ? Number(v).toFixed(2) : Number(v).toFixed(2).replace('.', ',');
+  const mode = (document.getElementById('dc-mode') && document.getElementById('dc-mode').value) || 'CTU';
+  const distM = Math.max(10, Math.min(400, Number((document.getElementById('dc-dist') && document.getElementById('dc-dist').value) || 120)));
+  const usage = Math.max(0.1, Number((document.getElementById('dc-usage') && document.getElementById('dc-usage').value) || 2));
+  const qtyBox = Math.max(1, Number((document.getElementById('dc-qty') && document.getElementById('dc-qty').value) || 20));
+  const mult = Math.max(0, Math.min(12, Number((document.getElementById('dc-mult') && document.getElementById('dc-mult').value) || 2)));
+  const taktS = 115.0;
+  const speedMPerMin = mode === 'CTU' ? 30.0 : 25.0;
+  const spd = speedMPerMin / 60.0;
+  const goS = (mode === 'AGV' ? Math.max(40, distM) : distM) / spd;
+  const baseLt = mode === 'CTU'
+    ? (340.0 + 194.0 + 13.0 + goS + 13.0)
+    : (mode === 'AGV' ? (300.0 + goS + 100.0) : (goS + 5.0 * 127.0));
+  const modeIdx = mode === 'CTU' ? 0 : (mode === 'AGV' ? 1 : 2);
+  const secPerBox = (qtyBox / usage) * taktS;
+  const pol = computeSkuPullPolicyJS(modeIdx, usage, qtyBox, secPerBox, baseLt, {
+    taktS, pullTriggerMode: 'box_place', rackPolicy: 'flexible', delayMarginTakts: mult,
+    acrCycleS: 340.0, agvBatchWinS: 300.0, ctuAvail: 0.95,
+  });
+  const trigLt = baseLt + mult * taktS;
+  const unitMin = isJa ? '分' : ' ph';
+  const unitBox = isJa ? '箱' : ' thùng';
+  const unitPcs = isJa ? '個' : ' pcs';
+  outEl.innerHTML = isJa
+    ? `<span class="dist-calc-pill">速度 (${mode}): <b>${speedMPerMin} m/分</b></span>
+       <span class="dist-calc-pill">基本供給: <b>${f2(baseLt / 60)}${unitMin}</b></span>
+       <span class="dist-calc-pill">＋${f1(mult)}×タクト基準: <b>${f2(trigLt / 60)}${unitMin}</b></span>
+       <span class="dist-calc-pill">呼出発注点: <b>≤ ${f1(pol.rop)} ${unitPcs}</b></span>
+       <span class="dist-calc-pill">ライン上保持: <b>${pol.maxB}${unitBox}</b></span>
+       <span class="dist-calc-pill">1箱消費: <b>${f1(secPerBox / 60)}${unitMin}</b></span>`
+    : `<span class="dist-calc-pill">Tốc độ (${mode}): <b>${speedMPerMin} m/phút</b></span>
+       <span class="dist-calc-pill">Đường thông: <b>${f2(baseLt / 60)}${unitMin}</b></span>
+       <span class="dist-calc-pill">Ngưỡng +${f1(mult)}×Takt: <b>${f2(trigLt / 60)}${unitMin}</b></span>
+       <span class="dist-calc-pill">Ngưỡng gọi hàng: <b>≤ ${f1(pol.rop)}${unitPcs}</b></span>
+       <span class="dist-calc-pill">Số thùng trên line: <b>${pol.maxB}${unitBox}</b></span>
+       <span class="dist-calc-pill">1 thùng chạy hết: <b>${f1(secPerBox / 60)}${unitMin}</b></span>`;
+}
+
 function buildMeeting17Panel() {
   const ui = tUI();
   const m17 = ui.meeting17;
@@ -796,13 +1226,16 @@ function buildMeeting17Panel() {
   const q8 = sn.q8_fuser_vs_4line || [];
   const q9 = sn.q9_meeting1217_kaizen || [];
   const theory = (DES_REPORT && DES_REPORT.delivery_time_theory_min) || {};
+  const distPol = (DES_REPORT && DES_REPORT.distance_policy_by_line) || {};
 
   const pkgA = pkgs.find(p => p.key === '4line_lean');
   const pkgB = pkgs.find(p => p.key === '4line_recommended');
   const pkgC = pkgs.find(p => p.key === '4line_robust');
   const fuser15 = q8.find(r => r.key === 'fuser_only_lean') || q8[1] || q8[0];
+  const unitM = isJa ? '分' : ' ph';
+  const unitBox = isJa ? '箱' : ' th';
 
-  // Table A: 1-line FUSER vs 4-line real Line-Stop production
+  // Table A1: 1-line FUSER vs 4-line real Line-Stop production
   const compRows = [];
   for (const r of q8) compRows.push(r);
   if (pkgA) compRows.push(pkgA);
@@ -815,7 +1248,7 @@ function buildMeeting17Panel() {
     const act = info.actual_day_mean;
     const stopM = info.stoptime_min_day_mean;
     const cls = act >= 235 ? 'pill-ok' : (act >= 225 ? 'pill-warn' : 'pill-crit');
-    return `<span class="pill ${cls}">${f1(act)}</span><span class="fast-sub">${f1(stopM)} ${isJa ? '分' : 'ph'}</span>`;
+    return `<span class="pill ${cls}">${f1(act)}</span><span class="fast-sub">${f1(stopM)}${unitM}</span>`;
   };
   const aTrs = compRows.map(r => {
     const fl = r.fleet || {};
@@ -824,16 +1257,23 @@ function buildMeeting17Panel() {
     const avgStopMin = actUnits.length
       ? actUnits.reduce((s, u) => s + Number(lp[u].stoptime_min_day_mean || 0), 0) / actUnits.length
       : 0;
+    const avgStopCnt = actUnits.length
+      ? actUnits.reduce((s, u) => s + Number(lp[u].stop_events_day_mean || 0), 0) / actUnits.length
+      : 0;
+    const maxSingle = actUnits.length
+      ? Math.max(...actUnits.map(u => Number(lp[u].max_single_stop_min || 0)))
+      : 0;
     const sum5d = actUnits.length
       ? actUnits.map(u => `${u === 'CONVEYING ASSY' ? 'C' : u[0]}:${Math.round(lp[u].actual_5d_mean || 0)}`).join(' · ')
       : '—';
     const ctuBlk = Number((r.states_pct && r.states_pct.CTU && r.states_pct.CTU.Blocked) || 0);
+    const agvBlk = Number((r.states_pct && r.states_pct.AGV && r.states_pct.AGV.Blocked) || 0);
     const recCls = (r.key === 'fuser_only_lean' || r.key === '4line_recommended') ? ' class="row-rec"' : '';
     return `<tr${recCls}>
       <th>${escapeHtml(friendlyRowLabel(r.label, r.key))}</th>
       <td>${fl.ACR} / ${fl.CTU} / ${fl.AGV} / ${fl.AMM}</td>
-      <td>${f1(ctuBlk)}%</td>
-      <td><b>${f1(avgStopMin)}</b></td>
+      <td>${f1(ctuBlk)}% / ${f1(agvBlk)}%</td>
+      <td><b>${f1(avgStopMin)}${unitM}</b><span class="fast-sub">${f1(avgStopCnt)} ${isJa ? '回' : 'lần'} · max ${f1(maxSingle)}${unitM}</span></td>
       <td>${fmtLineCell(lp, 'FUSER')}</td>
       <td>${fmtLineCell(lp, 'CONVEYING ASSY')}</td>
       <td>${fmtLineCell(lp, 'DLP')}</td>
@@ -842,7 +1282,34 @@ function buildMeeting17Panel() {
     </tr>`;
   }).join('');
 
-  // Table B: CTU / AMM / AGV delivery times in MINUTES (Theory vs 1-line FUSER vs 4-line PA B)
+  // Table A2: Concrete Line-Stop Event Log synced to ACTIVE scenario (1-line FUSER / PA A / PA B / PA C / custom)
+  const activeM17 = _resolveActiveMeeting17Record();
+  const activeRec = activeM17.rec || pkgB;
+  const activeKey = activeM17.scenKey || '4line_recommended';
+  const activeLbl = activeM17.label || (isJa ? '案B · 59台' : 'PA B · 59 xe');
+  const rc = (activeRec && activeRec.aux && activeRec.aux.root_cause) || { top_stop_skus: [], top_blocking_stations: [], line_stop_log: [] };
+  const stopLog = (rc.line_stop_log || []).filter(ev => !activeM17.isFuser || ev.unit === 'FUSER');
+  const shiftSRef = 27370;
+  const a2SummaryTitle = isJa
+    ? `具体的なライン停止イベント履歴（${activeLbl} · 5日間 · 行クリックで3Dの該当秒・工程へジャンプ）`
+    : `Nhật ký từng đợt dừng dây chuyền cụ thể (${activeLbl} · 5 ngày · bấm vào dòng để nhảy tới đúng giây & trạm trên 3D)`;
+  const a2Trs = stopLog.slice(0, 40).map(ev => {
+    const sh = Math.max(0, (ev.day || 1) - 1);
+    const inSh = Math.max(0, Number(ev.t_start_s || 0) - sh * shiftSRef);
+    const clk = activeToWallClock(inSh);
+    const stKey = `${ev.unit}|${ev.std}`;
+    return `<tr class="row-jump" data-m17-stop-t="${ev.t_start_s}" data-m17-stop-scen="${escapeHtml(activeKey)}" data-m17-st="${escapeHtml(stKey)}" data-m17-part="${escapeHtml(ev.part_no)}">
+      <th>${isJa ? `${ev.day}日目` : `N${ev.day}`} · ${clk}</th>
+      <td><b>${escapeHtml(ev.unit)}</b></td>
+      <td>${escapeHtml(ev.process_k || ev.std)} (${escapeHtml(ev.std)})</td>
+      <td><b>${escapeHtml(ev.part_no)}</b></td>
+      <td>${escapeHtml(ev.mode)}</td>
+      <td><b>${f2(ev.dur_min)}${unitM}</b></td>
+      <td><button type="button" class="btn-jump-3d" data-m17-stop-t="${ev.t_start_s}" data-m17-stop-scen="${escapeHtml(activeKey)}" data-m17-st="${escapeHtml(stKey)}" data-m17-part="${escapeHtml(ev.part_no)}">${isJa ? '3D再現' : 'Tua 3D'}</button></td>
+    </tr>`;
+  }).join('');
+
+  // Table B1: CTU / AMM / AGV delivery times in MINUTES (Theory vs 1-line FUSER vs 4-line PA B)
   const th4 = theory['4line'] || {};
   const d1 = (fuser15 && fuser15.delivery_time_min) || {};
   const d4 = (pkgB && pkgB.delivery_time_min) || {};
@@ -850,7 +1317,6 @@ function buildMeeting17Panel() {
     const tM = th4[mode] || {};
     const fM = d1[mode] || {};
     const pM = d4[mode] || {};
-    const unitM = isJa ? '分' : ' ph';
     return `<tr>
       <th><b>${mode}</b></th>
       <td>${f2(tM.lead_avg_min)}${unitM} / <b>${f2(tM.lead_plus_2takt_avg_min)}${unitM}</b></td>
@@ -862,48 +1328,74 @@ function buildMeeting17Panel() {
     </tr>`;
   }).join('');
 
-  // Table C: Root-cause diagnostics (PA B 59 xe)
-  const rc = (pkgB && pkgB.aux && pkgB.aux.root_cause) || { top_stop_skus: [], top_blocking_stations: [] };
-  const cSkuTrs = (rc.top_stop_skus || []).slice(0, 12).map(sk => {
-    const stB = sk.station_ctu_agv_boxes || 0;
-    const capMax = sk.rear_cap_upgraded || 12;
-    const canTxt = sk.mode === 'AMM'
-      ? (isJa ? 'テーブル上配置 (AMM)' : 'Đặt trên bàn (AMM)')
-      : (stB < capMax
-        ? (isJa ? `改造可（残り +${capMax - stB}箱）` : `Nâng 2T→3T được (còn +${capMax - stB} th)`)
-        : (isJa ? '上限12箱到達（要退避ポケット等）' : 'Chạm trần 12 th (cần hốc tránh AGV / tăng pcs)'));
-    const canCls = (sk.mode === 'AMM' || stB < capMax) ? 'pill-ok' : 'pill-warn';
+  // Table B2: Per-line delivery minutes synced to ACTIVE scenario (1 line for FUSER-only, 4 lines otherwise)
+  const dByLine = (activeRec && activeRec.delivery_time_by_line_min) || (pkgB && pkgB.delivery_time_by_line_min) || {};
+  const b2Lines = activeM17.isFuser ? ['FUSER'] : ['FUSER', 'DLP', 'CONVEYING ASSY', 'IMAGE'];
+  const fmtModeLine = (mObj) => {
+    if (!mObj || !mObj.n) return '<span style="color:var(--muted)">—</span>';
+    return `${f2(mObj.lead_avg_min)} / <b>${f2(mObj.lead_p95_min)}</b> / ${f2(mObj.lead_max_min)}${unitM}`;
+  };
+  const b2Trs = b2Lines.map(u => {
+    const uObj = dByLine[u] || {};
     return `<tr>
-      <th><b>${escapeHtml(sk.part_no)}</b><span class="fast-sub">${escapeHtml(sk.part_name || '')}</span></th>
-      <td>${escapeHtml(sk.unit)} · ${escapeHtml(sk.process_k || sk.std)}</td>
-      <td>${escapeHtml(sk.mode)}</td>
-      <td><b>${f2(sk.stop_min_day)}</b></td>
-      <td>${f1(sk.stop_min_5d)}</td>
-      <td>${sk.cur_boxes_col_L} ${isJa ? '箱' : 'th'}</td>
-      <td>${stB} / ${capMax}</td>
-      <td><span class="pill ${canCls}">${escapeHtml(canTxt)}</span></td>
+      <th><b>${escapeHtml(u)}</b></th>
+      <td>${fmtModeLine(uObj.CTU)}</td>
+      <td>${fmtModeLine(uObj.AGV)}</td>
+      <td>${fmtModeLine(uObj.AMM)}</td>
     </tr>`;
   }).join('');
 
-  const cBlkTrs = (rc.top_blocking_stations || []).slice(0, 10).map(st => `<tr>
-    <th>${escapeHtml(st.unit)}</th>
-    <td><b>${escapeHtml(st.pair_k)}</b></td>
-    <td><b>${f1(st.block_min_day)}</b></td>
-    <td>${f1(st.agv_boxes_day)}</td>
-    <td>${f1(st.ctu_boxes_day)}</td>
-    <td>${st.hot_agv_part ? `${escapeHtml(st.hot_agv_part)} (${escapeHtml(st.hot_agv_k || '')} · ${f1(st.hot_agv_boxes_day)} ${isJa ? '箱/日' : 'th/ngày'})` : '—'}</td>
-  </tr>`).join('');
+  // Table B3: Per-trip stage breakdown in MINUTES synced to ACTIVE scenario
+  const stg = (activeRec && activeRec.delivery_stage_min) || (pkgB && pkgB.delivery_stage_min) || {};
+  const b3Trs = ['ACR', 'CTU', 'AGV', 'AMM'].filter(fn => stg[fn]).map(fn => {
+    const s = stg[fn];
+    return `<tr>
+      <th><b>${fn}</b></th>
+      <td>${f2(s.loaded_min)}</td>
+      <td>${f2(s.empty_min)}</td>
+      <td><b>${f2(s.track_block_min)}</b></td>
+      <td>${f2(s.batch_wait_min)}</td>
+      <td>${f2(s.minor_stop_min)}</td>
+      <td>${f2(s.load_unload_min)}</td>
+      <td>${f2(s.charge_min)}</td>
+      <td><b>${f2(s.cycle_total_min)}${unitM}</b></td>
+      <td>${f2(s.boxes_per_trip)} · ${f1(s.trips_per_day)}</td>
+    </tr>`;
+  }).join('');
 
-  // Table D: 3-Tier Kaizen Comparison (Tier 0 PA B baseline vs Tier 1 vs Tier 2a vs Tier 2b)
-  const dRows = [];
-  if (pkgB) dRows.push({ ...pkgB, _tierLabel: isJa ? '段階0 — 現行基準（+2×タクト維持 · 案B 59台）' : 'Tầng 0 — Chuẩn hiện tại (+2×Takt · PA B 59 xe)' });
-  for (const r of q9) dRows.push(r);
-  const dTrs = dRows.map(r => {
+  // Table C1 & C2 rendered dynamically via _buildMeeting17RootCauseHtml() (Plan selector + Line filter + 100% expand toggle + hard 10-box/K cap)
+  const rcBodyHtml = _buildMeeting17RootCauseHtml();
+
+  // Table D1: Distance -> +2xTakt threshold by line
+  const dDistRows = [];
+  for (const u of ['FUSER', 'DLP', 'CONVEYING ASSY', 'IMAGE']) {
+    const uPol = distPol[u] || {};
+    for (const mode of ['CTU', 'AGV', 'AMM']) {
+      const m = uPol[mode];
+      if (!m) continue;
+      dDistRows.push(`<tr>
+        <th><b>${escapeHtml(u)}</b></th>
+        <td>${mode}</td>
+        <td>${m.sku_count}</td>
+        <td>${f1(m.go_avg_m)} / ${f1(m.go_max_m)} m</td>
+        <td>${f2(m.theory_lt_avg_min)}${unitM}</td>
+        <td><b>${f2(m.trig_2takt_avg_min)}${unitM}</b></td>
+        <td><b>${m.boxes_on_line}${unitBox}</b></td>
+        <td>${m.multi_box_skus}</td>
+      </tr>`);
+    }
+  }
+
+  // Table E: Full Kaizen Tree + Countermeasures 1 & 2 Comparison
+  const eRows = [];
+  if (pkgB) eRows.push({ ...pkgB, _tierLabel: isJa ? '段階0 — 現行基準（+2×タクト維持 · 案B 59台）' : 'Tầng 0 — Chuẩn hiện tại (+2×Takt · PA B 59 xe)' });
+  for (const r of q9) eRows.push(r);
+  const eTrs = eRows.map(r => {
     const lp = r.line_production || {};
     const dt = (r.delivery_time_min && r.delivery_time_min.CTU) || {};
     const ctuBlk = Number((r.states_pct && r.states_pct.CTU && r.states_pct.CTU.Blocked) || 0);
     const lbl = r._tierLabel || friendlyRowLabel(r.label, r.key);
-    const recCls = r.key === 'kaizen_tier2_combo' ? ' class="row-rec"' : '';
+    const recCls = (r.key === 'kaizen_tier2_combo' || r.key === 'ds_combo_ds1_ds2' || r.key === 'ds_combo_ds2_bay') ? ' class="row-rec"' : '';
     return `<tr${recCls}>
       <th>${escapeHtml(lbl)}</th>
       <td><b>${f1(ctuBlk)}%</b></td>
@@ -916,54 +1408,101 @@ function buildMeeting17Panel() {
   }).join('');
 
   return `
-    <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec1Title)}</h3>
-    <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec1Lead)}</p>
-    <div tabindex="0" role="region" aria-labelledby="m17-a-cap" class="table-wrapper">
-      <table class="cal-table">
-        <caption id="m17-a-cap">${escapeHtml(m17.sec1Title)}</caption>
-        <thead><tr>${m17.sec1Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
-        <tbody>${aTrs}</tbody>
-      </table>
+    <div id="m17-sec-prod">
+      <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec1Title)}</h3>
+      <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec1Lead)}</p>
+      <div tabindex="0" role="region" aria-labelledby="m17-a-cap" class="table-wrapper">
+        <table class="cal-table">
+          <caption id="m17-a-cap">${escapeHtml(m17.sec1Title)}</caption>
+          <thead><tr>${m17.sec1Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+          <tbody>${aTrs}</tbody>
+        </table>
+      </div>
+      <details class="tech-details" id="m17-stop-log-details" style="margin-block-start:8px;padding:8px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface-alt);">
+        <summary><span>${escapeHtml(a2SummaryTitle)} (${stopLog.length})</span><span class="toggle-hint">${isJa ? 'クリックで展開' : 'Bấm để mở'}</span></summary>
+        ${a2Trs ? `<div tabindex="0" role="region" class="table-wrapper" style="max-block-size:280px;">
+          <table class="cal-table" id="m17-a2-table">
+            <thead><tr>${m17.sec1LogCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+            <tbody>${a2Trs}</tbody>
+          </table>
+        </div>` : `<div style="padding:8px 4px;font-size:11.5px;color:var(--ok);font-weight:600;">${isJa ? 'このシナリオの5日間再生シードではライン停止が発生していません。' : 'Không ghi nhận đợt dừng dây chuyền nào trong chuỗi phát lại 5 ngày của kịch bản này.'}</div>`}
+      </details>
     </div>
     <br>
-    <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec2Title)}</h3>
-    <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec2Lead)}</p>
-    <div tabindex="0" role="region" aria-labelledby="m17-b-cap" class="table-wrapper">
-      <table class="cal-table">
-        <caption id="m17-b-cap">${escapeHtml(m17.sec2Title)}</caption>
-        <thead><tr>${m17.sec2Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
-        <tbody>${bTrs}</tbody>
-      </table>
+    <div id="m17-sec-delivery">
+      <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec2Title)}</h3>
+      <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec2Lead)}</p>
+      <div tabindex="0" role="region" aria-labelledby="m17-b-cap" class="table-wrapper">
+        <table class="cal-table">
+          <caption id="m17-b-cap">${escapeHtml(m17.sec2Title)}</caption>
+          <thead><tr>${m17.sec2Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+          <tbody>${bTrs}</tbody>
+        </table>
+      </div>
+      ${b2Trs ? `<br><div tabindex="0" role="region" aria-labelledby="m17-b2-cap" class="table-wrapper">
+        <table class="cal-table">
+          <caption id="m17-b2-cap">${escapeHtml(m17.sec2LineCap)} — ${escapeHtml(activeLbl)}</caption>
+          <thead><tr>${m17.sec2LineCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+          <tbody>${b2Trs}</tbody>
+        </table>
+      </div>` : ''}
+      ${b3Trs ? `<br><div tabindex="0" role="region" aria-labelledby="m17-b3-cap" class="table-wrapper">
+        <table class="cal-table">
+          <caption id="m17-b3-cap">${escapeHtml(m17.sec2StageCap)} — ${escapeHtml(activeLbl)}</caption>
+          <thead><tr>${m17.sec2StageCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+          <tbody>${b3Trs}</tbody>
+        </table>
+      </div>` : ''}
+      <br>
+      <div id="m17-b4-body">${_buildMeeting17VehStatsHtml()}</div>
     </div>
     <br>
-    <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec3Title)}</h3>
-    <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec3Lead)}</p>
-    <div tabindex="0" role="region" aria-labelledby="m17-c1-cap" class="table-wrapper">
-      <table class="cal-table">
-        <caption id="m17-c1-cap">${escapeHtml(m17.sec3SkuCap)}</caption>
-        <thead><tr>${m17.sec3SkuCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
-        <tbody>${cSkuTrs}</tbody>
-      </table>
+    <div id="m17-sec-rootcause">
+      <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec3Title)}</h3>
+      <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec3Lead)}</p>
+      <div id="m17-rc-body">${rcBodyHtml}</div>
+      <div class="m17-alt-box">
+        <h4>${escapeHtml(m17.sec3AltTitle)}</h4>
+        <ul>${(m17.sec3AltItems || []).map(it => `<li>${escapeHtml(it)}</li>`).join('')}</ul>
+        <button type="button" class="whatif-run-btn" data-m17-open-cm="1">${escapeHtml(m17.sec3AltBtn)}</button>
+      </div>
     </div>
     <br>
-    <div tabindex="0" role="region" aria-labelledby="m17-c2-cap" class="table-wrapper">
-      <table class="cal-table">
-        <caption id="m17-c2-cap">${escapeHtml(m17.sec3BlkCap)}</caption>
-        <thead><tr>${m17.sec3BlkCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
-        <tbody>${cBlkTrs}</tbody>
-      </table>
+    <div id="m17-sec-distance">
+      <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec4DistTitle)}</h3>
+      <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec4DistLead)}</p>
+      ${dDistRows.length ? `<div tabindex="0" role="region" aria-labelledby="m17-dist-cap" class="table-wrapper">
+        <table class="cal-table">
+          <caption id="m17-dist-cap">${escapeHtml(m17.sec4DistTitle)}</caption>
+          <thead><tr>${m17.sec4DistCols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+          <tbody>${dDistRows.join('')}</tbody>
+        </table>
+      </div>` : ''}
+      <div class="dist-calc-box" id="m17-dist-calc">
+        <div style="font-size:12px;font-weight:700;margin-block-end:6px;">${isJa ? '距離・入数 → 発注基準＆箱数 簡易試算（CTU 30 m/分・AGV/AMM 25 m/分・タクト115秒）' : 'Tính thử nhanh: Quãng đường & đóng gói → Ngưỡng gọi hàng & số thùng trên line (CTU 30 m/phút · AGV/AMM 25 m/phút · Takt 115 s)'}</div>
+        <div class="dist-calc-grid">
+          <div class="whatif-field"><label for="dc-mode">${isJa ? '車種' : 'Loại xe'}</label><select id="dc-mode"><option value="CTU">CTU</option><option value="AGV">AGV</option><option value="AMM">AMM</option></select></div>
+          <div class="whatif-field"><label for="dc-dist">${isJa ? '往路距離 (m)' : 'Quãng đường đi (m)'}</label><input type="number" id="dc-dist" value="145" min="10" max="350" step="5"></div>
+          <div class="whatif-field"><label for="dc-usage">${isJa ? '使用数 (個/台)' : 'Tiêu thụ (pcs/máy)'}</label><input type="number" id="dc-usage" value="2" min="0.5" max="100" step="0.5"></div>
+          <div class="whatif-field"><label for="dc-qty">${isJa ? '入数 (個/箱)' : 'Đóng gói (pcs/thùng)'}</label><input type="number" id="dc-qty" value="20" min="1" max="5000" step="1"></div>
+          <div class="whatif-field"><label for="dc-mult">${isJa ? '余裕倍率 (×タクト)' : 'Hệ số kẹt & lỗi (×Takt)'}</label><input type="number" id="dc-mult" value="2" min="0" max="10" step="1"></div>
+        </div>
+        <div class="dist-calc-out" id="m17-dist-calc-out"></div>
+      </div>
     </div>
     <br>
-    <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec4Title)}</h3>
-    <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec4Lead)}</p>
-    <div tabindex="0" role="region" aria-labelledby="m17-d-cap" class="table-wrapper">
-      <table class="cal-table">
-        <caption id="m17-d-cap">${escapeHtml(m17.sec4Title)}</caption>
-        <thead><tr>${m17.sec4Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
-        <tbody>${dTrs}</tbody>
-      </table>
-    </div>
-    <p class="table-note">${escapeHtml(m17.sec4Note)}</p>`;
+    <div id="m17-sec-kaizen">
+      <h3 style="margin:6px 0 4px;font-size:13px;">${escapeHtml(m17.sec4Title)}</h3>
+      <p class="lead" style="margin-block-end:6px;">${escapeHtml(m17.sec4Lead)}</p>
+      <div tabindex="0" role="region" aria-labelledby="m17-d-cap" class="table-wrapper">
+        <table class="cal-table">
+          <caption id="m17-d-cap">${escapeHtml(m17.sec4Title)}</caption>
+          <thead><tr>${m17.sec4Cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+          <tbody>${eTrs}</tbody>
+        </table>
+      </div>
+      <p class="table-note">${escapeHtml(m17.sec4Note)}</p>
+    </div>`;
 }
 
 function populateAnalytics() {
@@ -1013,15 +1552,119 @@ function populateAnalytics() {
     `<div class="sub-panel" role="tabpanel" id="${pid}" aria-labelledby="${tid}"${tid === activeSubTabId ? '' : ' hidden="until-found"'}><div class="sub-panel-inner">${content}</div></div>`
   ).join('');
   if (!sensTabWired) {
-    const actSub = wireTablist(document.getElementById('sens-tablist'), showSubPanel);
+    sensTabActFn = wireTablist(document.getElementById('sens-tablist'), showSubPanel);
     spWrap.addEventListener('beforematch', e => {
       const sp = e.target.closest('.sub-panel');
       if (sp) {
         const btn = document.getElementById(sp.getAttribute('aria-labelledby'));
-        if (btn) actSub(btn, false);
+        if (btn && sensTabActFn) sensTabActFn(btn, false);
       }
     });
     sensTabWired = true;
+  }
+  _renderDistCalcResult();
+  if (!meeting17Wired) {
+    spWrap.addEventListener('click', async e => {
+      const vehFleetBtn = e.target.closest('[data-m17-veh-fleet]');
+      if (vehFleetBtn) {
+        m17VehFleetFilter = vehFleetBtn.dataset.m17VehFleet || 'ALL';
+        _refreshMeeting17VehStats();
+        return;
+      }
+      const followVehBtn = e.target.closest('[data-m17-follow-veh]');
+      if (followVehBtn) {
+        const vehId = followVehBtn.dataset.m17FollowVeh;
+        const targetScen = followVehBtn.dataset.m17FollowScen || '';
+        whatIfDirty = false;
+        activateMainTab(document.getElementById('tab-3d'), false);
+        if (targetScen && DES_TRACES && DES_TRACES.scenarios && DES_TRACES.scenarios[targetScen] && currentKey !== targetScen) {
+          await loadScenario(targetScen);
+        }
+        selectedVehicleId = vehId;
+        ganttDirty = true;
+        renderFrame(true);
+        if (typeof startFollowVehicle === 'function') {
+          startFollowVehicle(vehId, (typeof followCam !== 'undefined' && followCam && followCam.pov) ? followCam.pov : '3rd');
+        } else if (lastEvalMap && lastEvalMap[vehId] && typeof focusCameraOn === 'function') {
+          focusCameraOn(lastEvalMap[vehId].x, lastEvalMap[vehId].z, 10, 11);
+        }
+        return;
+      }
+      const rcScenBtn = e.target.closest('[data-m17-rc-scen]');
+      if (rcScenBtn) {
+        m17RcScenarioKey = rcScenBtn.dataset.m17RcScen || '4line_recommended';
+        m17RcExpandAll = false;
+        _refreshMeeting17RootCause();
+        return;
+      }
+      const rcUnitBtn = e.target.closest('[data-m17-rc-unit]');
+      if (rcUnitBtn) {
+        m17RcUnitFilter = rcUnitBtn.dataset.m17RcUnit || 'ALL';
+        m17RcExpandAll = false;
+        _refreshMeeting17RootCause();
+        return;
+      }
+      const rcToggleBtn = e.target.closest('#btn-m17-rc-toggle');
+      if (rcToggleBtn) {
+        m17RcExpandAll = !m17RcExpandAll;
+        _refreshMeeting17RootCause();
+        return;
+      }
+      const cmBtn = e.target.closest('[data-m17-open-cm]');
+      if (cmBtn) {
+        const tabCm = document.getElementById('tab-countermeasures');
+        if (tabCm) activateMainTab(tabCm, false);
+        return;
+      }
+      const stopHit = e.target.closest('[data-m17-stop-t]');
+      if (stopHit) {
+        const tStop = Number(stopHit.dataset.m17StopT);
+        const stKey = stopHit.dataset.m17St;
+        const partNo = stopHit.dataset.m17Part || '';
+        const targetScen = stopHit.dataset.m17StopScen || currentKey || '4line_recommended';
+        whatIfDirty = false;
+        activateMainTab(document.getElementById('tab-3d'), false);
+        if (DES_TRACES && DES_TRACES.scenarios && DES_TRACES.scenarios[targetScen] && currentKey !== targetScen) {
+          await loadScenario(targetScen);
+        }
+        playing = false;
+        syncPlayButtons();
+        simTime = Math.max(0, tStop + 4);
+        renderFrame(true);
+        const sidx = _findSkuIdxByPartNo(partNo);
+        if (stKey && stationByKey[stKey]) selectStation(stKey, true, sidx, null, true);
+        return;
+      }
+      const stHit = e.target.closest('[data-m17-jump-st]');
+      if (stHit) {
+        const stKey = stHit.dataset.m17JumpSt;
+        const partNo = stHit.dataset.m17Part || '';
+        const targetScen = stHit.dataset.m17Scen || '';
+        activateMainTab(document.getElementById('tab-3d'), false);
+        if (targetScen && DES_TRACES && DES_TRACES.scenarios && DES_TRACES.scenarios[targetScen] && currentKey !== targetScen) {
+          whatIfDirty = false;
+          await loadScenario(targetScen);
+        }
+        const sidx = _findSkuIdxByPartNo(partNo);
+        if (stKey && stationByKey[stKey]) selectStation(stKey, true, sidx, null, true);
+      }
+    });
+    spWrap.addEventListener('input', e => {
+      if (e.target && e.target.closest && e.target.closest('#m17-dist-calc')) _renderDistCalcResult();
+    });
+    spWrap.addEventListener('change', e => {
+      if (e.target && e.target.closest && e.target.closest('#m17-dist-calc')) _renderDistCalcResult();
+    });
+    const bJumpDel = document.getElementById('btn-jump-delivery');
+    if (bJumpDel) bJumpDel.addEventListener('click', () => openMeeting17Section('m17-sec-delivery'));
+    const bJumpRc = document.getElementById('btn-jump-rootcause');
+    if (bJumpRc) bJumpRc.addEventListener('click', () => openMeeting17Section('m17-sec-rootcause'));
+    const bJumpCm = document.getElementById('btn-jump-cm');
+    if (bJumpCm) bJumpCm.addEventListener('click', () => {
+      const tabCm = document.getElementById('tab-countermeasures');
+      if (tabCm) activateMainTab(tabCm, false);
+    });
+    meeting17Wired = true;
   }
 
   const cRows = DES_REPORT.calibration_fuser23.map(c => {

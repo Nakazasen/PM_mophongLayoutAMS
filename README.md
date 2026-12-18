@@ -10,21 +10,21 @@ Dự án phân tích dữ liệu cấp linh kiện, dựng bộ tài sản 3D t�
   - `AMM` (`Cellcon`): **75 mã** · `35,01 thùng/ngày` (`4,61 thùng/giờ`)
   - `AGV` (`非Oricon`): **224 mã** · `543,79 thùng/ngày` (`71,55 thùng/giờ`)
 
-> **Nguồn chuẩn duy nhất (Single Source of Truth):** Toàn bộ dự án (bảng BOM `cleaned_bom_4lines.xlsx`, báo cáo kiểm toán `bao-cao/ban-do-lien-ket-v2.html`, bộ mô phỏng `des_engine.py`, trình xem 2D/3D song ngữ `bao-cao/replay_des_4lines.html`, bộ slide 10 trang VI + JP, và 2 file Excel xuất cột `L` / chi tiết `K1–K20`) **chỉ dựa trên duy nhất file khách hàng `tai-lieu-mo-phong/00-du-lieu-khach-hang/Dữ liệu mô phỏng 4 line 1 (2).xlsx`** (`2.466.664 B`, SHA-256 `fcd4fbb638b6ad31`, luôn giữ nguyên bất biến; đường dẫn toàn dự án quản lý tập trung tại `project_paths.py`).
+> **Nguồn chuẩn duy nhất (Single Source of Truth):** Toàn bộ dự án (bảng BOM `cleaned_bom_4lines.xlsx`, báo cáo kiểm toán `bao-cao/ban-do-lien-ket-v2.html`, bộ mô phỏng `des_engine.py`, trình xem 2D/3D song ngữ `bao-cao/replay_des_4lines.html`, bộ slide 10 trang VI + JP, và 2 file Excel xuất cột `L/M` / chi tiết `K1–K20`) **chỉ dựa trên duy nhất file khách hàng `tai-lieu-mo-phong/00-du-lieu-khach-hang/Dữ liệu mô phỏng 4 line 1 (2).xlsx`** (`2.438.980 B`, SHA-256 `58fd0720b39bcaf3`, đồng bộ nguyên bản từ NAS ngày 18/12 kèm sheet `Tổng hợp`, cột `M` và điều kiện cập nhật; đường dẫn toàn dự án quản lý tập trung tại `project_paths.py`).
 >
-> **✅ Đã hoàn tất nâng cấp theo biên bản họp `20261217 Họp mô phỏng 4 line Iris.xlsx` & ảnh thực tế hiện trường (`45/45` test PASS, `ruff` sạch):**
-> 1. **Giữ bất biến 100% công thức ngưỡng gọi hàng `+2×Takt (+230 s)` & `AMM max 5`** tại `domain_rules.py` (`481` mã 1 thùng + `7` mã đệm 3–5 thùng = `506` thùng 4 line / `127` thùng `FUSER`, không tự ý thay đổi).
-> 2. **Bật chế độ dừng dây chuyền thật (`line_wait_on_stockout=True`):** khi bất kỳ mã nào trên 1 line cạn tồn, toàn bộ line đó dừng sản xuất chờ hàng về (các line khác và đội xe vẫn chạy bình thường), đo trực tiếp `Actual / 238 máy/ngày` và `Stoptime (phút/ngày)` cho từng dây chuyền.
-> 3. **Công tắc 2 chế độ `4 Line AMS ⇄ Chỉ 1 Line FUSER` (Ảnh 2) & tuyến quay đầu dịch về sát `FUSER` (`X = 59,2 m`):** bật chế độ 1 line `FUSER` tự động ẩn 3 line kia và dịch tuyến quay đầu từ `X = 82,0 m` sang `X = 59,2 m` (mạng `535` ô, rút ngắn `45,6 m` lượt về, hiển thị vạch cam & mũi tên trên cả 3D/2D), kèm kịch bản `15 xe` (`4 ACR, 6 CTU, 4 AGV, 1 AMM`, `Inbound 75`, `CTU 95%`) và hỗ trợ chạy trực tiếp trong tab `Thử chỉnh số xe`.
-> 4. **Bảng Kanban thực tích từng line (Ảnh 1) & nâng cấp cơ khí 3D theo hiện trường (Ảnh 3, 4, 5):**
->    - **Kanban thực tích:** `4` TV bảng điểm 3D gắn cột + đèn báo `Patlite` nháy đỏ khi `STOP` trên mô hình 3D, bảng thẻ Kanban trong cột phải, dải Kanban nổi (bật/tắt bằng nút `Kanban`) và nhãn Kanban 2D hiển thị `Plan / Target / Actual / Stoptime HH:MM:SS / RUN-STOP`.
->    - **Cầu gỗ trung chuyển bán thành phẩm (Ảnh 3, 4):** `72` cầu gỗ nâng (`y = 1,16 m`, mặt trắng viền gỗ nâu, 4 chân ống nhôm) nối giữa hai bàn xanh nằm ngay dưới ray khay KIT (`y = 1,328 m`) kèm mô hình bán thành phẩm trượt giữa `K_i → K_{i+1}` (dừng ngay khi line `STOP`).
->    - **Cặp giá sau đôi (Ảnh 5):** mỗi trạm `K` bố trí đúng **1 giá `2 tầng` mặt phẳng đen mờ + 1 giá `3 tầng` khung ống mở** (`10` thùng/trạm, cải tạo giá `2 tầng → tối đa 3 tầng` nâng lên trần `12` thùng/trạm không tốn thêm diện tích sàn).
-> 5. **Tab phân tích chuyên sâu `Đối chiếu 1 line FUSER & Sản lượng (17/12)` trong `Bảng số liệu` (VI | 日本語):** gồm đủ 4 bảng: (A) Đối chiếu 1 line `FUSER` vs 4 line PA A/B/C sản lượng thực tích, (B) Thời gian cấp hàng `CTU / AMM / AGV` bằng **PHÚT** (Lý thuyết vs 1 line `FUSER` vs 4 line PA B: chờ cấp & vòng xe), (C) Nguyên nhân gốc (Top mã dừng kèm trần `12` thùng/K & Top cặp K chắn làn AGV), (D) Cây cải thiện 3 tầng (Tầng 0 chuẩn `+2×Takt` · Tầng 1 cải tạo `2T→3T` cục bộ · Tầng 2a thêm hốc tránh AGV tại `DLP`/`CONVEYING` · Tầng 2b kết hợp đưa cả 4 line lên **`235,7–236,5 / 238 máy/ngày`**).
->
-> **⚠️ Hạng mục tùy chọn làm tiếp:**
-> 1. *(Tùy chọn)* Nâng cấp `Bãi chờ AMM` sang mô hình tuần tự 1 chiều FIFO tương tự `CTU` và `AGV`.
-> 2. *(Khi chốt phương án)* Đồng bộ lại `README.md`, slide PPTX VI/JP và tải các file cập nhật trong `bao-cao/` lên Google Drive.
+> **✅ Đã hoàn tất nâng cấp toàn diện đợt 18/12 (CTU `30 m/phút`, AGV gom tức thời cùng nhánh, AMM gom cùng nhánh, công thức động & bảng quản lý từng xe B4, 3D 80 trạm theo ảnh hiện trường & sheet `Tổng hợp`):**
+> 1. **Gom nhóm cùng 1 nhánh cho CẢ AGV & AMM + AGV gom tức thời theo thời điểm (`AGV_BATCH_WAIT = 0%`):** cả `AGV` và `AMM` chỉ gom các yêu cầu trong **cùng 1 nhánh** (`FUSER + CONVEYING` hoặc `DLP + IMAGE`, **`0` vi phạm gom chéo nhánh** trên toàn bộ kịch bản). Tại đúng thời điểm `t` nhận lệnh, `AGV` gom tức thời `1 / 2 / 3` thùng đang có mặt (`100 / 200 / 300 s`) rồi xuất phát ngay, không chờ gom 300 s và không ghép lệnh phát sinh muộn vào xe đang soạn.
+> 2. **Tốc độ `CTU = 30 m/phút` (`0,50 m/s`), `AGV/AMM = 25 m/phút` (`0,4167 m/s`) & cột `M` (`503` thùng):** giữ nguyên công thức khóa `+2×Takt (+230 s)` & `AMM max 5` tại `domain_rules.py`; nâng tốc độ CTU giúp 3 mã `CONVEYING ASSY` (`3V2ND29040`, `3V2ND29010`, `3V2ND00080`) giảm mỗi mã `-1` thùng (tổng trên line giảm từ `506 → 503` thùng: `481` mã 1 thùng + `7` mã 2–5 thùng; `FUSER` vẫn `127/127` mã 1 thùng).
+> 3. **Công thức động theo chuyến thực tế + Bảng quản lý từng xe `B4` + Đồng bộ Nhật ký dừng theo chế độ `4 Line AMS ⇄ Chỉ 1 Line FUSER`:**
+>    - Khi bấm vào mã linh kiện tại bất kỳ trạm `K` nào (`#station-pop`), hiển thị **thời gian cấp thực tế của chuyến gần nhất/sắp tới kèm mã xe cụ thể** (`CTU_x`, `AGV_y`, `AMM_z`), cỡ mẻ thực tế `k`, thứ tự điểm dừng `#j/k`, chuẩn bị, đi đường, thao tác, kẹt đường và công thức ngưỡng động (không hiển thị tĩnh `5×127s` hay `Chờ gom 300s`).
+>    - Bảng **`B4`** trong `Bảng số liệu` quản lý chi tiết từng xe (`ACR_1..N`, `CTU_1..N`, `AGV_1..N`, `AMM_1..N`) kèm lọc theo đội xe và nút `Theo xe 3D`.
+>    - Khi chuyển sang **`Chỉ 1 Line FUSER`**, **Nhật ký từng đợt dừng dây chuyền**, bảng phút giao hàng `B2/B3`, bảng xe `B4` (15 xe riêng FUSER) và `Mục C` tự động đồng bộ chỉ hiển thị riêng `FUSER`.
+> 4. **Chuẩn hóa cơ khí 3D/2D 80 trạm khớp 100% ảnh hiện trường & sheet `Tổng hợp` (`TB 2 Cellcon & 9 ngoài Cellcon · Tối đa 3 Cellcon & 11 ngoài Cellcon`):**
+>    - **Lòng line rộng đúng `0,86 m`** (`z = cz ± 0,43 m`, 2 vạch trắng sắc nét), **`STD` và bàn thao tác xanh bằng mặt tuyệt đối tại `±0,43 m`** (không nhô ra lòng đường).
+>    - **`STD` luôn để trống khi nghỉ:** tầng trên `STD` chỉ hiện thùng trong lúc CTU/AGV giao nhận tức thời; tầng dưới `STD` giữ **2 vị trí trống** chờ trả vỏ `Oricon`; **gầm bàn dưới chân công nhân** chỉ dùng trả vỏ thùng ngoài `Oricon` (`AGV`).
+>    - **Cầu gỗ WIP (`y = 1,18 m`)** nối đúng qua khoảng trống `STD`, không nằm đè lên bất kỳ thùng `Oricon` nào để công nhân mở nắp tự do.
+>    - **Lối thoát hiểm `600 mm` mở 100% sau lưng mọi công nhân** (bỏ tường giá sau lưng; khoảng thoáng đối xứng `1,11 m` giữa các cột giá hông), kết hợp **giá cải tiến bậc thang 1 bên cao 2 tầng (`0,76 m`) – 1 bên thấp 1 tầng (`0,32 m`, 3 ô)** + **giá `AGV` 3 tầng khung ống mở (`6` ô)** xếp thành cột giữa các công nhân (`3 + 6 = 9` thùng TB, mượn giá cải tiến 2 bên đạt tối đa `11` thùng ngoài Cellcon và tối đa `3` Cellcon trên bàn).
+> 5. **Bãi chờ `AMM` tuần tự 1 chiều FIFO & Tab riêng `Đối sách dừng line` (`ĐS1` & `ĐS2`):** giữ nguyên mạng **`594` ô** 4 line / **`543` ô** 1 line `FUSER` (khoảng hở tối thiểu **`1,760 m`**, 0 va chạm), đóng gói `replay_des_4lines.html` nén không mất dữ liệu `delta_cs_cm_v2` còn **`11,20 MB`** (`< 16 MB`).
 
 ---
 
@@ -39,7 +39,7 @@ Toàn bộ quãng đường trong sheet `Data` (`P/S`, `T/U`, `V/W`) được đ
    - **Cụm C (Đối diện thang máy `EV3`, phía Đông hành lang vàng `EV`) — Trạm phân loại vỏ `空CELL-C分類位置` + `Baffa`:** robot 6 trục màu cam + máng 2 làn `P` (nhựa) / `S` (kim loại, phân biệt bằng mã QR cùng kích thước phủ bì `190 × 189 × 140 mm`) + băng tải đệm `Baffa` (đủ `6P`/`6S` đẩy vào `Elevator`, chưa đủ 6 hồi vỏ `空HAN-C` qua `Baffa`).
    - Khi `AMM` về qua `30 → 31 → 32` (không dừng ở `32`) → `33 → 34 → 35` vượt `EV`, xe rẽ xuống nhánh dưới (qua `Bãi chờ AMM` ở phía Bắc điểm sạc `A`) sạc `20 s` tại vòng xanh lá `A`, vòng phía Nam sang đầu Đông `HAN_C棚` (`HANC_LOAD`) kéo ngang vỏ `空HAN-C` rỗng rồi tiến sang mặt Đông 4 giá `CELL-CON` (`CELLCON_PICK`) gắp hộp và nhập tuyến ra. Vòng chạy `T + U`: **`309,3–371,9 m`** (trung bình `332,93 m`), tổng thao tác trọn gói **`127 s/cellcon`** (`điều kiện!A33`, `Data!X`).
 3. **Điểm sạc `AGV` — Vòng tròn vàng `A` (`CH107`, bên phải `EV`, sát cửa cuốn `シャッタードア`, phía trên làn chính):** kẹp giữa mốc tổng vòng `250` (nhánh trên) và `237` (nhánh dưới). Khi `AGV` về qua cửa cuốn (`30 → 31 → 32` **chạy thẳng không dừng** → `33`), **AGV rẽ lên ngay tại điểm `33`** về thẳng vòng vàng `A` để sạc `20 s` mà không vượt `EV`, nên vòng chạy `V + W` chỉ dài **`235,0–263,3 m`** (trung bình `245,04 m`, ngắn hơn AMM `85,9 m/vòng`). Thời gian nhận hàng tại kho `100 s/thùng` (`điều kiện!A31`) + cấp và thu vỏ tại line `100 s/thùng` (`điều kiện!A32`).
-4. **Quy tắc hành lang 1 làn không vượt (`ControlPoint 2,0 m` — cập nhật bãi đỗ tuần tự FIFO 2026-12-15):** tốc độ chuẩn **`25 m/phút`** (`0,4167 m/s`, `Total纏め!K4`), trong bãi đỗ chạy **`20 m/phút`** (`3,0 s/m`), sạc pin **`20 s/vòng`** (`Data!R`), `ACR` và `CTU` chạy **1 đổi 1**, `AGV` gom tối đa **3 thùng khác công đoạn** trong `300 s`, `AMM` chỉ dùng khay trên (1 thùng `HAN-CON` `639 × 434 × 183 mm` chứa tối đa 6 `Cellcon`). Công nhân (`K1–K10` mặt Nam, `K11–K20` mặt Bắc) đứng 2 mặt ngoài; toàn bộ hệ thống chạy **1 chiều trên mạng `586` ô `ControlPoint` (~2,0 m, sức chứa 1 xe/ô, khoảng cách tối thiểu `1,760 m`)** bao gồm cả mạng `ACR` Block 2 & 3 (kèm bãi đỗ ACR 2 hàng phía Đông `L4..E`), **bãi đỗ tuần tự 1 chiều FIFO `CTU` (9 làn × 4 ô = 36 ô) & `AGV` (6 làn × 5 ô = 30 ô)** rẽ vuông góc 90° dàn đều làn ngắn nhất tiến dồn kiểu domino (có vạch sơn đường vào/ra, ô đỗ và mũi tên 3D/2D), và tuyến `CTU + AGV + AMM` Tây → Đông xuyên giữa lòng 4 line. Không hai xe nào được xuyên qua nhau hay vượt nhau; mọi xe đang dừng cấp/thu hàng (`CTU 13 s` đổi đồng thời 2 tay trên/dưới, `AGV 100 s/thùng`, `AMM 82 s/hộp`), trả vỏ tại điểm `32` (`CTU 13 s`), sạc (`20 s`) hoặc dừng lỗi nhỏ trên line đều giữ chặt ô đường, buộc đoàn xe phía sau nối đuôi chờ theo đúng vật lý FlexSim. Chi tiết: mục 7 của `phan-tich/tham-so-nghiep-vu-chot.md`.
+4. **Quy tắc hành lang 1 làn không vượt (`ControlPoint 2,0 m` — cập nhật bãi đỗ tuần tự FIFO cho đủ 3 đội CTU / AGV / AMM):** tốc độ chuẩn **`25 m/phút`** (`0,4167 m/s`, `Total纏め!K4`), trong bãi đỗ chạy **`20 m/phút`** (`3,0 s/m`), sạc pin **`20 s/vòng`** (`Data!R`), `ACR` và `CTU` chạy **1 đổi 1**, `AGV` gom tối đa **3 thùng khác công đoạn** trong `300 s`, `AMM` chỉ dùng khay trên (1 thùng `HAN-CON` `639 × 434 × 183 mm` chứa tối đa 5–6 `Cellcon`). Công nhân (`K1–K10` mặt Nam, `K11–K20` mặt Bắc) đứng 2 mặt ngoài; toàn bộ hệ thống chạy **1 chiều trên mạng `594` ô `ControlPoint` (~2,0 m, sức chứa 1 xe/ô, khoảng cách tối thiểu `1,760 m`)** bao gồm cả mạng `ACR` Block 2 & 3 (kèm bãi đỗ ACR 2 hàng phía Đông `L4..E`), **bãi đỗ tuần tự 1 chiều FIFO cho đủ 3 đội xe: `CTU` (9 làn × 4 ô = 36 ô), `AGV` (6 làn × 5 ô = 30 ô) & `AMM` (1 làn × 4 ô Bắc → Nam dọc `X = -47,55 m` + hốc trả vỏ riêng cạnh máy phân loại P/S)**, và tuyến `CTU + AGV + AMM` Tây → Đông xuyên giữa lòng 4 line. Không hai xe nào được xuyên qua nhau hay vượt nhau; mọi xe đang dừng cấp/thu hàng (`CTU 13 s` đổi đồng thời 2 tay trên/dưới, `AGV 100 s/thùng`, `AMM 82 s/hộp`), trả vỏ tại điểm `32` (`CTU 13 s`), sạc (`20 s`) hoặc dừng lỗi nhỏ trên line đều giữ chặt ô đường, buộc đoàn xe phía sau nối đuôi chờ theo đúng vật lý FlexSim. Chi tiết: mục 7 của `phan-tich/tham-so-nghiep-vu-chot.md`.
 5. **Quy tắc kho AMS, băng tải 1 chiều, 2 máy Matecon, ACR càng trái & PULL gọn nhẹ `1,15 × P95` (cập nhật 2026-12-15):**
    - **Vòng băng tải kho AMS là 1 vòng tròn 1 chiều thuận chiều kim đồng hồ (`↻`)** (nhánh Tây `x = -64,0 m` chạy lên Bắc `↑` → cua Bắc `z = -20,85 m` sang Đông `→` → nhánh Đông `x = -62,4 m` chạy xuống Nam `↓` → cua Nam `z = +20,85 m` sang Tây `←`), bổ sung đủ tủ PLC đầu Bắc, đầu đọc QR Opcenter, nhánh `Cổng xuất NG` (2 th) & Pallet NG, khung băng tải viền kem + vách chắn mica trong suốt + tủ phụ hông vạch vàng bán nguyệt + hàng rào vàng quanh `OriconGate1`, và **2 bộ máy tính Matecon áp sát mặt Nam băng tải** (`Matecon ACR` bên trái `YY2_Z151.002.006` · `Matecon CTU` bên phải `YY2_Z152.002.007`, bấm trực tiếp xem trạng thái đội xe).
      - **Hướng thùng Oricon đồng nhất 100% Đông–Tây (`yaw = 0`, không xoay 90°):** xuyên suốt từ **Kệ AMS 4 khoang dọc** (`495 mm` pitch, mặt ngắn `366 mm` có tem EDI quay ra lối đi ACR, chiều sâu `530 mm`) → càng gắp ACR → băng tải chính → bộ chuyển hướng vuông góc không bàn xoay ra `Cửa xuất CTU` / `Cổng xuất NG` / `OriconGate1` → càng CTU.
@@ -67,27 +67,27 @@ PM_mophongLayoutAMS/
 ├── tai-lieu-mo-phong/                                  # Toàn bộ tài liệu đầu vào & tài liệu gốc PTHTCT + PULL
 │   ├── README-DOC-HIEU.md                              # Lộ trình đọc hiểu 4 bước + bảng ánh xạ tham số code <-> tài liệu gốc
 │   ├── 00-du-lieu-khach-hang/                          # 2 file Excel nguồn bất biến (track trên GitHub)
-│   │   ├── Dữ liệu mô phỏng 4 line 1 (2).xlsx          # Nguồn DUY NHẤT (2.466.664 B, SHA-256: fcd4fbb638b6ad31, đọc cột tự động theo tiêu đề)
+│   │   ├── Dữ liệu mô phỏng 4 line 1 (2).xlsx          # Nguồn DUY NHẤT (2.438.980 B, SHA-256: 58fd0720b39bcaf3, kèm sheet Tổng hợp & cột M)
 │   │   └── Ảnh FlexSim.xlsx                            # 6 ảnh chụp FlexSim 2025 (23 mã FUSER, SHA-256: fecd29d4998373c2)
 │   ├── 01-co-che-PULL-va-APS/                          # [Cục bộ + Google Drive] PULL WG-5, tín hiệu AGV/AMM, APS
 │   ├── 02-thiet-bi-AGV-CTU-AMM/                        # [Cục bộ + Google Drive] Slide AGV 11.11, thiết bị 11.11/11.18, CELL-CON, Q&A AMM
 │   ├── 03-bam-gio-va-map-CTU/                          # [Cục bộ + Google Drive] Bấm giờ xuất kho, map CTU 207s, lệnh RFID, 2 file .7z
 │   └── 04-ban-ve-ban-ke-va-kho-AMS/                    # [Cục bộ + Google Drive] AMS Flow, Hancon rack, Location Master, CAD bàn BTT1/BTT2
 ├── bao-cao/                                            # Thành phẩm cuối để mở xem & trình bày (không lẫn mã nguồn)
-│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (~12,98 MB, 2 chế độ 4 Line ⇄ 1 Line FUSER, Kanban 3D/HUD, cầu gỗ & giá đôi 2T+3T, bảng 17/12, VI | 日本語)
-│   ├── Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx # Bản sao bảo toàn 100% hình vẽ layout gốc, đã điền đủ 488 dòng cột L (506 thùng)
-│   ├── Bang_so_luong_thung_tren_line_theo_K.xlsx       # Bảng tổng hợp theo từng K1–K20 tách Cellcon/Oricon/Ngoài Oricon (FUSER_Theo_K, 4_Line_Theo_K, Chi_tiet_488_Ma)
-│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx      # Slide 10 trang 16:9 tiếng Việt
-│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx # Slide 10 trang 16:9 tiếng Nhật
+│   ├── replay_des_4lines.html                          # Trình xem 2D/3D offline (11,20 MB < 16 MB, nén delta_cs_cm_v2, 7 tab gồm Đối sách ĐS1/ĐS2, công thức động & bảng xe B4, 4 Line ⇄ 1 Line FUSER, giá cải tiến bậc thang 1 bên thấp, VI | 日本語)
+│   ├── Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx # Bản sao bảo toàn 100% hình vẽ layout gốc, giữ nguyên cột L (506 th) & điền đủ cột M sau thay đổi CTU 30 m/phút (503 th)
+│   ├── Bang_so_luong_thung_tren_line_theo_K.xlsx       # Bảng tổng hợp 4 sheet (FUSER_Theo_K, 4_Line_Theo_K theo trần tối đa 11 th/K, Chi_tiet_488_Ma, Khoang_cach_va_TG_cap)
+│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx      # Slide 10 trang 16:9 tiếng Việt (CTU 30 m/phút, AGV gom tức thời cùng nhánh, trần 11 th/K & ĐS1/ĐS2)
+│   ├── TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx # Slide 10 trang 16:9 tiếng Nhật (CTU 30 m/phút, AGV gom tức thời cùng nhánh, trần 11 th/K & ĐS1/ĐS2)
 │   ├── ban-do-lien-ket-v2.html                         # Báo cáo kiểm toán BOM & nghiệp vụ đầy đủ
 │   └── luu-tru-cu/ban-do-lien-ket.html                 # Bản v1 cũ (giữ nguyên để đối chiếu)
-├── mo-phong-des/                                       # Phase 2: Engine DES v4.1 (586 ô ControlPoint 2,0 m, bãi đỗ FIFO CTU/AGV, ngưỡng +2×Takt, AMM max 5)
+├── mo-phong-des/                                       # Phase 2: Engine DES v4.1 (594 ô ControlPoint 2,0 m, bãi đỗ FIFO CTU/AGV/AMM, ngưỡng +2×Takt, AMM max 5, ĐS1/ĐS2)
 │   ├── des_engine.py                                   # Lớp Facade & CLI tương thích ngược 100% (re-export 138 biểu tượng từ gói mo-phong-des/des/)
 │   ├── des/                                            # Gói mô phỏng DES v4.1 tách 9 mô-đun phân tầng DAG (config, geometry, data_loader, network, tracking, payloads, simulator, calibration, runner)
 │   ├── build_replay.py                                 # Trình lắp ráp (~198 dòng) đóng gói mo-phong-des/replay_src/ thành bao-cao/replay_des_4lines.html (mặc định 5x, 3 góc Ẩn giao diện, công thức +2×Takt, VI/JP)
-│   ├── replay_src/                                     # Mã nguồn giao diện tách mô-đun (template.html + 3 tệp styles/*.css + 11 tệp js/*.js kiểm cú pháp độc lập bằng node --check)
+│   ├── replay_src/                                     # Mã nguồn giao diện tách mô-đun (template.html + 3 tệp styles/*.css + 12 tệp js/*.js kiểm cú pháp độc lập bằng node --check)
 │   ├── record_demo_video.py                            # Trình xuất video demo ngoại tuyến 1280×720 30fps (Playwright + ffmpeg)
-│   ├── test_des_engine.py                              # Bộ test tự động 31 hạng mục (21 test bất biến/Line-Stop/FUSER-1-line/Kaizen 17-12/Facade/đối xứng 3.416 tổ hợp Python↔JS + 10 test Playwright E2E)
+│   ├── test_des_engine.py                              # Bộ test tự động 33 hạng mục (22 test bất biến/Line-Stop/FUSER-1-line/ĐS1-ĐS2/trần 10 th/K/Facade/đối xứng 3.416 tổ hợp Python↔JS + 11 test Playwright E2E)
 │   ├── des_summary.txt                                 # Bảng tóm tắt kết quả DES dạng chữ
 │   ├── des_report.json                                 # Toàn bộ số liệu đầu ra có cấu trúc
 │   └── des_traces.json.gz                              # Dữ liệu nén gzip delta_cs_cm_v1 (lịch sử băng tải, bãi đỗ FIFO CTU/AGV, ACR càng trái & đổi thùng tại 80 trạm)
@@ -130,7 +130,7 @@ cd PM_mophongLayoutAMS
 ### 2. Mở nghiệm thu ngay (chạy offline, không cần cài Python hay web server)
 
 ```powershell
-# 1. Trình mô phỏng 2D/3D offline (6 tab: Xem 3D, Sơ đồ 2D, Thử chỉnh số xe, Bảng số liệu, Điểm vấn đề, Hướng dẫn dùng; đổi VI | 日本語)
+# 1. Trình mô phỏng 2D/3D offline (7 tab: Xem 3D, Sơ đồ 2D, Thử chỉnh số xe, Đối sách dừng line, Bảng số liệu, Điểm vấn đề, Hướng dẫn dùng; đổi VI | 日本語)
 start bao-cao\replay_des_4lines.html
 
 # 2. Slide 10 trang báo cáo phương án (bản tiếng Việt & bản tiếng Nhật)
@@ -167,7 +167,7 @@ python -X utf8 mo-phong-des\build_replay.py
 # 4. Sinh đồng thời cả 2 bộ slide 10 trang tiếng Việt & tiếng Nhật vào bao-cao\
 python -X utf8 phan-tich\build_slides.py
 
-# 5. Chạy toàn bộ 45 bài test tự động (31 test DES/Playwright E2E + 14 test BOM/HTML v2) & kiểm tra lint
+# 5. Chạy toàn bộ 47 bài test tự động (33 test DES/Playwright E2E + 14 test BOM/HTML v2) & kiểm tra lint
 python -X utf8 -m unittest discover -s mo-phong-des -p "test_*.py" -v
 python -X utf8 -m unittest discover -s phan-tich -p "test_*.py" -v
 python -X utf8 -m ruff check --select F,E9 project_paths.py domain_rules.py assets-3d\generate_assets.py phan-tich\*.py mo-phong-des\*.py mo-phong-des\des\*.py
@@ -177,13 +177,13 @@ python -X utf8 -m ruff check --select F,E9 project_paths.py domain_rules.py asse
 
 ## Tóm tắt kết quả DES v4.0 (`mo-phong-des/des_summary.txt`)
 
-Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngày 5 (T6)`) = `136.850 s` thời gian chạy máy** (`5 × 238 × 115 s`, đồng hồ thực tế `07:45–17:15` với 3 khung nghỉ `10:00–10:10`, trưa `11:30–12:30`, `15:00–15:10` mà **line và xe cùng tạm dừng đồng bộ** theo xác nhận khách hàng) × **5 random seeds (`11, 22, 33, 44, 55`)**, mô phỏng trực tiếp trên **mạng `586` ô `ControlPoint` (~2,0 m, sức chứa 1 xe/ô, khoảng cách tối thiểu `1,760 m` tại `CTU_EN_0 ↔ CTU_B_0_3`)** khớp 1:1 `Total layout.2` và mặt bằng kho AMS dọc PTHTCT, bảo toàn chính xác 6 trạng thái FlexSim (`maxStateErr = 0,0 s`, `sameProcViol = 0`, `UT_stops = 2.732`), bảo toàn tồn vỏ **`HAN_C棚` chuẩn `PA 2` (`96` vỏ)** và đạt **`0` va chạm / `0` vượt xe / `0` bước nhảy bãi đỗ CTU & AGV** khi quét toàn bộ trace 5 ngày trên cả 7 kịch bản (kèm theo dõi tồn kho trực tiếp 488 mã, tia gọi xe 2D/3D, giờ gọi xe + công thức ngưỡng + soi thùng 3D từng mã).
+Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngày 5 (T6)`) = `136.850 s` thời gian chạy máy** (`5 × 238 × 115 s`, đồng hồ thực tế `07:45–17:15` với 3 khung nghỉ `10:00–10:10`, trưa `11:30–12:30`, `15:00–15:10` mà **line và xe cùng tạm dừng đồng bộ** theo xác nhận khách hàng) × **5 random seeds (`11, 22, 33, 44, 55`)**, mô phỏng trực tiếp trên **mạng `594` ô `ControlPoint` (~2,0 m, sức chứa 1 xe/ô, khoảng cách tối thiểu `1,760 m` tại `CTU_EN_0 ↔ CTU_B_0_3`; mạng 1 line `FUSER` là `543` ô)** khớp 1:1 `Total layout.2` và mặt bằng kho AMS dọc PTHTCT, bảo toàn chính xác 6 trạng thái FlexSim (`maxStateErr = 0,0 s`, `sameProcViol = 0`, `UT_stops = 2.570`), bảo toàn tồn vỏ **`HAN_C棚` chuẩn `PA 2` (`96` vỏ)** và đạt **`0` va chạm / `0` vượt xe / `0` bước nhảy bãi đỗ FIFO CTU, AGV & AMM** khi quét toàn bộ trace 5 ngày trên tất cả kịch bản.
 
 ### 1. Kiểm tra file nguồn duy nhất `Dữ liệu mô phỏng 4 line 1 (2).xlsx`
 
-- **Bản chính thức đang chạy DES v4.0 (`2026-12-16`):** SHA-256 `fcd4fbb638b6ad31` (`2.466.664 B`), `0` lỗi công thức `#`, `0` link ngoài / `VLOOKUP`, `0` mã trùng cờ `CTU+AGV`, `0` lỗi chính tả `SDT19`, mở khóa `Print_Area`, đọc cột hoàn toàn theo tên tiêu đề (`Q/T` CTU, `U/V` AMM, `W/X` AGV, `Y = 127 s`, `L = Số lượng thùng trên line`).
-- Quãng đường trung bình theo tải thùng: `CTU = 314,20 m` (`754,1 s`), `AGV = 245,04 m` (`588,1 s`), `AMM = 332,93 m` (`799,0 s`).
-- Mức sàn tính tay (100% bận, chưa tính chờ/tắc): `ACR = 6,41`, `CTU = 15,34`, `AGV = 9,20` (gom `2,5 th/chuyến`) đến `10,62` (thực tế `2,10 th/chuyến`), `AMM = 0,34`.
+- **Bản chính thức đang chạy DES v4.0 (`2026-12-18`):** SHA-256 `58fd0720b39bcaf3` (`2.438.980 B`), `0` lỗi công thức `#`, `0` link ngoài / `VLOOKUP`, `0` mã trùng cờ `CTU+AGV`, `0` lỗi chính tả `SDT19`, mở khóa `Print_Area`, đọc cột hoàn toàn theo tên tiêu đề (`R/U` CTU 30 m/phút, `V/W` AMM 25 m/phút, `X/Y` AGV 25 m/phút, `Z = 127 s`, `L = 506` thùng trước thay đổi, `M = 503` thùng sau thay đổi).
+- Quãng đường & thời gian vòng trung bình theo tải thùng: `CTU = 314,20 m` (**`628,4 s`** @ `30 m/phút`), `AGV = 245,04 m` (`588,1 s` @ `25 m/phút`), `AMM = 332,93 m` (`799,0 s` @ `25 m/phút`).
+- Mức sàn tính tay (100% bận, chưa tính chờ/tắc): `ACR = 6,41`, `CTU = 12,72` (tại `30 m/phút`, giảm mạnh so với `15,34` ở `25 m/phút`), `AGV = 10,62`, `AMM = 0,34`.
 
 ### 2. Đối chuẩn với FlexSim 2025 (`23 mã FUSER`, `Takt = 115 s`, `Trigger = 8`)
 
@@ -192,49 +192,55 @@ Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngà
 | `1 ACR + 1 CTU` | Dừng line tại `11.155,0 s` (`3V2ND25730 / STD15`), `9` chuyến/5 ngày, active `CTU = 65,0%`, `ACR = 19,7%` | Dừng line tại `7.047,93 s`, `CTU = 73,79%`, `ACR = 17,77%` |
 | `3 ACR + 5 CTU` | `0` dừng line, `181` chuyến/5 ngày, `equiv + homeBlk`: `CTU = 84,3%`, `ACR = 69,7%` | `0` dừng line, `CTU = 77,22–83,16%`, `ACR = 64,5–67,96%` |
 
-### 3. Các phương án cấu hình 4 Line AMS & 1 Line FUSER — Dừng line thật (`line_wait_on_stockout=True`), Ngưỡng khóa `+2×Takt (230 s)` & `AMM max 5`
+### 3. Các phương án cấu hình 4 Line AMS & 1 Line FUSER — CTU `30 m/phút`, AGV gom tức thời cùng nhánh (`0%` chờ gom), AMM gom cùng nhánh (`0` vi phạm chéo nhánh)
 
 | Cấu hình | `(ACR, CTU, AGV, AMM)` | Tổng xe | Tỷ lệ bận `U` (`ACR/CTU/AGV/AMM`) | Kẹt `CTU` | Sản lượng thực tích TB / ngày (`/238` · phút dừng) | Lưu lượng cửa cuốn |
 | --- | :---: | :---: | :---: | :---: | :--- | :---: |
-| **Chỉ 1 line `FUSER` — Chỉ xuất hàng** (`X=59,2m`) | `(3, 5, 3, 1)` | **12** | `43,2 / 57,5 / 67,7 / 21,5%` | `2,8%` | `FUSER 234,3` (`7,0 ph`) | `43,8/h` (đỉnh `58/h`) |
-| **Chỉ 1 line `FUSER` — Thực tế** (`Inbound 75`, `CTU 95%`, `X=59,2m`) | `(4, 6, 4, 1)` | **15** | `56,1 / 51,5 / 52,8 / 21,6%` | `5,5%` | `FUSER 235,9` (`3,7 ph`) | `44,5/h` (đỉnh `60/h`) |
-| **Chỉ 1 line `FUSER` — Dự phòng rộng** (`Inbound 75`, `CTU 95%`) | `(5, 7, 5, 2)` | **19** | `45,2 / 44,4 / 42,5 / 11,1%` | `4,8%` | `FUSER 237,3` (`1,2 ph`) | `44,8/h` (đỉnh `61/h`) |
-| Đối chiếu FlexSim cũ (4 line) | `(3, 5, 10, 1)` | 19 | `78,1 / 99,6 / 38,9 / 32,9%` | `6,6%` | Thiếu nặng (`4.187,8` lượt/5 ngày) | `69,0/h` (đỉnh `84/h`) |
-| Thử giữ kệ cũ (3 th CTU / 2 th AGV) | `(9, 25, 16, 2)` | 52 | `68,8 / 70,3 / 66,3 / 58,5%` | `14,3%` | `466,2` lượt dừng/5 ngày | `195,8/h` (đỉnh `220/h`) |
-| **Phương án A — Chỉ xuất hàng** (`Inbound 0`, `CTU 100%`) | `(9, 25, 15, 2)` | **51** | `72,6 / 75,4 / 72,8 / 60,4%` | `16,4%` | `F 236,6 (2,4p)` · `C 231,9 (11,5p)` · `D 230,5 (14,1p)` · `I 230,6 (14,0p)` | `204,5/h` (đỉnh `232/h`) |
-| **Phương án B — Đề xuất thực tế** (`Inbound 300`, `CTU 95%`) | `(14, 27, 16, 2)` | **59** | `74,3 / 72,9 / 68,4 / 60,1%` | `19,6%` | `F 234,9 (5,7p)` · `C 223,9 (26,9p)` · `D 225,0 (24,9p)` · `I 221,1 (32,3p)` | `199,6/h` (đỉnh `228/h`) |
-| **Phương án C — Dự phòng cao** (`Inbound 516`, 2 đợt, `CTU 90%`) | `(18, 30, 17, 2)` | **67** | `73,6 / 67,3 / 63,2 / 59,4%` | `21,2%` | `F 230,4 (14,3p)` · `C 210,9 (51,8p)` · `D 216,0 (42,0p)` · `I 211,5 (50,7p)` | `191,4/h` (đỉnh `221/h`) |
+| **Chỉ 1 line `FUSER` — Chỉ xuất hàng** (`X=59,2m`) | `(3, 5, 3, 1)` | **12** | `43,3 / 50,6 / 66,3 / 21,6%` | `4,1%` | `FUSER 235,3` (`5,0 ph`) | `47,7/h` (đỉnh `63/h`) |
+| **Chỉ 1 line `FUSER` — Thực tế** (`Inbound 75`, `CTU 95%`, `X=59,2m`) | `(4, 6, 4, 1)` | **15** | `56,2 / 44,8 / 51,4 / 21,7%` | `5,9%` | `FUSER 236,2` (`3,2 ph`) | `48,5/h` (đỉnh `65/h`) |
+| **Chỉ 1 line `FUSER` — Dự phòng rộng** (`Inbound 75`, `CTU 95%`) | `(5, 7, 5, 2)` | **19** | `45,2 / 38,7 / 41,6 / 11,2%` | `5,3%` | `FUSER 237,5` (`0,7 ph`) | `48,9/h` (đỉnh `66/h`) |
+| Đối chiếu FlexSim cũ (4 line) | `(3, 5, 10, 1)` | 19 | `78,7 / 99,6 / 47,7 / 39,4%` | `10,5%` | Thiếu nặng (`4.094,4` lượt/5 ngày) | `87,8/h` (đỉnh `108/h`) |
+| Thử giữ kệ cũ (3 th CTU / 2 th AGV) | `(9, 25, 16, 2)` | 52 | `70,9 / 66,5 / 87,4 / 59,0%` | `17,8%` | `346,6` lượt dừng/5 ngày | `238,3/h` (đỉnh `267/h`) |
+| **Phương án A — Chỉ xuất hàng** (`Inbound 0`, `CTU 100%`) | `(9, 25, 15, 2)` | **51** | `72,4 / 68,3 / 91,5 / 59,9%` | `18,6%` | `F 236,5 (2,6p)` · `C 231,0 (13,2p)` · `D 229,6 (15,8p)` · `I 229,9 (15,4p)` | `237,6/h` (đỉnh `268/h`) |
+| **Phương án B — Đề xuất thực tế** (`Inbound 300`, `CTU 95%`) | `(14, 27, 16, 2)` | **59** | `74,3 / 65,5 / 87,5 / 60,5%` | `20,6%` | `F 235,5 (4,6p)` · `C 222,5 (29,6p)` · `D 224,6 (25,6p)` · `I 223,0 (28,6p)` | `235,4/h` (đỉnh `264/h`) |
+| **Phương án C — Dự phòng cao** (`Inbound 516`, 2 đợt, `CTU 90%`) | `(18, 30, 17, 2)` | **67** | `73,4 / 59,8 / 81,7 / 58,4%` | `21,1%` | `F 232,1 (11,2p)` · `C 206,9 (59,4p)` · `D 214,7 (44,5p)` · `I 214,8 (44,4p)` | `226,6/h` (đỉnh `257/h`) |
 
-*(Đơn giá AGV tham khảo theo tài liệu PTHTCT 11/2026: `8.857 USD/xe = 5.218 USD` thân + `3.639 USD` khung 3 tầng tự động; 15/16/17 xe = `132.855 / 141.712 / 150.569 USD`. Tồn tối thiểu giá `HAN_C棚` PA 2 đạt `93/96` ở cả 3 phương án A/B/C.)*
+*(Lưu ý quan trọng từ mô phỏng 18/12: khi bỏ chờ gom 300 s sang **AGV gom tức thời theo thời điểm**, cỡ mẻ thực tế AGV đạt `1,37` thùng/chuyến nên tải AGV ở mức `16` xe đạt `87,5%` — cần **17–18 AGV** nếu muốn giữ tải AGV dưới `80%`; ngược lại nâng CTU lên `30 m/phút` hạ tải CTU xuống còn `65,5%` ở 27 xe. Cả `AGV` và `AMM` đạt `0` vi phạm gom chéo nhánh; tồn tối thiểu `HAN_C棚` PA 2 đạt `93/96`.)*
 
-#### Đối chiếu thời gian cấp hàng (PHÚT) & Cây giải pháp cải thiện 3 tầng cho PA B 59 xe (Họp `2026-12-17`)
+#### Đối chiếu thời gian cấp hàng (PHÚT), Quản lý từng xe (B4), Cây cải thiện (trần 11 th/K) & Đối sách 1 / 2 cho PA B 59 xe
 
 - **Thời gian chờ cấp thực tế (`TB / 95% chuyến`, đơn vị PHÚT):**
-  - **1 line `FUSER` (15 xe):** `CTU = 13,48 / 18,00 ph` · `AGV = 9,23 / 11,26 ph` · `AMM = 10,08 / 17,93 ph` (kẹt CTU chỉ `5,5%`).
-  - **4 line PA B (59 xe):** `CTU = 16,51 / 22,22 ph` · `AGV = 10,51 / 14,35 ph` · `AMM = 13,56 / 25,01 ph` (kẹt CTU `19,6%`).
-- **So sánh 3 tầng cải thiện trên PA B 59 xe (giữ bất biến công thức `+2×Takt` trên toàn cục):**
-  - **Tầng 0 (Chuẩn hiện tại `+2×Takt`):** `CTU blk 19,6%` · `F 234,9` · `C 223,9` · `D 225,0` · `I 221,1 / 238`.
-  - **Tầng 1 (Cải tạo giá sau `2T→3T` & thêm `+1` thùng cục bộ 15 mã nóng trong trần `≤12 th/K`):** `CTU blk 20,5%` · `F 234,9 (5,8p)` · `C 231,2 (12,8p)` · `D 227,2 (20,4p)` · `I 227,2 (20,4p)`.
-  - **Tầng 2a (0 thùng thêm · Thêm hốc tránh AGV tại hành lang `DLP` & `CONVEYING`):** `CTU blk` giảm gần một nửa còn **`11,0%`** · `F 235,5 (4,7p)` · `C 232,4 (10,5p)` · `D 235,5 (4,5p)` · `I 234,7 (6,2p)`.
-  - **Tầng 2b (Kết hợp Tầng 1 + Tầng 2a):** `CTU blk 11,1%` · cả 4 line đạt **`F 236,2 (3,4p)` · `C 235,8 (3,9p)` · `D 235,7 (4,2p)` · `I 236,5 (2,6p)` / 238** (ngang bằng hoặc tốt hơn chạy riêng 1 line `FUSER`).
+  - **1 line `FUSER` (15 xe):** `CTU = 12,66 / 17,04 ph` · `AGV = 6,45 / 9,21 ph` · `AMM = 10,45 / 17,78 ph` (kẹt CTU `5,9%`).
+  - **4 line PA B (59 xe):** `CTU = 15,55 / 21,11 ph` · `AGV = 8,88 / 13,52 ph` · `AMM = 13,65 / 23,48 ph` (kẹt CTU `20,6%`, `AGV_BATCH_WAIT = 0,00%`).
+  - **Theo từng line (PA B 59 xe, `TB / 95%` phút):** `FUSER` (`CTU 13,68/17,94`, `AGV 7,09/10,68`, `AMM 12,17/21,52`) · `DLP` (`14,86/20,40`, `9,14/13,55`, `13,86/23,04`) · `CONVEYING` (`16,31/21,16`, `8,89/13,21`, `13,87/22,67`) · `IMAGE` (`18,13/23,36`, `10,19/15,17`, `15,07/23,03`).
+  - **Chu kỳ 1 vòng & Quản lý từng xe cụ thể (PA B 59 xe — Bảng B4):**
+    - `ACR (14 xe)`: `56,4–57,7` chuyến/ngày · vòng `5,96 / 7,44 / 9,75 ph` (TB/95%/Max) · bận `73,7–75,2%`.
+    - `CTU (27 xe)`: `18,0–18,4` chuyến/ngày · vòng `15,96 / 20,56 / 27,28 ph` (kẹt đường `4,58 ph` + lỗi nhỏ `0,60 ph`) · bận `64,8–66,2%`.
+    - `AGV (16 xe)`: `23,4–23,8` chuyến/ngày · vòng `16,16 / 20,79 / 27,73 ph` (`1,37` th/ch, `0,00 ph` chờ gom) · bận `87,1–87,9%`.
+    - `AMM (2 xe)`: `14,7–15,0` chuyến/ngày · vòng `18,20 / 21,72 / 26,48 ph` (`1,11` hộp/ch cùng nhánh) · bận `60,2–60,8%`.
+- **So sánh Cây cải thiện (trần tối đa `11 thùng/K` theo sheet `Tổng hợp`) & 2 Đối sách chuyên biệt trên PA B 59 xe (giữ nguyên `+2×Takt` trên toàn cục):**
+  - **Tầng 0 (Chuẩn hiện tại `+2×Takt`):** `CTU blk 20,6%` · `F 235,5 (4,6p)` · `C 222,5 (29,6p)` · `D 224,6 (25,6p)` · `I 223,0 (28,6p)` / `238`.
+  - **Tầng 1 (Thêm `+1` thùng cục bộ `15` mã nóng trong trần `≤11 th/K`):** `CTU blk 21,6%` · `F 235,0 (5,6p)` · `C 230,6 (13,9p)` · `D 226,7 (21,5p)` · `I 228,4 (18,1p)`.
+  - **Tầng 2a (0 thùng thêm · Thêm hốc tránh AGV tại hành lang `DLP` & `CONVEYING`):** `CTU blk` giảm còn **`12,6%`** · `F 236,0 (3,6p)` · `C 231,8 (11,7p)` · `D 234,4 (6,9p)` · `I 234,0 (7,5p)`.
+  - **Tầng 2b (Kết hợp Tầng 1 trần `11 th/K` + Tầng 2a hốc tránh AGV):** `CTU blk 12,8%` · **`F 235,8 (4,1p)` · `C 235,5 (4,7p)` · `D 235,6 (4,4p)` · `I 236,0 (3,7p)`**.
+  - **Đối sách 1a (Buffer đầu ngày nửa ca `3,8h` · `+136` thùng AGV tại 6 cặp K tắc nặng):** `CTU blk 17,4%`, `AGV U` giảm mạnh còn `70,4%` · `F 235,8 (4,0p)` · `C 225,5 (23,9p)` · `D 226,9 (21,0p)` · `I 228,0 (19,1p)`.
+  - **Đối sách 1b (Buffer đầu ngày đủ cả ngày `7,6h` · `+249` thùng AGV tại 6 cặp K tắc nặng):** `CTU blk 15,1%`, `AGV U` còn **`58,1%`** · `F 235,6 (4,3p)` · `C 228,2 (18,6p)` · `D 233,5 (8,4p)` · `I 233,7 (8,0p)`.
+  - **Đối sách 2a (Nâng riêng `188` mã gây lỗi lên `×4 Takt`, chỉ thêm `+6` thùng toàn xưởng):** `F 236,4 (2,9p)` · `C 234,3 (6,8p)` · `D 233,6 (8,3p)` · `I 232,8 (9,7p)`.
+  - **Đối sách 2b (Nâng riêng `188` mã gây lỗi lên `×6 Takt`, chỉ thêm `+8` thùng toàn xưởng):** **`F 237,2 (1,3p)` · `C 235,5 (4,5p)` · `D 236,6 (2,6p)` · `I 234,6 (6,3p)`**.
+  - **Kết hợp Đối sách 1a (`3,8h`) + Đối sách 2b (`×6 Takt` riêng mã lỗi):** **`F 237,4 (0,9p)` · `C 236,7 (2,1p)` · `D 236,8 (2,1p)` · `I 236,1 (3,5p)`**.
+  - **Kết hợp Đối sách 2b (`×6 Takt`, chỉ `+8 th`) + Hốc tránh AGV (`DLP` & `CONVEYING`):** `CTU blk 12,9%` · **`F 237,6 (0,6p)` · `C 237,4 (0,8p)` · `D 237,7 (0,4p)` · `I 237,4 (1,0p)` / 238** (gần như triệt tiêu hoàn toàn dừng line!).
 
-- **Phân rã `Chờ đường / kẹt` ở Phương án B (59 xe — chế độ dừng line thật):**
-  - `ACR (14 xe)`: `3,56%` (`227,7 ph/ngày`: `ACR_B2_EXIT` `125,5 ph`, `ACR_B3_EXIT` `102,2 ph`).
-  - `CTU (27 xe)`: **`19,62%` (`2.417,4 ph/ngày`)** = **`16,78%` kẹt 1 làn (`2.067,2 ph`)** + **`2,84%` dừng lỗi nhỏ (`350,1 ph`)**.
-  - `AGV (16 xe)`: **`10,65%` (`777,8 ph/ngày`)** = **`5,80%` kẹt 1 làn (`423,2 ph`)** + **`4,86%` chờ gom 300 s (`354,7 ph`)**.
-  - `AMM (2 xe)`: `9,73%` (`88,7 ph/ngày`, `avgB = 1,19` hộp/chuyến).
-  - **Top điểm kẹt đường thực tế trên mạng `ControlPoint 2,0 m`:** hành lang giữa `DLP` (`774,3 ph/ngày`, `22,1%`), hành lang giữa `CONVEYING` (`527,6 ph/ngày`, `15,0%`), hành lang giữa `FUSER` (`483,8 ph/ngày`, `13,8%`), chờ gom hàng `AGV` (`354,7 ph/ngày`, `10,1%`), dừng lỗi nhỏ `CTU` (`350,1 ph/ngày`, `10,0%`), trả vỏ `Oricon` điểm `32` (`188,8 ph/ngày`, `5,4%`), hành lang `IMAGE` (`144,6 ph/ngày`), nhánh xuất `ACR Block 2` (`125,5 ph/ngày`), đường về chung phía Nam (`120,5 ph/ngày`), đường chính ra xưởng (`118,3 ph/ngày`), đường về trong kho (`116,4 ph/ngày`), nhánh xuất `ACR Block 3` (`102,2 ph/ngày`).
-- **Số lượng thùng trên line (`Cột L` — xuất đủ vào `bao-cao/Bang_so_luong_thung_tren_line_theo_K.xlsx` & `Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx`):**
-  - Tổng 4 line (`488` mã) = **`506` thùng** (`75` Cellcon · `200` Oricon · `231` Ngoài Oricon):
+- **Số lượng thùng trên line sau thay đổi CTU `30 m/phút` (`Cột M` — giữ nguyên cột `L = 506` thùng trước thay đổi):**
+  - Tổng 4 line (`488` mã) = **`503` thùng** (thực giảm `-3` thùng so với `506` thùng ở `25 m/phút`: `75` Cellcon · `197` Oricon · `231` Ngoài Oricon):
     - **`FUSER` (`127` mã):** `17` Cellcon + `43` Oricon + `67` Ngoài Oricon = **`127` thùng** (`127/127` mã giữ 1 thùng).
-    - **`CONVEYING ASSY` (`139` mã):** `23` Cellcon + `68` Oricon + `62` Ngoài Oricon = **`153` thùng** (`5` mã >1 thùng: `K6 3V2L700140 = 5`, `K18 3V2XC29011 = 4`, `K11 3V2ND29010 = 4`, `K7 3V2ND00080 = 3`, `K12 3V2ND29040 = 3`).
+    - **`CONVEYING ASSY` (`139` mã):** `23` Cellcon + `65` Oricon + `62` Ngoài Oricon = **`150` thùng** (`5` mã >1 thùng: `K6 3V2L700140 = 5`, `K18 3V2XC29011 = 4`, `K11 3V2ND29010 = 3`, `K7 3V2ND00080 = 2`, `K12 3V2ND29040 = 2`).
     - **`DLP` (`125` mã):** `19` Cellcon + `49` Oricon + `61` Ngoài Oricon = **`129` thùng** (`2` mã >1 thùng: `K14 3V2L711100 = 3`, `K15 3V2L712010 = 3`).
     - **`IMAGE` (`97` mã):** `16` Cellcon + `40` Oricon + `41` Ngoài Oricon = **`97` thùng** (`97/97` mã giữ 1 thùng).
-  - **Q6 (Thu gọn giá sau trên PA B 59 xe · chế độ dừng line thực tế):** `Linh hoạt` (`45` trạm 1 tầng · `31` trạm 2 tầng · `4` trạm 3 tầng + `3` giá phụ) và `Chỉ 1 giá 3 tầng` (`≤6 CTU / ≤5 AGV`, không cần giá phụ) cho kết quả **như nhau (`401,8` lượt thiếu, sớm nhất `1.265 s`)** vì mã nóng nhất `3V2L700140` đã giảm từ `8` xuống `5` thùng; còn ép cứng `3/2` cũ tăng lên **`652,8` lượt thiếu** (sớm nhất `575 s`).
+  - **Q6 (Thu gọn giá sau trên PA B 59 xe · chế độ dừng line thực tế):** `Linh hoạt` và `Chỉ 1 giá 3 tầng` (`≤6 CTU / ≤5 AGV`) cho kết quả **như nhau (`412,2` lượt thiếu, sớm nhất `1.265 s`)** vì mã nóng nhất `3V2L700140` đã giảm từ `8` xuống `5` thùng; còn ép cứng `3/2` cũ tăng lên **`672,4` lượt thiếu** (sớm nhất `575 s`).
 - **Q7 (Quy tắc gọi hàng đặt thùng lên bàn Takt 115 s trên PA B 59 xe):**
-  - `Đặt thùng lên bàn (+2×Takt, 481 mã 1 thùng + 7 mã đệm 3–5 thùng)`: **`401,8` lượt thiếu/5 ngày** (`CTU LT = 990,5 / 1.333,2 s`, `AGV P95 = 861,2 s`, `AMM P95 = 1.500,6 s`).
-  - `Đối chiếu cách cũ (legacy_piece)`: **`0,0` dừng (`0/5`)** (`CTU LT = 1.004,9 / 1.351,1 s`, `AMM avgB = 5,00`, `AMM U = 24,7%`).
-  - `Ép cứng chỉ 1 thùng/mã (box_place_1box)`: **`1.628,2` lượt thiếu/5 ngày** (`5/5`, sớm nhất `345 s`).
+  - `Đặt thùng lên bàn (+2×Takt, 481 mã 1 thùng + 7 mã đệm 3–5 thùng)`: **`412,2` lượt thiếu/5 ngày** (`CTU LT = 988,7 / 1.336,3 s`, `AGV P95 = 865,1 s`, `AMM P95 = 1.575,2 s`).
+  - `Đối chiếu cách cũ (legacy_piece)`: **`0,0` dừng (`0/5`)** (`CTU LT = 1.003,4 / 1.345,5 s`, `AMM avgB = 5,00`, `AMM U = 24,7%`).
+  - `Ép cứng chỉ 1 thùng/mã (box_place_1box)`: **`1.610,0` lượt thiếu/5 ngày** (`5/5`, sớm nhất `345 s`).
 - **Độ nhạy chính (chi tiết xem `mo-phong-des/des_summary.txt` hoặc tab `Bảng số liệu` trong `replay_des_4lines.html`):**
   - **Nhập kho dùng chung `ACR`:** `0 th/ngày → 9 ACR` (`74,3%`), `150 th/ngày → 11 ACR` (`79,1%`), `300 th/ngày → 14 ACR` (`76,9%`, chia Block 50:50 = `7+7` đạt `77,1%`), `516 th/ngày → 18 ACR` (`77,3%`).
   - **Băng tải xuất kho (`97 s` vs `194 s`), sức chứa vật lý `20 thùng` & luồng `HAN-CON`:** đổi `97 → 194 s` làm `CTU avg_LT` tăng `834,1 → 927,0 s`, không đổi số xe; tải cấp `HAN-CON` là `5,68` chuyến/ngày (tồn tối thiểu `93/96`, `0` lần chặn ngược ACR ở PA A/B/C).
@@ -242,9 +248,9 @@ Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngà
   - **Tỷ lệ lỗi & thời gian sạc `CTU`:** dưới tắc 1 làn sau `AGV`, độ sẵn sàng `100% → 25 CTU` (`77,8%`), `95% → 27 CTU` (`77,2%`), `90% → 29–30 CTU` (`77,9% / 75,2%`).
   - **Thao tác `AMM` (`127 s/cellcon`, tối đa `5` hộp/chuyến):** `1 AMM` bận `89,3%` (`552,4` lượt thiếu); khuyến nghị **`2 AMM`** (bận `60,1%–60,8%`).
   - **Tồn kho đầu Ngày 1 (Q5 — thử trên PA B `59 xe` · chế độ dừng line thực tế):**
-    - `Đầu Ngày 1 = 0` (trống trơn 488 mã): băng tải xuất kho bão hòa `20/20` thùng, mất **`240,3 phút`** cấp đủ thùng đầu tiên cho 4 line (`FUSER 233,2 / CONVEYING 240,3 / DLP 218,4 / IMAGE 203,3 phút`), `30.135,4` lượt thiếu (`day1 = 29.196,0`, `day2to5 = 939,4`).
-    - `Đầu Ngày 1 = Sẵn 1 thùng/mã`: chạy ngay `07:45` (`0 phút` chờ), `1.330,8` lượt thiếu (`day1 = 80,4`, `day2to5 = 1.250,4`).
-    - `Đầu Ngày 1 = Đủ ngưỡng ổn định (+2×Takt)`: chạy ngay `07:45`, `401,8` lượt thiếu (`day1 = 80,6`, `day2to5 = 321,2`).
+    - `Đầu Ngày 1 = 0` (trống trơn 488 mã): băng tải xuất kho bão hòa `20/20` thùng, mất **`247,8 phút`** cấp đủ thùng đầu tiên cho 4 line (`FUSER 241,4 / CONVEYING 247,8 / DLP 219,3 / IMAGE 212,9 phút`), `30.124,6` lượt thiếu (`day1 = 29.097,4`, `day2to5 = 1.027,2`).
+    - `Đầu Ngày 1 = Sẵn 1 thùng/mã`: chạy ngay `07:45` (`0 phút` chờ), `1.432,2` lượt thiếu (`day1 = 76,8`, `day2to5 = 1.355,4`).
+    - `Đầu Ngày 1 = Đủ ngưỡng ổn định (+2×Takt)`: chạy ngay `07:45`, `412,2` lượt thiếu (`day1 = 80,0`, `day2to5 = 332,2`).
 
 ---
 
@@ -253,13 +259,13 @@ Cấu hình chạy: **5 ngày làm việc liên tiếp (`Ngày 1 (T2)` → `Ngà
 Thư mục dự án trên Google Drive: https://drive.google.com/drive/folders/1_vLT_N-QY_rYSoR1lzLm-dhhGhZuIXhn
 
 Vì repo GitHub để chế độ Public cho tiện đồng bộ mã nguồn, các tài liệu nội bộ công ty, video nặng và bản sao thành phẩm phát hành được lưu đồng bộ trên Google Drive riêng tư (đã đối chiếu khớp 100% dung lượng byte ngày `2026-12-18`):
-- **Thư mục `bao-cao/` (6 file thành phẩm mới nhất):** https://drive.google.com/drive/folders/1XVbC0kmEEA7rk8_Fw_ZY17iSblFGLIpZ
-  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (`12,98 MB` · `12.980.187 B`)
+- **Thư mục `bao-cao/` (6 file thành phẩm — bản cục bộ mới nhất đã cập nhật, chờ đồng bộ Drive khi xác nhận phát hành):** https://drive.google.com/drive/folders/1XVbC0kmEEA7rk8_Fw_ZY17iSblFGLIpZ
+  - [`replay_des_4lines.html`](https://drive.google.com/file/d/1a3luNXR1GxC9Ts9HTkX5UooalRcyDLiO/view) (cục bộ mới: `14,28 MB` · `14.283.688 B`)
   - [`Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx`](https://drive.google.com/file/d/1AZLFcGz-Su6IPrV-jxLofIMKq6drJhfm/view) (`2,35 MB` · `2.348.236 B`)
-  - [`Bang_so_luong_thung_tren_line_theo_K.xlsx`](https://drive.google.com/file/d/10krZBLdD1pCm2G62kHx3QHLyFNvxPqYg/view) (`64,3 KB` · `64.333 B`)
+  - [`Bang_so_luong_thung_tren_line_theo_K.xlsx`](https://drive.google.com/file/d/10krZBLdD1pCm2G62kHx3QHLyFNvxPqYg/view) (cục bộ mới: `67,8 KB` · `67.759 B`)
   - [`ban-do-lien-ket-v2.html`](https://drive.google.com/file/d/12ow-ucN4LRJyQBEQtal1NAcI3G2hVd3_/view) (`2,14 MB` · `2.142.134 B`)
-  - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx`](https://drive.google.com/file/d/1nZM8en5MFE6ZssQQJWiCzMwCNCbv5Ngw/view) (`2,97 MB` · `2.973.690 B`)
-  - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx`](https://drive.google.com/file/d/1o6s1qbLZ8ek5OxAV2ib1145nyy-QTK9D/view) (`3,17 MB` · `3.170.897 B`)
+  - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx`](https://drive.google.com/file/d/1nZM8en5MFE6ZssQQJWiCzMwCNCbv5Ngw/view) (cục bộ mới: `2,97 MB` · `2.974.348 B`)
+  - [`TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx`](https://drive.google.com/file/d/1o6s1qbLZ8ek5OxAV2ib1145nyy-QTK9D/view) (cục bộ mới: `3,17 MB` · `3.172.553 B`)
 - **Gói 29 tài liệu gốc PTHTCT + PULL (`44,30 MB`, chặn trong `.gitignore`):** [`tai-lieu-mo-phong-full_2026-12-12.zip`](https://drive.google.com/file/d/1vhdP81D2Fh3MEUMqwkF3M3Zdw3uNNGAo/view) — tải về giải nén thẳng vào thư mục gốc dự án để có đủ `tai-lieu-mo-phong/01-*`..`04-*` (xem mục lục trong `tai-lieu-mo-phong/README-DOC-HIEU.md`).
 - **Video nặng (chặn trong `.gitignore` `*.mp4` / `*.zip`, đã lưu đủ trên Google Drive):**
   - [`AMS_FUSERライン動画.zip`](https://drive.google.com/file/d/1SaCUQP6bQ-729T9qYw12KqIWp8oU9cRc/view) (`626,52 MB` · `656.953.459 B`, chứa video quay line thực tế `AMS_FUSERライン動画.mp4` — thêm ngày `2026-12-15`)

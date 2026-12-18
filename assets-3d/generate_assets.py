@@ -1526,22 +1526,22 @@ def build_workbench_3tier() -> tuple[SceneNode, dict[str, Any]]:
 
 def build_std_rack() -> tuple[SceneNode, dict[str, Any]]:
     """
-    2-tier longitudinal line-side ORI + non-ORI supply & flush empty-return stand (STD rack)
-    matching real KDTVN aisle photo (short 366 mm end facing aisle, 530 mm long axis depth-wise):
-      - Narrow aisle width 0.46 m (fx = 0.230 m) x depth 0.60 m (fz = 0.300 m), 4 black floor anchor feet.
-      - Lower slide pipes (空ORI -> CTU): flush unobstructed surface at y = 318 mm
-        (gentle 1.5 deg slope 324 mm rear -Z -> 312 mm aisle +Z), 2 outer + 2 inner longitudinal pipes,
-        NO rear step or stopper bar so operator pushes empty Oricon straight under STD from the L-rack.
-      - Upper slide pipes (ORI + 非ORI from CTU + AGV): open both ends at y = 768 mm
-        (matches L-stepped middle rack flush height, NO rear step).
-      - Top of upper longitudinal Oricon: 1,119 mm.
+    2-tier longitudinal line-side ORI + non-ORI handover & 2-bay empty-return stand (STD rack)
+    aligned dead-flush with the 0.86 m central vehicle aisle (|z - cz| = 0.43 -> 1.25 m):
+      - Exact outer footprint: width 0.46 m x depth 0.82 m (fz = 0.410 m), zero protrusion into aisle.
+      - Upper slide pipes (y = 768 mm): transient CTU/AGV handover deck — ALWAYS EMPTY at rest!
+      - Lower slide pipes (y = 318 mm, gentle slope 326 mm rear -Z -> 310 mm aisle +Z):
+        accommodates 2 sequential empty-Oricon return bays (front aisle bay & rear operator bay).
+      - Ships EMPTY by default (zero static preview tote geometry; empty cargo_slot markers kept).
     """
     root = SceneNode("STD_Rack_Root")
     frame = root.child("pipe_frame")
     pr = 0.014
-    fx, fz = 0.230, 0.300
-    y_empty_rear = 0.324
-    y_empty_front = 0.312
+    fx = 0.216  # 2 * (0.216 + 0.014) = 0.460 m exact outer width
+    fz_outer = 0.410  # 2 * 0.410 = 0.820 m exact outer depth (flush at |z - cz| = 0.43 m)
+    fz = 0.392  # post center so joints (0.036 -> +0.018) & feet stay strictly <= 0.410 m
+    y_empty_rear = 0.326
+    y_empty_front = 0.310
     y_empty = 0.318
     y_full = 0.768
     y_low_frame = 0.284
@@ -1549,13 +1549,13 @@ def build_std_rack() -> tuple[SceneNode, dict[str, Any]]:
     y_foot_brace = 0.110
     post_h = 0.766
 
-    # 4 corner posts + signature black angled floor anchor feet (matching field photo 2)
+    # 4 corner posts + inward-tucked black floor anchor feet (flush inside 0.46 x 0.82 m envelope)
     for sx_s in (-1.0, 1.0):
         x = sx_s * fx
         for sz_s in (-1.0, 1.0):
             z = sz_s * fz
-            frame.box("chassis_dark", 0.072, 0.014, 0.092, (x, 0.007, z + sz_s * 0.012))
-            frame.box("chassis_dark", 0.044, 0.036, 0.044, (x, 0.024, z))
+            frame.box("chassis_dark", 0.052, 0.014, 0.064, (sx_s * (fx - 0.012), 0.007, sz_s * (fz_outer - 0.032)))
+            frame.box("chassis_dark", 0.036, 0.036, 0.036, (x, 0.024, z))
             frame.cyl("alu_frame", pr, pr, post_h - 0.014, (x, 0.014 + (post_h - 0.014) * 0.5, z), segments=8)
             _add_pipe_joint(frame, (x, y_foot_brace, z), 0.034)
             _add_pipe_joint(frame, (x, y_low_frame, z), 0.036)
@@ -1564,56 +1564,58 @@ def build_std_rack() -> tuple[SceneNode, dict[str, Any]]:
         frame.strut("alu_frame", (x, y_foot_brace, -fz), (x, y_foot_brace, fz), pr * 0.85, cylindrical=True, segments=8)
         frame.strut("alu_frame", (x, y_low_frame, -fz), (x, y_low_frame, fz), pr, cylindrical=True, segments=8)
         frame.strut("alu_frame", (x, y_top_frame, -fz), (x, y_top_frame, fz), pr, cylindrical=True, segments=8)
+        # Mid-span brace joints supporting the 0.82 m 2-bay empty-return span
+        _add_pipe_joint(frame, (x, y_low_frame, 0.0), 0.032)
+        _add_pipe_joint(frame, (x, y_top_frame, 0.0), 0.032)
 
-    # Transverse crossbars strictly UNDERNEATH the slide pipes so longitudinal boxes glide straight -Z <-> +Z
-    for sz_s in (-1.0, 1.0):
-        z = sz_s * fz
+    # Transverse crossbars strictly UNDERNEATH the slide pipes (front, center bay divider, rear)
+    for z in (-fz, 0.0, fz):
         frame.strut("alu_frame", (-fx, y_low_frame, z), (fx, y_low_frame, z), pr, cylindrical=True, segments=8)
         frame.strut("alu_frame", (-fx, y_top_frame, z), (fx, y_top_frame, z), pr, cylindrical=True, segments=8)
     frame.strut("alu_frame", (-fx, y_foot_brace, fz), (fx, y_foot_brace, fz), pr * 0.85, cylindrical=True, segments=8)
 
-    # 2 inner + 2 outer flush longitudinal slide pipes (matching field photo 2 exactly!)
+    # 2 inner + 2 outer flush longitudinal slide pipes spanning exact 0.82 m depth (-0.410 -> +0.410)
     r_slide = 0.013
-    for rx in (-0.185, -0.088, 0.088, 0.185):
+    for rx in (-0.175, -0.085, 0.085, 0.175):
         if abs(rx) < 0.12:
             for sz_s in (-1.0, 1.0):
                 _add_pipe_joint(frame, (rx, y_low_frame + 0.010, sz_s * fz), 0.030)
                 _add_pipe_joint(frame, (rx, y_top_frame + 0.010, sz_s * fz), 0.030)
         frame.strut(
             "alu_silver",
-            (rx, y_empty_rear - r_slide, -fz - 0.004),
-            (rx, y_empty_front - r_slide, fz + 0.004),
+            (rx, y_empty_rear - r_slide, -fz_outer),
+            (rx, y_empty_front - r_slide, fz_outer),
             r_slide,
             cylindrical=True,
             segments=8,
         )
         frame.strut(
             "alu_silver",
-            (rx, y_full - r_slide, -fz - 0.004),
-            (rx, y_full - r_slide, fz + 0.004),
+            (rx, y_full - r_slide, -fz_outer),
+            (rx, y_full - r_slide, fz_outer),
             r_slide,
             cylindrical=True,
             segments=8,
         )
 
-    # Discreet small aisle-side tier ID labels
-    frame.box("label_white", 0.09, 0.016, 0.005, (0.10, y_top_frame - 0.002, fz + 0.016))
-    frame.box("label_white", 0.09, 0.016, 0.005, (0.10, y_low_frame - 0.002, fz + 0.016))
+    # Discreet small aisle-side tier ID labels flush inside fz_outer
+    frame.box("label_white", 0.09, 0.016, 0.004, (0.09, y_top_frame - 0.002, fz_outer - 0.003))
+    frame.box("label_white", 0.09, 0.016, 0.004, (0.09, y_low_frame - 0.002, fz_outer - 0.003))
 
-    # Longitudinal preview totes (-90 deg Y: 366 mm short end faces +Z aisle; live HUDSON tags rendered via oricon_box.glb)
-    slot_empty = root.child("cargo_slot_empty", translation=(0.0, y_empty, 0.0), euler=(0.0, -math.pi * 0.5, 0.0))
-    add_oricon_tote(slot_empty, sx=0.53, sy=0.31, sz=0.366, base_y=0.0, closed_lid=False, hudson_tags=False)
-    slot_full = root.child("cargo_slot_full", translation=(0.0, y_full, 0.0), euler=(0.0, -math.pi * 0.5, 0.0))
-    add_oricon_tote(slot_full, sx=0.53, sy=0.333, sz=0.366, base_y=0.0, closed_lid=True, hudson_tags=False)
+    # Empty node markers ONLY (0 static tote geometry so std_rack.glb renders EMPTY by default!)
+    root.child("cargo_slot_full", translation=(0.0, y_full, 0.0), euler=(0.0, -math.pi * 0.5, 0.0))
+    root.child("cargo_slot_empty", translation=(0.0, y_empty, 0.13), euler=(0.0, -math.pi * 0.5, 0.0))
+    root.child("cargo_slot_empty_rear", translation=(0.0, y_empty_rear, -0.18), euler=(0.0, -math.pi * 0.5, 0.0))
 
     meta = {
-        "role": "Giá STD 2 tầng cấp thùng theo phương dọc (rộng 0,46 m x sâu 0,60 m khớp mặt ngắn 366 mm hướng lối đi CTU; tầng trên 768 mm cấp ORI + 非ORI; tầng dưới 318 mm dốc 1,5° phẳng không bậc đẩy trả vỏ 空ORI thẳng từ giá chữ L ra CTU)",
-        "capacity": "Tầng trên 768 mm: cấp dọc ORI/非ORI thông suốt · Tầng dưới 318 mm (dốc 1,5° phẳng không bậc): trả dọc vỏ 空ORI",
-        "reference": "Ảnh hiện trường STD KDTVN (hướng dọc) · Detail layout (見た図 · 矢視図A) · AGV tự động.11.11.2026.pptx (318 / 768 / 1.119 mm)",
-        "animatable_nodes": ["cargo_slot_full", "cargo_slot_empty"],
+        "role": "Giá STD 2 tầng đặt phẳng mép lối đi 0,86 m (rộng 0,46 m × sâu 0,82 m; tầng trên 768 mm luôn trống ở trạng thái nghỉ, chỉ đặt thùng tạm khi CTU/AGV giao nhận; tầng dưới 318 mm dốc 1,1° đủ 2 khoang nối tiếp trả vỏ 空ORI)",
+        "capacity": "Tầng trên 768 mm: giao nhận tức thời ORI/非ORI (trống khi nghỉ) · Tầng dưới 318 mm: 2 vị trí nối tiếp trả vỏ 空ORI",
+        "reference": "Ảnh hiện trường STD KDTVN phẳng mép làn 0,86 m · Sheet Tổng hợp · AGV tự động.11.11.2026.pptx (318 / 768 mm)",
+        "animatable_nodes": ["cargo_slot_full", "cargo_slot_empty", "cargo_slot_empty_rear"],
         "cargo_slots": [
-            {"name": "cargo_slot_full", "pos_m": [0.0, y_full, 0.0], "note": "Tầng trên 768 mm: thùng đầy ORI + 非ORI đặt dọc (CTU + AGV)"},
-            {"name": "cargo_slot_empty", "pos_m": [0.0, y_empty, 0.0], "note": "Tầng dưới 318 mm phẳng không bậc: vỏ rỗng 空ORI đặt dọc (CTU)"},
+            {"name": "cargo_slot_full", "pos_m": [0.0, y_full, 0.0], "note": "Tầng trên 768 mm: giao nhận tức thời CTU/AGV (trống mặc định)"},
+            {"name": "cargo_slot_empty", "pos_m": [0.0, y_empty, 0.13], "note": "Tầng dưới 318 mm · Khoang trước (phía lối đi CTU): vỏ 空ORI chờ lấy"},
+            {"name": "cargo_slot_empty_rear", "pos_m": [0.0, y_empty_rear, -0.18], "note": "Tầng dưới 318 mm · Khoang sau (phía công nhân): vị trí đẩy trả vỏ 空ORI thứ 2"},
         ],
     }
     return root, meta

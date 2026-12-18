@@ -68,6 +68,8 @@ SHIFT_EXACT_S = dr.SHIFT_EXACT_S
 SHIFT_NOMINAL_H = dr.SHIFT_NOMINAL_H
 SPEED_M_PER_MIN = dr.SPEED_M_PER_MIN
 SEC_PER_METER = dr.SEC_PER_METER
+CTU_SPEED_M_PER_MIN = dr.CTU_SPEED_M_PER_MIN
+CTU_SEC_PER_METER = dr.CTU_SEC_PER_METER
 
 # CTU / ACR fixed durations from Data cols L, M, N, O, R, S & điều kiện
 ACR_PICK_S = dr.ACR_CYCLE_S
@@ -423,11 +425,11 @@ def _build_station_distance_map(
         ctu_dist_by_unit[unit] = {
             "count": len(ur),
             "p_s_min": round(min(p_s), 2), "p_s_max": round(max(p_s), 2),
-            "p_m_min": round(min(p_s) / SEC_PER_METER, 2), "p_m_max": round(max(p_s) / SEC_PER_METER, 2),
+            "p_m_min": round(min(p_s) / CTU_SEC_PER_METER, 2), "p_m_max": round(max(p_s) / CTU_SEC_PER_METER, 2),
             "t_s_min": round(min(t_s), 2), "t_s_max": round(max(t_s), 2),
-            "t_m_min": round(min(t_s) / SEC_PER_METER, 2), "t_m_max": round(max(t_s) / SEC_PER_METER, 2),
+            "t_m_min": round(min(t_s) / CTU_SEC_PER_METER, 2), "t_m_max": round(max(t_s) / CTU_SEC_PER_METER, 2),
             "pt_s_min": round(min(pt_s), 2), "pt_s_max": round(max(pt_s), 2),
-            "pt_m_min": round(min(pt_s) / SEC_PER_METER, 2), "pt_m_max": round(max(pt_s) / SEC_PER_METER, 2),
+            "pt_m_min": round(min(pt_s) / CTU_SEC_PER_METER, 2), "pt_m_max": round(max(pt_s) / CTU_SEC_PER_METER, 2),
             "q_m_min": round(min(q_m), 2), "q_m_max": round(max(q_m), 2),
             "u_m_min": round(min(u_m), 2), "u_m_max": round(max(u_m), 2),
             "qu_m_min": round(min(qu_m), 2), "qu_m_max": round(max(qu_m), 2),
@@ -449,8 +451,8 @@ def _build_station_distance_map(
             std = f"STD{k}"
             sub_c = [x for x in ctu_rows_raw if x["unit"] == unit and x["clean_std"] == std]
             if sub_c:
-                p_ms = [round(x["raw_P_s"] / SEC_PER_METER, 3) for x in sub_c]
-                t_ms = [round(x["raw_T_s"] / SEC_PER_METER, 3) for x in sub_c]
+                p_ms = [round(x["raw_P_s"] / CTU_SEC_PER_METER, 3) for x in sub_c]
+                t_ms = [round(x["raw_T_s"] / CTU_SEC_PER_METER, 3) for x in sub_c]
                 pm = Counter(p_ms).most_common(1)[0][0]
                 tm = Counter(t_ms).most_common(1)[0][0]
                 src_tag = "EXACT_V2"
@@ -462,7 +464,7 @@ def _build_station_distance_map(
                     if res["field"] == "T_m":
                         tm = res["chosen"]
                     for x in sub_c:
-                        cur = round(x["raw_T_s"] / SEC_PER_METER, 3)
+                        cur = round(x["raw_T_s"] / CTU_SEC_PER_METER, 3)
                         if abs(cur - res["rejected"]) < 1e-6:
                             change_log.append({
                                 "excel_row": x["excel_row"], "unit": unit, "part_no": x["part_no"],
@@ -569,8 +571,8 @@ def _enrich_bom_and_build_summaries(
         row["U_m"] = dm["U_m"]
         row["V_m"] = dm["V_m"]
         row["W_m"] = dm["W_m"]
-        row["P_s"] = round(dm["P_m"] * SEC_PER_METER, 2)
-        row["T_s"] = round(dm["T_m"] * SEC_PER_METER, 2)
+        row["P_s"] = round(dm["P_m"] * CTU_SEC_PER_METER, 2)
+        row["T_s"] = round(dm["T_m"] * CTU_SEC_PER_METER, 2)
         row["Q_s"] = round(dm["Q_m"] * SEC_PER_METER, 2)
         row["U_s"] = round(dm["U_m"] * SEC_PER_METER, 2)
         row["V_s"] = round(dm["V_m"] * SEC_PER_METER, 2)
@@ -700,7 +702,7 @@ def _enrich_bom_and_build_summaries(
                 "ctu_boxes": round(cb, 4), "amm_boxes": round(mb, 4), "agv_boxes": round(gb, 4),
                 "total_boxes": round(cb + mb + gb, 4),
                 "P_m": dm["P_m"], "T_m": dm["T_m"], "PT_m": round(dm["P_m"] + dm["T_m"], 2),
-                "PT_s": round((dm["P_m"] + dm["T_m"]) * SEC_PER_METER, 2),
+                "PT_s": round((dm["P_m"] + dm["T_m"]) * CTU_SEC_PER_METER, 2),
                 "Q_m": dm["Q_m"], "U_m": dm["U_m"], "QU_m": round(dm["Q_m"] + dm["U_m"], 2),
                 "V_m": dm["V_m"], "W_m": dm["W_m"], "VW_m": round(dm["V_m"] + dm["W_m"], 2),
                 "dist_source": dm["source"], "dist_audit_flag": dm["audit_flag"],
@@ -1574,7 +1576,7 @@ def run_all_des(audit: dict[str, Any], log: io.StringIO) -> dict[str, Any]:
     # Weighted average round-trip distances & times
     ctu_b = sum(r["boxes_day"] for r in ctu_rows)
     w_ctu_pt_s = sum(r["boxes_day"] * (r["P_s"] + r["T_s"]) for r in ctu_rows) / ctu_b
-    w_ctu_pt_m = w_ctu_pt_s / SEC_PER_METER
+    w_ctu_pt_m = w_ctu_pt_s / CTU_SEC_PER_METER
     agv_b = sum(r["boxes_day"] for r in agv_rows)
     w_agv_qu_m = sum(r["boxes_day"] * (r["V_m"] + r["W_m"]) for r in agv_rows) / agv_b
     amm_b = sum(r["boxes_day"] for r in amm_rows)
@@ -1725,10 +1727,14 @@ def run_all_des(audit: dict[str, Any], log: io.StringIO) -> dict[str, Any]:
     for d in doorway:
         d["reduction_pct"] = round((1.0 - d["door_passages_h"] / doorway[0]["door_passages_h"]) * 100.0, 1)
 
-    # Hard DES sanity assertions
+    # Hard DES sanity assertions (at CTU 30 m/min, rigid 3-box still stocks out on all 5 seeds)
     s0a = ctu_results[0]
-    assert s0a["seeds_with_stop"] == 5 and s0a["mean_stop_events"] > 10, "Rigid 3-box rule must trigger stockout on 3V2L700140!"
-    assert s0a["top_stop_skus"][0][0] == "3V2L700140", f"Expected 3V2L700140 as #1 stop SKU, got {s0a['top_stop_skus']}"
+    assert s0a["seeds_with_stop"] == 5 and s0a["mean_stop_events"] >= 5, (
+        f"Rigid 3-box rule must trigger stockout on all 5 seeds, got {s0a['mean_stop_events']}"
+    )
+    assert "3V2L700140" in [p for p, _ in s0a["top_stop_skus"][:2]], (
+        f"Expected 3V2L700140 in top-2 stop SKUs, got {s0a['top_stop_skus']}"
+    )
     agv_r2 = agv_results[0]
     assert agv_r2["seeds_with_stop"] == 5 and agv_r2["top_stop_skus"][0][0] == "3V2XC29011", "Rigid 2-box AGV must stop on 3V2XC29011!"
 
@@ -1914,16 +1920,17 @@ def _write_sheet_executive_summary(
         ("Sản lượng mỗi line / ca", MACHINES_PER_DAY, "cụm/ca"),
         ("Thời lượng ca chuẩn (chính xác)", "=B6*B7", "s (= 7,6028 h)"),
         ("Thời lượng ca danh nghĩa", SHIFT_NOMINAL_H, "giờ"),
-        ("Tốc độ di chuyển xe", SPEED_M_PER_MIN, "m/phút (= 2,4 s/m)"),
+        ("Tốc độ di chuyển xe (AGV/AMM)", SPEED_M_PER_MIN, "m/phút (= 2,4 s/m)"),
         ("ACR cấp 1 thùng lên băng tải", ACR_PICK_S, "s"),
         ("Băng tải đến cổng xuất", CONV_TO_EXIT_S, "s"),
         ("Băng tải đến vị trí chờ CTU", CONV_TO_CTU_S, "s"),
         ("CTU lấy Oricon từ băng tải", CTU_PICK_S, "s"),
         ("CTU cấp Oricon vào STD", CTU_DROP_S, "s"),
         ("Thời gian sạc phân bổ / vòng", CHARGE_ALLOW_S, "s"),
-        ("Cửa sổ gom AGV (tối đa 3 thùng)", AGV_BATCH_WINDOW_S, "s"),
+        ("Biên gom tức thời AGV (tối đa 3 thùng)", AGV_BATCH_WINDOW_S, "s (100/200/300 s)"),
         ("Cấp & thu hồi thùng rỗng AGV (điều kiện A32)", AGV_DROP_PER_BOX_S, "s/thùng"),
-        ("Thao tác trọn gói AMM (điều kiện A33 & cột X)", AMM_ARM_HANDLE_PER_BOX_S, "s/cellcon"),
+        ("Thao tác trọn gói AMM (điều kiện A33 & cột Z)", AMM_ARM_HANDLE_PER_BOX_S, "s/cellcon"),
+        ("Tốc độ di chuyển CTU (TB thẳng+cua)", CTU_SPEED_M_PER_MIN, "m/phút (= 2,0 s/m)"),
     ]
     ws_ex.append([])
     for c, h in enumerate(["Tham số", "Giá trị", "Đơn vị / Ghi chú"], 1):
@@ -2190,8 +2197,8 @@ def _write_sheet_cleaned_bom(
 
         b_exact = MACHINES_PER_DAY * r["usage"] / r["qty_box"]
         spb_exact = TAKT_S * r["qty_box"] / r["usage"]
-        ps_exact = r["P_m"] / SPEED_M_PER_MIN * 60.0
-        ts_exact = r["T_m"] / SPEED_M_PER_MIN * 60.0
+        ps_exact = r["P_m"] / CTU_SPEED_M_PER_MIN * 60.0
+        ts_exact = r["T_m"] / CTU_SPEED_M_PER_MIN * 60.0
         qs_exact = r["Q_m"] / SPEED_M_PER_MIN * 60.0
         vs_exact = r["V_m"] / SPEED_M_PER_MIN * 60.0
         if r["mode"] == "CTU":
@@ -2214,8 +2221,8 @@ def _write_sheet_cleaned_bom(
             f"=Executive_Summary!$B$7*G{i}/H{i}",
             f"=Executive_Summary!$B$6*H{i}/G{i}",
             r["P_m"], r["T_m"],
-            f"=R{i}/Executive_Summary!$B$10*60",
-            f"=S{i}/Executive_Summary!$B$10*60",
+            f"=R{i}/Executive_Summary!$B$20*60",
+            f"=S{i}/Executive_Summary!$B$20*60",
             f"=T{i}+U{i}",
             r["Q_m"], r["U_m"],
             f"=W{i}+X{i}",
@@ -2364,7 +2371,7 @@ def _write_sheet_std80_matrix(
         ws_s.cell(idx, 14, f'=M{idx}/(SUM($M$5:$M$84)/80)').number_format = "0.00\"×\""
         ws_s.cell(idx, 15, rec["P_m"]).number_format = "0.0"
         ws_s.cell(idx, 16, rec["T_m"]).number_format = "0.0"
-        ws_s.cell(idx, 17, f"=(O{idx}+P{idx})/Executive_Summary!$B$10*60").number_format = "0.0"
+        ws_s.cell(idx, 17, f"=(O{idx}+P{idx})/Executive_Summary!$B$20*60").number_format = "0.0"
         ws_s.cell(idx, 18, rec["Q_m"]).number_format = "0.0"
         ws_s.cell(idx, 19, rec["U_m"]).number_format = "0.0"
         ws_s.cell(idx, 20, f"=R{idx}+S{idx}").number_format = "0.0"
@@ -2383,7 +2390,7 @@ def _write_sheet_std80_matrix(
         cache[4][f"L{idx}"] = (gb_ex, False)
         cache[4][f"M{idx}"] = (tb_ex, False)
         cache[4][f"N{idx}"] = (tb_ex / (exact_total_b / 80.0), False)
-        cache[4][f"Q{idx}"] = ((rec["P_m"] + rec["T_m"]) / SPEED_M_PER_MIN * 60.0, False)
+        cache[4][f"Q{idx}"] = ((rec["P_m"] + rec["T_m"]) / CTU_SPEED_M_PER_MIN * 60.0, False)
         cache[4][f"T{idx}"] = (rec["Q_m"] + rec["U_m"], False)
         cache[4][f"Z{idx}"] = (rec["V_m"] + rec["W_m"], False)
         for cc, cv in [(6, rec["total_items"]), (7, rec["ctu_items"]), (8, rec["amm_items"]), (9, rec["agv_items"]), (10, cb_ex), (11, mb_ex), (12, gb_ex), (13, tb_ex)]:

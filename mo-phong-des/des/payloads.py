@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+import domain_rules as dr
 from des.config import (
     ASSETS_DIR,
     BomSku,
@@ -27,6 +28,7 @@ from des.geometry import (
     ACR_OPP_CHARGE_S,
     AGV_CHARGE_XY,
     AMM_CHARGE_XY,
+    AMM_DEPOT_X,
     AMS_EAST_HWY_X,
     AMS_HOME_X,
     AMS_LANE_XS,
@@ -67,8 +69,9 @@ def _compute_station_rack_configs(
     for b in skus:
         if b.mode in ("CTU", "AGV"):
             by_std.setdefault((b.unit, b.std), []).append(b)
-    takt = 115.0
-    spd = 25.0 / 60.0
+    takt = dr.TAKT_S
+    spd = dr.SPEED_M_S
+    ctu_spd = dr.CTU_SPEED_M_S
     out: dict[tuple[str, str], dict[str, Any]] = {}
     for st in stations:
         lst = by_std.get((st.unit, st.std), [])
@@ -77,7 +80,7 @@ def _compute_station_rack_configs(
         fast11_codes: list[str] = []
         for b in lst:
             if b.mode == "CTU":
-                go_s = b.ctu_go_m / spd
+                go_s = b.ctu_go_m / ctu_spd
                 base_lt = 340.0 + 194.0 + 13.0 + go_s + 13.0
                 # Reference 11 fast-moving codes (>3 boxes CTU / >2 boxes AGV under legacy rigid assumptions)
                 design_lt = base_lt + 3.0 * 340.0 + 450.0 + 450.0
@@ -110,9 +113,11 @@ def _compute_station_rack_configs(
             total_phys += phys_b
             if phys_b > peak_need:
                 peak_need = phys_b
-        # Lean rear rack sizing: remove wasteful aux racks (keep ONLY the 4 ultra-fast >50 box/shift stations)
-        aux_rack = peak_need >= 4 or total_phys >= 12
-        if aux_rack or peak_need >= 4 or total_phys >= 9:
+        # Workstation capacity standard (Sheet "Tổng hợp" & KDTVN layout):
+        #   Cellcon (AMM): Ave 2 / Max 3 boxes per K-station
+        #   Non-Cellcon (CTU + AGV rear rack): Ave 9 / Max 11 boxes per K-station
+        aux_rack = False
+        if peak_need >= 4 or total_phys >= 9:
             rear_tiers = 3
         elif total_phys >= 6:
             rear_tiers = 2
@@ -126,12 +131,10 @@ def _compute_station_rack_configs(
             sup_mode = "NON_ORI"
         else:
             sup_mode = "NONE"
-        # Photo 5 real factory rear-rack layout: 1x2-tier flat black rack (4 boxes) + 1x3-tier open-pipe rack (6 boxes)
-        # Base rear capacity = 10 boxes; upgrading 2T -> 3T (max 2x3T) yields 12 boxes inside the same white-taped floor bay.
         rear_left_tiers = 2
         rear_right_tiers = 3
-        rear_cap_base = 10
-        rear_cap_max_upgraded = 12
+        rear_cap_base = dr.STATION_NON_CELLCON_AVE
+        rear_cap_max_upgraded = dr.STATION_NON_CELLCON_MAX
         out[(st.unit, st.std)] = {
             "rear_tiers": rear_tiers,
             "aux_rack": aux_rack,
@@ -143,6 +146,10 @@ def _compute_station_rack_configs(
             "rear_right_tiers": rear_right_tiers,
             "rear_cap_base": rear_cap_base,
             "rear_cap_max_upgraded": rear_cap_max_upgraded,
+            "rear_cap_ave": dr.STATION_NON_CELLCON_AVE,
+            "rear_cap_max": dr.STATION_NON_CELLCON_MAX,
+            "cellcon_ave": dr.STATION_CELLCON_AVE,
+            "cellcon_max": dr.STATION_CELLCON_MAX,
         }
     return out
 
@@ -396,7 +403,7 @@ def build_geometry_payload(stations: list[StationMeta], skus: list[BomSku] | Non
             "han_c_rack": {"x": HANC_RACK_XY[0], "z": HANC_RACK_XY[1], "w": 7.0, "d": 0.96, "label": "Giá HAN_C棚 (7 m · 96 vỏ)"},
             "cellcon_racks": {"x": CELLCON_RACK_X, "z": 14.00, "w": 3.2, "d": 4.0, "label": "4 giá CELL-CON (12 tầng)"},
             "cellcon_sorter": {"x": CELLCON_SORTER_XY[0], "z": CELLCON_SORTER_XY[1], "w": 2.1, "d": 1.6, "label": "Phân loại vỏ P/S + Baffa"},
-            "amm_home": {"x": -47.4, "z": 11.6, "w": 2.6, "d": 6.0, "label": "Bãi chờ AMM"},
+            "amm_home": {"x": AMM_DEPOT_X, "z": 10.90, "w": 2.4, "d": 10.4, "label": "Bãi chờ AMM"},
             "agv_staging": {"x": -13.50, "z": -12.75, "w": 12.6, "d": 11.0, "label": "Bãi chờ & soạn AGV"},
         },
         "tracks": net.export_track_polylines(),

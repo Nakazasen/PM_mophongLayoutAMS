@@ -64,11 +64,17 @@ function _mergeBoxesByMat3D(items) {
   return grp;
 }
 
+function _srgbStdMat(opts) {
+  const m = new THREE.MeshStandardMaterial(opts);
+  if (m.color && typeof m.color.convertSRGBToLinear === 'function') m.color.convertSRGBToLinear();
+  return m;
+}
+
 function _buildKitTrayTemplate3d() {
   // Authentic black compartmented KIT tray gliding K_i -> K_{i+1} on Tier 3 rollers (Photos 1, 2, 3, 6, 7)
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.52, metalness: 0.06 });
-  const divMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.50, metalness: 0.10 });
-  const lblMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
+  const bodyMat = _srgbStdMat({ color: 0x181c22, roughness: 0.52, metalness: 0.06 });
+  const divMat = _srgbStdMat({ color: 0x334155, roughness: 0.50, metalness: 0.10 });
+  const lblMat = _srgbStdMat({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
   return _mergeBoxesByMat3D([
     { mat: bodyMat, sx: 0.52, sy: 0.016, sz: 0.30, x: 0, y: 0.008, z: 0 },
     { mat: bodyMat, sx: 0.52, sy: 0.072, sz: 0.018, x: 0, y: 0.044, z: -0.141 },
@@ -108,9 +114,9 @@ function _buildKitCwTemplate3d() {
 
 function _buildGreenToteTemplate3d() {
   // Dark-green industrial plastic crate visible under green workbench & lower tier of 2T black rack (Photos 3, 4, 5, 6)
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.50, metalness: 0.04 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.44, metalness: 0.05 });
-  const lblMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
+  const bodyMat = _srgbStdMat({ color: 0x14532d, roughness: 0.50, metalness: 0.04 });
+  const rimMat = _srgbStdMat({ color: 0x166534, roughness: 0.44, metalness: 0.05 });
+  const lblMat = _srgbStdMat({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
   return _mergeBoxesByMat3D([
     { mat: bodyMat, sx: 0.46, sy: 0.27, sz: 0.34, x: 0, y: 0.135, z: 0 },
     { mat: rimMat, sx: 0.48, sy: 0.024, sz: 0.36, x: 0, y: 0.282, z: 0 },
@@ -119,11 +125,11 @@ function _buildGreenToteTemplate3d() {
 }
 
 function _buildLiteOriconTemplate3d() {
-  // 60-tri visual-parity Oricon tote for static rear/aux rack storage (10x lighter than 600-tri GLB)
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.54, metalness: 0.04 });
-  const lidMat = new THREE.MeshStandardMaterial({ color: 0x7cc5e3, roughness: 0.44, metalness: 0.05 });
-  const latchMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.46, metalness: 0.02 });
-  const lblMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
+  // 60-tri visual-parity Oricon tote for static rear/aux rack storage (sRGB->Linear matched to oricon_box.glb)
+  const bodyMat = _srgbStdMat({ color: 0x1a1e24, roughness: 0.54, metalness: 0.04 });
+  const lidMat = _srgbStdMat({ color: 0x7cc5e3, roughness: 0.44, metalness: 0.05 });
+  const latchMat = _srgbStdMat({ color: 0xea580c, roughness: 0.46, metalness: 0.02 });
+  const lblMat = _srgbStdMat({ color: 0xf8fafc, roughness: 0.72, metalness: 0.0 });
   return _mergeBoxesByMat3D([
     { mat: bodyMat, sx: 0.53, sy: 0.275, sz: 0.366, x: 0, y: 0.1375, z: 0 },
     { mat: lidMat, sx: 0.548, sy: 0.044, sz: 0.382, x: 0, y: 0.296, z: 0 },
@@ -1512,12 +1518,12 @@ function _buildLineFloorOverlayTexture3d(ln, lineStations) {
   const px = xm => ((xm - ln.x) / ln.length) * c.width;
   const py = zm => ((zm - (ln.z - ln.width / 2)) / ln.width) * c.height;
 
-  // Real factory floor lines (matching Field Photos 1-7):
-  // 1) Crisp white aisle boundary rails + outer workstation pocket lines
-  const yAisleN = py(ln.z - 0.76);
-  const yAisleS = py(ln.z + 0.76);
-  g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-  g.lineWidth = 2.6;
+  // Real factory floor lines (matching Field Photos 1-5 & Sheet Tổng hợp):
+  // 1) Crisp white 0.86 m aisle boundary rails (|z - cz| = 0.43 m) + outer workstation perimeter lines
+  const yAisleN = py(ln.z - 0.43);
+  const yAisleS = py(ln.z + 0.43);
+  g.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+  g.lineWidth = 3.0;
   g.beginPath();
   g.moveTo(0, yAisleN); g.lineTo(c.width, yAisleN);
   g.moveTo(0, yAisleS); g.lineTo(c.width, yAisleS);
@@ -1529,22 +1535,22 @@ function _buildLineFloorOverlayTexture3d(ln, lineStations) {
   g.moveTo(2, c.height - 5); g.lineTo(c.width - 2, c.height - 5);
   g.stroke();
 
-  // 2) Center dark magnetic/optical guide tape along robot corridor (Photo 4)
+  // 2) Center dark magnetic/optical guide tape along 0.86 m robot corridor (Photo 4)
   const cy = c.height * 0.5;
   g.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-  g.lineWidth = 2.5;
+  g.lineWidth = 2.2;
   g.beginPath();
   g.moveTo(0, cy); g.lineTo(c.width, cy);
   g.stroke();
 
-  // Central 1-way West->East corridor stencil ("CTU+AGV+AMM ->") & 5 chevrons
+  // Central 1-way West->East corridor stencil ("CTU+AGV+AMM ->") & 5 chevrons scaled cleanly inside 0.86 m aisle
   g.fillStyle = 'rgba(250, 204, 21, 0.92)';
-  g.fillRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
+  g.fillRect(px(ln.x + 0.55), cy - 9.5, px(ln.x + 4.35) - px(ln.x + 0.55), 19);
   g.strokeStyle = '#0f172a';
-  g.lineWidth = 2;
-  g.strokeRect(px(ln.x + 0.55), cy - 13, px(ln.x + 4.35) - px(ln.x + 0.55), 26);
+  g.lineWidth = 1.6;
+  g.strokeRect(px(ln.x + 0.55), cy - 9.5, px(ln.x + 4.35) - px(ln.x + 0.55), 19);
   g.fillStyle = '#0f172a';
-  g.font = '800 17px "Segoe UI", Arial, sans-serif';
+  g.font = '800 13.5px "Segoe UI", Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText('CTU + AGV + AMM', px(ln.x + 2.45), cy + 0.5);
@@ -1553,18 +1559,18 @@ function _buildLineFloorOverlayTexture3d(ln, lineStations) {
   for (const ax of [5.4, 8.6, 11.8, 15.0, 18.0]) {
     const x0 = px(ln.x + ax);
     g.beginPath();
-    g.moveTo(x0 + 18, cy);
-    g.lineTo(x0 - 8, cy - 12);
-    g.lineTo(x0 - 2, cy - 5);
-    g.lineTo(x0 - 22, cy - 5);
-    g.lineTo(x0 - 22, cy + 5);
-    g.lineTo(x0 - 2, cy + 5);
-    g.lineTo(x0 - 8, cy + 12);
+    g.moveTo(x0 + 16, cy);
+    g.lineTo(x0 - 6, cy - 8.5);
+    g.lineTo(x0 - 1, cy - 3.5);
+    g.lineTo(x0 - 18, cy - 3.5);
+    g.lineTo(x0 - 18, cy + 3.5);
+    g.lineTo(x0 - 1, cy + 3.5);
+    g.lineTo(x0 - 6, cy + 8.5);
     g.closePath();
     g.fill();
   }
 
-  // Per-station K1..K20 yellow badges, white bay dividers, black optical STD stop markers (Photo 4) & STD1..20 tags
+  // Per-station open 600 mm operator escape walkways, Giá Ori / Giá AGV floor pads, K1..K20 badges & STD1..20 tags
   for (const st of lineStations) {
     const isSouth = st.std_num <= 10;
     const dir = isSouth ? 1 : -1;
@@ -1572,8 +1578,36 @@ function _buildLineFloorOverlayTexture3d(ln, lineStations) {
     const isEastStd = stdSide === 'E';
     const specEq = st.special_equip || '';
     const isCompGia = (specEq === 'k17_press_chk' || specEq === 'k19_unit_clean');
+    const isSkipBr = (specEq === 'k7_clean_glue' || specEq === 'k20_final_chk');
     const sx = isCompGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
     const wx = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
+    const rawSideX = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
+    const oriX = Math.max(ln.x + 0.46, Math.min(ln.x + ln.length - 0.46, rawSideX));
+    const rackW = isCompGia ? 0.44 : 0.84;
+
+    // 100% OPEN 600 mm (0.60 m) pale-green operator standing & escape corridor directly behind workbench (|z - cz| = 1.28 -> 2.58 m)
+    const escX0 = px(wx - 0.30), escX1 = px(wx + 0.30);
+    const escY0 = py(st.z + dir * 1.28), escY1 = py(st.z + dir * 2.58);
+    const escTop = Math.min(escY0, escY1), escH = Math.abs(escY1 - escY0);
+    g.fillStyle = 'rgba(134, 239, 172, 0.42)';
+    g.fillRect(escX0, escTop, escX1 - escX0, escH);
+    g.strokeStyle = 'rgba(22, 163, 74, 0.55)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(escX0, escTop); g.lineTo(escX0, escTop + escH);
+    g.moveTo(escX1, escTop); g.lineTo(escX1, escTop + escH);
+    g.stroke();
+
+    // Subtle side-column floor pads under Giá Ori (cyan, 1.34..1.90 m) & Giá AGV (orange, 1.98..2.54 m)
+    if (!isSkipBr) {
+      const rx0 = px(oriX - rackW * 0.5), rx1 = px(oriX + rackW * 0.5);
+      const oy0 = py(st.z + dir * 1.34), oy1 = py(st.z + dir * 1.90);
+      g.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      g.fillRect(rx0, Math.min(oy0, oy1), rx1 - rx0, Math.abs(oy1 - oy0));
+      const ay0 = py(st.z + dir * 1.98), ay1 = py(st.z + dir * 2.54);
+      g.fillStyle = 'rgba(251, 146, 60, 0.22)';
+      g.fillRect(rx0, Math.min(ay0, ay1), rx1 - rx0, Math.abs(ay1 - ay0));
+    }
 
     // Subtle white station bay divider line perpendicular to corridor
     const divX = px(st.x - 0.985);
@@ -1586,13 +1620,13 @@ function _buildLineFloorOverlayTexture3d(ln, lineStations) {
       g.stroke();
     }
 
-    // Black optical/RFID stop marker aligned dead-center with STD rack inside aisle (Photo 4)
+    // Black optical/RFID stop marker aligned dead-center with STD rack inside 0.86 m aisle (Photo 4)
     const stx = px(sx);
-    const markY = py(st.z + dir * 0.50);
+    const markY = py(st.z + dir * 0.34);
     g.fillStyle = '#0f172a';
-    g.fillRect(stx - 3.5, markY - 5, 7, 10);
+    g.fillRect(stx - 3.5, markY - 4, 7, 8);
 
-    // K badge along outer edge behind operator walkway (cleanly readable top-down)
+    // K badge along outer edge of open 600 mm operator escape walkway (cleanly readable top-down)
     const kx = px(wx);
     const ky = py(st.z + dir * 2.42);
     g.fillStyle = '#fef08a';
@@ -1604,8 +1638,8 @@ function _buildLineFloorOverlayTexture3d(ln, lineStations) {
     g.font = '800 12px "Segoe UI", Arial, sans-serif';
     g.fillText(`K${st.std_num}`, kx, ky + 0.5);
 
-    // STD pill right along inner corridor edge
-    const sty = py(st.z + dir * 0.72);
+    // STD pill right along flush inner corridor edge (|z - cz| = 0.56 m)
+    const sty = py(st.z + dir * 0.56);
     g.fillStyle = 'rgba(71, 85, 105, 0.90)';
     g.fillRect(stx - 19, sty - 7.5, 38, 15);
     g.fillStyle = '#ffffff';
@@ -1669,12 +1703,12 @@ function _addFuserSpecialProp3d(kind, stRec, mats, parentGrp) {
     dryTbl.position.set(stRec.x + 0.91, 0.50, stRec.z + 1.95);
     grp.add(dryTbl);
   } else if (kind === 'k9_glue') {
-    // Bôi keo (70x40x45) yellow-trimmed glue bench cleanly East of K9 operator (clear of inverted K10)
-    const glue = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.70, 0.52), mats.body);
-    glue.position.set(stRec.x + 0.88, 0.43, stRec.z + 1.88);
+    // Bôi keo (70x40x45) yellow-trimmed glue bench cleanly East of K9's 600 mm escape walkway (clear of inverted K10)
+    const glue = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.70, 0.52), mats.body);
+    glue.position.set(stRec.x + 0.93, 0.43, stRec.z + 1.88);
     grp.add(glue);
-    const gRim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.56), mats.yellow);
-    gRim.position.set(stRec.x + 0.88, 0.79, stRec.z + 1.88);
+    const gRim = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.06, 0.56), mats.yellow);
+    gRim.position.set(stRec.x + 0.93, 0.79, stRec.z + 1.88);
     grp.add(gRim);
   } else if (kind === 'k17_press_chk') {
     // Kiểm tra ép (80x60x60) yellow-framed press tester flanking compact bridge at K17
@@ -1907,6 +1941,7 @@ function _build3DLineFloorAndCarts(geo) {
     unit: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.18 }),
   };
 
+  const aisleStripeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   for (const ln of geo.lines) {
     const lGrp = new THREE.Group();
     scene.add(lGrp);
@@ -1925,17 +1960,23 @@ function _build3DLineFloorAndCarts(geo) {
       lGrp.add(redSide);
     }
 
+    // Exact 0.86 m central vehicle aisle (|z - cz| = 0.00 -> 0.43 m) + outer workstation strips (0.43 -> 2.60 m = 2.17 m)
     for (const side of [-1, 1]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.06, 1.82), lineMat);
-      strip.position.set(cx, 0.03, ln.z + side * 1.69);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(ln.length, 0.06, 2.17), lineMat);
+      strip.position.set(cx, 0.03, ln.z + side * 1.515);
       lGrp.add(strip);
+      // Crisp white aisle boundary floor stripe along cz - 0.43 m and cz + 0.43 m (Photo 4)
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(ln.length, 0.04), aisleStripeWhiteMat);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(cx, 0.064, ln.z + side * 0.43);
+      lGrp.add(stripe);
     }
-    const aisle = new THREE.Mesh(new THREE.PlaneGeometry(ln.length, 1.56), aisleMat);
+    const aisle = new THREE.Mesh(new THREE.PlaneGeometry(ln.length, 0.86), aisleMat);
     aisle.rotation.x = -Math.PI / 2;
     aisle.position.set(cx, 0.055, ln.z);
     lGrp.add(aisle);
 
-    // Floor overlay with K1..K20 badges, STD1..20 tags & West->East central aisle arrows
+    // Floor overlay with 0.86 m aisle stripes, 600 mm pale-green escape pads, K1..K20 badges & STD1..20 tags
     const lineStations = geo.stations.filter(s => s.unit === ln.unit);
     const overlayMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(ln.length, ln.width),
@@ -1945,9 +1986,9 @@ function _build3DLineFloorAndCarts(geo) {
     overlayMesh.position.set(cx, 0.068, ln.z);
     lGrp.add(overlayMesh);
 
-    // Floor threshold bands across central lane at West (K20->K1) and East (K10->K11) overhead pulley gantries
+    // Floor threshold bands across 0.86 m central lane at West (K20->K1) and East (K10->K11) overhead pulley gantries
     for (const bx of [ln.x - 0.32, ln.x + ln.length + 0.32]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.014, 1.56), uBridgeGreenMat);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.014, 0.86), uBridgeGreenMat);
       band.position.set(bx, 0.062, ln.z);
       lGrp.add(band);
     }
@@ -2005,10 +2046,48 @@ function _buildRearRackTemplate3d(tiers, width, depth, isAux, mats) {
     addBox(mats.pipe, width, 0.020, 0.020, 0, 0.18, fz);
     addFlatShelf(0.74, true);
   } else if (tiers === 2) {
-    // Photo 5 left & Photo 6 right: 2-tier flat matte-black tabletop rack
-    addFlatShelf(0.28, true);
-    addFlatShelf(0.74, true);
-    if (isAux) addBox(mats.auxTrim, 0.14, 0.014, 0.006, 0, 0.72, -fz - 0.014);
+    // Exact match to real factory Photo 1 (media_1797581408427): L-stepped improved side rack ("giá cải tiến 1 bên thấp, 1 bên cao"):
+    //   - Tall half (x in [-fx, 0], aligned behind STD): 2 open aluminum pipe tiers (y = 0.30 m & y = 0.75 m, posts h = 0.76 m)
+    //   - Low stepped half (x in [0, +fx], facing operator/workbench): ONLY 1 low open pipe tier (y = 0.30 m, posts h = 0.32 m; 100% OPEN above!)
+    const hTall = 0.76;
+    const hLow = 0.32;
+    const yT1 = 0.30;
+    const yT2 = 0.75;
+    // Rebuild parts cleanly so the low side has ONLY short 0.32 m corner posts (no tall posts on +fx!)
+    parts.length = 0;
+    // Tall half posts at x = -fx and center divider x = 0 (height 0.76 m)
+    for (const px of [-fx, 0]) {
+      for (const szS of [-1, 1]) {
+        addBox(mats.foot, 0.052, 0.012, 0.052, px, 0.006, szS * fz);
+        addBox(mats.pipe, 0.024, hTall, 0.024, px, hTall * 0.5, szS * fz);
+      }
+      addBox(mats.pipe, 0.022, 0.022, depth, px, yT1 - 0.014, 0);
+      addBox(mats.pipe, 0.022, 0.022, depth, px, yT2 - 0.014, 0);
+    }
+    // Low stepped half outer posts at x = +fx (height 0.32 m ONLY — completely open above!)
+    for (const szS of [-1, 1]) {
+      addBox(mats.foot, 0.052, 0.012, 0.052, fx, 0.006, szS * fz);
+      addBox(mats.pipe, 0.024, hLow, 0.024, fx, hLow * 0.5, szS * fz);
+    }
+    addBox(mats.pipe, 0.022, 0.022, depth, fx, yT1 - 0.014, 0);
+    // Full-width lower tier crossbars (x = -fx .. +fx at y = 0.30 m)
+    for (const szS of [-1, 1]) {
+      addBox(mats.pipe, width, 0.022, 0.022, 0, yT1 - 0.014, szS * fz);
+    }
+    // Upper tier crossbars ONLY on tall half (x = -fx .. 0 at y = 0.75 m)
+    const halfW = fx;
+    for (const szS of [-1, 1]) {
+      addBox(mats.pipe, halfW, 0.022, 0.022, -halfW * 0.5, yT2 - 0.014, szS * fz);
+    }
+    // Open silver aluminum slide pipes on BOTH halves of T1 (3 pipes per half) + tall half of T2 (3 pipes)
+    for (const rx of [-fx + 0.09, -fx * 0.5, -0.09]) {
+      addBox(mats.rail, 0.020, 0.020, depth - 0.01, rx, yT1 - 0.004, 0);
+      addBox(mats.rail, 0.020, 0.020, depth - 0.01, rx, yT2 - 0.004, 0);
+    }
+    for (const rx of [0.09, fx * 0.5, fx - 0.09]) {
+      addBox(mats.rail, 0.020, 0.020, depth - 0.01, rx, yT1 - 0.004, 0);
+    }
+    if (isAux) addBox(mats.auxTrim, 0.14, 0.014, 0.006, -halfW * 0.5, yT2 - 0.02, -fz - 0.014);
   } else {
     // Photo 1, 2, 5 right, 7 foreground: 3-tier open 4-pipe aluminum rack (sloped ~10 deg on top tier)
     addFlatShelf(0.28, false);
@@ -2055,16 +2134,15 @@ function _buildRearTier3UpgradeTemplate3d(width, depth, mats) {
 }
 
 function _buildWoodTransferBridgeTemplate3d(mats) {
-  // Real factory Photos 3 & 4: small elevated wooden transfer bridge (white laminate top + brown wood edge,
-  // 4 vertical silver aluminum pipe legs rising from adjacent green workbenches to y=+0.20 m above green tabletop,
-  // sitting cleanly below the inclined Placon KIT roller rail at y=1.328 m).
+  // Real factory Photos 3 & 4: unobstructed wooden WIP transfer bridge (white laminate top + brown wood edge,
+  // depth = 0.34 m, legH = 0.24 m, top at y = 1.18 m) spanning adjacent green workbenches strictly over the EMPTY STD gap.
   // Unit width = 1.0 m along X (scaled to exact inter-workbench span). Local y=0 is top laminate plane.
   const woodTopMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.52, metalness: 0.04 });
   const woodEdgeMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72, metalness: 0.02 });
   const jointMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.45 });
-  const depth = 0.44;
+  const depth = 0.34;
   const hz = depth * 0.5;
-  const legH = 0.21;
+  const legH = 0.240;
   const parts = [
     // White laminate top surface + slightly wider brown wood-core trim matching Photos 3 & 4
     { mat: woodEdgeMat, sx: 1.00, sy: 0.022, sz: depth, x: 0, y: -0.011, z: 0 },
@@ -2087,9 +2165,9 @@ function _buildWoodTransferBridgeTemplate3d(mats) {
 
 function _buildWipUnitTemplate3d() {
   // Compact assembled sub-unit placed on the wooden transfer bridge between K_i and K_{i+1} (Photos 3 & 4)
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.25 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.42, metalness: 0.15 });
-  const trayMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.60, metalness: 0.12 });
+  const bodyMat = _srgbStdMat({ color: 0x334155, roughness: 0.45, metalness: 0.25 });
+  const accentMat = _srgbStdMat({ color: 0x0ea5e9, roughness: 0.42, metalness: 0.15 });
+  const trayMat = _srgbStdMat({ color: 0x1e293b, roughness: 0.60, metalness: 0.12 });
   return _mergeBoxesByMat3D([
     { mat: trayMat, sx: 0.28, sy: 0.018, sz: 0.22, x: 0, y: 0.009, z: 0 },
     { mat: bodyMat, sx: 0.24, sy: 0.088, sz: 0.17, x: 0, y: 0.062, z: 0 },
@@ -2135,9 +2213,9 @@ function _buildKitPulleyGantryTemplate3d() {
   const boxes = [];
   const hTower = 2.66;
   const hx = 0.25;
-  const zIn = 0.85, zOut = 1.34, zMid = (zIn + zOut) * 0.5;
+  const zIn = 0.45, zOut = 0.89, zMid = (zIn + zOut) * 0.5;
   const zSpan = zOut - zIn;
-  // 1) Twin vertical aluminum pipe lifter towers (South +Z and North -Z, leaving 1.70 m clear aisle!)
+  // 1) Twin vertical aluminum pipe lifter towers (South +Z and North -Z, 0.90 m clear > 0.86 m vehicle aisle, aligned flush with KIT rail ±0.646 m!)
   for (const s of [-1, 1]) {
     const zi = s * zIn, zo = s * zOut, zm = s * zMid;
     for (const sx of [-hx, hx]) {
@@ -2181,7 +2259,7 @@ function _buildKitPulleyGantryTemplate3d() {
   for (const tx of [-0.14, 0.14]) {
     boxes.push({ mat: placonMat, sx: 0.046, sy: 0.028, sz: zMid * 2 + 0.36, x: tx, y: 2.305, z: 0 });
   }
-  for (let rz = -0.80; rz <= 0.81; rz += 0.32) {
+  for (let rz = -0.39; rz <= 0.40; rz += 0.26) {
     boxes.push({ mat: aluMat, sx: hx * 2, sy: 0.020, sz: 0.020, x: 0, y: 2.268, z: rz });
   }
   // Overhead guide cable linking top pulleys across corridor
@@ -2207,36 +2285,36 @@ function _build3DStationsAndHighlights(geo) {
     screen: new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, roughness: 0.3 }),
   };
 
-  // ALL 80/80 K-stations (1:1 Detail layout: flush STD -> flush Middle Bridge -> dynamic 1..3-tier Rear Rack [+ Aux Rack for hot stations])
+  // ALL 80/80 K-stations (1:1 real factory: 0.86 m aisle -> flush STD + Workbench -> open 600 mm operator escape corridor -> side-column Giá Ori + Giá AGV)
   stationList3d.length = 0;
   for (const k of Object.keys(stationByCode)) delete stationByCode[k];
   instStdRack = createInstancedAsset(templates3d['std_rack.glb'], 80, true);
   instWorkbench = createInstancedAsset(templates3d['workbench_3tier.glb'], 80, true);
   instGiaOri = createInstancedAsset(templates3d['gia_ori_rack.glb'], 80, false);
-  instRear1T = createInstancedAsset(_buildRearRackTemplate3d(1, 0.78, 0.44, false, rearMats), 80, false);
-  instRear2T = createInstancedAsset(_buildRearRackTemplate3d(2, 0.78, 0.44, false, rearMats), 80, false);
-  instRear3T = createInstancedAsset(_buildRearRackTemplate3d(3, 0.78, 0.44, false, rearMats), 80, false);
-  instAuxRack = createInstancedAsset(_buildRearTier3UpgradeTemplate3d(0.78, 0.44, rearMats), 40, false);
+  instRear1T = createInstancedAsset(_buildRearRackTemplate3d(1, 0.84, 0.56, false, rearMats), 80, false);
+  instRear2T = createInstancedAsset(_buildRearRackTemplate3d(2, 0.84, 0.56, false, rearMats), 80, false);
+  instRear3T = createInstancedAsset(_buildRearRackTemplate3d(3, 0.84, 0.56, false, rearMats), 80, false);
+  instAuxRack = createInstancedAsset(_buildRearTier3UpgradeTemplate3d(0.84, 0.56, rearMats), 40, false);
   instWoodBridge = createInstancedAsset(_buildWoodTransferBridgeTemplate3d(rearMats), 80, false);
   instKitBridge = createInstancedAsset(_buildKitBridgeTemplate3d(rearMats), 80, false);
   instKitStub = createInstancedAsset(_buildKitBridgeTemplate3d(rearMats), 20, false);
   instKitGantry = createInstancedAsset(_buildKitPulleyGantryTemplate3d(), 10, false);
   instOperator = createInstancedAsset(templates3d['operator.glb'], 80, false);
 
-  const stdPadGeo = new THREE.BoxGeometry(1.62, 0.04, 0.98);
-  const stationHitGeo = new THREE.BoxGeometry(1.94, 0.72, 1.98);
+  const stdPadGeo = new THREE.BoxGeometry(1.68, 0.02, 0.84);
+  const stationHitGeo = new THREE.BoxGeometry(1.94, 0.72, 2.14);
   const stationHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
-  const agvBayGeo = new THREE.PlaneGeometry(0.96, 0.44);
+  const agvBayGeo = new THREE.PlaneGeometry(0.84, 0.56);
   agvBayGeo.rotateX(-Math.PI / 2);
-  const agvBayMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.80, transparent: true, opacity: 0.55 });
+  const agvBayMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.80, transparent: true, opacity: 0.45 });
 
-  // Glowing 3D selection outline wrapping the entire clicked K bay (STD -> Workbench -> Operator -> Rear Rack -> K badge)
+  // Glowing 3D selection outline wrapping the entire clicked K bay (0.43 -> 2.57 m: flush STD/Workbench -> 600 mm operator walkway -> side Giá Ori/AGV)
   selectedStationHighlight3d = new THREE.Group();
-  const selBorderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.92, 0.06, 1.96));
+  const selBorderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.92, 0.06, 2.14));
   const selBorderMat = new THREE.LineBasicMaterial({ color: 0x0284c7 });
   const selBorderLine = new THREE.LineSegments(selBorderGeo, selBorderMat);
   selBorderLine.position.y = 0.03;
-  const selTintGeo = new THREE.PlaneGeometry(1.92, 1.96);
+  const selTintGeo = new THREE.PlaneGeometry(1.92, 2.14);
   selTintGeo.rotateX(-Math.PI / 2);
   const selTintMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.14, depthWrite: false });
   const selTintMesh = new THREE.Mesh(selTintGeo, selTintMat);
@@ -2269,52 +2347,64 @@ function _build3DStationsAndHighlights(geo) {
   labels3dLayer.appendChild(skuPinEl);
   selectedSkuPin3d = { el: skuPinEl, pos: new THREE.Vector3(), active: false, lastText: '', w: 0, h: 0, dimsDirty: true, lastSlotIdx: 0 };
 
-  let giaIdx = 0, r1Idx = 0, r2Idx = 0, r3Idx = 0, auxIdx = 0;
+  const lineByUnit = {};
+  for (const ln of (geo.lines || [])) lineByUnit[ln.unit] = ln;
+
   geo.stations.forEach((st, idx) => {
     const isSouth = st.std_num <= 10;
     const dir = isSouth ? 1 : -1;
     const stdSide = st.std_side || (st.std_num === 10 ? 'E' : 'W');
     const isEastStd = stdSide === 'E';
     const specEquip = st.special_equip || '';
-    const zRack = st.rack_z !== undefined ? st.rack_z : (st.z + dir * 1.15);
     const compactGia = (specEquip === 'k17_press_chk' || specEquip === 'k19_unit_clean');
     const skipBridge = (specEquip === 'k7_clean_glue' || specEquip === 'k20_final_chk');
-    // Longitudinal STD rack (0.46 m aisle width x 0.60 m depth, short 366 mm face toward aisle — Photo 2!)
+    const lnInfo = lineByUnit[st.unit];
+    // BOTH Workbench (0.85 m deep -> 0.430..1.280 m) AND STD rack (0.46 x 0.82 m -> 0.430..1.250 m) sit DEAD FLUSH at |z - cz| = 0.43 m!
     const stdX = compactGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
-    const stdZ = st.z + dir * 1.06;
+    const stdZ = st.z + dir * 0.840;
+    const zRack = stdZ;
     const stdYaw = isSouth ? Math.PI : 0;
     const oriLongYaw = isSouth ? (Math.PI * 0.5) : (-Math.PI * 0.5);
     const wbX = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
-    const wbZ = st.z + dir * 1.25;
+    const wbZ = st.z + dir * 0.855;
     const wbYaw = isSouth ? 0 : Math.PI;
-    // L-shaped / stepped (hình bậc thang) middle rack connects FLUSH behind longitudinal STD (1.06 + 0.30 + 0.30 = 1.66 m, 0 mm gap!)
-    // Symmetrical in Z so giaYaw = 0 places lower L-step on +X (toward workbench for stdSide='W'), giaYaw = PI on -X ('E')
-    const giaX = stdX;
-    const giaZ = st.z + dir * 1.66;
-    const giaYaw = isEastStd ? Math.PI : 0;
-    const giaStepX = giaX + (isEastStd ? -0.435 : 0.435);
-    // Photo 5 real factory rear-rack pair: 1x2-tier matte-black flat rack (aligned with STD/AGV col) + 1x3-tier open-pipe rack
-    // (each 0.78 m wide x 0.44 m deep inside the 1.967 m bay; 2T rack upgrades to max 3T via instAuxRack!)
-    const rearWestX = compactGia ? (st.x - 0.34) : (st.x - 0.46);
-    const rearEastX = compactGia ? (st.x + 0.38) : (st.x + 0.46);
-    const rearLeftX = isEastStd ? rearEastX : rearWestX;
-    const rearRightX = isEastStd ? rearWestX : rearEastX;
-    const rearX = rearLeftX;
-    const rearZ = st.z + dir * 2.30;
+    // Perpendicular side-storage column aligned with STD between adjacent operators (leaving >= 0.60 m open escape corridor behind every operator!):
+    //   - Inner side rack (Giá Ori, matte-black 2T flat, 0.84 x 0.56 m): z = st.z + dir * 1.62 (|z - cz| = 1.34 -> 1.90 m)
+    //   - Outer side rack (Giá AGV, open-pipe 3T, 0.84 x 0.56 m):        z = st.z + dir * 2.26 (|z - cz| = 1.98 -> 2.54 m)
+    // Center side-storage column symmetrically between adjacent operators (pitch 1.95 m, wbX = st.x ± 0.48 -> midpoint st.x ∓ 0.50):
+    // leaves 0.56 m left + 0.55 m right = 1.11 m symmetric open clearance (>= 600 mm escape aisle) with 0 shoulder clipping!
+    const rawSideX = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
+    const oriX = !lnInfo
+      ? rawSideX
+      : Math.max(lnInfo.x + 0.46, Math.min(lnInfo.x + lnInfo.length - 0.46, rawSideX));
+    const oriZ = st.z + dir * 1.62;
+    const agvRackX = oriX;
+    const agvRackZ = st.z + dir * 2.26;
+    const giaX = oriX;
+    const giaZ = oriZ;
+    const giaYaw = wbYaw;
+    const giaStepX = oriX;
+    const rearLeftX = oriX;
+    const rearRightX = agvRackX;
+    const rearX = oriX;
+    const rearZ = agvRackZ;
     const rearTiers = st.rear_tiers || 2;
-    const hasAuxRack = Boolean(st.aux_rack) && !skipBridge;
-    const auxX = rearLeftX;
-    const auxZ = rearZ;
-    const agvX = rearX;
-    const agvZ = st.z + dir * 2.34;
+    const hasAuxRack = false;
+    const auxX = oriX;
+    const auxZ = agvRackZ;
+    const agvX = agvRackX;
+    const agvZ = agvRackZ;
+    // Operator stands at wbX, |z - cz| = 1.60 facing -dir toward workbench; strip [wbX - 0.32, wbX + 0.32], |z - cz| = 1.28 -> 2.60 m is 100% OPEN!
     const opX = wbX;
-    const opZ = st.z + dir * 1.88;
+    const opZ = st.z + dir * 1.60;
     const opYaw = isSouth ? Math.PI : 0;
 
     const stKey = `${st.unit}|${st.std}`;
     const stRec = {
       ...st, rackZ: zRack, stKey, idx, isSouth, dir, stdSide, specEquip, compactGia, skipBridge,
-      stdX, stdZ, stdYaw, oriLongYaw, wbX, wbZ, wbYaw, giaX, giaZ, giaYaw, giaStepX,
+      stdX, stdZ, stdYaw, oriLongYaw, wbX, wbZ, wbYaw,
+      oriX, oriZ, agvRackX, agvRackZ,
+      giaX, giaZ, giaYaw, giaStepX,
       rearX, rearLeftX, rearRightX, rearZ, rearTiers,
       hasAuxRack, auxX, auxZ, agvX, agvZ, opX, opZ, opYaw,
       hasCtu: (st.ctu_cnt || 0) > 0 || (st.ctu_b || 0) > 0,
@@ -2328,20 +2418,21 @@ function _build3DStationsAndHighlights(geo) {
     const lGrp = lineGroups3d[st.unit] || scene;
     const padMat = new THREE.MeshStandardMaterial({ color: heatColorHex(st.tot_b), roughness: 0.55 });
     const pad = new THREE.Mesh(stdPadGeo, padMat);
-    pad.position.set(st.x, 0.075, st.z + dir * 1.24);
+    pad.position.set(st.x, 0.066, st.z + dir * 0.855);
     pad.userData.stKey = stKey;
     lGrp.add(pad);
-    // Full-bay invisible 3D hitbox covering STD pill (0.72) -> STD -> Workbench -> Operator -> Rear Racks -> K badge (2.42)
+    // Full-bay invisible 3D hitbox covering flush STD/Workbench (0.43) -> 600 mm operator walkway -> side Giá Ori/AGV (2.57)
     const hitBox = new THREE.Mesh(stationHitGeo, stationHitMat);
-    hitBox.position.set(st.x, 0.40, st.z + dir * 1.66);
+    hitBox.position.set(st.x, 0.40, st.z + dir * 1.505);
     hitBox.userData.stKey = stKey;
     lGrp.add(hitBox);
     stationMeshes3d[stKey] = { mesh: pad, mat: padMat, hitBox, st: stRec, rackZ: zRack };
     stationPickList3d.push(hitBox);
 
-    if (stRec.hasAgv) {
+    if (stRec.hasAgv && !skipBridge) {
       const bay = new THREE.Mesh(agvBayGeo, agvBayMat);
-      bay.position.set(agvX, 0.076, agvZ);
+      bay.position.set(agvRackX, 0.072, agvRackZ);
+      if (compactGia) bay.scale.set(0.52, 1, 1);
       lGrp.add(bay);
     }
     if (specEquip) {
@@ -2353,8 +2444,7 @@ function _build3DStationsAndHighlights(geo) {
 
 function _commitStationsForActiveUnits() {
   if (!instStdRack || !instWorkbench) return;
-  let sIdx = 0, giaIdx = 0, r1Idx = 0, r2Idx = 0, r3Idx = 0, auxIdx = 0;
-  const showUpgrade = (currentRackPolicy3d || 'flexible') === 'flexible';
+  let sIdx = 0, r1Idx = 0, r2Idx = 0, r3Idx = 0;
   for (let i = 0; i < stationList3d.length; i++) {
     const st = stationList3d[i];
     if (!activeUnitsSet3d.has(st.unit)) continue;
@@ -2363,30 +2453,28 @@ function _commitStationsForActiveUnits() {
     instOperator.setAt(sIdx, st.opX, 0.08, st.opZ, st.opYaw);
     sIdx++;
     if (!st.skipBridge) {
-      instGiaOri.setAt(giaIdx++, st.giaX, 0.08, st.giaZ, st.giaYaw, st.compactGia ? 0.52 : 1.0, 1.0, 1.0);
-      const sxPair = st.compactGia ? 0.68 : 1.0;
-      // Photo 5: Left 1x2-tier flat matte-black rack + Right 1x3-tier open-pipe rack (total 10 boxes; upgrade left 2T -> 3T = 12)
-      instRear2T.setAt(r2Idx++, st.rearLeftX, 0.08, st.rearZ, st.wbYaw, sxPair, 1.0, 1.0);
-      instRear3T.setAt(r3Idx++, st.rearRightX, 0.08, st.rearZ, st.wbYaw, sxPair, 1.0, 1.0);
-      if (st.hasAuxRack) {
-        if (showUpgrade) instAuxRack.setAt(auxIdx, st.rearLeftX, 0.08, st.rearZ, st.wbYaw, sxPair, 1.0, 1.0);
-        auxIdx++;
-      }
+      const sxPair = st.compactGia ? 0.52 : 1.0;
+      // Side-storage column aligned between adjacent operators (Photo 1 L-stepped improved rack + Photo 5 3T AGV rack):
+      //   - Inner side rack Giá cải tiến / Giá Ori (L-stepped: tall 2T on STD side [-fx..0], low 1T step on operator side [0..+fx]): |z - cz| = 1.62 m
+      //   - Outer side rack Giá AGV (open-pipe 3T, 0.84 x 0.56 m):                                                               |z - cz| = 2.26 m
+      const giaStepYaw = st.stdSide === 'E' ? Math.PI : 0;
+      instRear2T.setAt(r2Idx++, st.oriX, 0.08, st.oriZ, giaStepYaw, sxPair, 1.0, 1.0);
+      instRear3T.setAt(r3Idx++, st.agvRackX, 0.08, st.agvRackZ, st.wbYaw, sxPair, 1.0, 1.0);
     }
   }
   instStdRack.commit(sIdx);
   instWorkbench.commit(sIdx);
   instOperator.commit(sIdx);
-  instGiaOri.commit(giaIdx);
+  instGiaOri.commit(0);
   instRear1T.commit(r1Idx);
   instRear2T.commit(r2Idx);
   instRear3T.commit(r3Idx);
-  auxRackBaseCount = auxIdx;
-  instAuxRack.commit(showUpgrade ? auxIdx : 0);
+  auxRackBaseCount = 0;
+  instAuxRack.commit(0);
 }
 
 function _build3DKitBridgesAndGantries(geo) {
-  // Build 72 continuous inter-station KIT roller bridges + 72 wooden WIP transfer bridges (Photos 3 & 4) + 8 overhead KIT pulley gantries
+  // Build 72 continuous inter-station KIT roller bridges + 72 unobstructed wooden WIP transfer bridges + 8 overhead KIT pulley gantries
   for (const k of Object.keys(kitFlowByUnit)) delete kitFlowByUnit[k];
   for (const k of Object.keys(kitGantryByUnit)) delete kitGantryByUnit[k];
   woodBridgeSpecs.length = 0;
@@ -2400,16 +2488,17 @@ function _build3DKitBridgesAndGantries(geo) {
         const x0 = a.wbX + 0.45, x1 = b.wbX - 0.45;
         const span = Math.max(0.18, x1 - x0);
         const midX = (x0 + x1) * 0.5;
+        // Flush with workbench_3tier.glb Tier 3 Placon rail (t3_z = -0.209 -> |z - cz| = 0.855 - 0.209 = 0.646 m)
         const kitZ = a.wbZ - a.dir * 0.209;
-        // Elevated wooden transfer bridge between adjacent green workbenches (Photos 3 & 4: y=1.16 m, below KIT rail 1.328 m)
-        const woodZ = a.wbZ + a.dir * 0.14;
+        // Unobstructed wooden WIP transfer bridge across EMPTY STD gap (|z - cz| = 1.055 m, y = 1.18 m, depth = 0.34 m)
+        const woodZ = a.wbZ + a.dir * 0.20;
         woodBridgeSpecs.push({ unit: ln.unit, midX, span, kitZ, woodZ, yaw: a.wbYaw, fromX: a.wbX, toX: b.wbX, dir: a.dir });
       }
     }
     const bxW = ln.x - 0.32;
     const bxE = ln.x + ln.length + 0.32;
-    const zS = ln.z + 1.041;
-    const zN = ln.z - 1.041;
+    const zS = ln.z + 0.646;
+    const zN = ln.z - 0.646;
     kitGantryByUnit[ln.unit] = { bxW, bxE, lnZ: ln.z, zS, zN, unitSts };
   }
   _commitBridgesForActiveUnits();
@@ -2422,7 +2511,7 @@ function _commitBridgesForActiveUnits() {
     const sp = woodBridgeSpecs[i];
     if (!activeUnitsSet3d.has(sp.unit)) continue;
     instKitBridge.setAt(kitBrIdx++, sp.midX, 1.328, sp.kitZ, sp.yaw, sp.span, 1.0, 1.0);
-    instWoodBridge.setAt(woodBrIdx++, sp.midX, 1.160, sp.woodZ, sp.yaw, sp.span, 1.0, 1.0);
+    instWoodBridge.setAt(woodBrIdx++, sp.midX, 1.18, sp.woodZ, sp.yaw, sp.span, 1.0, 1.0);
   }
   for (const [uName, gInfo] of Object.entries(kitGantryByUnit)) {
     if (!activeUnitsSet3d.has(uName)) continue;
@@ -2518,24 +2607,75 @@ function _init3DInstancedPoolsAndTracks(geo) {
   tracksFuserGroup3d.visible = false;
   scene.add(tracksFuserGroup3d);
   const wsTrackKeys = new Set(['upper_through_out', 'lower_through_out', 'shared_trunk_ret']);
+  // Projector-visible painted floor guideway ribbons & directional chevrons (stays crisp in Clean View for live demos!)
+  const gwTriShape = new THREE.Shape();
+  gwTriShape.moveTo(0, 0.36); gwTriShape.lineTo(0.28, -0.24); gwTriShape.lineTo(-0.28, -0.24); gwTriShape.closePath();
+  const gwTriGeo = new THREE.ShapeGeometry(gwTriShape);
+  const gwMatCache = {};
+  const getGwMat = (col, op) => {
+    const k = `${col}_${op}`;
+    if (!gwMatCache[k]) gwMatCache[k] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false });
+    return gwMatCache[k];
+  };
   const addTrackLineTo = (parentGrp, tk, pts) => {
     const isRet = tk.endsWith('_ret');
     const isAcr = tk.startsWith('acr_');
     const isAcrLane = isAcr && tk.includes('_lane_');
     const isCtuDep = tk.startsWith('ctu_depot_');
     const isAgvDep = tk.startsWith('agv_depot_');
-    const isDepEn = (isCtuDep || isAgvDep) && tk.endsWith('_en');
-    const isDepEx = (isCtuDep || isAgvDep) && tk.endsWith('_ex');
-    const verts = pts.map(p => new THREE.Vector3(p[0], (isAcr || isCtuDep || isAgvDep) ? 0.05 : 0.06, p[1]));
+    const isAmmDep = tk.startsWith('amm_depot_');
+    const isAmmSort = tk === 'amm_sorter_bypass';
+    const isDepEn = (isCtuDep || isAgvDep || isAmmDep) && tk.endsWith('_en');
+    const isDepEx = (isCtuDep || isAgvDep || isAmmDep) && tk.endsWith('_ex');
+    const verts = pts.map(p => new THREE.Vector3(p[0], (isAcr || isCtuDep || isAgvDep || isAmmDep || isAmmSort) ? 0.05 : 0.06, p[1]));
     const lg = new THREE.BufferGeometry().setFromPoints(verts);
     const col = isAcr
       ? (isAcrLane ? 0x475569 : 0x0f172a)
       : (isDepEx ? 0x0d9488
         : (isCtuDep ? (isDepEn ? 0x0284c7 : 0x38bdf8)
           : (isAgvDep ? (isDepEn ? 0xd97706 : 0xf59e0b)
-            : (isRet ? 0xc2410c : 0x1e293b))));
+            : (isAmmDep ? (isDepEn ? 0x16a34a : 0x4ade80)
+              : (isAmmSort ? 0x16a34a
+                : (isRet ? 0xc2410c : 0x1e293b))))));
     const lm = new THREE.LineBasicMaterial({ color: col });
     parentGrp.add(new THREE.Line(lg, lm));
+
+    // Add high-contrast painted floor guideway ribbon + flow chevrons on main workshop & warehouse routes
+    if (!isAcr && !isCtuDep && !isAgvDep && !isAmmDep && !isAmmSort && pts.length >= 2) {
+      const isAgvBranch = tk.startsWith('agv_');
+      const isAmmBranch = tk.startsWith('amm_');
+      const ribCol = isRet ? 0xea580c : (isAgvBranch ? 0xd97706 : (isAmmBranch ? 0x16a34a : 0x0284c7));
+      const ribW = (tk === 'upper_through_out' || tk === 'lower_through_out' || tk === 'shared_trunk_ret') ? 0.30 : 0.24;
+      const ribOp = isRet ? 0.42 : 0.38;
+      const ribMat = getGwMat(ribCol, ribOp);
+      const arrMat = getGwMat(isRet ? 0xc2410c : (isAgvBranch ? 0xb45309 : (isAmmBranch ? 0x15803d : 0x0369a1)), 0.85);
+      let accDist = 4.0;
+      const arrStep = 14.0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = pts[i][0], z0 = pts[i][1], x1 = pts[i + 1][0], z1 = pts[i + 1][1];
+        const dx = x1 - x0, dz = z1 - z0;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.15) continue;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(len + ribW * 0.4, ribW), ribMat);
+        m.rotation.x = -Math.PI * 0.5;
+        m.rotation.z = -Math.atan2(dz, dx);
+        m.position.set((x0 + x1) * 0.5, 0.044, (z0 + z1) * 0.5);
+        parentGrp.add(m);
+        const hRad = Math.atan2(dx, -dz);
+        let dCur = accDist;
+        while (dCur < len - 1.2) {
+          const f = dCur / len;
+          const ax = x0 + dx * f, az = z0 + dz * f;
+          const am = new THREE.Mesh(gwTriGeo, arrMat);
+          am.rotation.x = -Math.PI * 0.5;
+          am.rotation.z = -hRad;
+          am.position.set(ax, 0.050, az);
+          parentGrp.add(am);
+          dCur += arrStep;
+        }
+        accDist = Math.max(2.0, dCur - len);
+      }
+    }
   };
   for (const [tk, pts] of Object.entries(geo.tracks)) {
     addTrackLineTo(wsTrackKeys.has(tk) ? tracks4LineGroup3d : scene, tk, pts);
@@ -2645,6 +2785,32 @@ function _init3DInstancedPoolsAndTracks(geo) {
       }
       if (r % 2 === 0) addArrow(-13.50, lz, Math.PI * 0.5, 0xd97706);
     }
+
+    // AMM FIFO Depot (1 North->South lane x 4 bays): Entry X=-47.55 (South from WH_RET_EV_15), Exit South->West to Charge A
+    const ammBayGeo = new THREE.PlaneGeometry(1.16, 1.32);
+    const ammBayMat = new THREE.MeshBasicMaterial({ color: 0xdcfce7, transparent: true, opacity: 0.78, depthWrite: false });
+    const ammFrontMat = new THREE.MeshBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.88, depthWrite: false });
+    addStrip(AMM_DEPOT_X_JS, 4.50, AMM_DEPOT_X_JS, 8.20, 0.28, 0x16a34a, 0.62);
+    addStrip(AMM_DEPOT_X_JS, 8.20, AMM_DEPOT_X_JS, 15.50, 0.14, 0x4ade80, 0.56, 0.042);
+    addStrip(AMM_DEPOT_X_JS, 15.50, -49.50, 15.50, 0.28, 0x0d9488, 0.62);
+    addStrip(-49.50, 15.50, -49.50, 17.60, 0.28, 0x0d9488, 0.58);
+    addArrow(AMM_DEPOT_X_JS, 5.45, Math.PI, 0x15803d);
+    addArrow(AMM_DEPOT_X_JS, 7.30, Math.PI, 0x15803d);
+    addArrow(AMM_DEPOT_X_JS, 10.90, Math.PI, 0x16a34a);
+    addArrow(AMM_DEPOT_X_JS, 14.55, Math.PI, 0x0f766e);
+    addArrow(-48.52, 15.50, -Math.PI * 0.5, 0x0f766e);
+    for (let p = 0; p < AMM_DEPOT_COLS_JS; p++) {
+      const pad = new THREE.Mesh(ammBayGeo, p === 0 ? ammFrontMat : ammBayMat);
+      pad.rotation.x = -Math.PI * 0.5;
+      pad.position.set(AMM_DEPOT_X_JS, 0.039, AMM_DEPOT_BAY_ZS_JS[p]);
+      depGrp.add(pad);
+    }
+    // Off-track AMM empty-Cellcon sorting pocket beside orange P/S sorter (空CELL-C分類位置 + Baffa)
+    addStrip(-27.0, 4.50, -27.0, 2.35, 0.22, 0x16a34a, 0.52);
+    addStrip(-27.0, 2.35, -29.0, 2.35, 0.22, 0x16a34a, 0.52);
+    addStrip(-29.0, 2.35, -29.0, 4.50, 0.22, 0x0d9488, 0.52);
+    addArrow(-28.0, 2.35, -Math.PI * 0.5, 0x15803d);
+
     scene.add(depGrp);
   })();
 

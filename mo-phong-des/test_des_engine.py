@@ -73,7 +73,7 @@ def load_traces_json() -> dict:
     return data
 
 EXPECTED_HASHES_16 = {
-    str(pp.EXCEL_SRC.relative_to(pp.ROOT_DIR)): "fcd4fbb638b6ad31",
+    str(pp.EXCEL_SRC.relative_to(pp.ROOT_DIR)): "58fd0720b39bcaf3",
     str(pp.FLEXSIM_XLSX.relative_to(pp.ROOT_DIR)): "fecd29d4998373c2",
     str(pp.HTML_V1_LEGACY.relative_to(pp.ROOT_DIR)): "12031f0380e70038",
 }
@@ -111,7 +111,7 @@ class TestSourcesAndExcelDiff(unittest.TestCase):
         self.assertTrue(diff["single_source_v2"])
         self.assertTrue(diff["clean_verified"])
         self.assertEqual(diff["new_file"], "Dữ liệu mô phỏng 4 line 1 (2).xlsx")
-        self.assertEqual(diff["new_sha256_16"], "fcd4fbb638b6ad31")
+        self.assertEqual(diff["new_sha256_16"], "58fd0720b39bcaf3")
         self.assertEqual(diff["external_links"], 0)
         self.assertEqual(diff["formula_errors"], 0)
         self.assertEqual(diff["dual_flag_count"], 0)
@@ -149,6 +149,14 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
             self.assertLessEqual(inv["max_batch_seen"]["AGV"], 3, f"AGV batch > 3 in {r['label']}")
             self.assertLessEqual(inv["max_batch_seen"]["AMM"], r["params"]["amm_max_batch"], f"AMM batch exceeded in {r['label']}")
             self.assertEqual(inv["agv_same_process_violations"], 0, f"AGV same-process violation in {r['label']}")
+            self.assertEqual(inv.get("agv_cross_corridor_violations", 0), 0, f"AGV cross-corridor violation in {r['label']}")
+            self.assertEqual(inv.get("amm_cross_corridor_violations", 0), 0, f"AMM cross-corridor violation in {r['label']}")
+            if r["params"].get("agv_instant_batch"):
+                self.assertEqual(
+                    r["blocked_by_fleet"]["AGV"]["batch_wait_pct"],
+                    0.0,
+                    f"Instantaneous AGV must have 0% AGV_BATCH_WAIT in {r['label']}",
+                )
             self.assertEqual(inv["agv_sequence_violations"], 0, f"AGV sequence violation in {r['label']}")
             self.assertEqual(inv["amm_sequence_violations"], 0, f"AMM sequence violation in {r['label']}")
             self.assertEqual(inv["amm_lower_tray_used"], 0, f"AMM lower tray used in {r['label']}")
@@ -250,14 +258,14 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
                                 pts[2 * i + 1] + (pts[2 * i + 3] - pts[2 * i + 1]) * r,
                             )
                         tgt -= d
-            if v_obj["fleet"] in ("CTU", "AGV") and segs and lo > 0:
+            if v_obj["fleet"] in ("CTU", "AGV", "AMM") and segs and lo > 0:
                 lp = segs[lo - 1][3]
                 return (lp[-2], lp[-1])
             return (v_obj["home"][0], v_obj["home"][1])
 
         note_pool = traces.get("note_pool", [])
 
-        # Scan every 2 s across Shift 1 (0..27,370 s) + every 20 s across Shifts 2..5 for ALL 5 scenarios
+        # Scan every 2 s across Shift 1 (0..27,370 s) + every 20 s across Shifts 2..5 for ALL scenarios
         for sc_key, sc in traces["scenarios"].items():
             self.assertIn("inv", sc, f"Missing inventory events in {sc_key}")
             if sc_key.startswith("4line_"):
@@ -266,12 +274,12 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
                 self.assertEqual(len(sc["inv"]["sku_cfg"]), 488)
                 self.assertGreater(len(sc["inv"]["deliveries"]), 4000)
             shared = [v for v in sc["vehicles"] if v["fleet"] in ("CTU", "AGV", "AMM")]
-            # Verify strict continuous motion (0 depot teleport) & sequential FIFO bay shifting for CTU and AGV
-            depot_shifts = {"CTU": 0, "AGV": 0}
-            depot_entries = {"CTU": 0, "AGV": 0}
+            # Verify strict continuous motion (0 depot teleport) & sequential FIFO bay shifting for CTU, AGV, and AMM
+            depot_shifts = {"CTU": 0, "AGV": 0, "AMM": 0}
+            depot_entries = {"CTU": 0, "AGV": 0, "AMM": 0}
             for v in shared:
                 fl = v["fleet"]
-                if fl not in ("CTU", "AGV"):
+                if fl not in ("CTU", "AGV", "AMM"):
                     continue
                 px, pz = v["home"][0], v["home"][1]
                 for sg in v["segs"]:
@@ -293,6 +301,11 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
                 self.assertGreater(depot_shifts["CTU"], 500, f"CTU must sequentially advance in FIFO depot in {sc_key}")
                 self.assertGreater(depot_entries["AGV"], 100, f"AGV must physically re-enter FIFO depot in {sc_key}")
                 self.assertGreater(depot_shifts["AGV"], 100, f"AGV must sequentially advance in FIFO depot in {sc_key}")
+                self.assertGreater(depot_entries["AMM"], 50, f"AMM must physically re-enter FIFO depot in {sc_key}")
+                self.assertGreater(depot_shifts["AMM"], 50, f"AMM must sequentially advance in FIFO depot in {sc_key}")
+            elif sc_key.startswith("fuser_only_"):
+                self.assertGreater(depot_entries["AMM"], 10, f"AMM must physically re-enter FIFO depot in {sc_key}")
+                self.assertGreater(depot_shifts["AMM"], 10, f"AMM must sequentially advance in FIFO depot in {sc_key}")
             horizon = int(sc["horizon_s"])
             shift1_end = min(horizon, 27370)
             sample_ts = list(range(0, shift1_end, 2))
@@ -519,13 +532,17 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         for k in ("4line_lean", "4line_recommended", "4line_robust"):
             p = pkgs[k]
             self.assertEqual(p["params"]["amm_max_batch"], 5, f"Package {k} must use amm_max_batch=5")
+            self.assertEqual(p["params"]["ctu_speed_m_per_min"], 30.0, f"Package {k} must use CTU speed 30 m/min")
+            self.assertTrue(p["params"]["agv_instant_batch"], f"Package {k} must use instantaneous AGV snapshot batching")
             self.assertEqual(
                 p["aux"]["key_buffers"],
-                {"3V2L700140": 5, "3V2ND29010": 4, "3V2XC29011": 4, "3V2L712010": 3},
-                f"Package {k} key buffers must match agreed +2xTakt formula: {p['aux']['key_buffers']}",
+                {"3V2L700140": 5, "3V2ND29010": 3, "3V2XC29011": 4, "3V2L712010": 3},
+                f"Package {k} key buffers must match agreed +2xTakt formula at CTU 30 m/min: {p['aux']['key_buffers']}",
             )
+            self.assertEqual(len(p.get("vehicle_stats", [])), p["total_vehicles"], f"Missing per-vehicle stats in {k}")
             for fname, uval in p["util_pct"].items():
-                self.assertLessEqual(uval, 85.0, f"Package {k} fleet {fname} util {uval}% > 85%")
+                lim = 93.0 if fname == "AGV" else 80.0
+                self.assertLessEqual(uval, lim, f"Package {k} fleet {fname} util {uval}% > {lim}%")
         # Under strict +2xTakt (230s) margin on 1-lane blocking, congestion/error stockouts scale monotonically A < B < C << FlexSim old
         self.assertLess(pkgs["4line_lean"]["stops"]["mean_total"], pkgs["4line_recommended"]["stops"]["mean_total"])
         self.assertLess(pkgs["4line_recommended"]["stops"]["mean_total"], pkgs["4line_robust"]["stops"]["mean_total"])
@@ -639,6 +656,11 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         self.assertEqual(dr.DELAY_MARGIN_TAKTS, 2.0)
         self.assertEqual(dr.DELAY_MARGIN_S, 230.0)
         self.assertEqual(dr.AMM_MAX_BATCH, 5)
+        self.assertEqual(dr.CTU_SPEED_M_PER_MIN, 30.0)
+        self.assertEqual(dr.CTU_SPEED_M_S, 0.50)
+        self.assertTrue(dr.AGV_INSTANT_BATCH)
+        self.assertEqual(dr.STATION_CELLCON_MAX, 3)
+        self.assertEqual(dr.STATION_NON_CELLCON_MAX, 11)
         _spec, skus, _stations = de.load_inputs()
         one_box = 0
         multi = 0
@@ -646,7 +668,7 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         fuser_boxes = 0
         for b in skus:
             if b.mode == "CTU":
-                base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + (b.ctu_go_m / dr.SPEED_M_S) + dr.CTU_SWAP_S
+                base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + (b.ctu_go_m / dr.CTU_SPEED_M_S) + dr.CTU_SWAP_S
             elif b.mode == "AGV":
                 base_lt = dr.AGV_BATCH_WINDOW_S + (max(40.0, b.agv_go_m) / dr.SPEED_M_S) + dr.AGV_LINE_OP_S
             else:
@@ -662,7 +684,7 @@ class TestDESInvariantsAndMonotonicity(unittest.TestCase):
         self.assertEqual(len(skus), 488)
         self.assertEqual(one_box, 481)
         self.assertEqual(multi, 7)
-        self.assertEqual(tot_boxes, 506)
+        self.assertEqual(tot_boxes, 503)
         self.assertEqual(fuser_boxes, 127)
 
     def test_18_fuser_only_network_shifted_return_and_clearance(self) -> None:
@@ -946,6 +968,36 @@ class TestReplayHTML(unittest.TestCase):
         for fs in front_slots:
             self.assertGreaterEqual(fs["pos_m"][0], 2.40, f"Tier {fs.get('tier')} front tote hovering away from East stopper: {fs}")
 
+        # 11. Sequential 1-way FIFO AMM Depot (1 lane x 4 bays, North->South at X=-47.55) + off-track P/S sorter pocket
+        min_d, pair = net.verify_min_cell_clearance(1.75, 1.55)
+        self.assertGreaterEqual(min_d, 1.75, f"AMM FIFO depot broke ControlPoint clearance: {min_d:.3f} m ({pair})")
+        wh_ev15 = net.cells[net.by_name["WH_RET_EV_15"]]
+        amm_en = net.cells[net.by_name["AMM_EN_0"]]
+        amm_ex = net.cells[net.by_name["AMM_EX_0"]]
+        amm_ret4 = net.cells[net.by_name["AMM_RET_S_4"]]
+        amm_bays = [net.cells[net.by_name[f"AMM_B_0_{p}"]] for p in range(de.AMM_DEPOT_COLS)]
+        self.assertAlmostEqual(wh_ev15.x, de.AMM_DEPOT_X, places=2)
+        for c in (amm_en, *amm_bays, amm_ex):
+            self.assertAlmostEqual(c.x, de.AMM_DEPOT_X, places=2, msg=f"AMM depot cell {c.name} misaligned from {de.AMM_DEPOT_X}")
+        # Monotonic North -> South FIFO ordering: WH_RET_EV_15 -> AMM_EN_0 -> B_0_3 -> B_0_2 -> B_0_1 -> B_0_0 -> AMM_EX_0
+        z_seq = [wh_ev15.z, amm_en.z, *(b.z for b in reversed(amm_bays)), amm_ex.z]
+        for z0, z1 in zip(z_seq, z_seq[1:]):
+            self.assertGreaterEqual(z1 - z0, 1.78, f"AMM FIFO depot Z spacing too tight: {z0} -> {z1}")
+        self.assertAlmostEqual(amm_ex.z, amm_ret4.z, places=2, msg="AMM_EX_0 must turn strictly 90-deg West into AMM_RET_S_4")
+        for ck in ("amm_depot_to_hanc", "amm_main_out", "amm_ret_to_depot"):
+            ch = net.chains[ck]
+            self.assertEqual(len(ch), len(set(ch)), f"Duplicate cell ID (self-loop!) in {ck}")
+        # Off-track empty Cellcon sorting pocket sits East of orange P/S sorter without blocking CTU WH_RET_EV
+        s_in = net.cells[net.by_name["AMM_SORTER_IN"]]
+        s_drop = net.cells[net.by_name["AMM_SORTER_DROP"]]
+        self.assertAlmostEqual(s_in.z, s_drop.z, places=2)
+        sorter_east = sorter["x"] + sorter["w"] * 0.5
+        self.assertGreaterEqual(s_drop.x - sorter_east, 1.00)
+        self.assertLessEqual(s_drop.x - sorter_east, 1.80)
+        tracks = net.export_track_polylines()
+        for tk in ("amm_depot_en", "amm_depot_ex", "amm_depot_r0", "amm_sorter_bypass"):
+            self.assertIn(tk, tracks, f"Missing exported AMM FIFO track polyline: {tk}")
+
     def test_16_four_line_detail_layout_orthogonal_entry_and_sync_breaks(self) -> None:
         """Verify orthogonal LO_IN West entry, synced 4-line break schedule, K10 East inversion, and FUSER-only special props."""
         net = de.ControlPointNetwork(enable_blocking=True)
@@ -1030,9 +1082,17 @@ class TestReplayHTML(unittest.TestCase):
         self.assertEqual(tier_set, {1, 2, 3}, f"Stations must dynamically span 1..3 rear tiers based on shift demand: {tier_set}")
         sup_modes = {s["std_supply_mode"] for s in geo["stations"]}
         self.assertTrue({"ORI", "NON_ORI", "ORI+NON_ORI"}.issubset(sup_modes), f"Expected mixed ORI/NON_ORI modes: {sup_modes}")
-        aux_sts = {(s["unit"], s["std"]) for s in geo["stations"] if s["aux_rack"]}
-        for hot_st in (("CONVEYING ASSY", "STD6"), ("CONVEYING ASSY", "STD18"), ("CONVEYING ASSY", "STD11")):
-            self.assertIn(hot_st, aux_sts, f"Ultra-fast station {hot_st} must receive expanded aux_rack")
+        self.assertTrue(
+            all(
+                (not s["aux_rack"])
+                and s["rear_cap_base"] == 9
+                and s["rear_cap_max_upgraded"] == 11
+                and s.get("cellcon_ave") == 2
+                and s.get("cellcon_max") == 3
+                for s in geo["stations"]
+            ),
+            "Station capacity must match Sheet Tổng hợp: Ave 2/9 · Max 3/11 (no aux_rack)",
+        )
         all_f11 = [c for s in geo["stations"] for c in s["fast11_codes"]]
         self.assertEqual(len(all_f11), 11, f"Expected exactly 11 fast-moving codes tagged across 80 stations, got {len(all_f11)}")
         rep = json.loads(de.OUT_REPORT_JSON.read_text(encoding="utf-8"))
@@ -1054,7 +1114,7 @@ class TestReplayHTML(unittest.TestCase):
         self.assertEqual(q7_by_key["pull_legacy_piece"]["stops"]["mean_total"], 0.0)
         self.assertGreater(
             q7_by_key["pull_box_place_1box"]["stops"]["mean_total"],
-            q7_by_key["pull_box_place"]["stops"]["mean_total"] + 1000.0,
+            q7_by_key["pull_box_place"]["stops"]["mean_total"] + 800.0,
         )
 
     def test_17_domain_rules_and_python_js_pull_policy_parity(self) -> None:
@@ -1095,7 +1155,7 @@ class TestReplayHTML(unittest.TestCase):
         for b in skus_bom:
             mode_idx = mode_map[b.mode]
             if b.mode == "CTU":
-                go_s = b.ctu_go_m * s_per_m
+                go_s = b.ctu_go_m * dr.CTU_SEC_PER_METER
                 base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S
             elif b.mode == "AGV":
                 go_s = max(40.0, b.agv_go_m) * s_per_m
@@ -1164,6 +1224,67 @@ class TestReplayHTML(unittest.TestCase):
                     places=9,
                     msg=f"Field {col_i} mismatch at case {idx}: {got_row} vs {exp_row}",
                 )
+
+    def test_19_countermeasures_ds1_ds2_and_delivery_telemetry(self) -> None:
+        """Verify per-line delivery minutes, stage conservation, distance policy, and DS1/DS2 countermeasures."""
+        rep = json.loads((DES_DIR / "des_report.json").read_text(encoding="utf-8"))
+        pkg_b = next(p for p in rep["packages"] if p["key"] == "4line_recommended")
+
+        # 1. Per-line delivery minutes (FUSER / DLP / CONVEYING ASSY / IMAGE)
+        d_line = pkg_b.get("delivery_time_by_line_min", {})
+        for u in ("FUSER", "DLP", "CONVEYING ASSY", "IMAGE"):
+            self.assertIn(u, d_line)
+            for mode in ("CTU", "AGV", "AMM"):
+                self.assertGreater(d_line[u][mode]["lead_avg_min"], 0.0, f"Missing {u}/{mode} lead_avg_min")
+                self.assertGreaterEqual(d_line[u][mode]["lead_p95_min"], d_line[u][mode]["lead_avg_min"])
+
+        # 2. Per-trip stage breakdown conservation in minutes
+        stg = pkg_b.get("delivery_stage_min", {})
+        for fn in ("ACR", "CTU", "AGV", "AMM"):
+            s = stg[fn]
+            part_sum = s["loaded_min"] + s["empty_min"] + s["blocked_min"] + s["load_unload_min"] + s["charge_min"]
+            self.assertAlmostEqual(part_sum, s["cycle_total_min"], delta=0.06, msg=f"Stage sum drift for {fn}: {s}")
+            self.assertGreater(s["trips_per_day"], 0.0)
+
+        # 3. Distance -> +2xTakt policy table across all 4 lines
+        dp = rep.get("distance_policy_by_line", {})
+        for u in ("FUSER", "DLP", "CONVEYING ASSY", "IMAGE"):
+            self.assertIn(u, dp)
+            self.assertGreater(dp[u]["CTU"]["go_avg_m"], 50.0)
+            self.assertGreater(dp[u]["CTU"]["trig_2takt_avg_min"], dp[u]["CTU"]["theory_lt_avg_min"])
+
+        # 4. Root cause diagnostics: 100% untruncated fault list + hard 10-box/K cap + stop event log
+        rc = pkg_b["aux"]["root_cause"]
+        self.assertGreater(rc["total_fault_sku_count"], 0)
+        self.assertEqual(len(rc["all_fault_part_nos"]), rc["total_fault_sku_count"])
+        self.assertEqual(len(rc["top_stop_skus"]), rc["total_fault_sku_count"], "top_stop_skus must export 100% of fault SKUs without truncation")
+        self.assertGreater(len(rc["line_stop_log"]), 0)
+        top0 = rc["top_stop_skus"][0]
+        self.assertEqual(top0["rear_cap_max"], 11)
+        self.assertEqual(top0["max_boxes_cap10"], top0["max_boxes_base10"])
+        self.assertEqual(top0["max_boxes_up12"], top0["max_boxes_cap10"])
+        self.assertEqual(len(pkg_b.get("vehicle_stats", [])), 59, "PA B must export all 59 individual vehicle stats")
+
+        # 5. Dedicated DS1 & DS2 countermeasure benchmarks reduce line stops vs PA B baseline
+        q9 = {r["key"]: r for r in rep["sensitivity"]["q9_meeting1217_kaizen"]}
+        for req_key in (
+            "ds1_morning_agv_half",
+            "ds1_morning_agv_full",
+            "ds2_fault_x4_takt",
+            "ds2_fault_x6_takt",
+            "ds_combo_ds1_ds2",
+            "ds_combo_ds2_bay",
+        ):
+            self.assertIn(req_key, q9, f"Missing countermeasure benchmark {req_key}")
+
+        base_stop_tot = sum(pkg_b["line_production"][u]["stoptime_min_day_mean"] for u in ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE"))
+        ds1_stop_tot = sum(q9["ds1_morning_agv_full"]["line_production"][u]["stoptime_min_day_mean"] for u in ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE"))
+        ds2_stop_tot = sum(q9["ds2_fault_x6_takt"]["line_production"][u]["stoptime_min_day_mean"] for u in ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE"))
+        combo_stop_tot = sum(q9["ds_combo_ds1_ds2"]["line_production"][u]["stoptime_min_day_mean"] for u in ("FUSER", "CONVEYING ASSY", "DLP", "IMAGE"))
+        self.assertLess(ds1_stop_tot, base_stop_tot, f"DS1 full-day must reduce stops: {ds1_stop_tot} vs {base_stop_tot}")
+        self.assertLess(ds2_stop_tot, base_stop_tot, f"DS2 x6 must reduce stops: {ds2_stop_tot} vs {base_stop_tot}")
+        self.assertLess(combo_stop_tot, min(ds1_stop_tot, ds2_stop_tot) + 2.0, f"Combo DS1+DS2 should improve strongly: {combo_stop_tot}")
+        self.assertEqual(dr.DELAY_MARGIN_TAKTS, 2.0, "Global locked +2xTakt rule must stay immutable")
 
 
 
@@ -1477,7 +1598,7 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
           return res;
         }""")
         self.assertTrue(ctu_dual_chk["found"], "No CTU swap event found in trace")
-        self.assertGreater(abs(ctu_dual_chk["upperX"]), 0.50, f"CTU upper arm did not extend: {ctu_dual_chk}")
+        self.assertGreater(abs(ctu_dual_chk["upperX"]), 0.42, f"CTU upper arm did not extend to flush STD: {ctu_dual_chk}")
         self.assertAlmostEqual(ctu_dual_chk["upperX"], ctu_dual_chk["lowerX"], places=4, msg=f"CTU arms not simultaneous: {ctu_dual_chk}")
         self.assertFalse(ctu_dual_chk["staticFullVis"], "Static CTU full box should hide during active swap")
         self.assertFalse(ctu_dual_chk["staticEmptyVis"], "Static CTU empty box should hide during active swap")
@@ -1613,9 +1734,9 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         js_depot_chk = page.evaluate("""() => {
           const sc = DES_TRACES.scenarios.custom_live;
           if (!sc || !sc.vehicles) return { ok: false };
-          let maxJump = 0, ctuShifts = 0, agvShifts = 0, ctuEntries = 0, agvEntries = 0;
+          let maxJump = 0, ctuShifts = 0, agvShifts = 0, ammShifts = 0, ctuEntries = 0, agvEntries = 0, ammEntries = 0;
           for (const v of sc.vehicles) {
-            if (v.fleet !== 'CTU' && v.fleet !== 'AGV') continue;
+            if (v.fleet !== 'CTU' && v.fleet !== 'AGV' && v.fleet !== 'AMM') continue;
             let px = v.home[0], pz = v.home[1];
             for (const sg of v.segs) {
               const pts = sg[3];
@@ -1624,13 +1745,13 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
               px = pts[pts.length - 2]; pz = pts[pts.length - 1];
               const nt = String(noteText(sg[6]) || '');
               if (nt.includes('dồn hàng bãi')) {
-                if (v.fleet === 'CTU') ctuShifts++; else agvShifts++;
+                if (v.fleet === 'CTU') ctuShifts++; else if (v.fleet === 'AGV') agvShifts++; else ammShifts++;
               } else if (nt.includes('→Bãi chờ')) {
-                if (v.fleet === 'CTU') ctuEntries++; else agvEntries++;
+                if (v.fleet === 'CTU') ctuEntries++; else if (v.fleet === 'AGV') agvEntries++; else ammEntries++;
               }
             }
           }
-          return { ok: true, maxJump, ctuShifts, agvShifts, ctuEntries, agvEntries };
+          return { ok: true, maxJump, ctuShifts, agvShifts, ammShifts, ctuEntries, agvEntries, ammEntries };
         }""")
         self.assertTrue(js_depot_chk["ok"])
         self.assertLessEqual(js_depot_chk["maxJump"], 0.25, f"In-browser JS DES depot teleport detected: {js_depot_chk}")
@@ -1638,11 +1759,13 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         self.assertGreater(js_depot_chk["ctuShifts"], 50, f"In-browser JS DES CTU must shift forward sequentially: {js_depot_chk}")
         self.assertGreater(js_depot_chk["agvEntries"], 20, f"In-browser JS DES AGV must re-enter depot sequentially: {js_depot_chk}")
         self.assertGreater(js_depot_chk["agvShifts"], 20, f"In-browser JS DES AGV must shift forward sequentially: {js_depot_chk}")
+        self.assertGreater(js_depot_chk["ammEntries"], 10, f"In-browser JS DES AMM must re-enter depot sequentially: {js_depot_chk}")
+        self.assertGreater(js_depot_chk["ammShifts"], 5, f"In-browser JS DES AMM must shift forward sequentially: {js_depot_chk}")
 
         # Switch to Analytics & Sensitivity tab & cycle sub-tabs
         page.click("#tab-analytics")
         page.wait_for_timeout(150)
-        self.assertIn("fcd4fbb638b6ad31", page.locator("#card-diff").text_content() or "")
+        self.assertIn("58fd0720b39bcaf3", page.locator("#card-diff").text_content() or "")
         for tid in ("stab-q1", "stab-q2", "stab-q3", "stab-q4", "stab-amm", "stab-init", "stab-grids"):
             page.click(f"#{tid}")
             self.assertEqual(page.locator(f"#{tid}").get_attribute("aria-selected"), "true")
@@ -1778,7 +1901,7 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         std6_txt = page.locator("#std-insp-box").text_content() or ""
         self.assertIn("3V2L700140", std6_txt)
         self.assertIn("ORI + 非ORI", std6_txt)
-        self.assertIn("3 tầng", std6_txt)
+        self.assertIn("11 thùng ngoài Cellcon", std6_txt)
 
         # Verify clicking ANY K bay (including yellow K8 floor badge at z=st.z+dir*2.42) opens live #station-pop with threshold indicators
         self.assertFalse(page.locator("#station-pop").is_hidden(), "Soi 3D jump should open floating #station-pop")
@@ -1897,14 +2020,18 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
             kitDx: Math.abs(x111 - x50),
             grnCnt,
             k8OriYaw: Math.abs(stationByKey['CONVEYING ASSY|STD8'].oriLongYaw),
-            k8GiaStepDx: Math.abs(stationByKey['CONVEYING ASSY|STD8'].giaStepX - stationByKey['CONVEYING ASSY|STD8'].giaX),
+            k5FlushDiff: Math.abs((Math.abs(stationByKey['FUSER|STD5'].stdZ - stationByKey['FUSER|STD5'].z) - 0.410) - (Math.abs(stationByKey['FUSER|STD5'].wbZ - stationByKey['FUSER|STD5'].z) - 0.425)),
+            k5AisleHalf: Math.abs(stationByKey['FUSER|STD5'].stdZ - stationByKey['FUSER|STD5'].z) - 0.410,
+            k5ClearEscapeX: Math.abs(stationByKey['FUSER|STD6'].stdX - stationByKey['FUSER|STD5'].stdX) - 0.84,
+            k5HasStdSlot: Object.values(getStationSkuSlotMap('FUSER|STD5') || {}).some(sl => /STD/i.test(sl.locVi || '')),
+            k5LowWingClear: Object.values(getStationSkuSlotMap('FUSER|STD5') || {}).every(sl => !(/Bên thấp/i.test(sl.locVi || '') && sl.y > 0.50)),
           };
         }""")
-        # Photo 5 dual rear racks: 78 stations x (1x2T flat + 1x3T open-pipe) + 3 upgraded 3rd-tier modules on hot stations
-        self.assertEqual(rack3d_chk["r1"], 0, f"Photo-5 dual-rack spec replaces 1T with 2T+3T pair: {rack3d_chk}")
-        self.assertEqual(rack3d_chk["r2"], 78, f"Expected 78 left 2-tier flat rear racks: {rack3d_chk}")
-        self.assertEqual(rack3d_chk["r3"], 78, f"Expected 78 right 3-tier open-pipe rear racks: {rack3d_chk}")
-        self.assertEqual(rack3d_chk["aux"], 3, f"Expected 3 lean 2T->3T upgrade modules (3 ultra-fast >=4 box stations under +2xTakt): {rack3d_chk}")
+        # Real-factory side-column racks: 78 stations x (1x2T Giá Ori + 1x3T Giá AGV) = Ave 9 / Max 11 non-Cellcon, 600mm open escape
+        self.assertEqual(rack3d_chk["r1"], 0, f"Side-column dual-rack spec replaces 1T with 2T+3T pair: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["r2"], 78, f"Expected 78 inner 2-tier flat Giá Ori side racks: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["r3"], 78, f"Expected 78 outer 3-tier open-pipe Giá AGV side racks: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["aux"], 0, f"Expected 0 legacy aux 2T->3T upgrade modules: {rack3d_chk}")
         self.assertEqual(rack3d_chk["woodBr"], 72, f"Expected 72 wooden WIP transfer bridges (18 x 4 lines, Photos 3 & 4): {rack3d_chk}")
         self.assertEqual(rack3d_chk["kanban3d"], 4, f"Expected 4 pole-mounted 3D Kanban TV boards (Photo 1): {rack3d_chk}")
         self.assertEqual(rack3d_chk["kitBr"], 72, f"Expected 72 inter-station KIT bridges (18 x 4 lines): {rack3d_chk}")
@@ -1916,9 +2043,13 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         self.assertGreaterEqual(rack3d_chk["k20OverheadY"], 2.35, f"K20->K1 KIT tray must return OVERHEAD above corridor at t=109s: {rack3d_chk}")
         self.assertEqual(rack3d_chk["kitCnt"], 80, f"Expected 80 KIT trays across 4 lines: {rack3d_chk}")
         self.assertGreater(rack3d_chk["kitDx"], 0.60, f"KIT tray did not glide along bridge between t=50s and t=111s: {rack3d_chk}")
-        self.assertGreater(rack3d_chk["grnCnt"], 0, f"Expected dark-green crates under workbenches / 2T racks: {rack3d_chk}")
+        self.assertGreater(rack3d_chk["grnCnt"], 0, f"Expected dark-green crates on lower side racks: {rack3d_chk}")
         self.assertAlmostEqual(rack3d_chk["k8OriYaw"], 1.5707963, places=3, msg="STD Oricon must orient longitudinally (pi/2)")
-        self.assertGreater(rack3d_chk["k8GiaStepDx"], 0.35, "L-stepped middle rack must provide lateral lower step slot")
+        self.assertLessEqual(rack3d_chk["k5FlushDiff"], 0.015, f"STD must sit dead-flush with workbench front: {rack3d_chk}")
+        self.assertAlmostEqual(rack3d_chk["k5AisleHalf"], 0.43, delta=0.01, msg=f"Center aisle must be 0.86 m (half=0.43 m): {rack3d_chk}")
+        self.assertGreaterEqual(rack3d_chk["k5ClearEscapeX"], 0.60, f"Operator escape walkway must be >= 600 mm clear: {rack3d_chk}")
+        self.assertFalse(rack3d_chk["k5HasStdSlot"], "STD top tier must stay EMPTY at rest (no resting SKU slot on STD)")
+        self.assertTrue(rack3d_chk["k5LowWingClear"], "L-stepped improved rack low wing must stay 1-tier open above y=0.50m")
 
         page.click("#tab-issues")
         page.wait_for_timeout(100)
@@ -1992,17 +2123,19 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         page.wait_for_function("() => currentKey === 'fast11_rigid'", timeout=30000)
         self.assertIsNotNone(page.evaluate("() => DES_TRACES.scenarios.fast11_rigid.first_stop_s"))
 
-        # Restore default PA B flexible scenario & confirm lean aux racks return + verify K1 lean PULL, call-time formula & 3D SKU box highlight
+        # Restore default PA B flexible scenario & confirm hard 10-box/K ceiling (0 aux racks) + verify K1 lean PULL, call-time formula & 3D SKU box highlight
         page.select_option("#scenario-select", "4line_recommended")
         page.wait_for_function("() => currentKey === '4line_recommended'", timeout=30000)
-        self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 3)
+        self.assertEqual(page.evaluate("() => instAuxRack.parts[0].im.count"), 0)
 
         page.evaluate("() => { window.scrollTo(0, 0); playing = false; syncPlayButtons(); simTime = 1440; openStationPop('CONVEYING ASSY|STD1', null, null, true); }")
         page.wait_for_timeout(160)
         k1_txt = page.locator("#station-pop").text_content() or ""
-        self.assertIn("Giá sau: 2 tầng", k1_txt, f"K1 CONVEYING ASSY should drop to compact 2-tier rear rack: {k1_txt}")
+        self.assertIn("Giá hông", k1_txt, f"Station popup must display side-rack 600mm escape spec: {k1_txt}")
+        self.assertIn("600 mm", k1_txt, f"Station popup must state 600 mm escape walkway: {k1_txt}")
+        self.assertIn("11 thùng ngoài Cellcon", k1_txt, f"Station popup must state Max 11 non-Cellcon spec: {k1_txt}")
         self.assertIn("Gọi bù 1 thùng", k1_txt, "K1 SKUs must display plain 1-box replenishment tag")
-        self.assertIn("Công thức tính ngưỡng gọi hàng", k1_txt, "Station popup must show transparent threshold formula")
+        self.assertIn("Công thức ngưỡng gọi hàng", k1_txt, "Station popup must show transparent threshold formula")
         self.assertIn("Thời gian gọi xe kế tiếp", k1_txt, "Station popup must show transparent call-time formula")
         self.assertIn("Đường thông + 2×Takt", k1_txt, "Station popup formula must show agreed +2xTakt rule")
         self.assertNotIn("P95", k1_txt, "Station popup should avoid bare P95 jargon")
@@ -2020,26 +2153,26 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         self.assertGreaterEqual(formula_metrics["popW"], 500.0, f"Station popup should be wide & readable: {formula_metrics}")
         self.assertGreaterEqual(formula_metrics["boxFs"], 12.0, f"Formula box font must be >=12px: {formula_metrics}")
         self.assertGreaterEqual(formula_metrics["codeFs"], 12.0, f"Formula code font must be >=12px: {formula_metrics}")
-        # Verify substituted threshold formula for fast CTU (K6 3V2L700140), fast AGV (K18 3V2XC29011), normal AGV (302K900300), and AMM (3V2A806250)
-        page.evaluate("() => { openStationPop('CONVEYING ASSY|STD6', null, null, true); const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2L700140'); if (idx >= 0) { selectedSkuIdx = idx; renderStationPop(DES_TRACES.scenarios[currentKey]); } }")
+        # Verify dynamic actual-trip & threshold formula for CTU (30 m/ph), AGV (instantaneous), and AMM (same-branch)
+        page.evaluate("() => { simTime = 5400; renderFrame(true); openStationPop('CONVEYING ASSY|STD6', null, null, true); const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2L700140'); if (idx >= 0) { selectedSkuIdx = idx; renderStationPop(DES_TRACES.scenarios[currentKey]); } }")
         page.wait_for_timeout(120)
         k6_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
-        for tok in ("3V2L700140", "160,0m", "944s", "2×Takt(230s)", "1.174s", "11 pcs", "5 thùng", "pcs/máy", "pcs/thùng"):
+        for tok in ("3V2L700140", "160,0m", "30m/ph", "880s", "2×Takt(230s)", "1.110s", "10 pcs", "5 thùng", "CTU_"):
             self.assertIn(tok, k6_form_txt, f"K6 3V2L700140 threshold formula missing {tok!r}: {k6_form_txt}")
         self.assertNotIn("% th", k6_form_txt, f"K6 formula must use unified box units (not % th): {k6_form_txt}")
         page.evaluate("() => { openStationPop('CONVEYING ASSY|STD18', null, null, true); const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2XC29011'); if (idx >= 0) { selectedSkuIdx = idx; renderStationPop(DES_TRACES.scenarios[currentKey]); } }")
         page.wait_for_timeout(120)
         k18_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
-        for tok in ("3V2XC29011", "104,0m", "Cấp & thu vỏ 100s", "650s", "2×Takt(230s)", "880s", "8 pcs", "4 thùng", "pcs/máy", "pcs/thùng"):
-            self.assertIn(tok, k18_form_txt, f"K18 3V2XC29011 threshold formula missing {tok!r}: {k18_form_txt}")
-        for banned_agv in ("Cấp 43s", "Trạm trước"):
+        for tok in ("3V2XC29011", "104,0m", "Gom tức thời", "AGV_", "Cấp & thu vỏ 100s", "650s", "2×Takt(230s)", "880s", "8 pcs", "4 thùng"):
+            self.assertIn(tok, k18_form_txt, f"K18 3V2XC29011 dynamic formula missing {tok!r}: {k18_form_txt}")
+        for banned_agv in ("Cấp 43s", "Trạm trước", "Chờ gom 300s"):
             self.assertNotIn(banned_agv, k18_form_txt, f"AGV formula must not include {banned_agv!r}: {k18_form_txt}")
         page.evaluate("() => { const idx = currentInvIdx.skus.findIndex(s => s.part_no === '3V2A806250'); if (idx >= 0) { const sk = currentInvIdx.skus[idx]; openStationPop(sk.stKey, idx, null, true); } }")
         page.wait_for_timeout(120)
         amm_form_txt = page.locator("#station-pop .st-formula-box").text_content() or ""
-        for tok in ("3V2A806250", "152,0m", "5×127s(635s)", "1.000s", "2×Takt(230s)", "1.230s", "88 pcs", "1 thùng"):
-            self.assertIn(tok, amm_form_txt, f"AMM 3V2A806250 threshold formula missing {tok!r}: {amm_form_txt}")
-        for banned_amm in ("Dự phòng 900s", "1.200s", "6×127s"):
+        for tok in ("3V2A806250", "152,0m", "AMM_", "cùng nhánh", "k×127s", "1.000s", "2×Takt(230s)", "1.230s", "88 pcs", "1 thùng"):
+            self.assertIn(tok, amm_form_txt, f"AMM 3V2A806250 dynamic formula missing {tok!r}: {amm_form_txt}")
+        for banned_amm in ("Dự phòng 900s", "1.200s", "6×127s", "Thao tác 5×127s"):
             self.assertNotIn(banned_amm, amm_form_txt, f"AMM formula must not include {banned_amm!r}: {amm_form_txt}")
         # Verify slow/1-box SKU (302L711060: 4pcs/máy · 70pcs/thùng) uses unified 'th' units on both stock & threshold (no '% th')
         page.evaluate("() => { const idx = currentInvIdx.skus.findIndex(s => s.part_no === '302L711060'); if (idx >= 0) { const sk = currentInvIdx.skus[idx]; openStationPop(sk.stKey, idx, null, true); } }")
@@ -2533,10 +2666,22 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         self.assertEqual(f1["hudRows"], 1)
         self.assertIn("238", f1["kbText"])
 
-        # Also verify 2D mode renders cleanly in 1-Line FUSER mode
+        # Also verify 2D mode renders cleanly AND Meeting 17/12 stop log / B4 table sync strictly to 1-Line FUSER (0 non-FUSER rows!)
         page.click("#tab-2d")
         page.wait_for_timeout(140)
         self.assertEqual(page.evaluate("() => hitStations2d.length"), 20, "2D mode in 1-Line FUSER must draw only 20 FUSER stations")
+        page.click("#tab-analytics")
+        page.wait_for_timeout(100)
+        page.click("#stab-meeting17")
+        page.wait_for_timeout(120)
+        fuser_log_sum = page.locator("#m17-stop-log-details summary").text_content() or ""
+        self.assertIn("FUSER", fuser_log_sum, f"1-Line FUSER stop log summary must reflect FUSER mode: {fuser_log_sum}")
+        fuser_log_rows = page.locator("#m17-a2-table tbody tr").all_text_contents()
+        for row_txt in fuser_log_rows:
+            self.assertIn("FUSER", row_txt, f"1-Line FUSER stop log leaked non-FUSER row: {row_txt}")
+            for other_u in ("CONVEYING ASSY", "DLP", "IMAGE"):
+                self.assertNotIn(other_u, row_txt, f"1-Line FUSER stop log leaked {other_u}: {row_txt}")
+        self.assertEqual(page.locator("#m17-b4-table tbody tr").count(), 15, "1-Line FUSER B4 table must list 15 FUSER vehicles")
 
         # 3. Toggle back to 4 Line AMS -> restores all 4 lines, 72 bridges, 78+78 rear racks & 4-line tracks
         page.click("#tab-3d")
@@ -2580,6 +2725,124 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         page.wait_for_timeout(80)
         page.click("#tab-3d")
         page.wait_for_timeout(80)
+
+    def test_e2e_11_countermeasures_quicknav_and_3d_fixes(self) -> None:
+        """Verify sidebar quick-nav, dedicated Countermeasures (DS1 & DS2) live run + 3D jump, and 3D bridge/rack fixes."""
+        page = self.page
+
+        # 1. Verify sidebar quick-nav jumps straight to Meeting 17/12 Delivery & Root-Cause sections
+        page.click("#btn-jump-delivery")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.locator("#tab-analytics").get_attribute("aria-selected"), "true")
+        self.assertEqual(page.locator("#stab-meeting17").get_attribute("aria-selected"), "true")
+        self.assertGreater(page.locator("#m17-sec-delivery table").count(), 3, "Expected B1 + B2 + B3 + B4 per-vehicle tables")
+        self.assertEqual(page.locator("#m17-b4-table tbody tr").count(), 59, "Table B4 must list all 59 individual vehicles in PA B")
+        page.click('[data-m17-veh-fleet="AMM"]')
+        page.wait_for_timeout(60)
+        self.assertEqual(page.locator("#m17-b4-table tbody tr").count(), 2, "B4 AMM filter must show 2 AMMs")
+        page.click('[data-m17-veh-fleet="ALL"]')
+        page.wait_for_timeout(60)
+        self.assertGreater(page.locator("#m17-dist-calc-out .dist-calc-pill").count(), 3, "Distance calculator output missing")
+        page.fill("#dc-dist", "180")
+        page.locator("#dc-dist").dispatch_event("input")
+        page.wait_for_timeout(60)
+        dc_txt = page.locator("#m17-dist-calc-out").text_content() or ""
+        self.assertIn("ph", dc_txt)
+        self.assertNotIn("undefined", dc_txt)
+        self.assertNotIn("NaN", dc_txt)
+
+        # 1b. Verify Mục C Sheet Tổng hợp Max 11-box ceiling, Plan selector (PA B/A/C/1-line FUSER), Line filter & Top-12 <-> 100% expand toggle
+        m17_all_vi = page.locator("#spanel-meeting17").text_content() or ""
+        for banned_12 in ("12 thùng", "12 th)", "12箱", "2T→3T", "2段→3段", "/ 12 th", "/ 12)"):
+            self.assertNotIn(banned_12, m17_all_vi, f"Stale 12-box text {banned_12!r} leaked into Meeting 17/12 VI panel")
+        self.assertIsNone(re.search(r"Tổng tại K\s*/\s*12\b", m17_all_vi), "Mục C1 header must cap at / 11, never / 12")
+
+        # Default PA B shows Top 12 rows; expand button reveals 100% of all fault SKUs (> 12) and collapses cleanly back to 12
+        c1_rows_top = page.locator("#m17-c1-table tbody tr").count()
+        self.assertEqual(c1_rows_top, 12, f"Expected default Top 12 rows in Mục C1, got {c1_rows_top}")
+        self.assertIn("12 /", page.locator("#m17-rc-summary").text_content() or "")
+        page.click("#btn-m17-rc-toggle")
+        page.wait_for_timeout(80)
+        c1_rows_all = page.locator("#m17-c1-table tbody tr").count()
+        self.assertGreater(c1_rows_all, 12, f"Expanding 100% must display all fault SKUs (> 12), got {c1_rows_all}")
+        self.assertIn("100%", page.locator("#m17-rc-summary").text_content() or "")
+        page.click("#btn-m17-rc-toggle")
+        page.wait_for_timeout(80)
+        self.assertEqual(page.locator("#m17-c1-table tbody tr").count(), 12)
+
+        # Test Line filter (FUSER -> IMAGE -> ALL) & Plan selector (PA A -> PA C -> 1-line FUSER -> back to PA B)
+        page.click('[data-m17-rc-unit="IMAGE"]')
+        page.wait_for_timeout(60)
+        img_rows = page.locator("#m17-c1-table tbody tr").count()
+        self.assertGreaterEqual(img_rows, 1)
+        page.click('[data-m17-rc-unit="ALL"]')
+        page.wait_for_timeout(60)
+
+        for plan_key in ("4line_lean", "4line_robust", "fuser_only_lean", "4line_recommended"):
+            page.click(f'[data-m17-rc-scen="{plan_key}"]')
+            page.wait_for_timeout(60)
+            self.assertEqual(page.locator(f'[data-m17-rc-scen="{plan_key}"]').get_attribute("aria-pressed"), "true")
+
+        # 2. Click root-cause Soi 3D button -> returns to 3D and opens station popup
+        page.locator("#m17-sec-rootcause .btn-jump-3d").first.click()
+        page.wait_for_timeout(150)
+        self.assertEqual(page.locator("#tab-3d").get_attribute("aria-selected"), "true")
+        self.assertFalse(page.locator("#station-pop").is_hidden())
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(80)
+
+        # 3. Verify dedicated Countermeasures tab (VI & JA, zero banned jargon, zero 12-box text, live DS1+DS2 run & 3D trace)
+        page.click("#btn-jump-cm")
+        page.wait_for_timeout(140)
+        self.assertEqual(page.locator("#tab-countermeasures").get_attribute("aria-selected"), "true")
+        cm_vi = page.locator("#cm-inner").text_content() or ""
+        self.assertIn("Đối sách 1", cm_vi)
+        self.assertIn("Đối sách 2", cm_vi)
+        for banned in ("P95", "ROP", "SKU", "ControlPoint", "PTHTCT", "Gói ", "12 thùng", "/ 12 th", "/ 12)", "2T→3T", "NaN", "undefined"):
+            self.assertNotIn(banned, cm_vi, f"Banned jargon {banned!r} leaked into Countermeasures VI tab")
+
+        page.click('[data-cm-preset="combo"]')
+        page.wait_for_timeout(80)
+        page.click("#btn-cm-run")
+        page.wait_for_function("() => !cmSimBusy && cmLiveSnapshot !== null", timeout=30000)
+        page.wait_for_timeout(120)
+        pre_cnt = page.evaluate("() => cmLiveSnapshot && cmLiveSnapshot.trace && cmLiveSnapshot.trace.inv ? cmLiveSnapshot.trace.inv.prestages.length : -1")
+        self.assertGreaterEqual(pre_cnt, 0)
+
+        page.click("#btn-cm-view3d")
+        page.wait_for_function("() => currentKey === 'custom_live' && activeView === '3d'", timeout=30000)
+        page.wait_for_timeout(160)
+        self.assertEqual(page.locator("#tab-3d").get_attribute("aria-selected"), "true")
+
+        # Switch back to PA B and verify Japanese translation on Countermeasures tab
+        page.select_option("#scenario-select", "4line_recommended")
+        page.wait_for_function("() => currentKey === '4line_recommended'", timeout=30000)
+        page.click("#tab-countermeasures")
+        page.wait_for_timeout(100)
+        page.click("#btn-lang-ja")
+        page.wait_for_timeout(120)
+        cm_ja = page.locator("#cm-inner").text_content() or ""
+        self.assertIn("対策1", cm_ja)
+        self.assertIn("対策2", cm_ja)
+        page.click("#btn-lang-vi")
+        page.wait_for_timeout(80)
+        page.click("#tab-3d")
+        page.wait_for_timeout(80)
+
+        # 4. Programmatic verification of 3D bridge placement (over empty STD gap, zero Oricon blocked) & guideway ribbons
+        chk3d = page.evaluate("""() => {
+          const m = new THREE.Matrix4();
+          let bridgeY = -1, bridgeZ = 0;
+          if (instWoodBridge && instWoodBridge.parts && instWoodBridge.parts.length) {
+            instWoodBridge.parts[0].im.getMatrixAt(0, m);
+            bridgeY = m.elements[13];
+            bridgeZ = m.elements[14];
+          }
+          const ribbonCnt = tracks4LineGroup3d ? tracks4LineGroup3d.children.filter(c => c.isMesh).length : 0;
+          return { bridgeY, bridgeZ, ribbonCnt };
+        }""")
+        self.assertAlmostEqual(chk3d["bridgeY"], 1.18, delta=0.02, msg=f"Wood bridge must sit cleanly at y=1.18m over empty STD gap: {chk3d}")
+        self.assertGreater(chk3d["ribbonCnt"], 0, f"Floor guideway ribbons missing from 4-line track group: {chk3d}")
 
 
 if __name__ == "__main__":

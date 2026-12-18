@@ -165,10 +165,11 @@ class SimConfig:
     # Open Question #2: Conveyor transit 97 s (1-way) vs 194 s (97+97 s) + finite accumulating conveyor capacity
     conv_total_s: float = 194.0
     conv_out_capacity: int = 20  # 4 zones on VirtualExitConveyor spur + 16 zones on East main belt (0.75 m pitch); 0 = unlimited
-    # Open Question #3: AGV batching window, PULL different-process rule, Under Table stop, line cycle 100 s/box (điều kiện A32)
-    agv_max_batch: int = 3
-    agv_batch_window_s: float = 300.0
-    agv_load_per_box_s: float = 100.0
+    # Open Question #3: AGV instantaneous snapshot batching (or legacy 300 s window), PULL different-process rule, Under Table stop, 100 s/box (A32)
+    agv_max_batch: int = dr.AGV_MAX_BATCH
+    agv_batch_window_s: float = dr.AGV_BATCH_WINDOW_S
+    agv_load_per_box_s: float = dr.AGV_LOAD_PER_BOX_S
+    agv_instant_batch: bool = dr.AGV_INSTANT_BATCH
     agv_strict_window: bool = True
     agv_different_process_only: bool = True
     agv_separate_under_table: bool = True
@@ -177,15 +178,16 @@ class SimConfig:
     agv_wh_empty_unload_s: float = 0.0  # Empty return included in 100 s/box line+empty spec (A32); passes Point 32 without stop
     agv_charge_s: float = 20.0  # Data!R = 20 s
     agv_rt_delta_m: float = 0.0
-    # Open Question #4: CTU steady-state availability & charge time (Excel v2: 25 m/min & 20 s charge)
+    # Open Question #4: CTU steady-state availability, speed (30 m/min = 0.50 m/s), & charge time (20 s)
     ctu_availability: float = 1.0
     ctu_mttr_s: float = 180.0
     ctu_charge_s: float = 20.0  # Data!R = 20 s (vs 30 s RFID map sensitivity)
     ctu_pick_s: float = 13.0
     ctu_swap_s: float = 13.0
     ctu_empty_drop_s: float = 13.0  # CTU drops empty Oricon @ Point 32 (空オリコン 引き取り口)
+    ctu_speed_m_per_min: float = dr.CTU_SPEED_M_PER_MIN  # 30.0 m/min = 0.50 m/s (2.0 s/m)
     ctu_speed_straight_m_s: float = 0.500
-    ctu_use_excel_speed: bool = True  # True -> customer Excel v2 speed 25 m/min = 0.4167 m/s (Total纏め!K4)
+    ctu_use_excel_speed: bool = True  # True -> CTU uses ctu_speed_m_per_min (30 m/min = 0.50 m/s), AGV/AMM use 25 m/min (0.4167 m/s)
     # AMM customer spec (điều kiện A33 & Data!Y = 127 s / 1 cellcon total: 35 WH load + 12 lid + 35 collect + 35 supply + 10 WH drop)
     amm_max_batch: int = 5
     amm_open_lid_s: float = 12.0
@@ -217,6 +219,11 @@ class SimConfig:
     line_wait_on_stockout: bool = False    # True -> halt whole line on missing part until delivery arrives
     hot_sku_extra_boxes: tuple[tuple[str, int], ...] = ()  # Diagnostic-only Tier-1 local buffer overrides (within 2x3T cap)
     agv_bypass_line_lock: bool = False     # Diagnostic-only Tier-2 Kaizen (AGV passing bay on DLP/CONVEYING)
+    # Dedicated Line-Stop Countermeasures (never mutates locked +2xTakt default in domain_rules.py):
+    #   DS1: Pre-stage extra start-of-day buffer boxes at bottleneck stations before 07:45 each shift
+    #   DS2: Raise congestion/error delay margin (k x Takt instead of global 2x Takt) ONLY for fault-causing SKUs
+    morning_prestage_extra_boxes: tuple[tuple[str, int], ...] = ()
+    fault_sku_delay_takts: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass
@@ -228,6 +235,7 @@ class LiveSku:
     rop_parts: float
     on_hand: float
     lead_time_s: float = 0.0
+    delay_takts: float = dr.DELAY_MARGIN_TAKTS
     scheduled_disp_t: float = float("inf")
     on_order: int = 0
     in_transit_deliv: int = 0

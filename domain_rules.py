@@ -29,7 +29,20 @@ SHIFT_NOMINAL_H: float = 7.6
 
 SPEED_M_PER_MIN: float = 25.0
 SPEED_M_S: float = SPEED_M_PER_MIN / 60.0
-SEC_PER_METER: float = 60.0 / SPEED_M_PER_MIN  # 2.4 s/m
+SEC_PER_METER: float = 60.0 / SPEED_M_PER_MIN  # 2.4 s/m (AGV & AMM)
+
+# CTU average speed (30 m/min = average of fast straight & slower cornering, confirmed 2026-12-18)
+CTU_SPEED_M_PER_MIN: float = 30.0
+CTU_SPEED_M_S: float = CTU_SPEED_M_PER_MIN / 60.0
+CTU_SEC_PER_METER: float = 60.0 / CTU_SPEED_M_PER_MIN  # 2.0 s/m
+
+# Workstation capacity & aisle standards (Sheet "Tổng hợp" & real KDTVN factory layout)
+CENTER_AISLE_WIDTH_M: float = 0.86
+OPERATOR_ESCAPE_WIDTH_M: float = 0.60
+STATION_CELLCON_AVE: int = 2
+STATION_CELLCON_MAX: int = 3
+STATION_NON_CELLCON_AVE: int = 9
+STATION_NON_CELLCON_MAX: int = 11
 
 # CTU / ACR fixed durations
 ACR_CYCLE_S: float = 340.0
@@ -41,10 +54,11 @@ CTU_SWAP_S: float = 13.0
 CTU_EMPTY_DROP_S: float = 13.0
 CHARGE_ALLOW_S: float = 20.0
 
-# AGV parameters
+# AGV parameters (instantaneous dispatch snapshot: 1/2/3 simultaneous triggers -> 100/200/300 s, zero post-pick wait)
 AGV_BATCH_WINDOW_S: float = 300.0
 AGV_LOAD_PER_BOX_S: float = 100.0
 AGV_MAX_BATCH: int = 3
+AGV_INSTANT_BATCH: bool = True
 AGV_XYZ_DWELL_S: float = 43.0
 AGV_UNDER_TABLE_TRAVEL_S: float = 14.0
 AGV_LINE_OP_S: float = 2.0 * AGV_XYZ_DWELL_S + AGV_UNDER_TABLE_TRAVEL_S  # 100.0 s
@@ -145,9 +159,10 @@ def resolve_data_columns(
 
     if include_optional_line_boxes:
         for idx, txt in headers:
-            if "số lượng thùng trên line" in txt:
+            if "số lượng thùng trên line sau" in txt:
+                cols["line_boxes_after"] = idx
+            elif "số lượng thùng trên line" in txt and "line_boxes" not in cols:
                 cols["line_boxes"] = idx
-                break
     return cols
 
 
@@ -308,6 +323,8 @@ def export_js_policy_params() -> dict[str, Any]:
         "takt_s": TAKT_S,
         "machines_per_day": MACHINES_PER_DAY,
         "delay_margin_takts": DELAY_MARGIN_TAKTS,
+        "speed_m_per_min": SPEED_M_PER_MIN,
+        "ctu_speed_m_per_min": CTU_SPEED_M_PER_MIN,
         "acr_cycle_s": ACR_CYCLE_S,
         "conv_total_s": CONV_TOTAL_S,
         "ctu_pick_s": CTU_PICK_S,
@@ -317,6 +334,7 @@ def export_js_policy_params() -> dict[str, Any]:
         "agv_max_batch": AGV_MAX_BATCH,
         "agv_batch_window_s": AGV_BATCH_WINDOW_S,
         "agv_load_per_box_s": AGV_LOAD_PER_BOX_S,
+        "agv_instant_batch": AGV_INSTANT_BATCH,
         "agv_xyz_dwell_s": AGV_XYZ_DWELL_S,
         "agv_under_table_travel_s": AGV_UNDER_TABLE_TRAVEL_S,
         "amm_max_batch": AMM_MAX_BATCH,
@@ -325,4 +343,8 @@ def export_js_policy_params() -> dict[str, Any]:
         "amm_supply_full_s": AMM_SUPPLY_FULL_S,
         "amm_wh_load_per_box_s": AMM_WH_LOAD_PER_BOX_S,
         "amm_wh_drop_per_box_s": AMM_WH_DROP_PER_BOX_S,
+        "station_cellcon_ave": STATION_CELLCON_AVE,
+        "station_cellcon_max": STATION_CELLCON_MAX,
+        "station_non_cellcon_ave": STATION_NON_CELLCON_AVE,
+        "station_non_cellcon_max": STATION_NON_CELLCON_MAX,
     }

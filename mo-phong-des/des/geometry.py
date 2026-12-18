@@ -126,6 +126,17 @@ AGV_DEPOT_BAY_XS: tuple[float, ...] = (-9.83, -11.67, -13.50, -15.33, -17.17)  #
 AGV_DEPOT_EX_X = -8.00
 AGV_DEPOT_ZS: tuple[float, ...] = tuple(round(-8.00 - r * 1.90, 2) for r in range(AGV_DEPOT_ROWS))
 
+# AMM Depot: 1 North->South lane x 4 bays = 4 slots (strictly between AMM_RET_S -49.50 & CTU_EX -45.55, North of Green Charge A)
+AMM_DEPOT_ROWS = 1
+AMM_DEPOT_COLS = 4
+AMM_DEPOT_X = -47.55
+AMM_DEPOT_EN_Z = 6.40
+AMM_DEPOT_BAY_ZS: tuple[float, ...] = (13.60, 11.80, 10.00, 8.20)  # col 0 = Front (South, exit), col 3 = Back (North, entry)
+AMM_DEPOT_EX_Z = 15.50
+# Off-track empty Cellcon unloading pocket beside orange P/S sorter (空CELL-C分類位置 + Baffa, -31.30, 2.35; zero CTU blocking)
+AMM_SORTER_IN_XY = (-27.0, 2.35)
+AMM_SORTER_DROP_XY = (-29.0, 2.35)
+
 
 def _ctu_init_slot(idx: int, _n_ctu: int) -> tuple[int, int]:
     """Pack initial CTU fleet front-lanes-first so each lane starts as a nose-to-tail FIFO queue."""
@@ -137,12 +148,17 @@ def _agv_init_slot(idx: int, _n_agv: int) -> tuple[int, int]:
     return idx % AGV_DEPOT_ROWS, (idx // AGV_DEPOT_ROWS) % AGV_DEPOT_COLS
 
 
+def _amm_init_slot(idx: int, _n_amm: int) -> tuple[int, int]:
+    """Pack initial AMMs nose-to-tail from Front bay (col 0) backwards in the 1-way North->South FIFO depot."""
+    return (idx // AMM_DEPOT_COLS) % AMM_DEPOT_ROWS, idx % AMM_DEPOT_COLS
+
+
 def station_xy(unit: str, std_num: int) -> tuple[float, float, float]:
     """Return (x_m, z_m, heading_rad) of vehicle docking point on the CENTRAL through-line aisle (+X West->East).
 
-    Per Detail layout: operators stand on OUTER North/South sides; vehicles travel West->East through
-    the center (z = cz, heading = 0.0) serving STD1..10 on South inner rack (cz + 1.35) and
-    STD20..11 on North inner rack (cz - 1.35, with STD20 opposite STD1 at West end).
+    Per Detail layout & real factory 0.86 m center aisle: operators stand on OUTER North/South sides;
+    vehicles travel West->East through the center (z = cz, heading = 0.0) serving flush STD1..10 on
+    South inner rack (cz + 0.84) and STD20..11 on North inner rack (cz - 0.84, STD20 opposite STD1).
     """
     ox = LINE_ORIGIN_X[unit]
     cz = LINE_CENTER_Z[unit]
@@ -153,9 +169,9 @@ def station_xy(unit: str, std_num: int) -> tuple[float, float, float]:
 
 
 def station_rack_z(unit: str, std_num: int) -> float:
-    """Return Z coordinate of the inner STD rack facing the central vehicle corridor."""
+    """Return Z coordinate of the inner flush STD rack facing the 0.86 m central vehicle corridor."""
     cz = LINE_CENTER_Z[unit]
-    return round(cz + 1.35 if std_num <= 10 else cz - 1.35, 2)
+    return round(cz + 0.84 if std_num <= 10 else cz - 0.84, 2)
 
 
 def station_route_order(unit: str, std_num: int) -> tuple[int, int]:
@@ -346,9 +362,9 @@ def _make_home_positions(
         (AGV_DEPOT_BAY_XS[_agv_init_slot(i, n_agv)[1]], AGV_DEPOT_ZS[_agv_init_slot(i, n_agv)[0]])
         for i in range(n_agv)
     ]
-    # AMM off-track staging strictly NORTH of green charging circle A (-49.5, 17.6), matching Total layout.2 (AY123..BB131)
+    # AMM sequential 1-way FIFO depot bays (1 North->South lane x 4 bays = 4 slots, strictly North of Green Charge A)
     amm_pos = [
-        (round(-47.4, 2), round(9.6 + i * 2.4, 2)) if i < 3 else (round(-45.0 + (i - 3) * 2.1, 2), 19.6)
+        (AMM_DEPOT_X, AMM_DEPOT_BAY_ZS[_amm_init_slot(i, n_amm)[1]])
         for i in range(n_amm)
     ]
     return {"ACR": acr_pos, "CTU": ctu_pos, "AGV": agv_pos, "AMM": amm_pos}

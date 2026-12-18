@@ -365,24 +365,25 @@
     },
     {
       "file": "std_rack.glb",
-      "bytes": 107588,
-      "sha256": "5561ba88e69c69e9",
-      "vertices": 3108,
-      "triangles": 1876,
-      "nodes": 4,
-      "materials": 9,
+      "bytes": 59720,
+      "sha256": "73d4b6f4df48809f",
+      "vertices": 1716,
+      "triangles": 1208,
+      "nodes": 5,
+      "materials": 5,
       "size_m": {
-        "x_width": 0.546,
-        "y_height": 1.119,
-        "z_length": 0.716
+        "x_width": 0.468,
+        "y_height": 0.768,
+        "z_length": 0.821
       },
       "min_y": 0.0,
-      "role": "Giá STD 2 tầng cấp thùng theo phương dọc (rộng 0,46 m x sâu 0,60 m khớp mặt ngắn 366 mm hướng lối đi CTU; tầng trên 768 mm cấp ORI + 非ORI; tầng dưới 318 mm dốc 1,5° phẳng không bậc đẩy trả vỏ 空ORI thẳng từ giá chữ L ra CTU)",
-      "capacity": "Tầng trên 768 mm: cấp dọc ORI/非ORI thông suốt · Tầng dưới 318 mm (dốc 1,5° phẳng không bậc): trả dọc vỏ 空ORI",
-      "reference": "Ảnh hiện trường STD KDTVN (hướng dọc) · Detail layout (見た図 · 矢視図A) · AGV tự động.11.11.2026.pptx (318 / 768 / 1.119 mm)",
+      "role": "Giá STD 2 tầng đặt phẳng mép lối đi 0,86 m (rộng 0,46 m × sâu 0,82 m; tầng trên 768 mm luôn trống ở trạng thái nghỉ, chỉ đặt thùng tạm khi CTU/AGV giao nhận; tầng dưới 318 mm dốc 1,1° đủ 2 khoang nối tiếp trả vỏ 空ORI)",
+      "capacity": "Tầng trên 768 mm: giao nhận tức thời ORI/非ORI (trống khi nghỉ) · Tầng dưới 318 mm: 2 vị trí nối tiếp trả vỏ 空ORI",
+      "reference": "Ảnh hiện trường STD KDTVN phẳng mép làn 0,86 m · Sheet Tổng hợp · AGV tự động.11.11.2026.pptx (318 / 768 mm)",
       "animatable_nodes": [
         "cargo_slot_full",
-        "cargo_slot_empty"
+        "cargo_slot_empty",
+        "cargo_slot_empty_rear"
       ],
       "cargo_slots": [
         {
@@ -392,16 +393,25 @@
             0.768,
             0.0
           ],
-          "note": "Tầng trên 768 mm: thùng đầy ORI + 非ORI đặt dọc (CTU + AGV)"
+          "note": "Tầng trên 768 mm: giao nhận tức thời CTU/AGV (trống mặc định)"
         },
         {
           "name": "cargo_slot_empty",
           "pos_m": [
             0.0,
             0.318,
-            0.0
+            0.13
           ],
-          "note": "Tầng dưới 318 mm phẳng không bậc: vỏ rỗng 空ORI đặt dọc (CTU)"
+          "note": "Tầng dưới 318 mm · Khoang trước (phía lối đi CTU): vỏ 空ORI chờ lấy"
+        },
+        {
+          "name": "cargo_slot_empty_rear",
+          "pos_m": [
+            0.0,
+            0.326,
+            -0.18
+          ],
+          "note": "Tầng dưới 318 mm · Khoang sau (phía công nhân): vị trí đẩy trả vỏ 空ORI thứ 2"
         }
       ]
     },

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -31,6 +32,7 @@ import domain_rules as dr
 def _compute_delivery_theory_minutes(skus: list[BomSku]) -> dict[str, dict[str, Any]]:
     """Compute exact theoretical (free-flow, zero congestion) Lead Time & Cycle Time in minutes from locked Excel + domain_rules."""
     spd = dr.SPEED_M_S
+    ctu_spd = dr.CTU_SPEED_M_S
     out: dict[str, dict[str, Any]] = {}
     for scope_key, unit_filter in (("4line", set(UNITS_ORDER)), ("fuser_1line", {"FUSER"})):
         ret_save = FUSER_ONLY_RETURN_SAVING_M if scope_key == "fuser_1line" else 0.0
@@ -43,8 +45,8 @@ def _compute_delivery_theory_minutes(skus: list[BomSku]) -> dict[str, dict[str, 
             cts: list[tuple[float, float]] = []
             for b in ms:
                 if mode == "CTU":
-                    go_s = b.ctu_go_m / spd
-                    bk_s = max(40.0, b.ctu_back_m - ret_save) / spd
+                    go_s = b.ctu_go_m / ctu_spd
+                    bk_s = max(40.0, b.ctu_back_m - ret_save) / ctu_spd
                     lt_s = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S
                     ct_s = dr.CHARGE_ALLOW_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S + bk_s + dr.CTU_EMPTY_DROP_S
                 elif mode == "AGV":
@@ -78,24 +80,216 @@ def _compute_delivery_theory_minutes(skus: list[BomSku]) -> dict[str, dict[str, 
     return out
 
 
+def _compute_distance_policy_by_line(skus: list[BomSku]) -> dict[str, dict[str, Any]]:
+    """Compute per-line distance -> theoretical lead time -> +2xTakt threshold -> box counts (Meeting 17/12 Rows 4-5)."""
+    spd = dr.SPEED_M_S
+    ctu_spd = dr.CTU_SPEED_M_S
+    out: dict[str, dict[str, Any]] = {}
+    for unit in ("FUSER", "DLP", "CONVEYING ASSY", "IMAGE"):
+        by_mode: dict[str, Any] = {}
+        for mode in ("CTU", "AGV", "AMM"):
+            ms = [b for b in skus if b.unit == unit and b.mode == mode]
+            if not ms:
+                continue
+            w_tot = sum(b.boxes_day for b in ms) or 1.0
+            go_ms: list[float] = []
+            lts: list[float] = []
+            trigs: list[float] = []
+            tot_boxes = 0
+            multi_cnt = 0
+            for b in ms:
+                if mode == "CTU":
+                    gm = b.ctu_go_m
+                    go_s = gm / ctu_spd
+                    base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S
+                elif mode == "AGV":
+                    gm = max(40.0, b.agv_go_m)
+                    go_s = gm / spd
+                    base_lt = dr.AGV_BATCH_WINDOW_S + go_s + dr.AGV_LINE_OP_S
+                else:
+                    gm = b.amm_go_m
+                    go_s = gm / spd
+                    base_lt = go_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
+                pol = dr.compute_sku_pull_policy(mode=mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt)
+                go_ms.append(gm)
+                lts.append(base_lt)
+                trigs.append(pol.trig_lt)
+                tot_boxes += pol.max_boxes
+                if pol.max_boxes > 1:
+                    multi_cnt += 1
+            go_wavg = sum(g * b.boxes_day for g, b in zip(go_ms, ms)) / w_tot
+            lt_wavg = sum(v * b.boxes_day for v, b in zip(lts, ms)) / w_tot
+            tr_wavg = sum(v * b.boxes_day for v, b in zip(trigs, ms)) / w_tot
+            by_mode[mode] = {
+                "sku_count": len(ms),
+                "boxes_on_line": int(tot_boxes),
+                "multi_box_skus": int(multi_cnt),
+                "boxes_day": round(sum(b.boxes_day for b in ms), 2),
+                "go_min_m": round(min(go_ms), 1),
+                "go_avg_m": round(go_wavg, 1),
+                "go_max_m": round(max(go_ms), 1),
+                "theory_lt_avg_min": round(lt_wavg / 60.0, 2),
+                "trig_2takt_avg_min": round(tr_wavg / 60.0, 2),
+            }
+        out[unit] = by_mode
+    return out
+
+
+def _select_ds1_morning_prestage(
+    base_pkg: dict[str, Any],
+    skus: list[BomSku],
+    hours_cov: float = 3.8,
+    top_n_pairs: int = 6,
+    modes: tuple[str, ...] = ("AGV",),
+) -> tuple[tuple[tuple[str, int], ...], dict[str, Any]]:
+    """Countermeasure 1 (DS1): Pre-stage start-of-day buffer boxes at the top aisle-blocking bottleneck K-stations."""
+    rc = base_pkg.get("aux", {}).get("root_cause", {})
+    top_pairs_raw = rc.get("top_blocking_stations", [])[:top_n_pairs]
+    pairs: list[tuple[str, set[int], str, float]] = []
+    for item in top_pairs_raw:
+        ks = {int(tok.lstrip("K")) for tok in item["pair_k"].split("/") if tok.lstrip("K").isdigit()}
+        pairs.append((item["unit"], ks, item["pair_k"], float(item.get("block_min_day", 0.0))))
+
+    frac = max(0.0, min(1.0, hours_cov / (dr.SHIFT_EXACT_S / 3600.0)))
+    overrides: list[tuple[str, int]] = []
+    by_station: dict[tuple[str, str], dict[str, Any]] = {}
+    sku_rows: list[dict[str, Any]] = []
+    for b in skus:
+        if b.mode not in modes:
+            continue
+        matched_pair = None
+        for u, ks, plbl, bmin in pairs:
+            if b.unit == u and b.std_num in ks:
+                matched_pair = (plbl, bmin)
+                break
+        if matched_pair is None:
+            continue
+        add_b = max(1, math.ceil(b.boxes_day * frac))
+        overrides.append((b.part_no, add_b))
+        sku_rows.append({
+            "part_no": b.part_no,
+            "part_name": b.part_name,
+            "unit": b.unit,
+            "std": b.std,
+            "process_k": b.process_k,
+            "mode": b.mode,
+            "boxes_day": round(b.boxes_day, 2),
+            "prestage_boxes": add_b,
+        })
+        st_key = (b.unit, b.process_k)
+        st_rec = by_station.setdefault(st_key, {
+            "unit": b.unit,
+            "process_k": b.process_k,
+            "std": b.std,
+            "pair_k": matched_pair[0],
+            "block_min_day": matched_pair[1],
+            "sku_count": 0,
+            "prestage_boxes": 0,
+            "boxes_day": 0.0,
+        })
+        st_rec["sku_count"] += 1
+        st_rec["prestage_boxes"] += add_b
+        st_rec["boxes_day"] = round(st_rec["boxes_day"] + b.boxes_day, 2)
+
+    plan = {
+        "hours_cov": round(hours_cov, 2),
+        "top_n_pairs": top_n_pairs,
+        "modes": list(modes),
+        "rear_cap_max": dr.STATION_NON_CELLCON_MAX,
+        "sku_count": len(overrides),
+        "total_prestage_boxes": sum(n for _, n in overrides),
+        "stations": sorted(by_station.values(), key=lambda x: -x["prestage_boxes"]),
+        "top_skus": sorted(sku_rows, key=lambda x: -x["prestage_boxes"])[:20],
+    }
+    return tuple(overrides), plan
+
+
+def _select_ds2_fault_delay_overrides(
+    base_pkg: dict[str, Any],
+    skus: list[BomSku],
+    target_takts: float = 6.0,
+) -> tuple[tuple[tuple[str, float], ...], dict[str, Any]]:
+    """Countermeasure 2 (DS2): Raise congestion/error delay margin (k x Takt) ONLY for fault-causing SKUs."""
+    spd = dr.SPEED_M_S
+    ctu_spd = dr.CTU_SPEED_M_S
+    rc = base_pkg.get("aux", {}).get("root_cause", {})
+    fault_parts = list(rc.get("all_fault_part_nos") or [x["part_no"] for x in rc.get("top_stop_skus", []) if x.get("stop_min_day", 0.0) > 0.0])
+    fault_set = set(fault_parts)
+    sku_by_part = {b.part_no: b for b in skus}
+
+    overrides: list[tuple[str, float]] = []
+    changed_rows: list[dict[str, Any]] = []
+    tot_old_boxes = 0
+    tot_new_boxes = 0
+    same_box_cnt = 0
+    for part_no in fault_parts:
+        b = sku_by_part.get(part_no)
+        if b is None:
+            continue
+        if b.mode == "CTU":
+            go_s = b.ctu_go_m / ctu_spd
+            base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S
+        elif b.mode == "AGV":
+            go_s = max(40.0, b.agv_go_m) / spd
+            base_lt = dr.AGV_BATCH_WINDOW_S + go_s + dr.AGV_LINE_OP_S
+        else:
+            go_s = b.amm_go_m / spd
+            base_lt = go_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
+        p2 = dr.compute_sku_pull_policy(mode=b.mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt, delay_margin_takts=dr.DELAY_MARGIN_TAKTS)
+        pk = dr.compute_sku_pull_policy(mode=b.mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt, delay_margin_takts=target_takts)
+        overrides.append((part_no, float(target_takts)))
+        tot_old_boxes += p2.max_boxes
+        tot_new_boxes += pk.max_boxes
+        if pk.max_boxes == p2.max_boxes:
+            same_box_cnt += 1
+        changed_rows.append({
+            "part_no": b.part_no,
+            "unit": b.unit,
+            "std": b.std,
+            "process_k": b.process_k,
+            "mode": b.mode,
+            "old_rop_pcs": round(p2.rop, 1),
+            "new_rop_pcs": round(pk.rop, 1),
+            "old_boxes": int(p2.max_boxes),
+            "new_boxes": int(pk.max_boxes),
+            "delta_boxes": int(pk.max_boxes - p2.max_boxes),
+        })
+
+    plan = {
+        "target_takts": float(target_takts),
+        "target_delay_min": round(target_takts * dr.TAKT_S / 60.0, 2),
+        "fault_sku_count": len(overrides),
+        "unchanged_sku_count": len(skus) - len(fault_set),
+        "same_box_earlier_call_count": same_box_cnt,
+        "extra_boxes_total": int(tot_new_boxes - tot_old_boxes),
+        "top_changes": sorted(changed_rows, key=lambda x: (-x["delta_boxes"], -(x["new_rop_pcs"] - x["old_rop_pcs"])))[:25],
+    }
+    return tuple(overrides), plan
+
+
 def _select_tier1_local_buffer_overrides(
     base_pkg: dict[str, Any],
     skus: list[BomSku],
     max_skus: int = 20,
-    rear_cap_upgraded: int = 12,
+    rear_cap_upgraded: int = dr.STATION_NON_CELLCON_MAX,
 ) -> tuple[tuple[tuple[str, int], ...], list[dict[str, Any]]]:
-    """Select targeted +1 box local buffer overrides for top stopping SKUs strictly within the Photo-5 2x3T (12-box) ceiling."""
+    """Select targeted +1 box local buffer overrides for top stopping SKUs strictly within station capacity (Max 11 rear / Max 3 Cellcon)."""
     spd = dr.SPEED_M_S
+    ctu_spd = dr.CTU_SPEED_M_S
     st_boxes: dict[tuple[str, str], int] = {}
+    st_amm_boxes: dict[tuple[str, str], int] = {}
     for b in skus:
         if b.mode == "CTU":
-            base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + (b.ctu_go_m / spd) + dr.CTU_SWAP_S
+            base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + (b.ctu_go_m / ctu_spd) + dr.CTU_SWAP_S
         elif b.mode == "AGV":
             base_lt = dr.AGV_BATCH_WINDOW_S + (max(40.0, b.agv_go_m) / spd) + dr.AGV_LINE_OP_S
         else:
-            continue
+            base_lt = (b.amm_go_m / spd) + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
         pol = dr.compute_sku_pull_policy(mode=b.mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt)
-        st_boxes[(b.unit, b.std)] = st_boxes.get((b.unit, b.std), 0) + pol.max_boxes
+        if b.mode == "AMM":
+            st_amm_boxes[(b.unit, b.std)] = st_amm_boxes.get((b.unit, b.std), 0) + pol.max_boxes
+        else:
+            st_boxes[(b.unit, b.std)] = st_boxes.get((b.unit, b.std), 0) + pol.max_boxes
 
     overrides: list[tuple[str, int]] = []
     plan_log: list[dict[str, Any]] = []
@@ -106,8 +300,11 @@ def _select_tier1_local_buffer_overrides(
         mode = item["mode"]
         st_key = (item["unit"], item["std"])
         if mode == "AMM":
-            overrides.append((item["part_no"], 1))
-            plan_log.append({**item, "added_boxes": 1, "new_station_boxes": st_boxes.get(st_key, 0), "upgrade_2t_to_3t": False})
+            cur_amm = st_amm_boxes.get(st_key, 0)
+            if cur_amm + 1 <= dr.STATION_CELLCON_MAX:
+                st_amm_boxes[st_key] = cur_amm + 1
+                overrides.append((item["part_no"], 1))
+                plan_log.append({**item, "added_boxes": 1, "new_station_boxes": cur_amm + 1, "upgrade_2t_to_3t": False})
         else:
             cur_st = st_boxes.get(st_key, 0)
             if cur_st + 1 <= rear_cap_upgraded:
@@ -117,7 +314,7 @@ def _select_tier1_local_buffer_overrides(
                     **item,
                     "added_boxes": 1,
                     "new_station_boxes": cur_st + 1,
-                    "upgrade_2t_to_3t": (cur_st + 1) > 10,
+                    "upgrade_2t_to_3t": (cur_st + 1) > dr.STATION_NON_CELLCON_AVE,
                 })
     return tuple(overrides), plan_log
 
@@ -147,11 +344,11 @@ def run_all() -> dict[str, Any]:
     for n in (7, 8, 9, 10):
         batch_items.append(("acr_grid", None, SimConfig(f"ACR={n} (Chỉ xuất hàng + HAN-CON)", n_acr=n, n_ctu=28, n_agv=20, n_amm=2)))
     for n in (20, 21, 22, 23, 24, 25, 26, 27, 28):
-        batch_items.append(("ctu_grid", None, SimConfig(f"CTU={n} (1-1, 25 m/ph, sạc 20s, A=100%)", n_acr=12, n_ctu=n, n_agv=20, n_amm=2)))
+        batch_items.append(("ctu_grid", None, SimConfig(f"CTU={n} (1-1, CTU 30 m/phút, sạc 20s, A=100%)", n_acr=12, n_ctu=n, n_agv=20, n_amm=2)))
     for n in (12, 13, 14, 15, 16, 17, 18, 19):
-        batch_items.append(("agv_grid", None, SimConfig(f"AGV={n} (V/W gốc A, ≤3 khác CĐ, 100+100s)", n_acr=12, n_ctu=28, n_agv=n, n_amm=2)))
+        batch_items.append(("agv_grid", None, SimConfig(f"AGV={n} (V/W gốc A, AGV gom tức thời ≤3 khác CĐ, 100+100s)", n_acr=12, n_ctu=28, n_agv=n, n_amm=2)))
     for n in (1, 2, 3):
-        batch_items.append(("amm_grid", None, SimConfig(f"AMM={n} (≤6 Cellcon, 127s/hộp, sạc 20s)", n_acr=12, n_ctu=28, n_agv=20, n_amm=n)))
+        batch_items.append(("amm_grid", None, SimConfig(f"AMM={n} (≤5 Cellcon cùng nhánh, 127s/hộp, sạc 20s)", n_acr=12, n_ctu=28, n_agv=20, n_amm=n)))
 
     # 3. Sensitivity Sweeps
     q1_specs = [
@@ -179,39 +376,40 @@ def run_all() -> dict[str, Any]:
     ])
 
     q3_specs = [
-        ("Gom tự do (cùng CĐ, gộp trả vỏ, nới 300s, cấp+thu 74s) · 13 AGV", 13, False, False, False, 37.0, 0.0),
-        ("Thêm luật ≠ công đoạn (gộp trả vỏ, nới 300s, cấp+thu 74s) · 13 AGV", 13, False, True, False, 37.0, 0.0),
-        ("Cắt cứng 300s, ≠ CĐ, tách Under Table, cấp+thu 74s · 15 AGV", 15, True, True, True, 30.0, 0.0),
-        ("Chuẩn Excel (2): gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 15 AGV", 15, True, True, True, 43.0, 0.0),
-        ("Chuẩn Excel (2): gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 16 AGV", 16, True, True, True, 43.0, 0.0),
-        ("Chuẩn Excel (2): gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 17 AGV", 17, True, True, True, 43.0, 0.0),
-        ("Dự phòng thao tác AGV chậm (cấp+thu 120s) · 17 AGV", 17, True, True, True, 53.0, 0.0),
-        ("Đối chiếu bãi xa cũ (+86 m/vòng như AMM), cấp+thu 100s · 19 AGV", 19, True, True, True, 43.0, -86.0),
-        ("Chạy lẻ 1 thùng/chuyến, gốc A, cấp+thu 100s · 27 AGV", 27, True, True, True, 43.0, 0.0),
+        ("Gom tự do cũ (chờ 300s, cùng CĐ, gộp trả vỏ, cấp+thu 74s) · 13 AGV", 13, False, False, False, 37.0, 0.0, False),
+        ("Thêm luật ≠ công đoạn (chờ 300s, gộp trả vỏ, cấp+thu 74s) · 13 AGV", 13, False, True, False, 37.0, 0.0, False),
+        ("Cắt cứng 300s cũ, ≠ CĐ, tách Under Table, cấp+thu 74s · 15 AGV", 15, True, True, True, 30.0, 0.0, False),
+        ("Đối chiếu chờ gom 300s cũ: gốc A, ≠ CĐ, cấp+thu 100s · 16 AGV", 16, True, True, True, 43.0, 0.0, False),
+        ("Chuẩn AGV gom tức thời: gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 15 AGV", 15, True, True, True, 43.0, 0.0, True),
+        ("Chuẩn AGV gom tức thời: gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 16 AGV", 16, True, True, True, 43.0, 0.0, True),
+        ("Chuẩn AGV gom tức thời: gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 17 AGV", 17, True, True, True, 43.0, 0.0, True),
+        ("Dự phòng thao tác AGV chậm (AGV gom tức thời, cấp+thu 120s) · 17 AGV", 17, True, True, True, 53.0, 0.0, True),
+        ("Đối chiếu bãi xa cũ (+86 m/vòng như AMM), cấp+thu 100s · 19 AGV", 19, True, True, True, 43.0, -86.0, True),
+        ("Chạy lẻ 1 thùng/chuyến, gốc A, cấp+thu 100s · 27 AGV", 27, True, True, True, 43.0, 0.0, True),
     ]
-    for lbl, ng, strict_w, diff_p, sep_ut, dwell, delta_m in q3_specs:
+    for lbl, ng, strict_w, diff_p, sep_ut, dwell, delta_m, inst_b in q3_specs:
         mb = 1 if "Chạy lẻ 1" in lbl else 3
         batch_items.append((
             "q3_agv",
             None,
             SimConfig(
                 lbl, n_acr=12, n_ctu=28, n_agv=ng, n_amm=2,
-                agv_max_batch=mb, agv_strict_window=strict_w,
+                agv_max_batch=mb, agv_instant_batch=inst_b, agv_strict_window=strict_w,
                 agv_different_process_only=diff_p, agv_separate_under_table=sep_ut,
                 agv_xyz_dwell_s=dwell, agv_rt_delta_m=delta_m,
             ),
         ))
 
     q4_specs = [
-        ("CTU A=100% · sạc 10 s (C1J cũ) · 25 CTU", 25, 1.00, 10.0, True),
-        ("CTU A=100% · sạc 20 s (Excel 2) · 25 CTU", 25, 1.00, 20.0, True),
-        ("CTU A=100% · sạc 30 s (RFID thực tế) · 25 CTU", 25, 1.00, 30.0, True),
+        ("CTU A=100% · CTU 30 m/phút · sạc 10 s · 25 CTU", 25, 1.00, 10.0, True),
+        ("CTU A=100% · CTU 30 m/phút · sạc 20 s · 25 CTU", 25, 1.00, 20.0, True),
+        ("CTU A=100% · CTU 30 m/phút · sạc 30 s (RFID thực tế) · 25 CTU", 25, 1.00, 30.0, True),
         ("CTU A=100% · tốc độ đo 0,50/0,164 m/s (sạc 30 s) · 25 CTU", 25, 1.00, 30.0, False),
-        ("CTU A=98% · sạc 20 s (Excel 2) · 26 CTU", 26, 0.98, 20.0, True),
-        ("CTU A=95% · sạc 20 s (Excel 2) · 27 CTU", 27, 0.95, 20.0, True),
-        ("CTU A=90% · sạc 20 s (Excel 2) · 29 CTU", 29, 0.90, 20.0, True),
-        ("CTU A=90% · sạc 20 s (Excel 2) · 30 CTU", 30, 0.90, 20.0, True),
-        ("CTU A=85% · sạc 20 s (Excel 2) · 31 CTU", 31, 0.85, 20.0, True),
+        ("CTU A=98% · CTU 30 m/phút · sạc 20 s · 26 CTU", 26, 0.98, 20.0, True),
+        ("CTU A=95% · CTU 30 m/phút · sạc 20 s · 27 CTU", 27, 0.95, 20.0, True),
+        ("CTU A=90% · CTU 30 m/phút · sạc 20 s · 29 CTU", 29, 0.90, 20.0, True),
+        ("CTU A=90% · CTU 30 m/phút · sạc 20 s · 30 CTU", 30, 0.90, 20.0, True),
+        ("CTU A=85% · CTU 30 m/phút · sạc 20 s · 31 CTU", 31, 0.85, 20.0, True),
         ("CTU A=27,3% (chạy thử 3/11 OK) · 31 CTU", 31, 0.273, 20.0, True),
     ]
     for lbl, nc, av, chg, xl_sp in q4_specs:
@@ -314,15 +512,19 @@ def run_all() -> dict[str, Any]:
     q8_fuser_vs_4line = buckets["q8_fuser_vs_4line"]
     packages = buckets["packages"]
 
-    # 4b. Meeting 2026-12-17 Row-13 Diagnostic 3-Tier Kaizen Tree (built strictly from PA B's actual top stopping SKUs;
-    #     never alters locked +2xTakt baseline in domain_rules.py)
+    # 4b. Meeting 2026-12-17 Row-13 Diagnostic 3-Tier Kaizen Tree + Dedicated Line-Stop Countermeasures (DS1 & DS2)
+    #     (Built strictly from PA B's actual root-cause metrics; never alters locked +2xTakt baseline in domain_rules.py)
     rec_pkg = next(p for p in packages if p["key"] == "4line_recommended")
-    tier1_overrides, tier1_plan = _select_tier1_local_buffer_overrides(rec_pkg, skus, max_skus=15, rear_cap_upgraded=12)
+    tier1_overrides, tier1_plan = _select_tier1_local_buffer_overrides(rec_pkg, skus, max_skus=15, rear_cap_upgraded=11)
+    ds1_half_ov, ds1_half_plan = _select_ds1_morning_prestage(rec_pkg, skus, hours_cov=3.8, top_n_pairs=6, modes=("AGV",))
+    ds1_full_ov, ds1_full_plan = _select_ds1_morning_prestage(rec_pkg, skus, hours_cov=7.6, top_n_pairs=6, modes=("AGV",))
+    ds2_x4_ov, ds2_x4_plan = _select_ds2_fault_delay_overrides(rec_pkg, skus, target_takts=4.0)
+    ds2_x6_ov, ds2_x6_plan = _select_ds2_fault_delay_overrides(rec_pkg, skus, target_takts=6.0)
     q9_cfgs = [
         (
             "kaizen_tier1_local_buf",
             SimConfig(
-                f"Tầng 1 — Cải tạo giá 2T→3T & thêm +1 th cục bộ ({len(tier1_overrides)} mã nóng) · PA B (59 xe)",
+                f"Tầng 1 — Thêm +1 th cục bộ trong trần tối đa 11 th/K ({len(tier1_overrides)} mã nóng) · PA B (59 xe)",
                 n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
                 line_wait_on_stockout=True, hot_sku_extra_boxes=tier1_overrides,
             ),
@@ -338,22 +540,84 @@ def run_all() -> dict[str, Any]:
         (
             "kaizen_tier2_combo",
             SimConfig(
-                f"Tầng 2b — Kết hợp Cải tạo giá 2T→3T ({len(tier1_overrides)} mã) + Hốc tránh AGV · PA B (59 xe)",
+                f"Tầng 2b — Kết hợp Thêm cục bộ trần tối đa 11 th/K ({len(tier1_overrides)} mã) + Hốc tránh AGV · PA B (59 xe)",
                 n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
                 line_wait_on_stockout=True, hot_sku_extra_boxes=tier1_overrides, agv_bypass_line_lock=True,
             ),
         ),
+        (
+            "ds1_morning_agv_half",
+            SimConfig(
+                f"Đối sách 1a — Buffer đầu ngày nửa ca (3,8h · +{ds1_half_plan['total_prestage_boxes']} th AGV tại 6 cặp K tắc) · PA B",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, morning_prestage_extra_boxes=ds1_half_ov,
+            ),
+        ),
+        (
+            "ds1_morning_agv_full",
+            SimConfig(
+                f"Đối sách 1b — Buffer đầu ngày đủ cả ngày (7,6h · +{ds1_full_plan['total_prestage_boxes']} th AGV tại 6 cặp K tắc) · PA B",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, morning_prestage_extra_boxes=ds1_full_ov,
+            ),
+        ),
+        (
+            "ds2_fault_x4_takt",
+            SimConfig(
+                f"Đối sách 2a — Tăng buffer kẹt & lỗi lên ×4 Takt riêng {ds2_x4_plan['fault_sku_count']} mã gây lỗi (+{ds2_x4_plan['extra_boxes_total']} th) · PA B",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, fault_sku_delay_takts=ds2_x4_ov,
+            ),
+        ),
+        (
+            "ds2_fault_x6_takt",
+            SimConfig(
+                f"Đối sách 2b — Tăng buffer kẹt & lỗi lên ×6 Takt riêng {ds2_x6_plan['fault_sku_count']} mã gây lỗi (+{ds2_x6_plan['extra_boxes_total']} th) · PA B",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, fault_sku_delay_takts=ds2_x6_ov,
+            ),
+        ),
+        (
+            "ds_combo_ds1_ds2",
+            SimConfig(
+                f"Kết hợp Đối sách 1a (buffer đầu ngày 3,8h) + Đối sách 2b (×6 Takt riêng {ds2_x6_plan['fault_sku_count']} mã lỗi) · PA B",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, morning_prestage_extra_boxes=ds1_half_ov, fault_sku_delay_takts=ds2_x6_ov,
+            ),
+        ),
+        (
+            "ds_combo_ds2_bay",
+            SimConfig(
+                f"Kết hợp Đối sách 2b (×6 Takt riêng {ds2_x6_plan['fault_sku_count']} mã lỗi) + Hốc tránh AGV (DLP & CONV) · PA B",
+                n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
+                line_wait_on_stockout=True, fault_sku_delay_takts=ds2_x6_ov, agv_bypass_line_lock=True,
+            ),
+        ),
     ]
-    with ProcessPoolExecutor(max_workers=min(3, n_workers)) as pool:
+    with ProcessPoolExecutor(max_workers=min(len(q9_cfgs), n_workers)) as pool:
         q9_res = list(pool.map(_eval_cfg_worker, [(skus, qcfg) for _, qcfg in q9_cfgs]))
     q9_meeting1217_kaizen: list[dict[str, Any]] = []
     for (qkey, _), (s_res, _) in zip(q9_cfgs, q9_res):
         s_res["key"] = qkey
         if qkey in ("kaizen_tier1_local_buf", "kaizen_tier2_combo"):
             s_res["aux"]["tier1_buffer_plan"] = tier1_plan
+        elif qkey == "ds1_morning_agv_half":
+            s_res["aux"]["ds1_plan"] = ds1_half_plan
+        elif qkey == "ds1_morning_agv_full":
+            s_res["aux"]["ds1_plan"] = ds1_full_plan
+        elif qkey == "ds2_fault_x4_takt":
+            s_res["aux"]["ds2_plan"] = ds2_x4_plan
+        elif qkey == "ds2_fault_x6_takt":
+            s_res["aux"]["ds2_plan"] = ds2_x6_plan
+        elif qkey == "ds_combo_ds1_ds2":
+            s_res["aux"]["ds1_plan"] = ds1_half_plan
+            s_res["aux"]["ds2_plan"] = ds2_x6_plan
+        elif qkey == "ds_combo_ds2_bay":
+            s_res["aux"]["ds2_plan"] = ds2_x6_plan
         q9_meeting1217_kaizen.append(s_res)
     buckets["q9_meeting1217_kaizen"] = q9_meeting1217_kaizen
     delivery_theory_min = _compute_delivery_theory_minutes(skus)
+    distance_policy_by_line = _compute_distance_policy_by_line(skus)
     cp_fuser_check = ControlPointNetwork(enable_blocking=True, fuser_only=True)
     min_cp_fuser_m, min_cp_fuser_pair = cp_fuser_check.verify_min_cell_clearance(1.75)
 
@@ -371,6 +635,7 @@ def run_all() -> dict[str, Any]:
             "fuser_only_min_pair": list(min_cp_fuser_pair),
         },
         "delivery_time_theory_min": delivery_theory_min,
+        "distance_policy_by_line": distance_policy_by_line,
         "sources": {
             "source_excel": EXCEL_SRC.name,
             "source_excel_sha256_16": excel_diff.get("new_sha256_16"),
@@ -411,7 +676,7 @@ def run_all() -> dict[str, Any]:
         "=" * 92,
         f"Runtime: {elapsed_s:.2f} s ({n_workers} workers) | Horizon: 5 shifts = 136,850 s active x 5 seeds (11,22,33,44,55)",
         f"ControlPoint Network: {len(cp_check.cells)} cells (~2.0 m, cap=1) | Min clearance: {min_cp_m:.3f} m ({min_cp_pair[0]}<->{min_cp_pair[1]})",
-        "Specs: 25 m/min (0.4167 m/s) | Charge 20 s | AGV V/W (origin A) & 100+100 s/box (1-lane lock) | CTU Pt32 13 s | AMM 127 s/cellcon",
+        "Specs: CTU 30 m/min (0.50 m/s), AGV/AMM 25 m/min (0.4167 m/s) | Charge 20 s | AGV instant batch & 100+100 s/box (1-lane lock) | CTU Pt32 13 s | AMM 127 s/cellcon (same-corridor) | Cap Ave 2/9 Max 3/11",
         "",
         "1. SINGLE-SOURCE EXCEL v2 CHECK (Dữ liệu mô phỏng 4 line 1 (2).xlsx):",
         f"   {excel_diff.get('conclusion', excel_diff.get('reason'))}",
@@ -471,6 +736,7 @@ def run_all() -> dict[str, Any]:
             f"     * {r['label']}: total={r['total_vehicles']} xe | AGV CAPEX=${r['agv_capex_usd']:,} | "
             f"maxStateErr={r['invariants']['max_state_error_s']}s | "
             f"sameProcViol={r['invariants']['agv_same_process_violations']} | "
+            f"crossCorrViol=(AGV={r['aux'].get('agv_cross_corridor_violations', 0)},AMM={r['aux'].get('amm_cross_corridor_violations', 0)}) | "
             f"UT_stops={r['invariants']['agv_under_table_stops']} | "
             f"HAN_C min={r['aux']['hancon_rack_min_boxes']}/{r['params'].get('hancon_rack_capacity', 96)} baffa/sh={r['aux']['hancon_baffa_recycled_per_shift']} "
             f"keyBuf={r['aux']['key_buffers']}"
@@ -536,13 +802,51 @@ def run_all() -> dict[str, Any]:
             f"AMM={dtm['AMM']['lead_avg_min']}/{dtm['AMM']['lead_p95_min']}"
         )
 
-    _fmt_table("15. Q9 — MEETING 2026-12-17 ROW-13 KAIZEN TIERS (PA B 59 XE, LOCKED +2xTAKT BASELINE):", q9_meeting1217_kaizen, "CTU")
+    _fmt_table("15. Q9 — MEETING 2026-12-17 KAIZEN TIERS & COUNTERMEASURES DS1 / DS2 (PA B 59 XE):", q9_meeting1217_kaizen, "CTU")
     for r in q9_meeting1217_kaizen:
         lp_parts = [
             f"{u}={r['line_production'][u]['actual_day_mean']:.1f}/238 ({r['line_production'][u]['stoptime_min_day_mean']:.1f}ph)"
             for u in UNITS_ORDER
         ]
         lines.append(f"     * {r['label']}: {' | '.join(lp_parts)}")
+
+    lines.extend(["", "16. PER-LINE DELIVERY MINUTES & STAGE BREAKDOWN (PA B 59 XE):"])
+    dl_b = rec_pkg.get("delivery_time_by_line_min", {})
+    for u in UNITS_ORDER:
+        um = dl_b.get(u, {})
+        lines.append(
+            f"   - {u:<15s} | CTU={um.get('CTU',{}).get('lead_avg_min',0):.2f}/{um.get('CTU',{}).get('lead_p95_min',0):.2f}ph "
+            f"| AGV={um.get('AGV',{}).get('lead_avg_min',0):.2f}/{um.get('AGV',{}).get('lead_p95_min',0):.2f}ph "
+            f"| AMM={um.get('AMM',{}).get('lead_avg_min',0):.2f}/{um.get('AMM',{}).get('lead_p95_min',0):.2f}ph"
+        )
+    ds_b = rec_pkg.get("delivery_stage_min", {})
+    for fn in ("ACR", "CTU", "AGV", "AMM"):
+        stf = ds_b.get(fn, {})
+        lines.append(
+            f"   - Stage {fn:<3s} (1 trip = {stf.get('cycle_total_min',0):.2f} ph, {stf.get('boxes_per_trip',0):.2f} th/ch): "
+            f"loaded={stf.get('loaded_min',0):.2f} empty={stf.get('empty_min',0):.2f} "
+            f"trackBlk={stf.get('track_block_min',0):.2f} batchW={stf.get('batch_wait_min',0):.2f} "
+            f"minor={stf.get('minor_stop_min',0):.2f} op={stf.get('load_unload_min',0):.2f} chg={stf.get('charge_min',0):.2f} ph"
+        )
+
+    vs_b = rec_pkg.get("vehicle_stats", [])
+    if vs_b:
+        lines.extend(["", "17. PER-VEHICLE RUNTIME SUMMARY BY FLEET (PA B 59 XE):"])
+        for fn in ("ACR", "CTU", "AGV", "AMM"):
+            f_rows = [r for r in vs_b if r["fleet"] == fn]
+            if not f_rows:
+                continue
+            tr_lo = min(r["trips_day"] for r in f_rows)
+            tr_hi = max(r["trips_day"] for r in f_rows)
+            cy_avg = sum(r["cycle_avg_min"] for r in f_rows) / len(f_rows)
+            cy_p95 = max(r["cycle_p95_min"] for r in f_rows)
+            cy_max = max(r["cycle_max_min"] for r in f_rows)
+            ut_lo = min(r["active_util_pct"] for r in f_rows)
+            ut_hi = max(r["active_util_pct"] for r in f_rows)
+            lines.append(
+                f"   - {fn:<3s} ({len(f_rows):2d} xe): trips/day={tr_lo:.1f}..{tr_hi:.1f} | "
+                f"cycle avg/p95/max={cy_avg:.2f}/{cy_p95:.2f}/{cy_max:.2f} ph | active_util={ut_lo:.1f}..{ut_hi:.1f}%"
+            )
 
     OUT_SUMMARY_TXT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return report

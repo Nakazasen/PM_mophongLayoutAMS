@@ -16,6 +16,14 @@ from des.geometry import (
     AGV_DEPOT_ROWS,
     AGV_DEPOT_ZS,
     AMM_CHARGE_XY,
+    AMM_DEPOT_BAY_ZS,
+    AMM_DEPOT_COLS,
+    AMM_DEPOT_EN_Z,
+    AMM_DEPOT_EX_Z,
+    AMM_DEPOT_ROWS,
+    AMM_DEPOT_X,
+    AMM_SORTER_DROP_XY,
+    AMM_SORTER_IN_XY,
     AMS_APRON_FEED_Z_B2,
     AMS_APRON_FEED_Z_B3,
     AMS_EAST_HWY_X,
@@ -383,7 +391,10 @@ class ControlPointNetwork:
         ctu_ret_post = self._add("CTU_RET_POST", -53.55, 7.2, "CTU_CHARGE_Q")
         ctu_charge = self._add("CTU_CHARGE_C", CTU_CHARGE_XY[0], CTU_CHARGE_XY[1], "CTU_CHARGE_Q")
 
-        # 7e. Sequential 1-way FIFO Depots for CTU (9x4=36 bays) and AGV (6x5=30 bays)
+        # 7e. Sequential 1-way FIFO Depots for CTU (9x4=36 bays), AGV (6x5=30 bays), and AMM (1x4=4 bays)
+        #     + dedicated off-track AMM empty-Cellcon sorting pocket beside orange P/S sorter (zero CTU blocking)
+        amm_sorter_in = self._add("AMM_SORTER_IN", AMM_SORTER_IN_XY[0], AMM_SORTER_IN_XY[1], "WH_RET")
+        amm_sorter_drop = self._add("AMM_SORTER_DROP", AMM_SORTER_DROP_XY[0], AMM_SORTER_DROP_XY[1], "EMPTY_BAY")
         self.ctu_en_cids = [self._add(f"CTU_EN_{r}", CTU_DEPOT_EN_X, CTU_DEPOT_ZS[r], "CTU_CHARGE_Q") for r in range(CTU_DEPOT_ROWS)]
         self.ctu_ex_cids = [self._add(f"CTU_EX_{r}", CTU_DEPOT_EX_X, CTU_DEPOT_ZS[r], "CTU_CHARGE_Q") for r in range(CTU_DEPOT_ROWS)]
         self.ctu_bay_cids = [
@@ -395,6 +406,12 @@ class ControlPointNetwork:
         self.agv_bay_cids = [
             [self._add(f"AGV_B_{r}_{p}", AGV_DEPOT_BAY_XS[p], AGV_DEPOT_ZS[r], "WH_OUT") for p in range(AGV_DEPOT_COLS)]
             for r in range(AGV_DEPOT_ROWS)
+        ]
+        self.amm_en_cids = [self._add(f"AMM_EN_{r}", AMM_DEPOT_X, AMM_DEPOT_EN_Z, "CTU_CHARGE_Q") for r in range(AMM_DEPOT_ROWS)]
+        self.amm_ex_cids = [self._add(f"AMM_EX_{r}", AMM_DEPOT_X, AMM_DEPOT_EX_Z, "CTU_CHARGE_Q") for r in range(AMM_DEPOT_ROWS)]
+        self.amm_bay_cids = [
+            [self._add(f"AMM_B_{r}_{p}", AMM_DEPOT_X, AMM_DEPOT_BAY_ZS[p], "CTU_CHARGE_Q") for p in range(AMM_DEPOT_COLS)]
+            for r in range(AMM_DEPOT_ROWS)
         ]
 
         # 8. HAN-CON replenishment flows directly down AMS vertical East conveyor into CELL-入庫 (grey robot)
@@ -449,6 +466,9 @@ class ControlPointNetwork:
             "ctu_main_out": [*ctu_out_mid, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
             "ctu_ret_to_depot": list(wh_ret_ev[:11]),
             "amm_out_prefix": [hanc, *amm_out_pre, xing_amm, *amm_out_post, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
+            "amm_depot_to_hanc": [amm_ret_south[-1], amm_charge, *amm_south_loop, hanc],
+            "amm_main_out": [*amm_out_pre, xing_amm, *amm_out_post, out_merge_amm, *wh_out_ev, xing_33, wh_out_after33, out_merge_agv],
+            "amm_ret_to_depot": [*wh_ret_ev[:6], amm_sorter_in, amm_sorter_drop, *wh_ret_ev[6:16]],
             "agv_out_prefix": [*agv_out_seq, out_merge_agv],
             "shutter_ws_out": [sh_out_pre, sh_out_0, sh_out_1, sh_out_door, sh_out_2, *ws_trunk_out, ws_split],
             "upper_entry": upper_entry,
@@ -723,7 +743,16 @@ class ControlPointNetwork:
             else:
                 seq = list(self.chains["agv_out_prefix"]) + list(self.chains["shutter_ws_out"])
         else:
-            seq = list(self.chains["amm_out_prefix"]) + list(self.chains["shutter_ws_out"])
+            if depot_lane is not None:
+                ex_spine = [self.amm_ex_cids[k] for k in range(depot_lane, -1, -1)]
+                seq = (
+                    [self.amm_bay_cids[depot_lane][0], *ex_spine]
+                    + list(self.chains["amm_depot_to_hanc"])
+                    + list(self.chains["amm_main_out"])
+                    + list(self.chains["shutter_ws_out"])
+                )
+            else:
+                seq = list(self.chains["amm_out_prefix"]) + list(self.chains["shutter_ws_out"])
 
         stop_pos: dict[tuple[int, str, int], int] = {}
         for g_idx, (corr, stops) in enumerate(corridors_stops):
@@ -754,7 +783,10 @@ class ControlPointNetwork:
         elif fleet == "AGV":
             seq.extend(self.chains["agv_ret_suffix"])
         else:
-            seq.extend(self.chains["amm_ret_suffix"])
+            if depot_lane is not None:
+                seq.extend(self.chains["amm_ret_to_depot"])
+            else:
+                seq.extend(self.chains["amm_ret_suffix"])
         return seq, stop_pos
 
     def can_enter(self, mover: ActiveMover, target_cid: int, next_step_idx: int) -> bool:
@@ -802,7 +834,6 @@ class ControlPointNetwork:
             return [[self.cells[c].x, self.cells[c].z] for c in cids]
 
         amm_out_end = self.chains["amm_out_prefix"].index(self.by_name["OUT_MERGE_AMM"]) + 1
-        amm_ret_start = self.chains["amm_ret_suffix"].index(self.by_name["AMM_RET_SPLIT"])
         tracks: dict[str, list[list[float]]] = {
             # Closed seamless C -> 36 -> 1 (Pt1) -> 2 -> East loop matching Total layout.2 (zero gap & zero Cellcon spur)
             "ctu_out": [
@@ -826,11 +857,19 @@ class ControlPointNetwork:
             "agv_branch_out": pts_of([self.agv_ex_cids[0]] + self.chains["agv_out_prefix"]),
             "agv_branch_ret": pts_of([self.by_name["PT33_SPLIT"]] + self.chains["agv_ret_suffix"]),
             "amm_branch_out": pts_of(self.chains["amm_out_prefix"][:amm_out_end]),
-            "amm_branch_ret": pts_of(self.chains["amm_ret_suffix"][amm_ret_start:]),
+            "amm_branch_ret": pts_of(self.chains["amm_depot_to_hanc"]),
+            "amm_sorter_bypass": pts_of([
+                self.by_name["WH_RET_EV_5"],
+                self.by_name["AMM_SORTER_IN"],
+                self.by_name["AMM_SORTER_DROP"],
+                self.by_name["WH_RET_EV_6"],
+            ]),
             "ctu_depot_en": pts_of([self.by_name["WH_RET_EV_10"]] + self.ctu_en_cids),
             "ctu_depot_ex": pts_of(list(reversed(self.ctu_ex_cids)) + [self.by_name["WH_RET_EV_14"]]),
             "agv_depot_en": pts_of([self.by_name["AGV_CHARGE_A"]] + self.agv_en_cids),
             "agv_depot_ex": pts_of(list(reversed(self.agv_ex_cids)) + [self.chains["agv_out_prefix"][0]]),
+            "amm_depot_en": pts_of([self.by_name["WH_RET_EV_15"]] + self.amm_en_cids),
+            "amm_depot_ex": pts_of(list(reversed(self.amm_ex_cids)) + [self.by_name["AMM_RET_S_4"]]),
         }
         if not self.fuser_only:
             tracks["lower_through_out"] = pts_of(
@@ -844,6 +883,8 @@ class ControlPointNetwork:
             tracks[f"ctu_depot_r{r}"] = pts_of([self.ctu_en_cids[r]] + list(reversed(self.ctu_bay_cids[r])) + [self.ctu_ex_cids[r]])
         for r in range(AGV_DEPOT_ROWS):
             tracks[f"agv_depot_r{r}"] = pts_of([self.agv_en_cids[r]] + list(reversed(self.agv_bay_cids[r])) + [self.agv_ex_cids[r]])
+        for r in range(AMM_DEPOT_ROWS):
+            tracks[f"amm_depot_r{r}"] = pts_of([self.amm_en_cids[r]] + list(reversed(self.amm_bay_cids[r])) + [self.amm_ex_cids[r]])
         # Export exact 1:1 Total layout.2 ACR circular tracks (10 vertical NORTH rack lanes L0..L9 + 1 SOUTH conveyor lane E)
         for btag, bkey in (("B3", "b3"), ("B2", "b2")):
             bn = self.by_name

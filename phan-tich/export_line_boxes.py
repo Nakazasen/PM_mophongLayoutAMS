@@ -44,6 +44,10 @@ import project_paths as pp  # noqa: E402
 TAKT_S = dr.TAKT_S
 MACHINES_PER_DAY = dr.MACHINES_PER_DAY
 SPEED_M_S = dr.SPEED_M_S
+CTU_SPEED_M_S = dr.CTU_SPEED_M_S
+STATION_NON_CELLCON_MAX = dr.STATION_NON_CELLCON_MAX
+STATION_NON_CELLCON_AVE = dr.STATION_NON_CELLCON_AVE
+STATION_CELLCON_MAX = dr.STATION_CELLCON_MAX
 ACR_CYCLE_S = dr.ACR_CYCLE_S
 CONV_TOTAL_S = dr.CONV_TOTAL_S
 CTU_PICK_S = dr.CTU_PICK_S
@@ -93,7 +97,7 @@ def compute_all_rows(src_xlsx: Path) -> tuple[list[dict[str, Any]], int]:
     wb = openpyxl.load_workbook(src_xlsx, data_only=True)
     ws = wb["Data"]
     dcol = resolve_data_columns(ws)
-    col_l_idx = dcol["line_boxes"]
+    col_target_idx = dcol.get("line_boxes_after", dcol["line_boxes"])
 
     rows: list[dict[str, Any]] = []
     for r in range(2, ws.max_row + 1):
@@ -115,9 +119,9 @@ def compute_all_rows(src_xlsx: Path) -> tuple[list[dict[str, Any]], int]:
         if f_ctu:
             mode = "CTU"
             go_s = float(ws.cell(r, dcol["ctu_go_s"]).value)
-            go_m = go_s * SPEED_M_S
+            go_m = go_s * CTU_SPEED_M_S
             base_lt = ACR_CYCLE_S + CONV_TOTAL_S + CTU_PICK_S + go_s + CTU_SWAP_S
-            formula_note = f"340+194+26+{go_s:.0f}s + 230s"
+            formula_note = f"340+194+26+{go_s:.0f}s (30m/ph) + 230s"
         elif f_amm:
             mode = "AMM"
             go_m = float(ws.cell(r, dcol["amm_go_m"]).value)
@@ -173,7 +177,7 @@ def compute_all_rows(src_xlsx: Path) -> tuple[list[dict[str, Any]], int]:
         })
     wb.close()
     assert len(rows) == 488, f"Expected 488 Data rows, got {len(rows)}"
-    return rows, col_l_idx
+    return rows, col_target_idx
 
 
 def patch_workbook_col_l_lossless(
@@ -311,17 +315,17 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
     ws1.title = "FUSER_Theo_K"
     ws1.views.sheetView[0].showGridLines = True
 
-    ws1.merge_cells("A1:K1")
+    ws1.merge_cells("A1:M1")
     ws1["A1"] = "BẢNG SỐ LƯỢNG THÙNG CẦN ĐẶT TRÊN LINE — LINE FUSER (CHI TIẾT TỪNG CÔNG ĐOẠN K1–K20)"
     ws1["A1"].font = font_title
     ws1["A1"].fill = fill_navy
     ws1["A1"].alignment = al_l
     ws1.row_dimensions[1].height = 28
 
-    ws1.merge_cells("A2:K2")
+    ws1.merge_cells("A2:M2")
     ws1["A2"] = (
-        "Nguồn: Dữ liệu mô phỏng 4 line 1 (2).xlsx | Takt 115 s · 25 m/phút | Công thức ngưỡng = Đường thông + 2×Takt (230 s) "
-        "[CTU: 340+194+26+Đi+230 | AGV: 300+Đi+100+230 | AMM: Đi+5×127+230, tối đa 5 hộp/chuyến, bỏ dự phòng 900s]"
+        "Nguồn: Dữ liệu mô phỏng 4 line 1 (2).xlsx | Takt 115 s · CTU 30 m/phút · AGV/AMM 25 m/phút | Ngưỡng = Đường thông + 2×Takt (230 s) "
+        "| Sức chứa trạm K theo sheet Tổng hợp: TB 2 Cellcon & 9 ngoài Cellcon · Tối đa 3 Cellcon & 11 ngoài Cellcon (mượn giá cải tạo 2 bên hông, lối thoát 600 mm)"
     )
     ws1["A2"].font = font_sub
     ws1["A2"].fill = fill_sub
@@ -340,6 +344,8 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
         "Tổng số mã",
         "Tổng thùng trên line",
         "Ghi chú mã >1 thùng",
+        "Giá hông (CTU+AGV)",
+        "Dư chỗ tối đa (/11 th)",
     ]
     ws1.row_dimensions[4].height = 30
     for ci, h in enumerate(hdrs_k, start=1):
@@ -361,14 +367,16 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
             f"=C{idx}+E{idx}+G{idx}",
             f"=D{idx}+F{idx}+H{idx}",
             a["multi_note"],
+            f"=F{idx}+H{idx}",
+            f"=MAX(0,{STATION_NON_CELLCON_MAX}-L{idx})",
         ]
         ws1.row_dimensions[idx].height = 20
         for ci, v in enumerate(vals, start=1):
             cell = ws1.cell(idx, ci, v)
-            cell.font = font_bold if ci in (1, 10) else font_data
+            cell.font = font_bold if ci in (1, 10, 12) else font_data
             if idx % 2 == 0:
                 cell.fill = fill_zebra
-            cell.alignment = al_c if ci <= 10 else al_l
+            cell.alignment = al_l if ci == 11 else al_c
             cell.border = bdr
 
     tot_r1 = 25
@@ -380,22 +388,23 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
         "=SUM(G5:G24)", "=SUM(H5:H24)",
         "=SUM(I5:I24)", "=SUM(J5:J24)",
         "127/127 mã FUSER đều giữ 1 thùng/mã",
+        "=SUM(L5:L24)", "=SUM(M5:M24)",
     ]
     for ci, v in enumerate(tot_vals1, start=1):
         cell = ws1.cell(tot_r1, ci, v)
         cell.font = font_bold
         cell.fill = fill_total
-        cell.alignment = al_c if ci <= 10 else al_l
+        cell.alignment = al_l if ci == 11 else al_c
         cell.border = bdr_tot
 
-    widths1 = [15, 11, 14, 18, 14, 18, 16, 20, 13, 18, 34]
+    widths1 = [15, 11, 14, 18, 14, 18, 16, 20, 13, 18, 34, 16, 19]
     for ci, w in enumerate(widths1, start=1):
         ws1.column_dimensions[get_column_letter(ci)].width = w
     ws1.freeze_panes = "A5"
 
     # --- Sheet 2: 4_Line_Theo_K ---
     ws2 = wb.create_sheet("4_Line_Theo_K")
-    ws2.merge_cells("A1:L1")
+    ws2.merge_cells("A1:N1")
     ws2["A1"] = "TỔNG HỢP SỐ LƯỢNG THÙNG TRÊN LINE CHO CẢ 4 DÂY CHUYỀN (80 CÔNG ĐOẠN K1–K20)"
     ws2["A1"].font = font_title
     ws2["A1"].fill = fill_navy
@@ -453,13 +462,15 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
             cell.border = bdr
 
     ws2.row_dimensions[8].height = 24
+    multi_cnt_all = sum(1 for x in rows if x["boxes_on_line"] > 1)
+    one_cnt_all = len(rows) - multi_cnt_all
     grand_vals = [
         "TỔNG 4 LINE", "=SUM(B4:B7)",
         "=SUM(C4:C7)", "=SUM(D4:D7)",
         "=SUM(E4:E7)", "=SUM(F4:F7)",
         "=SUM(G4:G7)", "=SUM(H4:H7)",
         "=SUM(I4:I7)", "=SUM(J4:J7)",
-        "=SUM(K4:K7)", "481 mã giữ 1 thùng · 7 mã siêu nhanh giữ 3–5 thùng",
+        "=SUM(K4:K7)", f"{one_cnt_all} mã giữ 1 thùng · {multi_cnt_all} mã siêu nhanh giữ nhiều thùng",
     ]
     for ci, v in enumerate(grand_vals, start=1):
         cell = ws2.cell(8, ci, v)
@@ -484,6 +495,7 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
         start_u = cur_r
         for k_num in range(1, 21):
             a = _agg_k(unit, k_num)
+            rear_b = a["ctu_boxes"] + a["agv_boxes"]
             vals = [
                 unit, a["k_code"], a["std"],
                 a["amm_skus"], a["amm_boxes"],
@@ -492,17 +504,20 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
                 f"=D{cur_r}+F{cur_r}+H{cur_r}",
                 f"=E{cur_r}+G{cur_r}+I{cur_r}",
                 a["multi_note"],
+                f"=G{cur_r}+I{cur_r}",
+                f"=MAX(0,{STATION_NON_CELLCON_MAX}-M{cur_r})",
             ]
             ws2.row_dimensions[cur_r].height = 20
             has_multi = a["total_boxes"] > a["total_skus"]
+            near_cap = rear_b >= STATION_NON_CELLCON_MAX
             for ci, v in enumerate(vals, start=1):
                 cell = ws2.cell(cur_r, ci, v)
-                cell.font = font_warn if (has_multi and ci in (11, 12)) else (font_bold if ci in (2, 11) else font_data)
-                if has_multi and ci in (11, 12):
+                cell.font = font_warn if ((has_multi and ci in (11, 12)) or (near_cap and ci in (13, 14))) else (font_bold if ci in (2, 11, 13) else font_data)
+                if (has_multi and ci in (11, 12)) or (near_cap and ci in (13, 14)):
                     cell.fill = fill_warn
                 elif cur_r % 2 == 0:
                     cell.fill = fill_zebra
-                cell.alignment = al_c if ci <= 11 else al_l
+                cell.alignment = al_l if ci == 12 else al_c
                 cell.border = bdr
             cur_r += 1
         end_u = cur_r - 1
@@ -514,16 +529,17 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
             f"=SUM(H{start_u}:H{end_u})", f"=SUM(I{start_u}:I{end_u})",
             f"=SUM(J{start_u}:J{end_u})", f"=SUM(K{start_u}:K{end_u})",
             "",
+            f"=SUM(M{start_u}:M{end_u})", f"=SUM(N{start_u}:N{end_u})",
         ]
         for ci, v in enumerate(sub_vals, start=1):
             cell = ws2.cell(cur_r, ci, v)
             cell.font = font_bold
             cell.fill = fill_sec
-            cell.alignment = al_c if ci <= 11 else al_l
+            cell.alignment = al_l if ci == 12 else al_c
             cell.border = bdr_tot
         cur_r += 1
 
-    widths2 = [18, 13, 11, 13, 17, 13, 17, 15, 19, 13, 17, 44]
+    widths2 = [18, 13, 11, 13, 17, 13, 17, 15, 19, 13, 17, 44, 16, 19]
     for ci, w in enumerate(widths2, start=1):
         ws2.column_dimensions[get_column_letter(ci)].width = w
     ws2.freeze_panes = "A11"
@@ -536,7 +552,7 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
         "SL/máy (pcs)", "SL/thùng (pcs)", "Thùng/ngày",
         "Quãng đường đi (m)", "Đường thông (s)", "Kẹt & lỗi 2×Takt (s)",
         "Tổng TG ngưỡng (s)", "Ngưỡng gọi (pcs)", "Ngưỡng / thùng",
-        "Số thùng trên line (Cột L)", "Chi tiết công thức",
+        "Số thùng trên line sau thay đổi (Cột M)", "Chi tiết công thức",
     ]
     ws3.row_dimensions[1].height = 30
     for ci, h in enumerate(hdrs3, start=1):
@@ -572,6 +588,67 @@ def build_per_k_summary_workbook(dst_xlsx: Path, rows: list[dict[str, Any]]) -> 
         ws3.column_dimensions[get_column_letter(ci)].width = w
     ws3.freeze_panes = "A2"
     ws3.auto_filter.ref = f"A1:S{len(rows) + 1}"
+
+    # --- Sheet 4: Khoang_cach_va_Thoi_gian_cap (Meeting 17/12 Rows 4-5 & 14-16) ---
+    ws4 = wb.create_sheet("Khoang_cach_va_TG_cap")
+    ws4.merge_cells("A1:K1")
+    ws4["A1"] = "QUÃNG ĐƯỜNG, THỜI GIAN CẤP LÝ THUYẾT (PHÚT) & TỒN KHO THEO DÂY CHUYỀN"
+    ws4["A1"].font = font_title
+    ws4["A1"].fill = fill_navy
+    ws4["A1"].alignment = al_l
+    ws4.row_dimensions[1].height = 28
+
+    ws4.merge_cells("A2:K2")
+    ws4["A2"] = "Càng đi xa từ kho (FUSER → DLP → CONVEYING → IMAGE), quãng đường tăng → thời gian cấp lý thuyết & ngưỡng gọi hàng (+2×Takt) tăng dần tương ứng."
+    ws4["A2"].font = font_sub
+    ws4["A2"].fill = fill_sub
+    ws4["A2"].alignment = al_l
+    ws4.row_dimensions[2].height = 22
+
+    hdrs4 = [
+        "Dây chuyền", "Loại xe", "Số mã", "Tổng thùng (Cột M)", "Số mã >1 th",
+        "Đường đi Min (m)", "Đường đi TB (m)", "Đường đi Max (m)",
+        "TG cấp đường thông TB (ph)", "TG ngưỡng +2×Takt TB (ph)", "Thùng tiêu thụ/ngày",
+    ]
+    ws4.row_dimensions[4].height = 28
+    for ci, h in enumerate(hdrs4, start=1):
+        c = ws4.cell(4, ci, h)
+        c.font = font_hdr
+        c.fill = fill_blue
+        c.alignment = al_c
+        c.border = bdr
+
+    r4 = 5
+    for unit in ("FUSER", "DLP", "CONVEYING ASSY", "IMAGE"):
+        for mode in ("CTU", "AGV", "AMM"):
+            sub = [x for x in rows if x["unit"] == unit and x["mode"] == mode]
+            if not sub:
+                continue
+            w_tot = sum(x["boxes_day"] for x in sub) or 1.0
+            go_min = min(x["go_m"] for x in sub)
+            go_avg = sum(x["go_m"] * x["boxes_day"] for x in sub) / w_tot
+            go_max = max(x["go_m"] for x in sub)
+            lt_avg_m = (sum(x["base_lt_s"] * x["boxes_day"] for x in sub) / w_tot) / 60.0
+            tr_avg_m = (sum(x["trig_lt_s"] * x["boxes_day"] for x in sub) / w_tot) / 60.0
+            vals4 = [
+                unit, mode, len(sub), sum(x["boxes_on_line"] for x in sub),
+                sum(1 for x in sub if x["boxes_on_line"] > 1),
+                round(go_min, 1), round(go_avg, 1), round(go_max, 1),
+                round(lt_avg_m, 2), round(tr_avg_m, 2), round(sum(x["boxes_day"] for x in sub), 2),
+            ]
+            ws4.row_dimensions[r4].height = 20
+            for ci, v in enumerate(vals4, start=1):
+                cell = ws4.cell(r4, ci, v)
+                cell.font = font_bold if ci in (1, 2, 9, 10) else font_data
+                if r4 % 2 == 0:
+                    cell.fill = fill_zebra
+                cell.alignment = al_l if ci == 1 else (al_r if ci >= 6 else al_c)
+                cell.border = bdr
+            r4 += 1
+    widths4 = [18, 10, 9, 17, 12, 15, 15, 15, 22, 22, 17]
+    for ci, w in enumerate(widths4, start=1):
+        ws4.column_dimensions[get_column_letter(ci)].width = w
+    ws4.freeze_panes = "A5"
 
     dst_xlsx.parent.mkdir(parents=True, exist_ok=True)
     wb.save(dst_xlsx)
