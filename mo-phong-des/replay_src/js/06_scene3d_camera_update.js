@@ -613,6 +613,7 @@ function getStationSkuSlotMap(stKey) {
   const stdLowZ = st.stdZ + st.dir * 0.17;
   const oriSlots = [];
   const agvSlots = [];
+  const overflowSlots = [];
   if (!st.skipBridge) {
     if (hasOricon) {
       // 1) L-stepped Giá cải tiến / Giá Ori (2 slots: Tall T2, Low Step T1 — Tall T1 kept EMPTY for empty Oricon return!)
@@ -634,10 +635,14 @@ function getStationSkuSlotMap(stKey) {
         const sJa = ci === 0 ? '(左)' : '(右)';
         agvSlots.push({ x: agvRackX + ox, y: 1.28, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T3${sVi}`, locJa: `外側AGV棚・3段目${sJa}` });
       });
-      // 3) Upper-tier overflow slots only (NEVER floating over low stepped wing or blocking return slots 1/2/3!)
-      oriSlots.push({ x: oriX + tallOff, y: 1.13, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao (xếp chồng #9)', locJa: '改良段差棚・高段上積' });
-      agvSlots.push({ x: agvRackX + tallOff, y: 1.62, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá AGV · T3 (mượn giá bên cạnh #10)', locJa: '外側AGV棚・隣棚併用' });
-      agvSlots.push({ x: agvRackX + lowOff, y: 1.62, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá AGV · T3 (mượn giá bên cạnh #11)', locJa: '外側AGV棚・隣棚併用' });
+      // 3) Box #9 on free green ESD workbench (when AMM < 3), #10 on upper tall wing (NEVER floating over low stepped wing or blocking return slots 1/2/3!)
+      if ((st.amm_cnt || 0) < 3) {
+        overflowSlots.push({ x: st.wbX, y: 0.975, z: st.wbZ + st.dir * 0.18, yaw: st.wbYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Mặt bàn thao tác xanh (thùng đang dùng #9)', locJa: '作業台上（使用中 #9）' });
+        overflowSlots.push({ x: oriX + tallOff, y: 1.13, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao (xếp chồng #10)', locJa: '改良段差棚・高段上積' });
+      } else {
+        overflowSlots.push({ x: oriX + tallOff, y: 1.13, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao (xếp chồng #9)', locJa: '改良段差棚・高段上積' });
+        overflowSlots.push({ x: agvRackX + tallOff, y: 1.62, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá AGV · T3 (mượn giá bên cạnh #10)', locJa: '外側AGV棚・隣棚併用' });
+      }
     } else {
       // Non-Oricon ONLY (!hasOricon): Tall T2, Tall T1 (Image 2 slot 2), STD lower rear bay (Image 2 slot 3), Low Step T1, then Giá AGV 6 slots
       agvSlots.push({ x: oriX + tallOff, y: 0.78, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao T2', locJa: '改良段差棚・高段2階' });
@@ -659,8 +664,6 @@ function getStationSkuSlotMap(stKey) {
         const sJa = ci === 0 ? '(左)' : '(右)';
         agvSlots.push({ x: agvRackX + ox, y: 1.28, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T3${sVi}`, locJa: `外側AGV棚・3段目${sJa}` });
       });
-      agvSlots.push({ x: oriX + tallOff, y: 1.13, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao (xếp chồng #11)', locJa: '改良段差棚・高段上積' });
-      agvSlots.push({ x: agvRackX + tallOff, y: 1.62, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá AGV · T3 (mượn giá bên cạnh)', locJa: '外側AGV棚・隣棚併用' });
     }
   } else if (!hasOricon) {
     // FUSER K7 / K20 (non-Oricon only, special equipment occupies rear rack area)
@@ -670,7 +673,7 @@ function getStationSkuSlotMap(stKey) {
     oriSlots.push({ x: oriX, y: 0.34, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Khu phụ cạnh bàn thao tác', locJa: '作業台横補助エリア' });
   }
 
-  const allSlots = [...oriSlots, ...agvSlots];
+  const allSlots = [...oriSlots, ...agvSlots, ...overflowSlots];
   const used = new Set();
   const pickSlot = (preferredList, fallbackIdx) => {
     for (const sl of preferredList) {
@@ -946,7 +949,7 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
   //    - STD top tier ALWAYS EMPTY at rest (transient box ONLY during active CTU/AGV handover vAct / brief opAct pull-off)
   //    - STD lower return bay shows empty Oricon ONLY when emp.ctuEmp is active
   //    - Under green workbench NEVER holds full AGV boxes (ONLY empty non-Oricon carton when emp.agvEmp is active)
-  //    - All stored Oricon + AGV boxes sit on side-column Giá Ori (4 slots) + Giá AGV (6 slots) + 1 working slot (Max 11)
+  //    - All stored Oricon + AGV boxes sit on side-column Giá Ori (2 slots) + Giá AGV (6 slots) + green workbench (#9) + tall tier (#10) = Max 10
   //    - Cellcon sits on workbench T2 (2 boxes) + green ESD tabletop (1 active box = Max 3)
   const phaseAnim = simTime * 0.45;
   let opIdx = 0;
@@ -1052,13 +1055,17 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
             }
           }
         }
-        // Overflow boxes (upper tiers only — NEVER over low stepped wing or blocking return slots 1/2/3!)
-        for (const [ox, oy, oz] of [[tallX, 1.13, oriZ], [agvRackX + tallOff, 1.62, agvRackZ], [agvRackX + lowOff, 1.62, agvRackZ]]) {
+        // Overflow boxes (#9 on free green workbench when AMM < 3, #10 on tall wing — NEVER over low stepped wing or blocking return slots 1/2/3!)
+        const wbFree = (!st.hasAmm) || (Math.min(3, Math.max(0, Math.round(ammB))) < 3);
+        const ovSlots = wbFree
+          ? [[st.wbX, 0.975, st.wbZ + st.dir * 0.18, st.wbYaw], [tallX, 1.13, oriZ, st.oriLongYaw]]
+          : [[tallX, 1.13, oriZ, st.oriLongYaw], [agvRackX + tallOff, 1.62, agvRackZ, st.oriLongYaw]];
+        for (const [ox, oy, oz, oyaw] of ovSlots) {
           if (ctuRem >= 1) {
-            poolOriRack.push(ox, oy, oz, st.oriLongYaw, boxSx, 0.92, 0.94);
+            poolOriRack.push(ox, oy, oz, oyaw, boxSx, 0.92, 0.94);
             ctuRem -= 1;
           } else if (agvRem >= 1) {
-            poolAgvBlue.push(ox, oy, oz, st.oriLongYaw, boxSx, 0.92, 0.94);
+            poolAgvBlue.push(ox, oy, oz, oyaw, boxSx, 0.92, 0.94);
             agvRem -= 1;
           }
         }
@@ -1088,12 +1095,6 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
               else poolAgvBlue.push(bx, ty, agvRackZ, st.oriLongYaw, boxSx, 0.92, 0.94);
               agvRem -= 1;
             }
-          }
-        }
-        for (const [ox, oy, oz] of [[tallX, 1.13, oriZ], [agvRackX + tallOff, 1.62, agvRackZ]]) {
-          if (agvRem >= 1) {
-            poolAgvBlue.push(ox, oy, oz, st.oriLongYaw, boxSx, 0.92, 0.94);
-            agvRem -= 1;
           }
         }
       }

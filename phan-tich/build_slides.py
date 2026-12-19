@@ -230,8 +230,8 @@ def make_layout_diagram(path: Path, w_in: float, h_in: float, m: dict[str, Any],
             (11.3, 33.4, 7.6, 6.4, HEX_BLUE_BG, HEX_CTU, "出庫受取(1番)", "97+97s"),
             (11.3, 18.6, 7.6, 13.4, "#E0F2FE", HEX_CTU, "CTU 充電C", "30 m/分・20s\nP/S 281~334m"),
             (1.8, 5.8, 8.6, 10.2, "#DCFCE7", "#16A34A", "4 Cellcon棚\n＋HAN_C棚 7m", "PA2: 8段=96箱"),
-            (11.1, 5.8, 7.8, 10.2, "#DCFCE7", "#16A34A", "AMM 充電A", "25 m/分・同系統\n127s/個・20s"),
-            (21.7, 34.4, 9.2, 15.2, "#FEF9C3", HEX_AGV, "AGV 充電A", "25 m/分・即時混載\n同系統100/200/300s\nV/W 235~263m"),
+            (11.1, 5.8, 7.8, 10.2, "#DCFCE7", "#16A34A", "AMM 充電A", "30 m/分・同系統\n127s/個・20s"),
+            (21.7, 34.4, 9.2, 15.2, "#FEF9C3", HEX_AGV, "AGV 充電A", "30 m/分・2×Takt混載\n同系統≤3箱\nV/W 235~263m"),
             (21.7, 12.2, 9.2, 10.6, "#DCFCE7", "#16A34A", "空オリコン\n返却(32番)", "CTU専用13s\nAGVは通過→33"),
         ]
     else:
@@ -239,8 +239,8 @@ def make_layout_diagram(path: Path, w_in: float, h_in: float, m: dict[str, Any],
             (11.3, 33.4, 7.6, 6.4, HEX_BLUE_BG, HEX_CTU, "Nhận hàng (1)", "97+97 s"),
             (11.3, 18.6, 7.6, 13.4, "#E0F2FE", HEX_CTU, "CTU · Sạc C", "30 m/ph · 20s\nP/S 281-334 m"),
             (1.8, 5.8, 8.6, 10.2, "#DCFCE7", "#16A34A", "4 giá Cellcon\n+ HAN_C 7m", "PA2: 8 tầng=96 vỏ"),
-            (11.1, 5.8, 7.8, 10.2, "#DCFCE7", "#16A34A", "AMM · Sạc A", "25 m/ph · 1 nhánh\n127s/hộp · 20s"),
-            (21.7, 34.4, 9.2, 15.2, "#FEF9C3", HEX_AGV, "AGV · Sạc A", "25 m/ph · tức thời\n100/200/300s · 1 nhánh\nV/W 235-263 m"),
+            (11.1, 5.8, 7.8, 10.2, "#DCFCE7", "#16A34A", "AMM · Sạc A", "30 m/ph · 1 nhánh\n127s/hộp · 20s"),
+            (21.7, 34.4, 9.2, 15.2, "#FEF9C3", HEX_AGV, "AGV · Sạc A", "30 m/ph · 2×Takt\n≤3 th · 1 nhánh\nV/W 235-263 m"),
             (21.7, 12.2, 9.2, 10.6, "#DCFCE7", "#16A34A", "Trả vỏ Oricon\n(điểm 32)", "Riêng CTU 13s\nAGV qua→33"),
         ]
     for x, y, w, h, fc, ec, t1, t2 in wh_boxes:
@@ -470,7 +470,7 @@ def make_stockout_race_chart(path: Path, w_in: float, h_in: float, lang: str) ->
             "3V2L700140 (CTU)\nCONV STD6, 3pcs/th",
         ]
     )
-    # Exact Excel v2 (CTU 30 m/min = 2.0 s/m, AGV 25 m/min = 2.4 s/m + 100 s line, CTU + 194 s conv + 340 s ACR)
+    # Exact Excel v2 (CTU/AGV/AMM all 30 m/min = 2.0 s/m, AGV 100 s line, CTU + 194 s conv + 340 s ACR)
     rigid_m = np.array([2 * 575, 3 * 575, 2 * 345, 3 * 345]) / 60.0
     wait_clear = np.array([577.8, 892.0, 649.6, 880.0]) / 60.0
     wait_delay = np.array([877.8, 1232.0, 949.6, 1220.0]) / 60.0
@@ -584,29 +584,29 @@ def make_cycle_timeline_diagram(path: Path, w_in: float, h_in: float, m: dict[st
             else "1 vòng CTU: trung bình 689 s (tốc độ 30 m/phút, sạc 20 s, dùng tính số xe CTU)",
             ha="center", va="center", fontsize=6.3, fontweight="bold", color=HEX_CTU)
 
-    # Lane 2: AGV (origin A near shutter, 25 m/min, instantaneous same-branch snapshot batching 100/200/300 s, zero post-load wait)
+    # Lane 2: AGV (origin A near shutter, 30 m/min, 2xTakt same-corridor batching, dynamic k x 100 s)
     y2 = 4.02
     ax.text(0, y2 + 1.44,
-            "2. 非オリコン箱：AGV（原点A・25 m/分・同一系統即時混載 100/200/300 s、例：同時2件 AとB）" if is_jp
-            else "2. Thùng ngoài Oricon: AGV (gốc A, 25 m/phút, gom tức thời cùng 1 nhánh 100/200/300 s, ví dụ 2 lệnh A & B)",
+            "2. 非オリコン箱：AGV（原点A・30 m/分・同一系統 2×Takt混載 最大3箱、例：2箱 AとB）" if is_jp
+            else "2. Thùng ngoài Oricon: AGV (gốc A, 30 m/phút, gom cùng 1 nhánh cửa sổ 2×Takt ≤3 thùng, ví dụ 2 mã A & B)",
             fontsize=8.6, fontweight="bold", color=HEX_NAVY)
     segs2 = (
         [
             (0, 100, HEX_AGV, "A準備\n100 s"),
             (100, 100, "#F59E0B", "B準備\n100 s"),
-            (200, 220, "#EA580C", "即出発・行き走行\n平均 199 s（83 m）"),
-            (420, 260, "#9A3412", "供給＋空箱回収*\n100 s/箱（計200 s）"),
-            (680, 410, "#FB923C", "33番右折で原点Aへ帰還\n平均 389 s（162 m）"),
-            (1090, 72, "#10B981", "充電\n20 s"),
+            (200, 180, "#EA580C", "即出発・行き走行\n平均 166 s（83 m）"),
+            (380, 260, "#9A3412", "供給＋空箱回収*\n100 s/箱（計200 s）"),
+            (640, 360, "#FB923C", "33番右折で原点Aへ帰還\n平均 324 s（162 m）"),
+            (1000, 72, "#10B981", "充電\n20 s"),
         ]
         if is_jp
         else [
             (0, 100, HEX_AGV, "Soạn A\n100 s"),
             (100, 100, "#F59E0B", "Soạn B\n100 s"),
-            (200, 220, "#EA580C", "Xuất phát ngay\nĐi TB 199 s (83 m)"),
-            (420, 260, "#9A3412", "Cấp và thu vỏ*\n100 s/th (2 th = 200 s)"),
-            (680, 410, "#FB923C", "Qua 33 rẽ về gốc A\nTB 389 s (162 m)"),
-            (1090, 72, "#10B981", "Sạc\n20 s"),
+            (200, 180, "#EA580C", "Xuất phát ngay\nĐi TB 166 s (83 m)"),
+            (380, 260, "#9A3412", "Cấp và thu vỏ*\n100 s/th (2 th = 200 s)"),
+            (640, 360, "#FB923C", "Qua 33 rẽ về gốc A\nTB 324 s (162 m)"),
+            (1000, 72, "#10B981", "Sạc\n20 s"),
         ]
     )
     for x, w, c, txt in segs2:
@@ -614,35 +614,35 @@ def make_cycle_timeline_diagram(path: Path, w_in: float, h_in: float, m: dict[st
 
     ax.annotate("", xy=(0, y2 - 0.28), xytext=(200, y2 - 0.28),
                 arrowprops={"arrowstyle": "<->", "color": HEX_AGV, "lw": 1.35})
-    ax.text(100, y2 - 0.58, "即時 2×100s（待機0s）" if is_jp else "Tức thời 2×100s (0 s chờ)",
+    ax.text(100, y2 - 0.58, "動的 2×100s（待機0s）" if is_jp else "Động 2×100s (0 s chờ)",
             ha="center", va="center", fontsize=6.1, fontweight="bold", color=HEX_AGV)
     ax.text(230, y2 - 0.58,
-            "*条件A32：同一系統・別工程のみ最大3箱を即時積込(100/200/300 s、300 s待ちなし)。供給＋台下回収＝100 s/箱（43+14+43 s）。" if is_jp
-            else "*Điều kiện A32: chỉ gom cùng 1 nhánh & khác CĐ (≤3 th) tức thời theo thời điểm (100/200/300 s, không chờ 300 s); cấp & thu vỏ 100 s/th.",
+            "*条件A32：同一系統で2×Takt(230 s)以内の最大3箱を動的積込(k×100 s、1箱基準100 s)。供給＋台下回収＝100 s/箱（43+14+43 s）。" if is_jp
+            else "*Điều kiện A32: gom cùng 1 nhánh trong 2×Takt (230 s, ≤3 th), ngưỡng 1 mã chuẩn bị 100 s, thực tế k×100 s; cấp & thu vỏ 100 s/th.",
             ha="left", va="center", fontsize=6.0, color=HEX_MUTED)
 
-    # Lane 3: AMM (25 m/min, same-branch only, 127 s/cellcon, 20 s charge)
+    # Lane 3: AMM (30 m/min, same-branch only, max 6 Cellcon, 127 s/cellcon, 20 s charge)
     y3 = 0.78
     ax.text(0, y3 + 1.44,
-            "3. Cellcon小箱：AMM（原点A・25 m/分・同一系統のみ最大5個を集約、35.01箱/シフト）" if is_jp
-            else "3. Hộp nhỏ Cellcon: AMM (gốc A, 25 m/phút, chỉ gom cùng 1 nhánh tối đa 5 hộp, 35,01 hộp/ngày)",
+            "3. Cellcon小箱：AMM（原点A・30 m/分・同一系統のみ最大6個を集約、35.01箱/シフト）" if is_jp
+            else "3. Hộp nhỏ Cellcon: AMM (gốc A, 30 m/phút, chỉ gom cùng 1 nhánh tối đa 6 hộp, 35,01 hộp/ngày)",
             fontsize=8.7, fontweight="bold", color=HEX_NAVY)
     segs3 = (
         [
-            (0, 260, "#CCFBF1", "空箱発生で要求\n最大5個まで集約"),
-            (260, 210, HEX_AMM, "HAN-C棚で積込\n35 s/個（5個=175 s）"),
-            (470, 310, "#0F766E", "ラインへ移動\n平均 349 s（146 m）"),
-            (780, 290, "#115E59", "蓋開け・空回収・供給*\n計82 s/個（5個=410 s）"),
-            (1070, 278, "#14B8A6", "HAN-C棚へ帰還・仕分け\n平均 450 s + 10 s/個"),
+            (0, 260, "#CCFBF1", "空箱発生で要求\n最大6個まで集約"),
+            (260, 210, HEX_AMM, "HAN-C棚で積込\n35 s/個（6個=210 s）"),
+            (470, 290, "#0F766E", "ラインへ移動\n平均 292 s（146 m）"),
+            (760, 320, "#115E59", "蓋開け・空回収・供給*\n計82 s/個（6個=492 s）"),
+            (1080, 268, "#14B8A6", "HAN-C棚へ帰還・仕分け\n平均 374 s + 10 s/個"),
             (1348, 68, "#10B981", "充電\n20 s"),
         ]
         if is_jp
         else [
-            (0, 260, "#CCFBF1", "Hết 1 hộp gửi lệnh gọi\nChờ gom tối đa 5 hộp"),
-            (260, 210, HEX_AMM, "Lấy tại kệ HAN-C\n35 s/hộp (5 hộp = 175 s)"),
-            (470, 310, "#0F766E", "Chạy ra line\nTB 349 s (146 m)"),
-            (780, 290, "#115E59", "Mở nắp, thu vỏ, cấp đầy*\n82 s/hộp (5 hộp = 410 s)"),
-            (1070, 278, "#14B8A6", "Về kệ HAN-C phân loại\nTB 450 s + 10 s/hộp"),
+            (0, 260, "#CCFBF1", "Hết 1 hộp gửi lệnh gọi\nChờ gom tối đa 6 hộp"),
+            (260, 210, HEX_AMM, "Lấy tại kệ HAN-C\n35 s/hộp (6 hộp = 210 s)"),
+            (470, 290, "#0F766E", "Chạy ra line\nTB 292 s (146 m)"),
+            (760, 320, "#115E59", "Mở nắp, thu vỏ, cấp đầy*\n82 s/hộp (6 hộp = 492 s)"),
+            (1080, 268, "#14B8A6", "Về kệ HAN-C phân loại\nTB 374 s + 10 s/hộp"),
             (1348, 68, "#10B981", "Sạc\n20 s"),
         ]
     )
@@ -664,9 +664,9 @@ def make_floor_vs_des_chart(path: Path, w_in: float, h_in: float, m: dict[str, A
     """Slide 7 left: Hand-calculation floor vs simulated outbound vs recommended plan (live)."""
     is_jp = lang == "jp"
     fleets = (
-        ["ACR\n（AMS倉庫）", "CTU\n（1対1交換）", "AGV\n（最大3箱）", "AMM\n（最大5個）"]
+        ["ACR\n（AMS倉庫）", "CTU\n（1対1交換）", "AGV\n（最大3箱）", "AMM\n（最大6個）"]
         if is_jp
-        else ["ACR\n(kho AMS)", "CTU\n(1 đổi 1)", "AGV\n(gom tối đa 3)", "AMM\n(gom tối đa 5)"]
+        else ["ACR\n(kho AMS)", "CTU\n(1 đổi 1)", "AGV\n(gom tối đa 3)", "AMM\n(gom tối đa 6)"]
     )
     pa = m["pkg_a"]["fleet"]
     pb = m["pkg_b"]["fleet"]
@@ -1182,15 +1182,15 @@ def build_deck(lang: str = "vi") -> Path:
     )
     add_textbox(
         s1, 7.40, 5.84, 5.40, 0.68,
-        "出典：Dữ liệu mô phỏng 4 line 1 (2).xlsx（CTU 30 m/分・AGV/AMM 25 m/分・充電 20秒）" if is_jp
-        else "Nguồn: Dữ liệu mô phỏng 4 line 1 (2).xlsx (CTU 30 m/phút, AGV/AMM 25 m/phút, sạc 20 s)",
+        "出典：Dữ liệu mô phỏng 4 line 1 (2).xlsx（全車種 30 m/分・充電 20秒）" if is_jp
+        else "Nguồn: Dữ liệu mô phỏng 4 line 1 (2).xlsx (tất cả xe 30 m/phút, sạc 20 s)",
         size_pt=8.4, color_hex=HEX_LIGHT_TXT, align=PP_ALIGN.CENTER, margin_lr=0.0, font_name=fn,
     )
     set_notes(
         s1,
-        "本日は、タクト115秒（238台/シフト）でAMS 4ラインを稼働させるために必要なACR・CTU・AGV・AMMの台数算定結果を報告します。顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）に基づき、CTU 30 m/分・AGV/AMM 25 m/分・充電20秒・AGV同一系統即時混載(100/200/300秒)・AMM同一系統127秒/個およびTổng hợpシート工程容量基準（平均2/9・最大3/11箱、中央通路0.86m・避難通路600mm）を反映しています。"
+        "本日は、タクト115秒（238台/シフト）でAMS 4ラインを稼働させるために必要なACR・CTU・AGV・AMMの台数算定結果を報告します。顧客条件ファイル（Dữ liệu mô phỏng 4 line 1 (2).xlsx）に基づき、全車種30 m/分・充電20秒・1品番閾値（AGV準備100s・AMM作業127s）・AGV同一系統2×Takt混載（最大3箱）・AMM同一系統最大6個およびTổng hợpシート工程容量基準（平均2/9・最大3/10箱、中央通路0.86m・避難通路600mm）を反映しています。"
         if is_jp
-        else "Hôm nay trình bày kết quả tính toán số lượng xe ACR, CTU, AGV và AMM cần cho 4 line AMS chạy ở Takt 115 giây (238 máy/ngày), áp dụng đầy đủ bộ điều kiện mới nhất trong Dữ liệu mô phỏng 4 line 1 (2).xlsx (CTU 30 m/phút, AGV/AMM 25 m/phút, sạc 20 giây, AGV gom tức thời cùng 1 nhánh 100/200/300 giây, AMM gom cùng 1 nhánh 127 giây/hộp và tiêu chuẩn trạm K theo sheet Tổng hợp: TB 2/9 · tối đa 3 Cellcon & 11 thùng ngoài Cellcon, hành lang 0,86 m, lối thoát 600 mm).",
+        else "Hôm nay trình bày kết quả tính toán số lượng xe ACR, CTU, AGV và AMM cần cho 4 line AMS chạy ở Takt 115 giây (238 máy/ngày), áp dụng đầy đủ bộ điều kiện mới nhất trong Dữ liệu mô phỏng 4 line 1 (2).xlsx (tất cả thiết bị CTU/AGV/AMM 30 m/phút, sạc 20 giây, ngưỡng 1 mã: AGV chuẩn bị 100 s & AMM 127 s, gom cùng hành lang: AGV cửa sổ 2×Takt 230 s không ép khác K, AMM tối đa 6 hộp Cellcon và tiêu chuẩn ca thao tác theo sheet Tổng hợp: TB 2/9 · tối đa 3 Cellcon & 10 thùng ngoài Cellcon, hành lang 0,86 m, lối thoát 600 mm).",
     )
 
     # ======================================================================
@@ -1261,13 +1261,13 @@ def build_deck(lang: str = "vi") -> Path:
         s2, 7.15, 4.28, 5.28, 2.02,
         (
             [
-                f"1. 消費が速い4品番（1箱に製品3〜5台分）は+2×Takt基準で{min_buf_b}〜{max_buf_b}箱へ増枠。工程容量基準（Tổng hợp：平均2/9・最大3 Cellcon & 11箱/K・避難通路600mm・STD空き）到達時は対策1・対策2またはAGV待避枠を併用。",
-                f"2. 中央1車線(0.86m)でAGV停車（100秒/箱）がCTUを約{ctu_blk_b}%待機させる。上限11箱内での個別増枠＋AGV待避枠の併用で案B実生産は{fmt_num(pb_min,1,lang)}〜{fmt_num(pb_max,1,lang)}台から{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台へ向上（FUSER 1ライン検証は{fuser1_tot}台で{fmt_num(fuser1_act,1,lang)}台）。",
+                f"1. 消費が速い4品番（1箱に製品3〜5台分）は+2×Takt基準で{min_buf_b}〜{max_buf_b}箱へ増枠。工程容量基準（Tổng hợp：平均2/9・最大3 Cellcon & 10箱/K・避難通路600mm・STD空き）到達時は対策1・対策2またはAGV待避枠を併用。",
+                f"2. 中央1車線(0.86m)でAGV停車（100秒/箱）がCTUを約{ctu_blk_b}%待機させる。上限10箱内での個別増枠＋AGV待避枠の併用で案B実生産は{fmt_num(pb_min,1,lang)}〜{fmt_num(pb_max,1,lang)}台から{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台へ向上（FUSER 1ライン検証は{fuser1_tot}台で{fmt_num(fuser1_act,1,lang)}台）。",
             ]
             if is_jp
             else [
-                f"1. Bốn mã cỡ lớn (3 đến 5 máy/thùng) cần để {min_buf_b} đến {max_buf_b} thùng theo mức khóa +2×Takt; sức chứa trạm K theo sheet Tổng hợp là TB 2/9 · Tối đa 3 Cellcon & 11 thùng ngoài Cellcon/K (lối thoát 600 mm, STD để trống).",
-                f"2. Hành lang giữa 0,86 m (1 làn) khiến CTU chờ sau AGV khoảng {ctu_blk_b}%. Kết hợp thêm cục bộ trong trần 11 thùng/K + hốc tránh AGV nâng thực tích Phương án B từ {fmt_num(pb_min,1,lang)}–{fmt_num(pb_max,1,lang)} lên {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy (chạy thử 1 line FUSER chỉ cần {fuser1_tot} xe, đạt {fmt_num(fuser1_act,1,lang)}/238).",
+                f"1. Bốn mã cỡ lớn (3 đến 5 máy/thùng) cần để {min_buf_b} đến {max_buf_b} thùng theo mức khóa +2×Takt; sức chứa ca thao tác theo sheet Tổng hợp là TB 2/9 · Tối đa 3 Cellcon & 10 thùng ngoài Cellcon/K (lối thoát 600 mm, STD để trống).",
+                f"2. Hành lang giữa 0,86 m (1 làn) khiến CTU chờ sau AGV khoảng {ctu_blk_b}%. Kết hợp thêm cục bộ trong trần 10 thùng/K + hốc tránh AGV nâng thực tích Phương án B từ {fmt_num(pb_min,1,lang)}–{fmt_num(pb_max,1,lang)} lên {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy (chạy thử 1 line FUSER chỉ cần {fuser1_tot} xe, đạt {fmt_num(fuser1_act,1,lang)}/238).",
             ]
         ),
         size_pt=9.8 if is_jp else 10.2, space_after_pt=12.0, font_name=fn,
@@ -1275,16 +1275,16 @@ def build_deck(lang: str = "vi") -> Path:
 
     add_textbox(
         s2, 0.60, 6.68, 12.13, 0.26,
-        "注記：全計算は Dữ liệu mô phỏng 4 line 1 (2).xlsx 準拠（CTU 30 m/分・AGV/AMM 25 m/分・充電20秒・AGV同一系統即時混載 100/200/300秒・AMM同一系統 127秒）。"
+        "注記：全計算は Dữ liệu mô phỏng 4 line 1 (2).xlsx 準拠（全車種 30 m/分・充電20秒・AGV閾値100s/同一系統2×Takt混載・AMM閾値127s/最大6個）。"
         if is_jp
-        else "Ghi chú: Toàn bộ tính toán áp dụng đúng file Dữ liệu mô phỏng 4 line 1 (2).xlsx (CTU 30 m/phút, AGV/AMM 25 m/phút, sạc 20 s, AGV gom tức thời cùng 1 nhánh 100/200/300 s, AMM cùng 1 nhánh 127 s).",
+        else "Ghi chú: Toàn bộ tính toán áp dụng đúng file Dữ liệu mô phỏng 4 line 1 (2).xlsx (CTU/AGV/AMM 30 m/phút, sạc 20 s, ngưỡng 1 mã AGV 100 s & AMM 127 s, AGV gom 2×Takt cùng nhánh, AMM ≤6 hộp).",
         size_pt=8.0, color_hex=HEX_MUTED, margin_lr=0.0, font_name=fn,
     )
     set_notes(
         s2,
-        f"要点は4つです。4ライン合計は1,095.07箱/シフトで、従来のFlexSim試算（FUSERの23品番、37.7箱/シフト）の29倍です。必要台数は{tot_a}〜{tot_c}台で、推奨案Bは{tot_b}台です。実ライン停止モードでは、案Bの実生産は{fmt_num(pb_min,1,lang)}〜{fmt_num(pb_max,1,lang)}/238台ですが、Tổng hợpシート容量基準（平均2/9・最大3 Cellcon & 11箱/K、避難通路600mm）内での個別増枠とAGV待避枠の併用で{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台（停止{fmt_num(kz_st_min,1,lang)}〜{fmt_num(kz_st_max,1,lang)}分/日）まで改善します。FUSER 1ライン単独検証は{fuser1_tot}台で{fmt_num(fuser1_act,1,lang)}/238台を達成。AGV参考単価は8,857 USD/台で、{fb['AGV']}台で{cost_b}です。"
+        f"要点は4つです。4ライン合計は1,095.07箱/シフトで、従来のFlexSim試算（FUSERの23品番、37.7箱/シフト）の29倍です。必要台数は{tot_a}〜{tot_c}台で、推奨案Bは{tot_b}台です。実ライン停止モードでは、案Bの実生産は{fmt_num(pb_min,1,lang)}〜{fmt_num(pb_max,1,lang)}/238台ですが、Tổng hợpシート容量基準（平均2/9・最大3 Cellcon & 10箱/K、避難通路600mm）内での個別増枠とAGV待避枠の併用で{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台（停止{fmt_num(kz_st_min,1,lang)}〜{fmt_num(kz_st_max,1,lang)}分/日）まで改善します。FUSER 1ライン単独検証は{fuser1_tot}台で{fmt_num(fuser1_act,1,lang)}/238台を達成。AGV参考単価は8,857 USD/台で、{fb['AGV']}台で{cost_b}です。"
         if is_jp
-        else f"Tóm nhanh có 4 điểm. Tổng lượng hàng cho 4 line là 1.095,07 thùng/ngày, gấp 29 lần bản FlexSim thử trước đây (23 mã FUSER, 37,7 thùng/ngày). Tổng số xe cần từ {tot_a} đến {tot_c} xe, đề xuất chọn Phương án B ({tot_b} xe). Ở chế độ dừng line thực tế (thiếu mã nào là dừng line tới khi xe cấp tới), Phương án B đạt {fmt_num(pb_min,1,lang)}–{fmt_num(pb_max,1,lang)}/238 máy/ngày ở mức khóa +2×Takt, và tăng lên {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy/ngày (chỉ dừng {fmt_num(kz_st_min,1,lang)}–{fmt_num(kz_st_max,1,lang)} phút/ngày) khi thêm cục bộ trong trần sức chứa trạm K theo sheet Tổng hợp (TB 2/9 · tối đa 3 Cellcon & 11 thùng ngoài Cellcon, lối thoát 600 mm, STD để trống) kết hợp mở hốc tránh AGV. Chế độ kiểm chứng riêng 1 line FUSER cần {fuser1_tot} xe và đạt {fmt_num(fuser1_act,1,lang)}/238 máy. Riêng tiền AGV mới tham khảo (8.857 USD/xe): {fb['AGV']} xe là {cost_b}.",
+        else f"Tóm nhanh có 4 điểm. Tổng lượng hàng cho 4 line là 1.095,07 thùng/ngày, gấp 29 lần bản FlexSim thử trước đây (23 mã FUSER, 37,7 thùng/ngày). Tổng số xe cần từ {tot_a} đến {tot_c} xe, đề xuất chọn Phương án B ({tot_b} xe). Ở chế độ dừng line thực tế (thiếu mã nào là dừng line tới khi xe cấp tới), Phương án B đạt {fmt_num(pb_min,1,lang)}–{fmt_num(pb_max,1,lang)}/238 máy/ngày ở mức khóa +2×Takt, và tăng lên {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy/ngày (chỉ dừng {fmt_num(kz_st_min,1,lang)}–{fmt_num(kz_st_max,1,lang)} phút/ngày) khi thêm cục bộ trong trần sức chứa ca thao tác theo sheet Tổng hợp (TB 2/9 · tối đa 3 Cellcon & 10 thùng ngoài Cellcon, lối thoát 600 mm, STD để trống) kết hợp mở hốc tránh AGV. Chế độ kiểm chứng riêng 1 line FUSER cần {fuser1_tot} xe và đạt {fmt_num(fuser1_act,1,lang)}/238 máy. Riêng tiền AGV mới tham khảo (8.857 USD/xe): {fb['AGV']} xe là {cost_b}.",
     )
 
     # ======================================================================
@@ -1305,15 +1305,15 @@ def build_deck(lang: str = "vi") -> Path:
         [
             ("ACR（AMS倉庫ロボット）", HEX_ACR, "Block 2・3の5段棚からオリコンを1箱ずつコンベヤへ出庫（340秒）。入庫の棚入れも兼務。"),
             ("CTU（オリコン・30 m/分・充電C）", HEX_CTU, "EV左側の青丸Cで20秒充電。コンベヤからSTD棚へ30 m/分で1対1搬送し、実箱・空箱を同時交換。"),
-            ("3段AGV（非オリコン・25 m/分・充電A）", HEX_AGV, "EV右の黄丸Aで20秒充電。同一系統のみ即時混載（1/2/3箱＝100/200/300s・待機0s）、供給回収100s/箱。"),
-            ("AMM（アーム付・25 m/分・充電A）", HEX_AMM, "EV左下の緑丸Aで20秒充電。HAN-C棚から同一系統のみCellcon最大5個供給（127s/個）。"),
+            ("3段AGV（非オリコン・30 m/分・充電A）", HEX_AGV, "EV右の黄丸Aで20秒充電。同一系統2×Takt(230s)内で最大3箱混載、準備k×100s、供給回収100s/箱。"),
+            ("AMM（アーム付・30 m/分・充電A）", HEX_AMM, "EV左下の緑丸Aで20秒充電。HAN-C棚から同一系統のみCellcon最大6個供給（127s/個）。"),
         ]
         if is_jp
         else [
             ("ACR (robot kho AMS)", HEX_ACR, "Lấy thùng Oricon từ kệ 5 tầng Block 2 và 3 đặt lên băng tải, mỗi lần 1 thùng (340 giây). Xe cũng làm luôn việc cất hàng nhập kho."),
             ("CTU (Oricon, 30 m/phút, sạc C)", HEX_CTU, "Sạc 20 s tại vòng xanh dương C (trái EV). Chạy 30 m/phút 1 đổi 1 ra giá STD, giao thùng đầy và thu vỏ đồng thời."),
-            ("AGV 3 tầng (25 m/phút, sạc A)", HEX_AGV, "Sạc 20 s tại vòng vàng A (phải EV). Gom tức thời cùng 1 nhánh (1/2/3 th = 100/200/300 s, 0 s chờ), cấp & thu vỏ 100 s/th."),
-            ("AMM (cánh tay, 25 m/phút, sạc A)", HEX_AMM, "Sạc 20 s tại vòng xanh lá A (dưới trái EV). Chỉ gom cùng 1 nhánh ≤5 hộp Cellcon (127 s/hộp) cấp lên bàn."),
+            ("AGV 3 tầng (30 m/phút, sạc A)", HEX_AGV, "Sạc 20 s tại vòng vàng A (phải EV). Gom cùng 1 nhánh cửa sổ 2×Takt (230 s, ≤3 th), chuẩn bị k×100 s, cấp & thu vỏ 100 s/th."),
+            ("AMM (cánh tay, 30 m/phút, sạc A)", HEX_AMM, "Sạc 20 s tại vòng xanh lá A (dưới trái EV). Chỉ gom cùng 1 nhánh ≤6 hộp Cellcon (127 s/hộp) cấp lên bàn."),
         ]
     )
     for i, (fname, col, desc) in enumerate(fleets_info):
@@ -1324,12 +1324,12 @@ def build_deck(lang: str = "vi") -> Path:
         add_textbox(s3, 9.04, fy + 0.37, 3.55, 0.56, desc, size_pt=8.1 if is_jp else 8.4, color_hex=HEX_INK, line_spacing=1.18, margin_lr=0.0, font_name=fn)
 
     add_rect(s3, 8.82, 5.82, 3.91, 0.92, fill_hex=HEX_NAVY, border_hex=None, rounded=True, radius=0.05)
-    add_textbox(s3, 9.02, 5.90, 3.56, 0.22, "工程標準（Total layout.2・Tổng hợp基準）" if is_jp else "Tiêu chuẩn trạm K (Total layout.2 · Tổng hợp)",
+    add_textbox(s3, 9.02, 5.90, 3.56, 0.22, "工程標準（Total layout.2・Tổng hợp基準）" if is_jp else "Tiêu chuẩn ca thao tác (Total layout.2 · Tổng hợp)",
                 size_pt=8.4, color_hex="#93C5FD", bold=True, margin_lr=0.0, font_name=fn)
     add_textbox(
         s3, 9.02, 6.13, 3.56, 0.56,
-        "中央通路 0.86 m・避難通路 600 mm・STD/下空き。\nK容量：平均2/9・最大3 Cellcon & 11箱｜238台 (115s)。" if is_jp
-        else "Hành lang 0,86 m · Lối thoát 600 mm · STD/gầm để trống.\nTrạm K: TB 2/9 · Max 3 Cellcon & 11 ngoài Cellcon · 238 máy.",
+        "中央通路 0.86 m・避難通路 600 mm・STD/下空き。\nK容量：平均2/9・最大3 Cellcon & 10箱｜238台 (115s)。" if is_jp
+        else "Hành lang 0,86 m · Lối thoát 600 mm · STD/gầm để trống.\nCa thao tác: TB 2/9 · Max 3 Cellcon & 10 ngoài Cellcon · 238 máy.",
         size_pt=7.9 if is_jp else 8.1, color_hex=HEX_WHITE, line_spacing=1.24, margin_lr=0.0, font_name=fn,
     )
     set_notes(
@@ -1415,8 +1415,8 @@ def build_deck(lang: str = "vi") -> Path:
     add_picture_fit(s5, img_race, 0.71, 1.44, 7.00, 4.85)
     add_textbox(
         s5, 0.84, 6.36, 6.74, 0.26,
-        "1便分滞留：ACR先行出庫待ち340秒、またはAGV即時混載1便分（安全上限300秒）を加算（CTU 30 m/分）。" if is_jp
-        else "Kẹt thêm 1 lượt: cộng 340 s chờ ACR lấy thùng trước hoặc 1 lượt gom AGV (biên an toàn 300 s, CTU 30 m/phút).",
+        "1便分滞留：ACR先行出庫待ち340秒、またはAGV準備100秒＋走行を加算（全車種 30 m/分）。" if is_jp
+        else "Kẹt thêm 1 lượt: cộng 340 s chờ ACR lấy thùng trước hoặc 1 lượt AGV (ngưỡng 1 mã 100 s, tất cả xe 30 m/phút).",
         size_pt=7.8, color_hex=HEX_MUTED, margin_lr=0.0, font_name=fn,
     )
 
@@ -1424,7 +1424,7 @@ def build_deck(lang: str = "vi") -> Path:
                 size_pt=10.8, color_hex=HEX_NAVY, bold=True, margin_lr=0.0, font_name=fn)
     add_styled_table(
         s5, 8.04, 1.66, 4.69, 2.34,
-        ["品番 / 棚", "車種", "個/箱", "箱/直", "1箱消費", "必要数"] if is_jp else ["Mã hàng / Trạm", "Xe", "pcs/th", "Th/ngày", "Hết 1 th", "Cần để"],
+        ["品番 / 棚", "車種", "個/箱", "箱/直", "1箱消費", "必要数"] if is_jp else ["Mã hàng / Ca", "Xe", "pcs/th", "Th/ngày", "Hết 1 th", "Cần để"],
         [
             ["3V2L700140\nCONV STD6", "CTU", "3", fmt_num(79.3, 1, lang), f"{fmt_num(5.8, 1, lang)}{'分' if is_jp else ' ph'}", fmt_buf_range(kb_a.get("3V2L700140", 5), kb_b.get("3V2L700140", 5), lang)],
             ["3V2XC29011\nCONV STD18", "AGV", "3", fmt_num(79.3, 1, lang), f"{fmt_num(5.8, 1, lang)}{'分' if is_jp else ' ph'}", fmt_buf_range(kb_a.get("3V2XC29011", 4), kb_b.get("3V2XC29011", 4), lang)],
@@ -1459,15 +1459,15 @@ def build_deck(lang: str = "vi") -> Path:
                 size_pt=9.2, color_hex=HEX_AMM, bold=True, margin_lr=0.0, font_name=fn)
     add_textbox(
         s5, 8.24, 6.08, 4.29, 0.58,
-        f"4品番を+2×Takt基準で{min_buf_b}〜{max_buf_b}箱へ設定。両側ラック（避難通路600mm・平均9/最大11箱、台上最大3 Cellcon、STD空き）内で調整し、上限到達工程は対策1/2・AGV待避枠を併用。" if is_jp
-        else f"4 mã trên để {min_buf_b}–{max_buf_b} th (+2×Takt). Giá hông trái/phải (lối thoát 600 mm, TB 9 · Max 11 th, bàn Max 3 Cellcon, STD trống); trạm chạm trần dùng ĐS1/2 hoặc hốc tránh AGV.",
+        f"4品番を+2×Takt基準で{min_buf_b}〜{max_buf_b}箱へ設定。両側ラック（避難通路600mm・平均9/最大10箱、台上最大3 Cellcon、STD空き）内で調整し、上限到達工程は対策1/2・AGV待避枠を併用。" if is_jp
+        else f"4 mã trên để {min_buf_b}–{max_buf_b} th (+2×Takt). Giá hông trái/phải (lối thoát 600 mm, TB 9 · Max 10 th, bàn Max 3 Cellcon, STD trống); ca thao tác chạm trần dùng ĐS1/2 hoặc hốc tránh AGV.",
         size_pt=7.8 if is_jp else 8.1, color_hex=HEX_INK, line_spacing=1.16, margin_lr=0.0, font_name=fn,
     )
     set_notes(
         s5,
-        f"3V2L700140（BASE CONVEYING H ASSY）と3V2XC29011（GUIDE DU RIGHT）は1箱3個入りのため5.8分で1箱消費します。CTU 30 m/分・設計基準（+2×Takt = +3.8分）を厳守すると4品番の必要数は{min_buf_b}〜{max_buf_b}箱となります。Tổng hợpシート基準の工程容量は、両側ラック（左右・避難通路600mm）で平均9・最大11箱/K（Cellcon除く）、作業台上で平均2・最大3 Cellcon、STDおよびSTD下は受渡・空箱返却用に空けます。上限11箱到達時は対策1（朝一バッファ）・対策2（異常品番のみ倍率拡大）・AGV待避枠・入数見直しを適用します。"
+        f"3V2L700140（BASE CONVEYING H ASSY）と3V2XC29011（GUIDE DU RIGHT）は1箱3個入りのため5.8分で1箱消費します。CTU 30 m/分・設計基準（+2×Takt = +3.8分）を厳守すると4品番の必要数は{min_buf_b}〜{max_buf_b}箱となります。Tổng hợpシート基準の工程容量は、両側ラック（左右・避難通路600mm）で平均9・最大10箱/K（Cellcon除く）、作業台上で平均2・最大3 Cellcon、STDおよびSTD下は受渡・空箱返却用に空けます。上限10箱到達時は対策1（朝一バッファ）・対策2（異常品番のみ倍率拡大）・AGV待避枠・入数見直しを適用します。"
         if is_jp
-        else f"Hai mã 3V2L700140 (BASE CONVEYING H ASSY) và 3V2XC29011 (GUIDE DU RIGHT) chỉ đóng 3pcs/thùng nên 5,8 phút hết 1 thùng. Giữ đúng CTU 30 m/phút và công thức nền +2×Takt (+3,8 phút), 4 mã nhanh nhất cần {min_buf_b} đến {max_buf_b} thùng. Theo sheet Tổng hợp, mỗi công đoạn K bố trí giá hông trái/phải chừa lối thoát 600 mm với sức chứa TB 9 · Tối đa 11 thùng ngoài Cellcon, bàn thao tác TB 2 · Tối đa 3 Cellcon, và STD cùng gầm STD để trống phục vụ giao/trả vỏ; các vị trí chạm trần áp dụng Đối sách 1 (buffer đầu ngày), Đối sách 2 (nâng hệ số riêng mã lỗi), hốc tránh AGV hoặc tăng số pcs/thùng.",
+        else f"Hai mã 3V2L700140 (BASE CONVEYING H ASSY) và 3V2XC29011 (GUIDE DU RIGHT) chỉ đóng 3pcs/thùng nên 5,8 phút hết 1 thùng. Giữ đúng CTU 30 m/phút và công thức nền +2×Takt (+3,8 phút), 4 mã nhanh nhất cần {min_buf_b} đến {max_buf_b} thùng. Theo sheet Tổng hợp, mỗi công đoạn K bố trí giá hông trái/phải chừa lối thoát 600 mm với sức chứa TB 9 · Tối đa 10 thùng ngoài Cellcon, bàn thao tác TB 2 · Tối đa 3 Cellcon, và STD cùng gầm STD để trống phục vụ giao/trả vỏ; các vị trí chạm trần áp dụng Đối sách 1 (buffer đầu ngày), Đối sách 2 (nâng hệ số riêng mã lỗi), hốc tránh AGV hoặc tăng số pcs/thùng.",
     )
 
     # ======================================================================
@@ -1488,19 +1488,19 @@ def build_deck(lang: str = "vi") -> Path:
         [
             ("CTU：30 m/分・STD棚で1対1交換", HEX_CTU,
              f"原点Cから30 m/分、1対1交換・20秒充電。案B供給時間：平均 {ctu_lt_str} 分（95%値）。"),
-            ("AGV：25 m/分・同一系統即時混載", HEX_AGV,
-             f"同一系統・別工程最大3箱を即時積込(100/200/300s・待ち0s)＋供給回収100s/箱。案B供給：平均 {agv_lt_str} 分（95%値）。"),
-            ("AMM：25 m/分・同一系統のみ混載", HEX_AMM,
-             f"HAN-CON上段に同一系統のみ最大5個・127秒/個（FIFO 1方向待機所）。案B供給：平均 {amm_lt_str} 分（95%値）。"),
+            ("AGV：30 m/分・同一系統 2×Takt混載", HEX_AGV,
+             f"同一系統2×Takt(230s)内で最大3箱を動的積込(k×100s)＋供給回収100s/箱。案B供給：平均 {agv_lt_str} 分（95%値）。"),
+            ("AMM：30 m/分・同一系統のみ混載", HEX_AMM,
+             f"HAN-CON上段に同一系統のみ最大6個・127秒/個（FIFO 1方向待機所）。案B供給：平均 {amm_lt_str} 分（95%値）。"),
         ]
         if is_jp
         else [
             ("CTU: 30 m/phút · 1 đổi 1 tại STD", HEX_CTU,
              f"Gốc C, 30 m/phút, đổi thùng đồng thời & sạc 20 s. Thời gian cấp PA B: TB {ctu_lt_str} phút (mức 95%)."),
-            ("AGV: 25 m/phút · gom tức thời 1 nhánh", HEX_AGV,
-             f"Gom tức thời cùng 1 nhánh ≤3 thùng (100/200/300 s, 0 s chờ), cấp thu 100 s/th. PA B: TB {agv_lt_str} phút (95%)."),
-            ("AMM: 25 m/phút · chỉ gom 1 nhánh", HEX_AMM,
-             f"Khay trên ≤5 hộp Cellcon cùng 1 nhánh, 127 s/hộp, bãi chờ FIFO 1 chiều. PA B: TB {amm_lt_str} phút (95%)."),
+            ("AGV: 30 m/phút · gom 2×Takt 1 nhánh", HEX_AGV,
+             f"Gom cùng 1 nhánh trong 2×Takt (230 s, ≤3 thùng, 0 s chờ), cấp thu 100 s/th. PA B: TB {agv_lt_str} phút (95%)."),
+            ("AMM: 30 m/phút · chỉ gom 1 nhánh", HEX_AMM,
+             f"Khay trên ≤6 hộp Cellcon cùng 1 nhánh, 127 s/hộp, bãi chờ FIFO 1 chiều. PA B: TB {amm_lt_str} phút (95%)."),
         ]
     )
     for i, (head, col, body) in enumerate(bottom_cards):
@@ -1512,9 +1512,9 @@ def build_deck(lang: str = "vi") -> Path:
 
     set_notes(
         s6,
-        "CTU台数の算定ではACRの340秒やコンベヤ194秒をCTUの1周時間に含めません。CTU 30 m/分では総待ち時間（820〜890秒）をライン在庫計算に使い、必要台数は各車種の1周時間（ACR 340秒、CTU 689秒、AGV 即時混載100/200/300秒で待機ゼロ、AMM 同一系統のみ最大5個・約1,454秒）で計算します。"
+        "CTU台数の算定ではACRの340秒やコンベヤ194秒をCTUの1周時間に含めません。全移動車両(CTU・AGV・AMM) 30 m/分では、単一品番しきい値（AGV 100秒+L/30+100秒+230秒、AMM L/30+127秒+230秒）でライン在庫を計算し、必要台数は各車種の1周時間（ACR 340秒、CTU 689秒、AGV 同一系統2×Takt混載 k×100秒、AMM 同一系統最大6個・k×127秒）で計算します。"
         if is_jp
-        else "Khi tính số CTU, không cộng 340 giây của ACR và 194 giây băng tải vào chu kỳ CTU vì hai khâu chạy song song. Với CTU chạy 30 m/phút, thời gian chờ tổng (820 đến 890 giây) dùng tính số thùng tại line; số xe chia theo vòng chạy riêng: ACR 340 s, CTU trung bình 689 s, AGV gom tức thời cùng 1 nhánh (100/200/300 s, không chờ 300 s), AMM chỉ gom cùng 1 nhánh tối đa 5 hộp (khoảng 1.454 s).",
+        else "Khi tính số CTU, không cộng 340 giây của ACR và 194 giây băng tải vào chu kỳ CTU vì hai khâu chạy song song. Toàn bộ xe (CTU, AGV, AMM) chạy 30 m/phút: công thức ngưỡng 1 mã (AGV 100 s + L/30 + 100 s + 230 s; AMM L/30 + 127 s + 230 s) dùng tính số thùng tại line; số xe chia theo vòng chạy thực tế (ACR 340 s, CTU TB 689 s, AGV gom cùng nhánh trong 2×Takt k×100 s, AMM chủ động gom cùng nhánh tối đa 6 hộp k×127 s).",
     )
 
     # ======================================================================
@@ -1540,8 +1540,8 @@ def build_deck(lang: str = "vi") -> Path:
     add_picture_fit(s7, img_floor, 0.71, 2.04, 6.80, 4.40)
     add_textbox(
         s7, 0.78, 6.46, 6.70, 0.22,
-        "100%概算：ACR = 516.3 x 340 s | CTU(30m/分) = 516.3 x 689 s | AGV = 217.5便(2.5箱) x 1,108 s | AMM = 7.0便(5個) x 1,454 s。" if is_jp
-        else "Mức 100%: ACR = 516,3 x 340 s | CTU (30 m/ph) = 516,3 x 689 s | AGV = 217,5 ch (2,5 th) x 1.108 s | AMM = 7,0 ch x 1.454 s.",
+        "100%概算(30m/分)：ACR = 516.3 x 340 s | CTU = 516.3 x 689 s | AGV = 2×Takt混載 k×100 s | AMM = 同一系統最大6箱 k×127 s。" if is_jp
+        else "Mức 100% (30 m/phút): ACR = 516,3 x 340 s | CTU = 516,3 x 689 s | AGV = gom 2×Takt k×100 s | AMM = gom ≤6 hộp k×127 s.",
         size_pt=6.6 if is_jp else 6.8, color_hex=HEX_MUTED, margin_lr=0.0, font_name=fn,
     )
 
@@ -1555,15 +1555,15 @@ def build_deck(lang: str = "vi") -> Path:
             [
                 f"ACR：概算6.4台 → 出庫のみ{fa['ACR']}台 → 300箱/直の入庫込みで{fb['ACR']}台。",
                 f"CTU(30 m/分)：1対1概算13.0台 → 1車線渋滞({ctu_blk_a}%)込み{fa['CTU']}台 → 無故障95%で{fb['CTU']}台。",
-                f"AGV(25 m/分)：概算8.8台 → 同一系統・別工程即時混載（実績{q3_avgb}箱/便）と100秒荷役で{fa['AGV']}〜{fb['AGV']}台。1箱ずつ運ぶと{q3_single_n}台必要。",
-                f"AMM(25 m/分)：概算0.3台 → 同一系統のみ混載・1台稼働率{amm1_u}%（80%超）のため、{fb['AMM']}台（稼働{amm2_u}%）が必要。",
+                f"AGV(30 m/分)：概算8.8台 → 同一系統・2×Takt(230s)混載（実績{q3_avgb}箱/便・k×100s）で{fa['AGV']}〜{fb['AGV']}台。1箱ずつ運ぶと{q3_single_n}台必要。",
+                f"AMM(30 m/分)：概算0.3台 → 同一系統のみ最大6箱混載・1台稼働率{amm1_u}%のため、予備込み{fb['AMM']}台（稼働{amm2_u}%）を推奨。",
             ]
             if is_jp
             else [
                 f"ACR: 6,4 xe (nhẩm tay) lên {fa['ACR']} xe (mô phỏng xuất hàng) lên {fb['ACR']} xe (cộng 300 thùng nhập kho/ngày).",
                 f"CTU (30 m/phút): 13,0 xe (nhẩm tay) lên {fa['CTU']} xe do hành lang 1 làn chờ sau AGV ({ctu_blk_a}%) lên {fb['CTU']} xe (CTU 95%).",
-                f"AGV (25 m/phút): 8,8 xe (nhẩm tay) lên {fa['AGV']} rồi {fb['AGV']} xe do gom tức thời cùng 1 nhánh (TB {q3_avgb} th/ch) và cấp thu 100 s/th. Đi lẻ cần {q3_single_n} xe.",
-                f"AMM (25 m/phút): 0,3 xe (nhẩm tay) lên {fb['AMM']} xe (bận {amm2_u}% ca), chỉ gom cùng 1 nhánh (1 xe bận {amm1_u}% vượt 80%).",
+                f"AGV (30 m/phút): gom cùng nhánh trong 2×Takt (230 s, TB {q3_avgb} th/ch, k×100 s) cần {fa['AGV']}–{fb['AGV']} xe. Đi lẻ cần {q3_single_n} xe.",
+                f"AMM (30 m/phút): chủ động gom cùng nhánh tối đa 6 hộp, đề xuất {fb['AMM']} xe (bận {amm2_u}% ca, 1 xe bận {amm1_u}%).",
             ]
         ),
         size_pt=8.8 if is_jp else 9.0, space_after_pt=9.0, line_spacing=1.20, font_name=fn,
@@ -1578,9 +1578,9 @@ def build_deck(lang: str = "vi") -> Path:
     )
     set_notes(
         s7,
-        f"手計算でも妥当性を確認できます。出庫516.27箱 x 340秒 ÷ 27,370秒 = 6.41 ACR、0.80で割ると8〜9台でシミュレーション（{fa['ACR']}台、稼働率{fmt_num(ua['ACR'],1,lang)}%）と一致します。CTUは30 m/分で手計算13.0台ですが、中央1車線(0.86m)追越不可モデルではAGVの100秒停車による連なり待ちが{ctu_blk_a}%〜{ctu_blk_b}%発生するため、{fa['CTU']}〜{fb['CTU']}台が必要になります。逆にDLP・CONVEYINGにAGV待避スペースを設ければ4〜5台のCTU削減、またはTổng hợp基準の上限11箱/K内増枠併用で案B実生産を{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台へ引き上げ可能です。"
+        f"手計算でも妥当性を確認できます。出庫516.27箱 x 340秒 ÷ 27,370秒 = 6.41 ACR、0.80で割ると8〜9台でシミュレーション（{fa['ACR']}台、稼働率{fmt_num(ua['ACR'],1,lang)}%）と一致します。CTUは30 m/分で手計算13.0台ですが、中央1車線(0.86m)追越不可モデルではAGVの100秒停車による連なり待ちが{ctu_blk_a}%〜{ctu_blk_b}%発生するため、{fa['CTU']}〜{fb['CTU']}台が必要になります。逆にDLP・CONVEYINGにAGV待避スペースを設ければ4〜5台のCTU削減、またはTổng hợp基準の上限10箱/K内増枠併用で案B実生産を{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台へ引き上げ可能です。"
         if is_jp
-        else f"Phép nhân chia nhanh giải thích rõ vì sao mô phỏng vật lý giữ khoảng cách an toàn 2 m lại có giá trị lớn. ACR nhẩm tay 6,41 xe, chia 0,80 ra đúng {fa['ACR']} ACR. Riêng CTU ở 30 m/phút nhẩm tay 13,0 xe (chưa tính kẹt), nhưng khi chạy đúng hành lang giữa 0,86 m 1 làn không vượt xuyên qua DLP và CONVEYING, mỗi lần AGV dừng 100 giây sẽ chặn dòng CTU phía sau khiến tỷ lệ chờ tăng lên {ctu_blk_a}% đến {ctu_blk_b}%, buộc cần {fa['CTU']} đến {fb['CTU']} CTU. Ngược lại, nếu mở hốc tránh AGV kết hợp thêm cục bộ trong trần 11 thùng/K (sheet Tổng hợp), nhà máy có thể giảm 4 đến 5 CTU hoặc nâng thực tích Phương án B lên {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy/ngày.",
+        else f"Phép nhân chia nhanh giải thích rõ vì sao mô phỏng vật lý giữ khoảng cách an toàn 2 m lại có giá trị lớn. ACR nhẩm tay 6,41 xe, chia 0,80 ra đúng {fa['ACR']} ACR. Riêng CTU ở 30 m/phút nhẩm tay 13,0 xe (chưa tính kẹt), nhưng khi chạy đúng hành lang giữa 0,86 m 1 làn không vượt xuyên qua DLP và CONVEYING, mỗi lần AGV dừng 100 giây sẽ chặn dòng CTU phía sau khiến tỷ lệ chờ tăng lên {ctu_blk_a}% đến {ctu_blk_b}%, buộc cần {fa['CTU']} đến {fb['CTU']} CTU. Ngược lại, nếu mở hốc tránh AGV kết hợp thêm cục bộ trong trần 10 thùng/K (sheet Tổng hợp), nhà máy có thể giảm 4 đến 5 CTU hoặc nâng thực tích Phương án B lên {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy/ngày.",
     )
 
     # ======================================================================
@@ -1599,16 +1599,16 @@ def build_deck(lang: str = "vi") -> Path:
         [
             ["オリコン入庫\nACR共用", "Block 2・3のACRを共用。シフト当たり入庫量は未確定。", "0箱：9台。\n300箱：14台。\n516箱：17〜18台。", "とても\n高い"],
             ["CTUの\n無故障稼働率\n＋1車線渋滞", f"1対1交換。AGV 100秒停車による1車線待ち{ctu_trk_b}%＋試運転27.3%。", f"100%：{fa['CTU']}台。\n95%：{fb['CTU']}台。90%：{fc['CTU']}台。\n85%：{q4_85_n}台。", "とても\n高い"],
-            ["AGVの原点Aと\n即時混載・荷役", "原点A（235〜263 m）・同一系統即時混載(100/200/300 s)・100 s/箱。", f"平均{q3_avgb}箱/便で{fa['AGV']}〜{fb['AGV']}台。\n旧遠方待機（+86 m）なら{q3_far_n}台。\n1箱ずつなら{q3_single_n}台。", "高い"],
-            ["走行速度と\nCTU充電時間", "CTU 30 m/分（直進・カーブ平均）、AGV/AMM 25 m/分・充電20秒。", f"充電10秒→30秒で稼働率+{q4_chg_diff}%。\nCTU 30 m/分でサイクル大幅短縮。", "低い"],
+            ["AGVの原点Aと\n2×Takt混載・荷役", "原点A（235〜263 m）・同一系統2×Takt混載(k×100 s)・30 m/分。", f"平均{q3_avgb}箱/便で{fa['AGV']}〜{fb['AGV']}台。\n旧遠方待機（+86 m）なら{q3_far_n}台。\n1箱ずつなら{q3_single_n}台。", "高い"],
+            ["走行速度と\nCTU充電時間", "全車両(CTU・AGV・AMM) 30 m/分・充電20秒。", f"充電10秒→30秒で稼働率+{q4_chg_diff}%。\n30 m/分統一でサイクル短縮。", "低い"],
             ["出庫コンベヤ\n所要時間", "Excelでは97秒 x 2区間（片道か往復かは要確認）。", f"台数は変わらず。CTU平均待ち時間が{q2_lt97}秒から{q2_lt194}秒へ変化。", "低い"],
         ]
         if is_jp
         else [
             ["Nhập kho Oricon\ndùng chung ACR", "Dùng chung ACR Block 2 và 3, chưa chốt số thùng mỗi ngày.", "0 thùng: 9 xe.\n300 thùng: 14 xe.\n516 thùng: 17 đến 18 xe.", "Rất\ncao"],
             ["Tỷ lệ lỗi CTU\nvà kẹt 1 làn", f"1 đổi 1, hành lang 1 làn chờ sau AGV {ctu_trk_b}%. Chạy thử mới đạt 3/11 OK (27,3%).", f"100%: {fa['CTU']} xe.\n95%: {fb['CTU']} xe. 90%: {fc['CTU']} xe.\n85%: {q4_85_n} xe.", "Rất\ncao"],
-            ["Gốc A, gom tức thời\nvà thao tác AGV", "Gốc A (235–263 m), gom tức thời cùng 1 nhánh (100/200/300 s) & 100 s/th.", f"Trung bình {q3_avgb} th/chuyến, cần {fa['AGV']} đến {fb['AGV']} xe.\nBãi xa cũ (+86 m) cần {q3_far_n} xe. Đi lẻ cần {q3_single_n} xe.", "Cao"],
-            ["Tốc độ chạy và\nsạc xe CTU", "CTU 30 m/phút (TB thẳng & cua), AGV/AMM 25 m/phút, sạc 20 s.", f"Tăng sạc 10 s lên 30 s chỉ tăng tải {q4_chg_diff}%.\nCTU 30 m/phút giúp rút ngắn chu kỳ 1 vòng.", "Thấp"],
+            ["Gốc A, gom 2×Takt\nvà thao tác AGV", "Gốc A (235–263 m), gom cùng nhánh 2×Takt (230 s, k×100 s) & 30 m/phút.", f"Trung bình {q3_avgb} th/chuyến, cần {fa['AGV']} đến {fb['AGV']} xe.\nBãi xa cũ (+86 m) cần {q3_far_n} xe. Đi lẻ cần {q3_single_n} xe.", "Cao"],
+            ["Tốc độ chạy và\nsạc xe CTU", "CTU, AGV và AMM đều chạy 30 m/phút, sạc 20 s.", f"Tăng sạc 10 s lên 30 s chỉ tăng tải {q4_chg_diff}%.\nĐồng nhất 30 m/phút giúp rút ngắn chu kỳ.", "Thấp"],
             ["Thời gian băng tải\nxuất kho", "Excel ghi 2 đoạn 97 s (cần xác nhận 1 hay 2 chiều).", f"Không đổi số xe. Thời gian chờ CTU đổi từ {q2_lt97} s lên {q2_lt194} s.", "Thấp"],
         ]
     )
@@ -1635,9 +1635,9 @@ def build_deck(lang: str = "vi") -> Path:
     add_picture_fit(s8, img_sens, 7.25, 1.39, 5.45, 5.30)
     set_notes(
         s8,
-        f"投資額に最も響くのはACR入庫量とCTUの無故障稼働率です。シフト中に150〜170箱入庫が増えるごとにACRが2〜3台増えます。AGVについてはExcel(2)でシャッター横の原点Aと100秒/箱が反映され、遠方待機（{q3_far_n}台）と比べて15台まで絞れました。速度25 m/分と実測速度、充電20秒と30秒の差は小さく、必要台数は変わりません。"
+        f"投資額に最も響くのはACR入庫量とCTUの無故障稼働率です。シフト中に150〜170箱入庫が増えるごとにACRが2〜3台増えます。AGVについてはExcel(2)でシャッター横の原点Aと100秒/箱・30 m/分が反映され、遠方待機（{q3_far_n}台）と比べて15台まで絞れました。充電20秒と30秒の差は小さく、必要台数は変わりません。"
         if is_jp
-        else f"Hai yếu tố ảnh hưởng chi phí lớn nhất vẫn là lượng nhập kho dùng chung ACR và tỷ lệ chạy không lỗi của CTU. Cứ tăng 150 đến 170 thùng nhập kho trong ngày sẽ cần thêm 2 đến 3 ACR. Về AGV, file Excel (2) đã chốt gốc A sát cửa cuốn và thao tác 100 s/thùng nên số xe giảm từ {q3_far_n} xe (nếu để bãi xa) xuống còn 14 đến 15 xe. Chênh lệch giữa tốc độ 25 m/phút hay sạc 20 s với số đo thực tế không làm thay đổi số xe.",
+        else f"Hai yếu tố ảnh hưởng chi phí lớn nhất vẫn là lượng nhập kho dùng chung ACR và tỷ lệ chạy không lỗi của CTU. Cứ tăng 150 đến 170 thùng nhập kho trong ngày sẽ cần thêm 2 đến 3 ACR. Về AGV, file Excel (2) đã chốt gốc A sát cửa cuốn, tốc độ 30 m/phút và thao tác 100 s/thùng nên số xe giảm từ {q3_far_n} xe (nếu để bãi xa) xuống còn 14 đến 15 xe. Chênh lệch sạc 20 s với 30 s không làm thay đổi số xe.",
     )
 
     # ======================================================================
@@ -1678,10 +1678,10 @@ def build_deck(lang: str = "vi") -> Path:
                 cost_a,
                 [
                     "組立シフト中の入庫は0箱（別シフトで入庫）。",
-                    "CTU無故障稼働率100%、CTU 30 m/分・AGV/AMM 25 m/分、充電20秒。",
-                    "AGV・AMM同一系統のみ（AGV即時混載100/200/300 s、荷役100 s/箱）。",
+                    "CTU無故障稼働率100%、全車種 30 m/分、充電20秒。",
+                    "AGV・AMM同一系統のみ（AGV 2×Takt混載・荷役100 s/箱）。",
                     f"実停止：{fmt_num(pa_st_min,1,lang)}〜{fmt_num(pa_st_max,1,lang)}分/日（+2×Takt基準）。",
-                    f"ライン在庫：3V2L700140は{kb_a.get('3V2L700140',5)}箱、3V2XC29011は{kb_a.get('3V2XC29011',4)}箱。",
+                    f"ライン在庫：3V2L700140は{kb_a.get('3V2L700140',5)}箱、3V2XC29011は{kb_a.get('3V2XC29011',3)}箱。",
                 ],
                 "入庫作業を別シフトに分けられる場合の最小構成。",
                 HEX_BORDER, 1.0, HEX_CTU, False,
@@ -1694,10 +1694,10 @@ def build_deck(lang: str = "vi") -> Path:
                 cost_b,
                 [
                     "組立シフト中に300箱/シフトを並行入庫。",
-                    "CTU無故障稼働率95%、CTU 30 m/分・AGV/AMM 25 m/分、充電20秒。",
+                    "CTU無故障稼働率95%、全車種 30 m/分、充電20秒。",
                     f"基準実生産：{fmt_num(pb_min,1,lang)}〜{fmt_num(pb_max,1,lang)}/238台（停止{fmt_num(pb_st_min,1,lang)}〜{fmt_num(pb_st_max,1,lang)}分/日）。",
-                    f"*上限11箱/K内増枠＋AGV待避併用で{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台（停止{fmt_num(kz_st_min,1,lang)}〜{fmt_num(kz_st_max,1,lang)}分）。",
-                    f"ライン在庫：3V2L700140は{kb_b.get('3V2L700140',5)}箱、3V2XC29011は{kb_b.get('3V2XC29011',4)}箱。",
+                    f"*上限10箱/K内増枠＋AGV待避併用で{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台（停止{fmt_num(kz_st_min,1,lang)}〜{fmt_num(kz_st_max,1,lang)}分）。",
+                    f"ライン在庫：3V2L700140は{kb_b.get('3V2L700140',5)}箱、3V2XC29011は{kb_b.get('3V2XC29011',3)}箱。",
                 ],
                 "初期見積りと最終仕様確認に推奨（改善併用で99%超達成）。",
                 HEX_NAVY, 2.2, HEX_NAVY, True,
@@ -1710,10 +1710,10 @@ def build_deck(lang: str = "vi") -> Path:
                 cost_c,
                 [
                     "出庫と同数の516箱/直を2つの混雑時間帯に入庫。",
-                    "CTU無故障稼働率90%、CTU 30 m/分・AGV/AMM 25 m/分、充電20秒。",
+                    "CTU無故障稼働率90%、全車種 30 m/分、充電20秒。",
                     f"AGVは余裕を持たせ{fc['AGV']}台配置（稼働率{fmt_num(uc['AGV'],1,lang)}%）。",
                     f"実停止：{fmt_num(pc_st_min,1,lang)}〜{fmt_num(pc_st_max,1,lang)}分/日（CTU 90%のチョコ停影響）。",
-                    f"ライン在庫：3V2L700140は{kb_c.get('3V2L700140',5)}箱、3V2XC29011は{kb_c.get('3V2XC29011',4)}箱。",
+                    f"ライン在庫：3V2L700140は{kb_c.get('3V2L700140',5)}箱、3V2XC29011は{kb_c.get('3V2XC29011',3)}箱。",
                 ],
                 "入出庫が同シフトに集中する場合の安全予備案。",
                 HEX_BORDER, 1.0, HEX_ACR, False,
@@ -1729,10 +1729,10 @@ def build_deck(lang: str = "vi") -> Path:
                 cost_a,
                 [
                     "Nhập kho tách khỏi giờ lắp ráp (0 thùng/ngày).",
-                    "CTU không lỗi 100%, CTU 30 m/phút, AGV/AMM 25 m/phút, sạc 20 s.",
-                    "AGV/AMM chỉ gom cùng 1 nhánh (AGV tức thời 100/200/300 s, cấp thu 100 s).",
+                    "CTU không lỗi 100%, tất cả xe 30 m/phút, sạc 20 s.",
+                    "AGV/AMM chỉ gom cùng 1 nhánh (AGV 2×Takt, cấp thu 100 s).",
                     f"Dừng thực tế: {fmt_num(pa_st_min,1,lang)}–{fmt_num(pa_st_max,1,lang)} phút/ngày (nền +2×Takt).",
-                    f"Để tại line: 3V2L700140 {kb_a.get('3V2L700140',5)} th, 3V2XC29011 {kb_a.get('3V2XC29011',4)} th.",
+                    f"Để tại line: 3V2L700140 {kb_a.get('3V2L700140',5)} th, 3V2XC29011 {kb_a.get('3V2XC29011',3)} th.",
                 ],
                 "Mức tối thiểu nếu nhập kho làm ở khung giờ ngoài SX.",
                 HEX_BORDER, 1.0, HEX_CTU, False,
@@ -1746,9 +1746,9 @@ def build_deck(lang: str = "vi") -> Path:
                 [
                     "Nhập kho song song 300 thùng/ngày · CTU 95%.",
                     f"Nền +2×Takt đạt {fmt_num(pb_min,1,lang)}–{fmt_num(pb_max,1,lang)}/238 máy (dừng {fmt_num(pb_st_min,1,lang)}–{fmt_num(pb_st_max,1,lang)} ph/ngày).",
-                    f"*Thêm cục bộ (trần 11 th/K) + hốc tránh AGV: đạt {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 (dừng {fmt_num(kz_st_min,1,lang)}–{fmt_num(kz_st_max,1,lang)} ph).",
-                    f"CTU 30 m/phút; AGV gom tức thời 1 nhánh; AMM {fb['AMM']} xe 1 nhánh ({amm2_u}%).",
-                    f"Để tại line: 3V2L700140 {kb_b.get('3V2L700140',5)} th, 3V2XC29011 {kb_b.get('3V2XC29011',4)} th.",
+                    f"*Thêm cục bộ (trần 10 th/K) + hốc tránh AGV: đạt {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 (dừng {fmt_num(kz_st_min,1,lang)}–{fmt_num(kz_st_max,1,lang)} ph).",
+                    f"Tất cả xe 30 m/phút; AGV gom 2×Takt 1 nhánh; AMM {fb['AMM']} xe ({amm2_u}%).",
+                    f"Để tại line: 3V2L700140 {kb_b.get('3V2L700140',5)} th, 3V2XC29011 {kb_b.get('3V2XC29011',3)} th.",
                 ],
                 "Đề xuất lập dự toán ban đầu (kết hợp cải tiến đạt >99% kế hoạch).",
                 HEX_NAVY, 2.2, HEX_NAVY, True,
@@ -1761,10 +1761,10 @@ def build_deck(lang: str = "vi") -> Path:
                 cost_c,
                 [
                     "Nhập 516 thùng/ngày (bằng xuất), dồn 2 khung giờ đông.",
-                    "CTU không lỗi 90%, CTU 30 m/phút, AGV/AMM 25 m/phút, sạc 20 s.",
+                    "CTU không lỗi 90%, tất cả xe 30 m/phút, sạc 20 s.",
                     f"AGV bố trí dư {fc['AGV']} xe (chỉ bận {fmt_num(uc['AGV'],1,lang)}%, dự phòng kẹt đường).",
                     f"Dừng thực tế: {fmt_num(pc_st_min,1,lang)}–{fmt_num(pc_st_max,1,lang)} ph/ngày (do CTU lỗi nhỏ 10%).",
-                    f"Để tại line: 3V2L700140 {kb_c.get('3V2L700140',5)} th, 3V2XC29011 {kb_c.get('3V2XC29011',4)} th.",
+                    f"Để tại line: 3V2L700140 {kb_c.get('3V2L700140',5)} th, 3V2XC29011 {kb_c.get('3V2XC29011',3)} th.",
                 ],
                 "Phương án dự phòng khi kho nhập và xuất cùng lúc.",
                 HEX_BORDER, 1.0, HEX_ACR, False,
@@ -1843,9 +1843,9 @@ def build_deck(lang: str = "vi") -> Path:
     )
     set_notes(
         s9,
-        f"倉庫の入庫方針に合わせて3案を用意しました。案A（{tot_a}台）は入庫別シフト・CTU無故障の最小構成で実生産{fmt_num(pa_min,1,lang)}〜{fmt_num(pa_max,1,lang)}/238台。案B（{tot_b}台・推奨）は入庫300箱・CTU 95%（CTU 30 m/分、AGV/AMM 25 m/分・同一系統のみ、AGV即時混載）で基準{fmt_num(pb_min,1,lang)}〜{fmt_num(pb_max,1,lang)}/238台、Tổng hợp基準の上限11箱/K内増枠＋AGV待避枠併用で{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台へ向上します。また専用機能の対策2（異常品番のみ×6タクト）で{fmt_num(ds2_min,1,lang)}〜{fmt_num(ds2_max,1,lang)}/238台、対策1（朝一3.8h）＋対策2併用で{fmt_num(ds_c_min,1,lang)}〜{fmt_num(ds_c_max,1,lang)}/238台（停止{fmt_num(ds_c_st_min,1,lang)}〜{fmt_num(ds_c_st_max,1,lang)}分/日）まで回復可能。FUSER 1ライン単独検証は{fuser1_tot}台で{fmt_num(fuser1_act,1,lang)}/238台を確認済みです。"
+        f"倉庫の入庫方針に合わせて3案を用意しました。案A（{tot_a}台）は入庫別シフト・CTU無故障の最小構成で実生産{fmt_num(pa_min,1,lang)}〜{fmt_num(pa_max,1,lang)}/238台。案B（{tot_b}台・推奨）は入庫300箱・CTU 95%（全車種30 m/分・同一系統のみ、AGV 2×Takt混載・AMM最大6個）で基準{fmt_num(pb_min,1,lang)}〜{fmt_num(pb_max,1,lang)}/238台、Tổng hợp基準の上限10箱/K内増枠＋AGV待避枠併用で{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台へ向上します。また専用機能の対策2（異常品番のみ×6タクト）で{fmt_num(ds2_min,1,lang)}〜{fmt_num(ds2_max,1,lang)}/238台、対策1（朝一3.8h）＋対策2併用で{fmt_num(ds_c_min,1,lang)}〜{fmt_num(ds_c_max,1,lang)}/238台（停止{fmt_num(ds_c_st_min,1,lang)}〜{fmt_num(ds_c_st_max,1,lang)}分/日）まで回復可能。FUSER 1ライン単独検証は{fuser1_tot}台で{fmt_num(fuser1_act,1,lang)}/238台を確認済みです。"
         if is_jp
-        else f"Ba phương án theo kế hoạch vận hành kho (CTU 30 m/phút, AGV/AMM 25 m/phút, AGV gom tức thời 100/200/300 s cùng 1 nhánh, AMM chỉ gom cùng 1 nhánh): Phương án A ({tot_a} xe) đạt {fmt_num(pa_min,1,lang)}–{fmt_num(pa_max,1,lang)}/238 máy; Phương án B ({tot_b} xe, đề xuất) đạt {fmt_num(pb_min,1,lang)}–{fmt_num(pb_max,1,lang)}/238 ở nền khóa +2×Takt và tăng lên {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy (dừng chỉ {fmt_num(kz_st_min,1,lang)}–{fmt_num(kz_st_max,1,lang)} phút/ngày) khi thêm cục bộ trong trần tối đa 11 thùng/K ngoài Cellcon (sheet Tổng hợp) kết hợp mở hốc tránh AGV. Trên chức năng Đối sách dừng line riêng: Đối sách 2 (nâng ×6 Takt riêng mã gây lỗi) nâng lên {fmt_num(ds2_min,1,lang)}–{fmt_num(ds2_max,1,lang)}/238 máy, còn kết hợp Đối sách 1 (buffer đầu ngày 3,8h) + Đối sách 2 đạt {fmt_num(ds_c_min,1,lang)}–{fmt_num(ds_c_max,1,lang)}/238 máy (dừng {fmt_num(ds_c_st_min,1,lang)}–{fmt_num(ds_c_st_max,1,lang)} phút/ngày). Phương án C ({tot_c} xe) dự phòng nhập 516 th/ngày và CTU 90%. Chế độ kiểm chứng 1 line FUSER dùng {fuser1_tot} xe đạt {fmt_num(fuser1_act,1,lang)}/238 máy.",
+        else f"Ba phương án theo kế hoạch vận hành kho (tất cả xe 30 m/phút, ngưỡng 1 mã AGV 100 s & AMM 127 s, AGV gom 2×Takt cùng 1 nhánh, AMM gom ≤6 hộp cùng 1 nhánh): Phương án A ({tot_a} xe) đạt {fmt_num(pa_min,1,lang)}–{fmt_num(pa_max,1,lang)}/238 máy; Phương án B ({tot_b} xe, đề xuất) đạt {fmt_num(pb_min,1,lang)}–{fmt_num(pb_max,1,lang)}/238 ở nền khóa +2×Takt và tăng lên {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy (dừng chỉ {fmt_num(kz_st_min,1,lang)}–{fmt_num(kz_st_max,1,lang)} phút/ngày) khi thêm cục bộ trong trần tối đa 10 thùng/K ngoài Cellcon (sheet Tổng hợp) kết hợp mở hốc tránh AGV. Trên chức năng Đối sách dừng line riêng: Đối sách 2 (nâng ×6 Takt riêng mã gây lỗi) nâng lên {fmt_num(ds2_min,1,lang)}–{fmt_num(ds2_max,1,lang)}/238 máy, còn kết hợp Đối sách 1 (buffer đầu ngày 3,8h) + Đối sách 2 đạt {fmt_num(ds_c_min,1,lang)}–{fmt_num(ds_c_max,1,lang)}/238 máy (dừng {fmt_num(ds_c_st_min,1,lang)}–{fmt_num(ds_c_st_max,1,lang)} phút/ngày). Phương án C ({tot_c} xe) dự phòng nhập 516 th/ngày và CTU 90%. Chế độ kiểm chứng 1 line FUSER dùng {fuser1_tot} xe đạt {fmt_num(fuser1_act,1,lang)}/238 máy.",
     )
 
     # ======================================================================
@@ -1867,12 +1867,12 @@ def build_deck(lang: str = "vi") -> Path:
              "組立シフト中に入庫（300箱または516箱/直）するか別シフトかを確定。ACR台数が9〜18台に変動。"),
             ("2", "CTU不具合の対策計画",
              "追加導入前にQR読取エラーや詰まりを解消し、試運転27.3%（3/11 OK）から90〜95%へ改善。"),
-            ("3", "出庫コンベヤ時間とAGV即時混載・同一系統運用",
-             "コンベヤが97秒（片道）か194秒（2区間）かを確認し、AGV即時混載(100/200/300 s・待機0 s)とAGV/AMM同一系統ルールを確定。"),
+            ("3", "出庫コンベヤ時間とAGV 2×Takt混載・AMM最大6個運用",
+             "コンベヤが97秒（片道）か194秒（2区間）かを確認し、全車種30 m/分・AGV 2×Takt混載(≤3箱)・AMM同一系統≤6個を確定。"),
             ("4", "Excel(2)の実測距離3点の再確認",
              "AGV上下辺の距離差（+3.4〜16.3 m）、AMM IMAGE STD18およびFUSER STD11〜18の距離値を確認。"),
-            ("5", "工程容量基準（平均2/9・最大3/11箱）・停止対策と残り3車種見積り",
-             f"両側ラック（避難通路600mm・最大11箱、台上最大3 Cellcon、STD空き）での{min_buf_b}〜{max_buf_b}箱配置と対策1/2・AGV待避枠を承認し、ACR・CTU・AMM単価を追加。"),
+            ("5", "工程容量基準（平均2/9・最大3/10箱）・停止対策と残り3車種見積り",
+             f"両側ラック（避難通路600mm・最大10箱、台上最大3 Cellcon、STD空き）での{min_buf_b}〜{max_buf_b}箱配置と対策1/2・AGV待避枠を承認し、ACR・CTU・AMM単価を追加。"),
         ]
         if is_jp
         else [
@@ -1880,12 +1880,12 @@ def build_deck(lang: str = "vi") -> Path:
              "Chốt nhập trong ngày (300 hay 516 thùng/ngày) hay ngoài giờ SX. Việc này đổi số ACR từ 9 lên 18 xe."),
             ("2", "Kế hoạch sửa lỗi xe CTU",
              "Khắc phục lỗi QR và kẹt tay gắp từ mức chạy thử 27,3% (3/11 lần OK) lên 90% hoặc 95% trước khi mua thêm."),
-            ("3", "Thời gian băng tải & quy tắc gom tức thời cùng nhánh",
-             "Xác nhận băng tải 97 s hay 194 s, chốt AGV gom tức thời 100/200/300 s (không chờ 300 s) và AGV/AMM chỉ gom cùng 1 nhánh."),
+            ("3", "Thời gian băng tải & quy tắc gom cùng nhánh mới",
+             "Xác nhận băng tải 97 s hay 194 s, chốt 30 m/phút toàn bộ xe, AGV gom 2×Takt ≤3 th (ngưỡng 1 mã 100 s) và AMM ≤6 hộp (ngưỡng 1 mã 127 s)."),
             ("4", "Xác nhận lại 3 điểm số đo trong Excel (2)",
              "Rà nhanh độ chênh 2 nhánh chữ U AGV (+3,4 đến +16,3 m), AMM IMAGE STD18 và AMM FUSER STD11 đến 18."),
-            ("5", "Chốt sức chứa trạm K (TB 2/9 · Max 3/11), đối sách & đơn giá",
-             f"Duyệt {min_buf_b}–{max_buf_b} th (+2×Takt) theo giá hông trái/phải (lối thoát 600 mm, Max 11 ngoài Cellcon & 3 Cellcon, STD trống), chọn ĐS1/2 hoặc hốc tránh AGV và thêm đơn giá ACR, CTU, AMM."),
+            ("5", "Chốt sức chứa ca thao tác (TB 2/9 · Max 3/10), đối sách & đơn giá",
+             f"Duyệt {min_buf_b}–{max_buf_b} th (+2×Takt) theo giá hông trái/phải (lối thoát 600 mm, Max 10 ngoài Cellcon & 3 Cellcon, STD trống), chọn ĐS1/2 hoặc hốc tránh AGV và thêm đơn giá ACR, CTU, AMM."),
         ]
     )
     for i, (num, dhead, dsub) in enumerate(decisions):
@@ -1925,13 +1925,13 @@ def build_deck(lang: str = "vi") -> Path:
             [
                 "1. BVL-BTT-001-Aの3段目＋Cellcon箱（140 mm）は約1,404 mmとなり、AMM到達高さ1,300 mmを超過。",
                 "2. 共用シャッターに往復2車線が並行通行できる幅があるか確認。",
-                f"3. DLP・CONVEYINGにAGV待避枠＋上限11箱/K内増枠（または対策1・対策2）を併用すると案B実生産が{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台へ向上。",
+                f"3. DLP・CONVEYINGにAGV待避枠＋上限10箱/K内増枠（または対策1・対策2）を併用すると案B実生産が{fmt_num(kz_min,1,lang)}〜{fmt_num(kz_max,1,lang)}/238台へ向上。",
             ]
             if is_jp
             else [
                 "1. Tầng 3 bàn BVL-BTT-001-A cộng hộp Cellcon 140 mm cao khoảng 1.404 mm, vượt tầm với 1.300 mm của AMM.",
                 "2. Cửa cuốn giữa kho và xưởng cần đủ rộng cho 2 làn xe đi và về song song.",
-                f"3. Mở hốc tránh AGV tại DLP và CONVEYING kết hợp thêm cục bộ trong trần 11 thùng/K (hoặc Đối sách 1/2) giúp Phương án B đạt {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy.",
+                f"3. Mở hốc tránh AGV tại DLP và CONVEYING kết hợp thêm cục bộ trong trần 10 thùng/K (hoặc Đối sách 1/2) giúp Phương án B đạt {fmt_num(kz_min,1,lang)}–{fmt_num(kz_max,1,lang)}/238 máy.",
             ]
         ),
         size_pt=7.8 if is_jp else 8.1, space_after_pt=4.2, color_hex=HEX_LIGHT_TXT, line_spacing=1.18, font_name=fn,

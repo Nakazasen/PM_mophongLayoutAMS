@@ -54,10 +54,10 @@ function _cmBuildPlans(st) {
   const skuSim = (DES_TRACES && DES_TRACES.sku_sim) || [];
   const taktS = 115.0;
   const ctuSpd = 30.0 / 60.0;
-  const agvAmmSpd = 25.0 / 60.0;
+  const agvAmmSpd = 30.0 / 60.0;
   const shiftH = 27370.0 / 3600.0;
 
-  // Compute baseline side-rack CTU+AGV boxes per (unit|std) for capacity check (Ave 9, Max 11 non-Cellcon)
+  // Compute baseline side-rack CTU+AGV boxes per (unit|std) for capacity check (Ave 9, Max 10 non-Cellcon)
   const baseStationBoxes = {};
   const skuInfoByPart = new Map();
   for (let i = 0; i < rawSkus.length; i++) {
@@ -76,10 +76,10 @@ function _cmBuildPlans(st) {
       : ((modeIdx === 1 ? Math.max(40.0, goM) : goM) / agvAmmSpd);
     const baseLt = modeIdx === 0
       ? (340.0 + 194.0 + 13.0 + goS + 13.0)
-      : (modeIdx === 1 ? (300.0 + goS + 100.0) : (goS + 5.0 * 127.0));
+      : (modeIdx === 1 ? (100.0 + goS + 100.0) : (goS + 127.0));
     const pol2 = computeSkuPullPolicyJS(modeIdx, usage, qtyBox, secPerBox, baseLt, {
       taktS, pullTriggerMode: 'box_place', rackPolicy: 'flexible', delayMarginTakts: 2.0,
-      acrCycleS: 340.0, agvBatchWinS: 300.0, ctuAvail: 0.95,
+      acrCycleS: 340.0, agvBatchWinS: 100.0, ctuAvail: 0.95,
     });
     const stKey = `${r[2]}|${r[3]}`;
     if (modeIdx === 0 || modeIdx === 1) {
@@ -150,7 +150,7 @@ function _cmBuildPlans(st) {
     if (!info) continue;
     const polK = computeSkuPullPolicyJS(info.modeIdx, info.usage, info.qtyBox, info.secPerBox, info.baseLt, {
       taktS, pullTriggerMode: 'box_place', rackPolicy: 'flexible', delayMarginTakts: st.ds2_takts,
-      acrCycleS: 340.0, agvBatchWinS: 300.0, ctuAvail: 0.95,
+      acrCycleS: 340.0, agvBatchWinS: 100.0, ctuAvail: 0.95,
     });
     ds2Overrides.push([partNo, Number(st.ds2_takts)]);
     const dBox = polK.maxB - info.pol2.maxB;
@@ -215,7 +215,7 @@ function _cmExecuteLiveSimNow() {
     n_acr: 14, n_ctu: 27, n_agv: 16, n_amm: 2,
     inbound: 300, ctu_avail: 0.95, init_stock_mode: 'steady',
     rack_policy: 'flexible', pull_trigger_mode: 'box_place',
-    amm_max_batch: 5, conv_s: 194, agv_instant_batch: true,
+    amm_max_batch: 6, conv_s: 194, agv_instant_batch: true,
     n_shifts: cmState.n_shifts,
     morning_prestage_extra_boxes: plans.ds1Overrides,
     fault_sku_delay_takts: plans.ds2Overrides,
@@ -225,20 +225,20 @@ function _cmExecuteLiveSimNow() {
   const tagsVi = [];
   const tagsJa = [];
   if (cmState.ds1_enabled) {
-    tagsVi.push(`ĐS1 ${String(cmState.ds1_hours).replace('.', ',')}h (+${plans.ds1TotalBoxes} th)`);
+    tagsVi.push(`Đối sách 1 ${String(cmState.ds1_hours).replace('.', ',')} giờ (+${plans.ds1TotalBoxes} thùng)`);
     tagsJa.push(`対策1 ${cmState.ds1_hours}h (+${plans.ds1TotalBoxes}箱)`);
   }
   if (cmState.ds2_enabled && cmState.ds2_takts > 2) {
-    tagsVi.push(`ĐS2 ×${cmState.ds2_takts} (${plans.ds2Overrides.length} mã)`);
+    tagsVi.push(`Đối sách 2 ×${cmState.ds2_takts} (${plans.ds2Overrides.length} mã)`);
     tagsJa.push(`対策2 ×${cmState.ds2_takts} (${plans.ds2Overrides.length}品番)`);
   }
   if (cmState.agv_bay) {
     tagsVi.push('Hốc tránh AGV');
     tagsJa.push('AGV退避');
   }
-  const tagViStr = tagsVi.length ? tagsVi.join(' + ') : 'PA B nền ×2 Takt';
-  const tagJaStr = tagsJa.length ? tagsJa.join('＋') : '案B基準 ×2タクト';
-  res.trace.label = `Đối sách (${tagViStr}) · PA B 59 xe`;
+  const tagViStr = tagsVi.length ? tagsVi.join(' + ') : 'Phương án B nền ×2 Takt';
+  const tagJaStr = tagsJa.join('＋') || '案B基準 ×2タクト';
+  res.trace.label = `Đối sách (${tagViStr}) · Phương án B 59 xe`;
   SCENARIO_LABELS.vi.custom_live = res.trace.label;
   SCENARIO_LABELS.ja.custom_live = `停止対策（${tagJaStr}）・案B 59台`;
   cmLiveSnapshot = { sig, elapsed_s: res.elapsed_s, summary: res.summary, n_shifts: cmState.n_shifts, trace: res.trace };
@@ -280,11 +280,11 @@ function buildCountermeasuresShell() {
         { key: 'combo', title: '併用：対策1a ＋ 対策2', badge: '推奨組合せ', desc: '朝一3.8h配置＋異常品番×6タクトを同時適用。' },
       ]
     : [
-        { key: 'base', title: 'Nền PA B (×2 Takt)', badge: 'Đối chiếu', desc: 'Giữ nguyên 488 mã theo mặc định ×2 Takt (chưa áp đối sách).' },
-        { key: 'ds1_half', title: 'Đối sách 1a (Nửa ngày 3,8h)', badge: 'Buffer đầu ngày', desc: 'Cấp sẵn đầu ngày 3,8h thùng AGV tại 6 cặp K gây tắc nặng.' },
-        { key: 'ds1_full', title: 'Đối sách 1b (Cả ngày 7,6h)', badge: 'Buffer đầu ngày', desc: 'Cấp sẵn đầu ngày đủ 7,6h thùng AGV tại 6 cặp K gây tắc nặng.' },
+        { key: 'base', title: 'Nền Phương án B (×2 Takt)', badge: 'Đối chiếu', desc: 'Giữ nguyên 488 mã theo mặc định ×2 Takt (chưa áp đối sách).' },
+        { key: 'ds1_half', title: 'Đối sách 1a (Nửa ngày 3,8 giờ)', badge: 'Buffer đầu ngày', desc: 'Cấp sẵn đầu ngày 3,8 giờ thùng AGV tại 6 cặp công đoạn K gây tắc nặng.' },
+        { key: 'ds1_full', title: 'Đối sách 1b (Cả ngày 7,6 giờ)', badge: 'Buffer đầu ngày', desc: 'Cấp sẵn đầu ngày đủ 7,6 giờ thùng AGV tại 6 cặp công đoạn K gây tắc nặng.' },
         { key: 'ds2_x6', title: 'Đối sách 2 (×6 Takt mã lỗi)', badge: 'Riêng mã lỗi', desc: 'Giữ ×2 Takt cho mã bình thường, nâng ×6 Takt riêng mã gây lỗi.' },
-        { key: 'combo', title: 'Kết hợp ĐS1a + ĐS2 (×6)', badge: 'Hiệu quả cao', desc: 'Vừa giảm kẹt AGV đầu ngày vừa nới buffer riêng nhóm mã lỗi.' },
+        { key: 'combo', title: 'Kết hợp Đối sách 1a + 2 (×6)', badge: 'Hiệu quả cao', desc: 'Vừa giảm kẹt AGV đầu ngày vừa nới buffer riêng nhóm mã lỗi.' },
       ];
 
   el.innerHTML = `
@@ -355,7 +355,7 @@ function buildCountermeasuresShell() {
             <div class="whatif-field">
               <label for="cm-ds2-scope">${isJa ? '対象品番の範囲' : 'Phạm vi mã áp dụng'}</label>
               <select id="cm-ds2-scope">
-                <option value="all">${isJa ? '案Bで停止発生した全品番（推奨）' : 'Toàn bộ mã phát sinh lỗi ở PA B (đề xuất)'}</option>
+                <option value="all">${isJa ? '案Bで停止発生した全品番（推奨）' : 'Toàn bộ mã phát sinh lỗi ở Phương án B (đề xuất)'}</option>
                 <option value="top25">${isJa ? '停止時間 上位 25 品番のみ' : 'Chỉ Top 25 mã dừng nặng nhất'}</option>
                 <option value="top15">${isJa ? '停止時間 上位 15 品番のみ' : 'Chỉ Top 15 mã dừng nặng nhất'}</option>
               </select>
@@ -461,8 +461,8 @@ function updateCountermeasuresView() {
   const isJa = currentLang === 'ja';
   const f1 = v => isJa ? Number(v || 0).toFixed(1) : Number(v || 0).toFixed(1).replace('.', ',');
   const f2 = v => isJa ? Number(v || 0).toFixed(2) : Number(v || 0).toFixed(2).replace('.', ',');
-  const unitM = isJa ? '分' : ' ph';
-  const unitBox = isJa ? '箱' : ' th';
+  const unitM = isJa ? '分' : ' phút';
+  const unitBox = isJa ? '箱' : ' thùng';
 
   // Sync control values
   const curPreset = _cmActivePreset(cmState);
@@ -505,8 +505,8 @@ function updateCountermeasuresView() {
     p2El.innerHTML = cmState.ds2_enabled
       ? `<span class="cm-pill is-info">${plans.ds2Overrides.length} / ${plans.totalSkus} ${isJa ? '異常品番へ適用' : 'mã lỗi áp dụng'}</span>
          <span class="cm-pill is-ok">${unchangedCnt} ${isJa ? '品番は×2維持' : 'mã giữ nguyên ×2 Takt'}</span>
-         <span class="cm-pill is-ok">${plans.ds2SameBoxCnt} ${isJa ? '品番は箱数増ゼロ' : 'mã gọi sớm (+0 th)'}</span>
-         <span class="cm-pill is-warn">${isJa ? `ライン上追加 +${plans.ds2ExtraBoxes}箱` : `Tổng thùng tăng +${plans.ds2ExtraBoxes} th`}</span>`
+         <span class="cm-pill is-ok">${plans.ds2SameBoxCnt} ${isJa ? '品番は箱数増ゼロ' : 'mã gọi sớm (+0 thùng)'}</span>
+         <span class="cm-pill is-warn">${isJa ? `ライン上追加 +${plans.ds2ExtraBoxes}箱` : `Tổng thùng tăng +${plans.ds2ExtraBoxes} thùng`}</span>`
       : `<span class="cm-pill">${isJa ? `未適用（全${plans.totalSkus}品番が×2タクト）` : `Đang tắt (cả ${plans.totalSkus} mã giữ ×2 Takt)`}</span>`;
   }
 
@@ -543,7 +543,7 @@ function updateCountermeasuresView() {
       const cls = c.actual_day_mean >= 235 ? 'is-ok' : (c.actual_day_mean >= 228 ? 'is-warn' : 'is-crit');
       const dActHtml = Math.abs(dAct) >= 0.05
         ? `<span class="${dAct > 0 ? 'cm-delta-up' : 'cm-delta-down'}">${dAct > 0 ? '+' : ''}${f1(dAct)} ${isJa ? '台' : 'máy'}</span>`
-        : `<span style="color:var(--muted)">= PA B</span>`;
+        : `<span style="color:var(--muted)">= Phương án B</span>`;
       return `<div class="cm-line-card ${cls}">
         <div class="cm-line-head"><span>${escapeHtml(u === 'CONVEYING ASSY' ? 'CONVEYING' : u)}</span>${dActHtml}</div>
         <div class="cm-line-val">${f1(c.actual_day_mean)} <span style="font-size:12px;font-weight:500;color:var(--muted)">/ 238</span></div>
@@ -561,26 +561,26 @@ function updateCountermeasuresView() {
       return `${f1(o.lead_avg_min)} / <b>${f1(o.lead_p95_min)}</b>${unitM}`;
     };
     const needRunBanner = (!activeRec)
-      ? `<div class="table-note" style="margin-block-end:8px;color:var(--accent);font-weight:600;">${isJa ? '※ 下の数値は基準案Bです。「▶ この対策でシミュレーション実行」を押すと新しい条件で即時再計算します。' : '※ Đang hiển thị nền PA B. Bấm “▶ Chạy mô phỏng đối sách ngay” để tính đúng cấu hình tùy chỉnh bạn vừa chọn.'}</div>`
+      ? `<div class="table-note" style="margin-block-end:8px;color:var(--accent);font-weight:600;">${isJa ? '※ 下の数値は基準案Bです。「▶ この対策でシミュレーション実行」を押すと新しい条件で即時再計算します。' : '※ Đang hiển thị nền Phương án B. Bấm “▶ Chạy mô phỏng đối sách ngay” để tính đúng cấu hình tùy chỉnh bạn vừa chọn.'}</div>`
       : '';
 
     resEl.innerHTML = `${needRunBanner}
       <div class="cm-line-grid">${lineCards}</div>
       <div class="cm-kpi-strip">
         <div class="whatif-kpi-box">
-          <div class="whatif-kpi-lbl">${isJa ? 'CTU 通路渋滞率（基準比）' : 'Tỷ lệ kẹt đường CTU (so nền PA B)'}</div>
+          <div class="whatif-kpi-lbl">${isJa ? 'CTU 通路渋滞率（基準比）' : 'Tỷ lệ kẹt đường CTU (so nền Phương án B)'}</div>
           <div class="whatif-kpi-val">${f1(cCtuBlk)}% <span style="font-size:11px;" class="${dBlk <= -0.1 ? 'cm-delta-up' : ''}">(${dBlk >= 0 ? '+' : ''}${f1(dBlk)}%)</span></div>
         </div>
         <div class="whatif-kpi-box">
-          <div class="whatif-kpi-lbl">${isJa ? 'CTU 供給時間 (平均 / 95%)' : 'Thời gian cấp CTU (TB / 95%)'}</div>
+          <div class="whatif-kpi-lbl">${isJa ? 'CTU 供給時間 (平均 / 95%)' : 'Thời gian cấp CTU (Trung bình / 95%)'}</div>
           <div class="whatif-kpi-val">${fmtDel('CTU')}</div>
         </div>
         <div class="whatif-kpi-box">
-          <div class="whatif-kpi-lbl">${isJa ? 'AGV 供給時間 (平均 / 95%)' : 'Thời gian cấp AGV (TB / 95%)'}</div>
+          <div class="whatif-kpi-lbl">${isJa ? 'AGV 供給時間 (平均 / 95%)' : 'Thời gian cấp AGV (Trung bình / 95%)'}</div>
           <div class="whatif-kpi-val">${fmtDel('AGV')}</div>
         </div>
         <div class="whatif-kpi-box">
-          <div class="whatif-kpi-lbl">${isJa ? 'AMM 供給時間 (平均 / 95%)' : 'Thời gian cấp AMM (TB / 95%)'}</div>
+          <div class="whatif-kpi-lbl">${isJa ? 'AMM 供給時間 (平均 / 95%)' : 'Thời gian cấp AMM (Trung bình / 95%)'}</div>
           <div class="whatif-kpi-val">${fmtDel('AMM')}</div>
         </div>
       </div>`;
@@ -589,30 +589,31 @@ function updateCountermeasuresView() {
   // Detail Card 1: DS1 Morning Pre-stage Station Manifest
   const d1El = document.getElementById('cm-detail-ds1');
   if (d1El) {
+    const capMax = (typeof BROWSER_POLICY_PARAMS !== 'undefined' && BROWSER_POLICY_PARAMS.station_non_cellcon_max) ? BROWSER_POLICY_PARAMS.station_non_cellcon_max : 10;
     if (!plans.ds1Stations.length) {
       d1El.innerHTML = `<h2>${isJa ? '1. 対策1 明細：渋滞工程ペア別の朝一バッファ必要箱数' : '1. Chi tiết Đối sách 1: Lượng thùng cần cấp sẵn đầu ngày tại các ca thao tác tắc nghẽn'}</h2>
-        <p class="lead" style="margin:0;">${isJa ? '対策1を有効にすると、07:45前に各工程へ先行配置する箱数一覧と工程容量基準（平均9・最大11箱/K・避難通路600mm）との比較が表示されます。' : 'Bật ô Đối sách 1 phía trên để xem bảng lượng thùng cần cấp sẵn trước 07:45 cho từng ca thao tác K gây tắc nghẽn (đối chiếu tiêu chuẩn sheet Tổng hợp: TB 9 · tối đa 11 thùng/K ngoài Cellcon, lối thoát 600 mm).'}</p>`;
+        <p class="lead" style="margin:0;">${isJa ? `対策1を有効にすると、07:45前に各工程へ先行配置する箱数一覧と工程容量基準（平均9・最大${capMax}箱/K・避難通路600mm）との比較が表示されます。` : `Bật ô Đối sách 1 phía trên để xem bảng lượng thùng cần cấp sẵn trước 07:45 cho từng ca thao tác K gây tắc nghẽn (đối chiếu tiêu chuẩn sheet Tổng hợp: trung bình 9 · tối đa ${capMax} thùng/công đoạn ngoài Cellcon, lối thoát 600 mm).`}</p>`;
     } else {
       const trs = plans.ds1Stations.map(s => {
         const afterB = s.baseRackBoxes + s.prestageBoxes;
-        const noteCls = afterB <= 11 ? 'pill-ok' : 'pill-warn';
-        const noteTxt = afterB <= 11
-          ? (isJa ? `両側ラック内 (${afterB}/11箱)` : `Vừa giá hông (${afterB}/11 th)`)
-          : (isJa ? `上限超過 +${afterB - 11}箱（朝一カート等）` : `Vượt trần 11 th +${afterB - 11} th (xe đẩy/đệm đầu ca)`);
+        const noteCls = afterB <= capMax ? 'pill-ok' : 'pill-warn';
+        const noteTxt = afterB <= capMax
+          ? (isJa ? `両側ラック内 (${afterB}/${capMax}箱)` : `Vừa giá hông (${afterB}/${capMax} thùng)`)
+          : (isJa ? `上限超過 +${afterB - capMax}箱（朝一カート等）` : `Vượt ${afterB - capMax} thùng so với tối đa ${capMax} (cần xe đẩy/đệm đầu ca)`);
         return `<tr>
           <th><b>${escapeHtml(s.unit)} · ${escapeHtml(s.procK)}</b> <span class="fast-sub">${escapeHtml(s.std)}</span></th>
           <td>${escapeHtml(s.pairK)} (${f1(s.blockMinDay)}${unitM})</td>
           <td>${s.skuCount}</td>
           <td>${f1(s.boxesDay)}</td>
           <td><b>+${s.prestageBoxes}${unitBox}</b></td>
-          <td>${s.baseRackBoxes} → <b>${afterB}</b> / 11</td>
+          <td>${s.baseRackBoxes} → <b>${afterB}</b> / ${capMax}</td>
           <td><span class="pill ${noteCls}">${escapeHtml(noteTxt)}</span></td>
           <td><button type="button" class="btn-jump-3d" data-cm-jump-st="${escapeHtml(s.stKey)}" data-cm-jump-sku="">${isJa ? '3D確認' : 'Soi 3D'}</button></td>
         </tr>`;
       }).join('');
       const cols = isJa
-        ? ['ライン・工程', '渋滞ペア (分/日)', '対象品番数', '日消費 (箱/日)', '朝一配置箱数', '棚合計 (前→後 / 11)', '配置方法の目安', '確認']
-        : ['Line · Ca thao tác', 'Cặp K tắc (ph/ngày)', 'Số mã', 'Tiêu thụ (th/ngày)', 'Cấp sẵn đầu ngày', 'Tổng thùng (Cũ→Mới / 11)', 'Ghi chú bố trí', 'Xem'];
+        ? ['ライン・工程', '渋滞ペア (分/日)', '対象品番数', '日消費 (箱/日)', '朝一配置箱数', `棚合計 (前→後 / ${capMax})`, '配置方法の目安', '確認']
+        : ['Line · Ca thao tác', 'Cặp K tắc (phút/ngày)', 'Số mã', 'Tiêu thụ (thùng/ngày)', 'Cấp sẵn đầu ngày', `Tổng thùng (Cũ→Mới / ${capMax})`, 'Ghi chú bố trí', 'Xem'];
       d1El.innerHTML = `<h2>${isJa ? `1. 対策1 明細：朝一バッファ配置リスト（合計 +${plans.ds1TotalBoxes}箱・${plans.ds1Stations.length}工程）` : `1. Chi tiết Đối sách 1: Danh mục thùng cấp sẵn đầu ngày (Tổng +${plans.ds1TotalBoxes} thùng tại ${plans.ds1Stations.length} ca thao tác)`}</h2>
         <div tabindex="0" role="region" class="table-wrapper" style="max-block-size:320px;">
           <table class="cal-table">
@@ -633,7 +634,7 @@ function updateCountermeasuresView() {
       const trs = plans.ds2Rows.slice(0, 35).map(r => {
         const dCls = r.deltaBoxes === 0 ? 'pill-ok' : 'pill-warn';
         const dTxt = r.deltaBoxes === 0
-          ? (isJa ? '早期呼出のみ (+0箱)' : 'Chỉ gọi sớm hơn (+0 th)')
+          ? (isJa ? '早期呼出のみ (+0箱)' : 'Chỉ gọi sớm hơn (+0 thùng)')
           : (isJa ? `+${r.deltaBoxes}箱追加` : `Thêm +${r.deltaBoxes} thùng`);
         return `<tr>
           <th><b>${escapeHtml(r.partNo)}</b><span class="fast-sub">${escapeHtml(r.partName || '')}</span></th>
@@ -648,7 +649,7 @@ function updateCountermeasuresView() {
       }).join('');
       const cols = isJa
         ? ['品番', 'ライン・工程', '車種', '案B停止/日', '発注点 (×2 → ×' + cmState.ds2_takts + ')', '箱数 (前→後)', '棚への影響', '確認']
-        : ['Mã linh kiện', 'Line · Ca thao tác', 'Loại xe', 'Dừng nền PA B', `Ngưỡng gọi (×2 → ×${cmState.ds2_takts})`, 'Số thùng (Cũ→Mới)', 'Tác động lên giá', 'Xem'];
+        : ['Mã linh kiện', 'Line · Ca thao tác', 'Loại xe', 'Dừng nền Phương án B', `Ngưỡng gọi (×2 → ×${cmState.ds2_takts})`, 'Số thùng (Cũ→Mới)', 'Tác động lên giá', 'Xem'];
       d2El.innerHTML = `<h2>${isJa
         ? `2. 対策2 明細：異常 ${plans.ds2Overrides.length} 品番へ ×${cmState.ds2_takts}タクト適用（他 ${plans.totalSkus - plans.ds2Overrides.length} 品番は ×2 固定 · 純増 +${plans.ds2ExtraBoxes}箱）`
         : `2. Chi tiết Đối sách 2: Áp dụng ×${cmState.ds2_takts} Takt cho riêng ${plans.ds2Overrides.length} mã lỗi (giữ nguyên ×2 Takt cho ${plans.totalSkus - plans.ds2Overrides.length} mã còn lại · tăng thêm +${plans.ds2ExtraBoxes} thùng)`}</h2>
@@ -690,8 +691,8 @@ function updateCountermeasuresView() {
     }).join('');
     const cols = isJa
       ? ['5試行×5日 検証済ベンチマーク', 'CTU渋滞%', 'CTU供給(平均/95%分)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)']
-      : ['Kịch bản đối sách đã kiểm chứng (5 lượt × 5 ngày)', 'Kẹt CTU%', 'Cấp CTU (TB / 95% ph)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)'];
-    bEl.innerHTML = `<h2>${isJa ? '3. 事前検証済ベンチマーク比較（5試行×5日平均・案B 59台）' : '3. Bảng so sánh đối sách đã kiểm chứng (trung bình 5 lượt độc lập × 5 ngày · PA B 59 xe)'}</h2>
+      : ['Kịch bản đối sách đã kiểm chứng (5 lượt × 5 ngày)', 'Kẹt CTU%', 'Cấp CTU (Trung bình / 95% phút)', 'FUSER (/238)', 'CONVEYING (/238)', 'DLP (/238)', 'IMAGE (/238)'];
+    bEl.innerHTML = `<h2>${isJa ? '3. 事前検証済ベンチマーク比較（5試行×5日平均・案B 59台）' : '3. Bảng so sánh đối sách đã kiểm chứng (trung bình 5 lượt độc lập × 5 ngày · Phương án B 59 xe)'}</h2>
       <div tabindex="0" role="region" class="table-wrapper">
         <table class="cal-table">
           <thead><tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>

@@ -105,7 +105,7 @@ def _prepare_scenario_shared(skus_bom: list[BomSku], cfg: SimConfig) -> _Scenari
     acr_block_of_idx = [0] * n_b2 + [1] * n_b3
     _, acr_home_slots = _acr_home_coords_and_slots(acr_block_of_idx)
     sku_acr_slot = _assign_acr_sku_slots(ctu_boms, sku_acr_block)
-    base_s_per_m = dr.SEC_PER_METER  # 25 m/min = 2.4 s/m for AGV & AMM
+    base_s_per_m = dr.SEC_PER_METER  # 30 m/min = 2.0 s/m (all moving vehicles: CTU, AGV, AMM)
     ctu_s_per_m = (60.0 / cfg.ctu_speed_m_per_min) if cfg.ctu_use_excel_speed else (1.0 / cfg.ctu_speed_straight_m_s)
     return _ScenarioShared(
         cal=cal, prod_shift_s=prod_shift_s, total_prod_s=total_prod_s,
@@ -191,7 +191,8 @@ class _SeedSimulator:
         self.live_skus: list[LiveSku] = []
         self.morning_prestage_map: dict[int, int] = {}
         for b in self.skus_bom:
-            prep_est = self.cfg.agv_batch_window_s
+            prep_est = self.cfg.agv_load_per_box_s if self.cfg.agv_instant_batch else self.cfg.agv_batch_window_s
+            amm_precall_lt_est = 0.0
             if b.mode == "CTU":
                 go_s = self._leg_time(b.ctu_go_m, 9.0, mode="CTU")
                 bk_m = max(40.0, b.ctu_back_m - (ret_save_m if b.unit == "FUSER" else 0.0))
@@ -202,21 +203,29 @@ class _SeedSimulator:
                 bk_m = max(40.0, b.agv_back_m - self.cfg.agv_rt_delta_m / 2.0 - (ret_save_m if b.unit == "FUSER" else 0.0))
                 go_s = self._leg_time(go_m, 9.0, mode="AGV")
                 back_s = self._leg_time(bk_m, 9.0, mode="AGV")
-                prep_est = self.cfg.agv_batch_window_s if self.cfg.agv_max_batch > 1 else self.cfg.agv_load_per_box_s
+                prep_est = self.cfg.agv_load_per_box_s if (self.cfg.agv_instant_batch or self.cfg.agv_max_batch <= 1) else self.cfg.agv_batch_window_s
                 agv_line_op_s = 2.0 * self.cfg.agv_xyz_dwell_s + (self.cfg.agv_under_table_travel_s if self.cfg.agv_separate_under_table else 0.0)
                 base_lt = prep_est + go_s + agv_line_op_s
-            else:  # AMM
+            else:  # AMM (single-SKU threshold uses 1 x 127 s; precall tracks max_batch x 127 s for multi-stop departure shift)
                 go_s = self._leg_time(b.amm_go_m, 9.0, mode="AMM")
                 bk_m = max(40.0, b.amm_back_m - (ret_save_m if b.unit == "FUSER" else 0.0))
                 back_s = self._leg_time(bk_m, 9.0, mode="AMM")
-                lid_est = self.cfg.amm_open_lid_s * (self.cfg.amm_max_batch if (self.cfg.amm_lid_per_box or self.cfg.amm_lid_per_stop) else 1)
-                trip_handle_est = (
+                one_box_handle = (
+                    self.cfg.amm_wh_flat_swap_s
+                    + self.cfg.amm_wh_load_per_box_s
+                    + self.cfg.amm_wh_drop_per_box_s
+                    + self.cfg.amm_open_lid_s
+                    + self.cfg.amm_collect_empty_s
+                    + self.cfg.amm_supply_full_s
+                )
+                base_lt = go_s + one_box_handle + self.cfg.amm_safety_margin_s
+                lid_est_batch = self.cfg.amm_open_lid_s * (self.cfg.amm_max_batch if (self.cfg.amm_lid_per_box or self.cfg.amm_lid_per_stop) else 1)
+                amm_precall_lt_est = go_s + (
                     self.cfg.amm_wh_flat_swap_s
                     + self.cfg.amm_max_batch * (self.cfg.amm_wh_load_per_box_s + self.cfg.amm_wh_drop_per_box_s)
-                    + lid_est
+                    + lid_est_batch
                     + self.cfg.amm_max_batch * (self.cfg.amm_collect_empty_s + self.cfg.amm_supply_full_s)
-                )
-                base_lt = go_s + trip_handle_est + self.cfg.amm_safety_margin_s
+                ) + self.cfg.amm_safety_margin_s
 
             sku_delay_takts = float(delay_override_map.get(b.part_no, dr.DELAY_MARGIN_TAKTS))
             pol = dr.compute_sku_pull_policy(
@@ -264,6 +273,10 @@ class _SeedSimulator:
                 init_h += pre_b * b.qty_box
             if self.seed_i == 0 and b.part_no in ("3V2L700140", "3V2ND29010", "3V2XC29011", "3V2L712010"):
                 self.key_buffers[b.part_no] = max_b
+            amm_precall_p = 0.0
+            if b.mode == "AMM":
+                pre_lt_tot = amm_precall_lt_est + sku_delay_takts * self.cfg.takt_s
+                amm_precall_p = min(max_b * b.qty_box - b.usage, max(rop, math.ceil(pre_lt_tot / self.cfg.takt_s) * b.usage))
             self.live_skus.append(LiveSku(
                 bom=b,
                 go_s=go_s,
@@ -271,6 +284,7 @@ class _SeedSimulator:
                 max_boxes=max_b,
                 rop_parts=rop,
                 on_hand=init_h,
+                amm_precall_parts=amm_precall_p,
                 lead_time_s=rop_lt_use,
                 delay_takts=sku_delay_takts,
             ))
@@ -952,6 +966,46 @@ class _SeedSimulator:
             self._agv_disp_sched_t = now
             self._push(now, "AGV_DISPATCH_NOW", None)
 
+    def _pull_agv_lookahead(self, corr: str, now: float) -> None:
+        """Pull same-corridor AGV SKUs whose required departure is within [now, now + lookahead_takts * Takt]."""
+        q = self.agv_pending[corr]
+        if self.cfg.agv_different_process_only:
+            used_procs = {(self.live_skus[si].bom.unit, self.live_skus[si].bom.process_k) for _, si in q}
+            eligible_cnt = len(used_procs)
+        else:
+            used_procs = set()
+            eligible_cnt = len(q)
+        if eligible_cnt >= self.cfg.agv_max_batch:
+            return
+        win_takts = self.cfg.agv_lookahead_takts
+        cands: list[tuple[float, int, LiveSku]] = []
+        for sk2 in self.live_skus:
+            if sk2.bom.mode != "AGV" or sk2.bom.corridor != corr:
+                continue
+            if sk2.bom.unit not in self.active_unit_set or self.line_stopped[sk2.bom.unit]:
+                continue
+            if sk2.on_order > 0:
+                continue
+            gap_takts = (sk2.on_hand - sk2.rop_parts) / max(1e-9, sk2.bom.usage)
+            if gap_takts <= win_takts + 1e-9 and (sk2.on_hand + sk2.bom.qty_box <= sk2.max_boxes * sk2.bom.qty_box + 2.0 * sk2.bom.usage + 1e-9):
+                cands.append((gap_takts, sk2.bom.idx, sk2))
+        if not cands:
+            return
+        cands.sort(key=lambda x: (x[0], x[1]))
+        added = False
+        for _, _, sk2 in cands:
+            if eligible_cnt >= self.cfg.agv_max_batch:
+                break
+            pk2 = (sk2.bom.unit, sk2.bom.process_k)
+            if self.cfg.agv_different_process_only and pk2 in used_procs:
+                continue
+            self._fire_sku_order(sk2, now)
+            used_procs.add(pk2)
+            eligible_cnt += 1
+            added = True
+        if added and len(q) > 1:
+            q.sort(key=lambda item: (self._agv_urgency(item[1]), item[0]))
+
     def _assign_agv_pending(self, now: float) -> None:
         for corr in ("UPPER", "LOWER"):
             if len(self.agv_pending[corr]) > 1:
@@ -1004,6 +1058,8 @@ class _SeedSimulator:
                 break
             candidates.sort()
             _, _, corr = candidates[0]
+            if self.cfg.agv_instant_batch and self.cfg.agv_lookahead_takts > 0.0 and self.cfg.agv_max_batch > 1:
+                self._pull_agv_lookahead(corr, now)
             vid, depot_lane = picked
             _, bay_xy = self.agv_depot.mark_staging(vid)
             v = self.agvs[vid]
@@ -1191,9 +1247,33 @@ class _SeedSimulator:
 
             # Same-branch batching ONLY: never merge UPPER (FUSER+CONVEYING) and LOWER (DLP+IMAGE)
             same_c = by_corr[lead_corr]
-            chosen = same_c[: self.cfg.amm_max_batch]
+            chosen = list(same_c[: self.cfg.amm_max_batch])
             chosen_ids = {id(x) for x in chosen}
             self.amm_pending[:] = [x for x in self.amm_pending if id(x) not in chosen_ids]
+
+            # Proactive T0-sorted fill (up to amm_max_batch = 6) for same-corridor Cellcon SKUs whose 2nd slot is empty
+            if self.cfg.amm_proactive_batch and len(chosen) < self.cfg.amm_max_batch:
+                other_urgent = self.cfg.n_amm == 1 and any(
+                    self.live_skus[x[2]].bom.corridor != lead_corr and x[0] <= now + 600.0
+                    for x in self.amm_pending
+                )
+                if not other_urgent:
+                    need_fill = self.cfg.amm_max_batch - len(chosen)
+                    pro_cands: list[tuple[float, int, LiveSku]] = []
+                    for sk_p in self.live_skus:
+                        if sk_p.bom.mode != "AMM" or sk_p.bom.corridor != lead_corr:
+                            continue
+                        if sk_p.bom.unit not in self.active_unit_set or self.line_stopped[sk_p.bom.unit]:
+                            continue
+                        if sk_p.on_order > 0 or sk_p.in_transit_deliv > 0:
+                            continue
+                        if sk_p.on_hand <= sk_p.bom.qty_box + 1e-9:
+                            t_dep_p = (sk_p.on_hand / max(1e-9, sk_p.bom.usage)) * self.cfg.takt_s - sk_p.go_s
+                            pro_cands.append((t_dep_p, sk_p.bom.idx, sk_p))
+                    pro_cands.sort(key=lambda x: (x[0], x[1]))
+                    for t_dep_p, _, sk_p in pro_cands[:need_fill]:
+                        self._fire_sku_order_proactive_amm(sk_p, now)
+                        chosen.append((now + max(0.0, t_dep_p), now, sk_p.bom.idx))
 
             items = sorted(
                 chosen,
@@ -1350,6 +1430,17 @@ class _SeedSimulator:
             self.hancon_rack_level = max(0, self.hancon_rack_level - (packed_cnt - 1))
             self.hancon_rack_min = min(self.hancon_rack_min, self.hancon_rack_level)
 
+    def _fire_sku_order_proactive_amm(self, sk: LiveSku, now: float) -> None:
+        """Fire a proactive same-corridor AMM batch-fill order directly into the departing trip (no amm_pending push)."""
+        sk.on_order += 1
+        sk.orders_placed += 1
+        if self.rec_h > 0.0 and now <= self.rec_h:
+            self.inv_orders.append([round(now, 1), sk.bom.idx])
+        self.cellcon_consumed_since_hancon += 1
+        if self.cfg.include_hancon_supply and self.cellcon_consumed_since_hancon >= 6:
+            self.cellcon_consumed_since_hancon -= 6
+            self.acr_queues[0].append((now, "HANCON", self.hancon_supplied, None))
+
     def _fire_sku_order(self, sk: LiveSku, now: float) -> None:
         sk.on_order += 1
         sk.orders_placed += 1
@@ -1387,7 +1478,8 @@ class _SeedSimulator:
 
     def _schedule_sku_supply(self, sk: LiveSku, now: float) -> None:
         if not self.cal.enabled:
-            while sk.on_hand + sk.on_order * sk.bom.qty_box <= sk.rop_parts + 1e-9:
+            trig_p = sk.amm_precall_parts if (sk.bom.mode == "AMM" and self.cfg.amm_proactive_batch and sk.amm_precall_parts > sk.rop_parts) else sk.rop_parts
+            while sk.on_hand + sk.on_order * sk.bom.qty_box <= trig_p + 1e-9:
                 self._fire_sku_order(sk, now)
             return
         # 3-Layer APS Supply -> Transport Back-Scheduling: T_dispatch_wall = T_need_wall - LeadTime_mode
@@ -2307,7 +2399,10 @@ class _SeedSimulator:
                     ),
                     "speed_m_per_min": dr.SPEED_M_PER_MIN,
                     "agv_instant_batch": self.cfg.agv_instant_batch,
+                    "agv_lookahead_takts": self.cfg.agv_lookahead_takts,
+                    "agv_different_process_only": self.cfg.agv_different_process_only,
                     "amm_max_batch": self.cfg.amm_max_batch,
+                    "amm_proactive_batch": self.cfg.amm_proactive_batch,
                     "conv_s": self.cfg.conv_total_s,
                     "ctu_avail": self.cfg.ctu_availability,
                     "fault_sku_delay_takts": {str(k): float(v) for k, v in self.cfg.fault_sku_delay_takts},
@@ -2344,7 +2439,7 @@ def _build_root_cause_diagnostics(
     n_shifts = max(1, cfg.n_shifts)
     active_set = set(cfg.active_units)
 
-    # Current CTU+AGV and AMM box counts per (unit, std) for workstation capacity check (Ave 2/9 · Max 3/11)
+    # Current CTU+AGV and AMM box counts per (unit, std) for workstation capacity check (Ave 2/9 · Max 3/10)
     st_boxes_map: dict[tuple[str, str], int] = {}
     st_amm_map: dict[tuple[str, str], int] = {}
     st_mode_boxes_day: dict[tuple[str, int, str], float] = {}
@@ -2382,7 +2477,7 @@ def _build_root_cause_diagnostics(
         st_b = st_boxes_map.get((b.unit, b.std), sk.max_boxes if b.mode != "AMM" else 0)
         st_amm = st_amm_map.get((b.unit, b.std), sk.max_boxes if b.mode == "AMM" else 0)
         rear_cap_ave = dr.STATION_NON_CELLCON_AVE  # 9
-        rear_cap_max = dr.STATION_NON_CELLCON_MAX  # 11
+        rear_cap_max = dr.STATION_NON_CELLCON_MAX  # 10
         cellcon_ave = dr.STATION_CELLCON_AVE       # 2
         cellcon_max = dr.STATION_CELLCON_MAX       # 3
         mean_5d_min = (tot_s / n_seeds) / 60.0
@@ -2569,6 +2664,7 @@ def run_integrated_scenario(
             "conv_total_s": cfg.conv_total_s,
             "conv_out_capacity": cfg.conv_out_capacity,
             "agv_instant_batch": cfg.agv_instant_batch,
+            "agv_lookahead_takts": cfg.agv_lookahead_takts,
             "agv_strict_window": cfg.agv_strict_window,
             "agv_different_process_only": cfg.agv_different_process_only,
             "agv_separate_under_table": cfg.agv_separate_under_table,
@@ -2579,6 +2675,7 @@ def run_integrated_scenario(
             "ctu_speed_m_per_min": cfg.ctu_speed_m_per_min,
             "ctu_use_excel_speed": cfg.ctu_use_excel_speed,
             "amm_max_batch": cfg.amm_max_batch,
+            "amm_proactive_batch": cfg.amm_proactive_batch,
             "amm_lid_per_stop": cfg.amm_lid_per_stop,
             "amm_open_lid_s": cfg.amm_open_lid_s,
             "amm_wh_load_per_box_s": cfg.amm_wh_load_per_box_s,

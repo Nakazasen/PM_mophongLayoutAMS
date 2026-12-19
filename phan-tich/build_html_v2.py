@@ -289,7 +289,7 @@ def svg_factory_layout_2x2() -> str:
 
   <!-- Simulation physics verification note -->
   <rect x="486" y="330" width="472" height="26" rx="4" fill="#ecfdf5" stroke="#10b981"/>
-  <text x="722" y="346" font-size="8.4" font-weight="600" fill="#065f46" text-anchor="middle">Đường 1 làn không vượt (cách 2 m · 0 va chạm) · 80 trạm K + 80 người · (2).xlsx đã mở khóa vùng in</text>
+  <text x="722" y="346" font-size="8.4" font-weight="600" fill="#065f46" text-anchor="middle">Đường 1 làn không vượt (cách 2 m · 0 va chạm) · 80 ca thao tác + 80 người · (2).xlsx đã mở khóa vùng in</text>
 
   <!-- Legend bar -->
   <g transform="translate(18, 386)" font-size="9.2" fill="#334155">
@@ -341,7 +341,7 @@ def svg_workstation_3tier() -> str:
   <text x="269" y="194" font-size="8.5" font-weight="700" fill="#991b1b" text-anchor="middle">空ORI</text>
   <line x1="234" y1="192" x2="152" y2="192" stroke="#dc2626" stroke-width="3" marker-end="url(#ar)"/>
   <text x="275" y="230" font-size="8.0" fill="#991b1b" text-anchor="middle">CTU đổi vỏ đồng thời tại STD</text>
-  <text x="275" y="241" font-size="7.6" fill="#64748b" text-anchor="middle">(đặt kèm Giá Ori tại 55 trạm)</text>
+  <text x="275" y="241" font-size="7.6" fill="#64748b" text-anchor="middle">(đặt kèm Giá Ori tại 55 ca thao tác)</text>
 
   <!-- Right unit: 3-tier Workbench -->
   <text x="550" y="25" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle">BÀN THAO TÁC 3 TẦNG (作業台 — theo Detail layout)</text>
@@ -472,7 +472,7 @@ def svg_distance_profiles(std_80: list[dict[str, Any]]) -> str:
 
     # Global legend
     parts.append('<g transform="translate(18, 384)" font-size="8.4" fill="#334155">')
-    parts.append('<text x="0" y="0"><tspan font-weight="700">Chú giải (Excel (2).xlsx):</tspan> Đường liền màu line = CTU (P+S, 280,5–334 m) · Đứt xanh lá = AMM (T+U, 309,3–371,9 m) · Đường cam = AGV (V+W, 235–263,3 m) · Chấm tím = 1 trạm đã chuẩn hóa (DLP STD16).</text>')
+    parts.append('<text x="0" y="0"><tspan font-weight="700">Chú giải (Excel (2).xlsx):</tspan> Đường liền màu line = CTU (P+S, 280,5–334 m) · Đứt xanh lá = AMM (T+U, 309,3–371,9 m) · Đường cam = AGV (V+W, 235–263,3 m) · Chấm tím = 1 vị trí đã chuẩn hóa (DLP STD16).</text>')
     parts.append('</g></svg>')
     return "\n".join(parts)
 
@@ -492,7 +492,7 @@ def svg_stockout_race() -> str:
         ("Thời gian cấp CTU (không chờ)", 0, 880, "#1d4ed8", "340+97+97+13+320+13 = 880 s (2,55 th @ 30 m/phút)"),
         ("Thời gian cấp CTU (95% chuyến)", 0, 1320, "#dc2626", "Mô phỏng PA B ≈ 1.320 s (3,83 th > 3 th → DỪNG!)"),
         ("3V2XC29011 (AGV) — 2 thùng", 0, 690, "#d97706", "2 th × 3 cái = 690 s (cạn khi AGV gom 2–3 thùng!)"),
-        ("Thời gian cấp AGV (95% chuyến)", 0, 760, "#b45309", "Chuẩn bị 100–300 s (tức thời) + đi gốc A + 100 s"),
+        ("Thời gian cấp AGV (95% chuyến)", 0, 760, "#b45309", "Chuẩn bị 100 s (1 mã) / k×100 s + đi gốc A + 100 s"),
     ]
     out = [f'<svg viewBox="0 0 {w} {h}" class="svg-diagram" role="img" aria-label="So sánh thời gian trụ tồn kho và thời gian cấp phát trong mô phỏng">']
     out.append(f'<rect x="0" y="0" width="{w}" height="{h}" rx="10" fill="#ffffff" stroke="#dbe2ea"/>')
@@ -596,7 +596,7 @@ SEG_LABELS_VI = {
     "LOWER_DLP": "Hành lang DLP (AGV 100s chắn CTU)",
     "UPPER_CONVEYING": "Hành lang CONVEYING (1 làn)",
     "UPPER_FUSER": "Hành lang FUSER (1 làn)",
-    "AGV_BATCH_WAIT": "AGV chuẩn bị / gom hàng (tức thời 100–300 s)",
+    "AGV_BATCH_WAIT": "AGV chờ gom hàng (đối chiếu cũ)",
     "CTU_MINOR_STOP": "CTU dừng lỗi nhỏ (95%)",
     "EMPTY_BAY": "Điểm 32 trả vỏ CTU (13 s)",
     "TRUNK_RET": "Đường về chung phía Nam",
@@ -718,8 +718,7 @@ def clean_sim_label(raw: str) -> str:
         .replace("A=27,3% (chạy thử 3/11 OK)", "chạy thử 27,3% (3/11 lượt đạt)")
         .replace("KDC cũ 60/60/60 s", "mức thử nghiệm cũ 60 s/bước")
         .replace("(N+1)", "(1 chính + 1 dự phòng)")
-        .replace("max 6", "tối đa 6 hộp")
-        .replace("max 5", "tối đa 5 hộp")
+        .replace("tối đa 5 hộp", "tối đa 6 hộp")
         .replace("Đủ ngưỡng PULL ổn định", "Đủ tồn kho ban đầu")
         .replace("Gói ", "Phương án ")
     )
@@ -1450,7 +1449,7 @@ def build_html() -> None:
     <div class="kpi k-amm">
       <div class="lbl">Kiểm tra tệp nguồn (2).xlsx</div>
       <div class="val" style="color:var(--amm)">0 <small>lỗi</small></div>
-      <div class="sub">0 trùng cờ · 0 link ngoài · 0 lỗi STD19 · 79/80 trạm đo thẳng + 1 sửa DLP STD16</div>
+      <div class="sub">0 trùng cờ · 0 link ngoài · 0 lỗi STD19 · 79/80 vị trí giá STD đo thẳng + 1 sửa DLP STD16</div>
     </div>
   </div>
 
@@ -1509,7 +1508,7 @@ def build_html() -> None:
       <button class="btn-chip" data-hm="c">Chỉ CTU (Oricon)</button>
       <button class="btn-chip" data-hm="g">Chỉ AGV (非Oricon)</button>
       <button class="btn-chip" data-hm="m">Chỉ AMM (Cellcon)</button>
-      <span class="muted" style="margin-left:auto">79/80 trạm đo trực tiếp từ file (2).xlsx + 1 trạm chuẩn hóa DLP STD16 · Nhấn vào ô để lọc danh sách mã</span>
+      <span class="muted" style="margin-left:auto">79/80 vị trí giá STD đo trực tiếp từ file (2).xlsx + 1 vị trí chuẩn hóa DLP STD16 · Nhấn vào ô để lọc danh sách mã</span>
     </div>
     <div id="heatmap-box" class="hm-grid"></div>
     <div id="heatmap-info" class="hm-info">Di chuột hoặc nhấn vào bất kỳ ô <code>(UNIT/SUB, STD)</code> nào để xem chi tiết số mã, tải CTU/AMM/AGV, quãng đường và mã lớn nhất.</div>
@@ -1543,13 +1542,13 @@ def build_html() -> None:
   <section class="card" id="dist">
     <div class="sec-head">
       <h2><span class="sec-num">2</span>Quãng đường 3 đội xe trên <code>Total layout.2</code></h2>
-      <span class="sec-tag">CTU (<code>P/S</code> · 30 m/phút) · AMM (<code>T/U</code> · 25 m/phút) · AGV (<code>V/W</code> · 25 m/phút) · Sạc 20 s (cột <code>R</code>)</span>
+      <span class="sec-tag">CTU (<code>P/S</code>) · AMM (<code>T/U</code>) · AGV (<code>V/W</code>) — Tất cả 30 m/phút · Sạc 20 s (cột <code>R</code>)</span>
     </div>
     <div class="callout ok">
-      Toàn bộ <b>488/488 dòng</b> trong tệp nguồn <code>Dữ liệu mô phỏng 4 line 1 (2).xlsx</code> đã được tách riêng quãng đường theo đúng vị trí điểm sạc của từng đội xe:
-      <b>CTU</b> xuất phát từ vòng xanh dương <code>C</code> tốc độ trung bình <b>30 m/phút</b> (<code>280,5–334,0 m</code>, TB theo tải <b>314,20 m = 628,4 s</b>),
-      <b>AMM</b> từ vòng xanh lá <code>A</code> tốc độ <b>25 m/phút</b> (<code>309,3–371,9 m</code>, TB <b>332,93 m = 799,0 s</b>, thao tác trọn gói <code>127 s/cellcon</code> tại cột <code>X</code>),
-      và <b>AGV</b> từ vòng vàng <code>A</code> sát cửa cuốn tốc độ <b>25 m/phút</b> (<code>235,0–263,3 m</code>, TB <b>245,04 m = 588,1 s</b>, ngắn hơn AMM <b>85,9 m/vòng</b>).
+      Toàn bộ <b>488/488 dòng</b> trong tệp nguồn <code>Dữ liệu mô phỏng 4 line 1 (2).xlsx</code> đã được tách riêng quãng đường theo đúng vị trí điểm sạc của từng đội xe (<b>tất cả chạy 30 m/phút = 0,50 m/s</b>):
+      <b>CTU</b> xuất phát từ vòng xanh dương <code>C</code> (<code>280,5–334,0 m</code>, TB theo tải <b>314,20 m = 628,4 s</b>),
+      <b>AMM</b> từ vòng xanh lá <code>A</code> (<code>309,3–371,9 m</code>, TB <b>332,93 m = 665,9 s</b>, thao tác trọn gói <code>127 s/cellcon</code> tại cột <code>X</code>),
+      và <b>AGV</b> từ vòng vàng <code>A</code> sát cửa cuốn (<code>235,0–263,3 m</code>, TB <b>245,04 m = 490,1 s</b>, ngắn hơn AMM <b>85,9 m/vòng</b>).
     </div>
 
     <div class="tbl-wrap">
@@ -1611,7 +1610,7 @@ def build_html() -> None:
             <td><code>T</code> đi · <code>U</code> về (<code>309,3–371,9 m</code>)</td>
             <td class="num"><b>20 s</b> (75/75)</td>
             <td>Trọn gói <b>127 s/cellcon</b> (<code>điều kiện!A33</code>, cột <code>X</code>)</td>
-            <td>Chỉ dùng khay trên (<b>tối đa 5 hộp cùng 1 nhánh</b>), thu vỏ tầng 1 trước → cấp tầng 2/3 sau</td>
+            <td>Chỉ dùng khay trên (<b>tối đa 6 hộp cùng 1 nhánh</b>, ngưỡng 1 mã 127 s), thu vỏ tầng 1 trước → cấp tầng 2/3 sau</td>
           </tr>
           <tr>
             <td><span class="pill pill-amber">AGV</span></td>
@@ -1620,7 +1619,7 @@ def build_html() -> None:
             <td><code>V</code> đi · <code>W</code> về (<code>235,0–263,3 m</code>)</td>
             <td class="num"><b>20 s</b> (224/224)</td>
             <td>Nhận kho <b>100 s/thùng</b> + cấp &amp; thu vỏ <b>100 s/thùng</b> (<code>A32</code>)</td>
-            <td>Gom tức thời tối đa <b>3 thùng khác công đoạn cùng 1 nhánh</b> (100/200/300 s theo thời điểm, không chờ gom) · rẽ lên ở điểm <code>33</code></td>
+            <td>Gom cùng 1 nhánh cửa sổ <b>2×Takt (230 s, tối đa 3 thùng, không ép khác K)</b>, ngưỡng 1 mã chuẩn bị 100 s · rẽ lên ở điểm <code>33</code></td>
           </tr>
         </tbody>
       </table>
@@ -1633,7 +1632,7 @@ def build_html() -> None:
       <div class="mini-box">
         <h4>Kết quả kiểm tra quãng đường trên tệp nguồn <code>(2).xlsx</code></h4>
         <ul style="margin:4px 0 0; padding-left:18px; font-size:12px">
-          <li><b>79/80 giá STD đo trực tiếp (0 trạm phải nội suy):</b> toàn bộ lỗi trộn đơn vị (<code>324 s</code>), ô trống và 25 trạm thiếu số đo ở bản nháp <code>(1)</code> đã được khắc phục hoàn toàn trong bản <code>(2).xlsx</code>.</li>
+          <li><b>79/80 giá STD đo trực tiếp (0 vị trí phải nội suy):</b> toàn bộ lỗi trộn đơn vị (<code>324 s</code>), ô trống và 25 vị trí thiếu số đo ở bản nháp <code>(1)</code> đã được khắc phục hoàn toàn trong bản <code>(2).xlsx</code>.</li>
           <li><b>1 xung đột nội bộ duy nhất đã chuẩn hóa (<code>DLP – STD16</code>):</b> 1 dòng ghi chiều về CTU <code>187,5 m</code> (khớp bước <code>−1,0 m/STD</code> giữa STD15 <code>188,5 m</code> và STD17 <code>186,5 m</code>), dòng còn lại lặp <code>188,5 m</code> → chuẩn hóa thống nhất về <b>187,5 m</b>.</li>
           <li><b>Mở khóa vùng in:</b> sheet <code>Total layout.1</code> và <code>Total layout.2</code> đã bỏ giới hạn vùng in cũ để nhìn đủ cả khu kho và 4 dây chuyền.</li>
         </ul>
@@ -1736,7 +1735,7 @@ def build_html() -> None:
   <section class="card" id="physical">
     <div class="sec-head">
       <h2><span class="sec-num">4</span>Bố trí mặt bằng, băng tải 1 chiều &amp; cơ chế cấp/thu vỏ (<code>Detail layout</code> &amp; <code>Total layout.2</code>)</h2>
-      <span class="sec-tag">Khớp 100% mặt bằng kho dọc, 80 trạm K và bản mô phỏng 3D</span>
+      <span class="sec-tag">Khớp 100% mặt bằng kho dọc, 80 ca thao tác và bản mô phỏng 3D</span>
     </div>
 
     <h3>4.1. Luồng giao thông tổng thể trên <code>Total layout.2</code> &amp; quy tắc chạy xe đã khóa</h3>
@@ -1747,10 +1746,10 @@ def build_html() -> None:
       (2) <b>Hành lang giữa 4 line là đường 1 làn không vượt (giữ khoảng cách 2 m):</b> công nhân (<code>K1–K10</code> mặt Nam, <code>K11–K20</code> mặt Bắc) đứng 2 mặt ngoài; toàn bộ <code>CTU + AGV + AMM</code> chạy 1 chiều Tây → Đông xuyên giữa lòng 4 line, tuyệt đối không vượt hay xuyên nhau. Mọi xe dừng cấp/thu hàng (<code>CTU 13 s</code>, <code>AGV 100 s/thùng</code>, <code>AMM</code>) hoặc dừng lỗi nhỏ đều giữ chặt làn, buộc đoàn xe sau nối đuôi chờ.<br>
       (3) <b>3 điểm sạc 20 s &amp; điểm trả vỏ <code>32</code>:</b> khi quay về qua cửa cuốn (<code>30→31→32→33</code>), riêng <b>CTU</b> dừng <code>13 s</code> trả vỏ Oricon tại điểm <code>32</code> rồi vượt <code>EV</code> về sạc tại vòng xanh dương <code>C</code>; <b>AMM</b> chạy thẳng qua <code>32</code> vượt <code>EV</code> về vòng xanh lá <code>A</code>; <b>AGV</b> rẽ lên ngay tại điểm <code>33</code> về vòng vàng <code>A</code> mà không vượt <code>EV</code> (nên vòng <code>V+W</code> ngắn hơn AMM <b>85,9 m</b>).<br>
       (4) <b>Vòng băng tải kho AMS 1 chiều thuận chiều kim đồng hồ (↻):</b> nhánh Tây chạy lên Bắc (↑) → cua Bắc sang Đông (→) → nhánh Đông chạy xuống Nam (↓) → cua Nam sang Tây (←). Phân biệt rõ màu nắp thùng trên 3D/2D: <b>thùng xuất kho (nắp xanh dương)</b> từ cổng xả Block 2/3 lên nhánh Tây → cua Bắc → xuống nhánh Đông và <b>rẽ dứt điểm ra Cửa xuất CTU</b> (không bao giờ đi quá xuống Nam); <b>thùng nhập kho (nắp xanh lá)</b> từ Cổng nhập kho vào nhánh Đông đi xuống Nam (qua ngang Cửa xuất CTU không rẽ ra) → cua Nam → lên nhánh Tây rẽ vào 2 băng tải đệm xanh để ACR cất kệ. Toàn vòng chạy cùng 1 tốc độ con lăn <code>0,68 m/s</code>, chống đè <code>≥ 0,72 m</code>; sức chứa xuất kho tối đa <b>20 thùng</b> (nếu đầy sẽ chặn ngược ACR tại cổng xả Block 2/3).<br>
-      (5) <b>Luồng ACR cấp phát 1 chiều bên trái &amp; 2 trạm sạc ACR trên line:</b> làn sát băng tải chạy xuống Nam (↓) qua trạm sạc ACR (đặt ngay phía trên cổng xuất Block 3 và Block 2) → cổng xuất/nhập (giao/nhận thẳng bằng càng bên trái mà không cần xoay 180°) → rẽ Tây dọc biên Nam (←) → chạy lên Bắc (↑) vào đúng lối kệ cần lấy/cất (mặt bên trái lối đi lấy thẳng 1 lượt; mặt bên phải lối đi chạy 3 lượt và chỉ quay 180° tại 2 đầu lối thoáng ngoài kệ); riêng vùng trước mặt giá đầu tiên (dãy 8, làn ngoài cùng bên phải) xe đi thẳng 1 lượt lên Bắc khi có lệnh lấy/cất thùng Oricon trên mặt Đông giá đó.
+      (5) <b>Luồng ACR cấp phát 1 chiều bên trái &amp; 2 điểm sạc ACR trên line:</b> làn sát băng tải chạy xuống Nam (↓) qua điểm sạc ACR (đặt ngay phía trên cổng xuất Block 3 và Block 2) → cổng xuất/nhập (giao/nhận thẳng bằng càng bên trái mà không cần xoay 180°) → rẽ Tây dọc biên Nam (←) → chạy lên Bắc (↑) vào đúng lối kệ cần lấy/cất (mặt bên trái lối đi lấy thẳng 1 lượt; mặt bên phải lối đi chạy 3 lượt và chỉ quay 180° tại 2 đầu lối thoáng ngoài kệ); riêng vùng trước mặt giá đầu tiên (dãy 8, làn ngoài cùng bên phải) xe đi thẳng 1 lượt lên Bắc khi có lệnh lấy/cất thùng Oricon trên mặt Đông giá đó.
     </div>
 
-    <h3>4.2. Cơ chế cấp phát &amp; thu hồi vỏ thùng rỗng 3 tầng tại 80 trạm K (<code>Detail layout</code>)</h3>
+    <h3>4.2. Cơ chế cấp phát &amp; thu hồi vỏ thùng rỗng 3 tầng tại 80 ca thao tác (<code>Detail layout</code>)</h3>
     {svg_workstation_3tier()}
     <div class="tbl-wrap">
       <table>
@@ -1767,7 +1766,7 @@ def build_html() -> None:
           </tr>
           <tr>
             <td><span class="pill pill-amber">AGV</span></td>
-            <td>非Oricon<br><span class="muted">(gom tức thời ≤3 cùng nhánh)</span></td>
+            <td>非Oricon<br><span class="muted">(gom trong 2×Takt ≤3 cùng nhánh)</span></td>
             <td>Vòng vàng <code>A</code> sát cửa cuốn (<code>V+W 235–263 m</code>; nhận kho <b>100 s/thùng</b>)</td>
             <td>Cấp tức thời vào <b>Giá STD</b> (để trống khi nghỉ) → lưu trên Giá AGV 2 bên hông — tổng cấp &amp; thu <b>100 s/thùng</b></td>
             <td>Chỉ trả vỏ rỗng tại <b>gầm bàn dưới chân công nhân</b> (<code>空 非ORI</code>)</td>
@@ -1792,7 +1791,7 @@ def build_html() -> None:
       </figure>
       <figure class="ev-card">
         <img class="contain" src="{imgs['han_c_rack']}" alt="Cụm kệ trượt trọng lực 7m cho hộp Cellcon" onclick="openLb(this)">
-        <figcaption><b>Cụm 4 giá Cellcon (Bắc) &amp; giá HAN_C棚 7 m (Nam):</b> Băng tải kho AMS cấp thẳng cho robot xám chạy ray dọc nạp vào 4 giá Cellcon; giá <code>HAN_C棚</code> dài 7 m (PA 2: 8 tầng × 12 = 96 vỏ) cấp ngang vỏ <code>空HAN-C</code> rỗng ở đầu Đông (600–1.000 mm) cho AMM; còn vỏ Cellcon rỗng đưa về trạm phân loại P/S + Baffa cạnh thang máy EV.</figcaption>
+        <figcaption><b>Cụm 4 giá Cellcon (Bắc) &amp; giá HAN_C棚 7 m (Nam):</b> Băng tải kho AMS cấp thẳng cho robot xám chạy ray dọc nạp vào 4 giá Cellcon; giá <code>HAN_C棚</code> dài 7 m (PA 2: 8 tầng × 12 = 96 vỏ) cấp ngang vỏ <code>空HAN-C</code> rỗng ở đầu Đông (600–1.000 mm) cho AMM; còn vỏ Cellcon rỗng đưa về vị trí phân loại P/S + Baffa cạnh thang máy EV.</figcaption>
       </figure>
       <figure class="ev-card">
         <img class="contain" src="{imgs['amm_robot']}" alt="Robot AMM 6 trục trong Detail layout" onclick="openLb(this)">
@@ -1834,7 +1833,7 @@ def build_html() -> None:
         <tbody>{"".join(risk_rows_html)}</tbody>
       </table>
     </div>
-    <p class="muted">*<b>Khi có kẹt chờ:</b> CTU cộng thêm <code>340 s</code> (chờ 1 thùng trước ở ACR); AGV cộng thêm <code>300 s</code> (chờ thêm 1 chu kỳ gom); AMM cộng thêm <code>1.800 s</code> (chờ gom 30 phút). Thử nghiệm thực tế trong mô phỏng 4 line chứng minh: nếu giữ cứng kệ 3 thùng CTU / 2 thùng AGV (dù bố trí đủ <b>52 xe</b>), dây chuyền vẫn bị dừng <b>{fmt_vi(pkg_rigid['stops']['mean_total'],1)} lần / 5 ngày</b> (~71 lần/ngày)! Cần nâng sức chứa cho <b>4 mã vỏ lớn</b> (<code>3V2L700140</code>: <b>8–9 th</b>, <code>3V2XC29011</code>: <b>7 th</b>, <code>3V2ND29010</code>: <b>5–6 th</b>, <code>3V2L712010</code>: <b>5 th</b>) cộng 5 mã AGV từ 2 lên 3 thùng; <b>479 mã còn lại giữ nguyên</b>.</p>
+    <p class="muted">*<b>Khi có kẹt chờ:</b> CTU cộng thêm <code>340 s</code> (chờ 1 thùng trước ở ACR); AGV cộng thêm <code>100 s</code> chuẩn bị cơ sở (khi gom thực tế <code>k = 1..3</code> hộp thì cộng động <code>k × 100 s</code>); AMM cộng thêm <code>1.800 s</code> (chờ gom 30 phút). Thử nghiệm thực tế trong mô phỏng 4 line chứng minh: nếu giữ cứng kệ 3 thùng CTU / 2 thùng AGV (dù bố trí đủ <b>52 xe</b>), dây chuyền vẫn bị dừng <b>{fmt_vi(pkg_rigid['stops']['mean_total'],1)} lần / 5 ngày</b> (~71 lần/ngày)! Cần nâng sức chứa cho <b>4 mã vỏ lớn</b> (<code>3V2L700140</code>: <b>8–9 th</b>, <code>3V2XC29011</code>: <b>7 th</b>, <code>3V2ND29010</code>: <b>5–6 th</b>, <code>3V2L712010</code>: <b>5 th</b>) cộng 5 mã AGV từ 2 lên 3 thùng; <b>479 mã còn lại giữ nguyên</b>.</p>
 
     <h3>5.2. Đối chiếu mô phỏng hiện tại với kết quả chạy thử <code>FlexSim 2025</code> (23 mã riêng FUSER)</h3>
     <div class="grid-3">
@@ -1928,12 +1927,12 @@ def build_html() -> None:
         <div class="sub">Không lỗi 100%: <b>25</b> · 95% (PA B): <b>27</b> · 90% (PA C): <b>30 xe</b></div>
       </div>
       <div class="kpi k-agv">
-        <div class="lbl">AGV (gom tức thời ≤3 cùng nhánh)</div>
+        <div class="lbl">AGV (gom 2×Takt ≤3 cùng nhánh)</div>
         <div class="val" style="color:var(--agv)">{pkg_a['fleet']['AGV']} · {pkg_b['fleet']['AGV']} · {pkg_c['fleet']['AGV']} <small>xe</small></div>
-        <div class="sub">Gốc A (<code>V+W</code>) · 100+100 s/th · PA B <b>16 xe = {fmt_vi(pkg_b['agv_capex_usd'],0)} USD*</b></div>
+        <div class="sub">Gốc A (<code>V+W</code>) · 30 m/phút · 100+100 s/th · PA B <b>16 xe = {fmt_vi(pkg_b['agv_capex_usd'],0)} USD*</b></div>
       </div>
       <div class="kpi k-amm">
-        <div class="lbl">AMM (khay trên ≤5 hộp)</div>
+        <div class="lbl">AMM (khay trên ≤6 hộp)</div>
         <div class="val" style="color:var(--amm)">{pkg_b['fleet']['AMM']} <small>xe</small></div>
         <div class="sub">1 xe = <b>{fmt_vi(amm1_m5['util_pct']['AMM'],1)}%</b> (5 hộp) / <b>{fmt_vi(amm1_m6['util_pct']['AMM'],1)}%</b> (6 hộp) · <b>2 xe</b> (1 chính + 1 dự phòng)</div>
       </div>
@@ -1972,7 +1971,7 @@ def build_html() -> None:
           <tbody>{"".join(pkg_rows_html)}</tbody>
         </table>
       </div>
-      <p class="muted">Các mức sàn tính tay lý thuyết (chạy 100%, chưa tính chờ đường/tắc): <code>ACR = 6,41</code> · <code>CTU = 12,72</code> (30 m/phút) · <code>AGV = 10,62</code> · <code>AMM = 0,34</code>. Sức chứa trạm K theo sheet <code>Tổng hợp</code>: <b>TB 2 Cellcon &amp; 9 ngoài Cellcon · Tối đa 3 Cellcon &amp; 11 ngoài Cellcon</b> (lòng line <code>0,86 m</code>, lối thoát sau công nhân <code>600 mm</code>). Chi tiết từng kịch bản thay đổi thông số:</p>
+      <p class="muted">Các mức sàn tính tay lý thuyết (chạy 100%, chưa tính chờ đường/tắc): <code>ACR = 6,41</code> · <code>CTU = 12,72</code> (30 m/phút) · <code>AGV = 10,62</code> · <code>AMM = 0,34</code>. Sức chứa ca thao tác theo sheet <code>Tổng hợp</code>: <b>TB 2 Cellcon &amp; 9 ngoài Cellcon · Tối đa 3 Cellcon &amp; 10 ngoài Cellcon</b> (lòng line <code>0,86 m</code>, lối thoát sau công nhân <code>600 mm</code>). Chi tiết từng kịch bản thay đổi thông số:</p>
 
       <details>
         <summary>Mở rộng: Độ nhạy nhập kho dùng chung ACR (11 kịch bản · từ 0 đến 516 thùng/ngày &amp; chia Block 2/3)</summary>
@@ -2010,7 +2009,7 @@ def build_html() -> None:
         <table>
           <thead>
             <tr>
-              <th>Kịch bản AGV (gom tức thời tối đa 3 thùng cùng nhánh · 100/200/300 s)</th>
+              <th>Kịch bản AGV (tất cả 30 m/phút · gom cùng nhánh cửa sổ 2×Takt ≤3 thùng)</th>
               <th class="num">AGV</th>
               <th class="num">Tỷ lệ chạy</th>
               <th class="num">Chờ đường/gom</th>
@@ -2023,7 +2022,7 @@ def build_html() -> None:
           <tbody>{q3_agv_html}</tbody>
         </table>
       </div>
-      <p class="muted">Với quãng đường <code>V/W</code> đo trực tiếp từ gốc vàng <code>A</code> sát cửa cuốn (<code>235–263 m</code>), quy tắc gom tối đa 3 thùng <b>khác công đoạn</b> trong <code>300 s</code>, nhận <code>100 s</code> + cấp và thu vỏ gầm bàn <code>100 s/thùng</code> cho cỡ mẻ trung bình <b>2,10 thùng/chuyến</b> → cần <b>15–17 AGV</b> (nếu đỗ bãi xa cũ phải lên <b>19 AGV</b>; chạy lẻ 1 thùng/chuyến tốn tới <b>27 AGV</b> và đẩy lưu lượng cửa cuốn lên <b>278,2 lượt/giờ</b>).</p>
+      <p class="muted">Với quãng đường <code>V/W</code> đo trực tiếp từ gốc vàng <code>A</code> sát cửa cuốn (<code>235–263 m</code>, tốc độ <b>30 m/phút</b>), quy tắc gom tối đa 3 thùng cùng hành lang trong cửa sổ <b>2×Takt (230 s, không ép khác công đoạn K)</b>, ngưỡng 1 mã chuẩn bị <code>100 s</code> (thực tế <code>k×100 s</code>) + cấp và thu vỏ gầm bàn <code>100 s/thùng</code> giúp giảm mạnh số lượt chạy lẻ.</p>
     </div>
 
     <div id="t-amm" class="tab-pane">
@@ -2044,7 +2043,7 @@ def build_html() -> None:
           <tbody>{amm_det_html}</tbody>
         </table>
       </div>
-      <p class="muted">Mã AMM tiêu thụ nhanh nhất là <code>3V2L714330</code> (DLP STD7, 2,07 th/ngày = <b>220,4 phút/hộp</b>). Với thao tác khách hàng <code>127 s/cellcon</code> và đường 1 làn, 1 AMM chỉ bận <b>{fmt_vi(amm1_m6['util_pct']['AMM'],1)}%</b> (6 hộp) hoặc <b>{fmt_vi(amm1_m5['util_pct']['AMM'],1)}%</b> (5 hộp); đề xuất bố trí <b>2 AMM</b> (1 chạy chính + 1 dự phòng bảo trì, bận <b>21,3–26,3%</b>).</p>
+      <p class="muted">Mã AMM tiêu thụ nhanh nhất là <code>3V2L714330</code> (DLP STD7, 2,07 th/ngày = <b>220,4 phút/hộp</b>). Với thao tác khách hàng <code>127 s/cellcon</code>, tốc độ <code>30 m/phút</code> và đường 1 làn, 1 AMM chỉ bận <b>{fmt_vi(amm1_m6['util_pct']['AMM'],1)}%</b> (6 hộp) hoặc <b>{fmt_vi(amm1_m5['util_pct']['AMM'],1)}%</b> (5 hộp); đề xuất bố trí <b>2 AMM</b> (1 chạy chính + 1 dự phòng bảo trì, bận <b>21,3–26,3%</b>).</p>
     </div>
 
     <div id="t-door" class="tab-pane">
@@ -2067,13 +2066,13 @@ def build_html() -> None:
         <table>
           <thead>
             <tr>
-              <th>Đội xe</th><th class="num">Tổng chờ (% · phút/ngày)</th><th class="num">Kẹt 1 làn &amp; đường nối</th><th class="num">Chờ gom 300 s</th><th class="num">Dừng lỗi nhỏ</th>
+              <th>Đội xe</th><th class="num">Tổng chờ (% · phút/ngày)</th><th class="num">Kẹt 1 làn &amp; đường nối</th><th class="num">Chờ gom AGV (2×Takt)</th><th class="num">Dừng lỗi nhỏ</th>
             </tr>
           </thead>
           <tbody>{"".join(blk_fleet_html)}</tbody>
         </table>
       </div>
-      <p class="muted">CTU chịu chờ tổng <b>{fmt_vi(pb_blk_ctu['total_pct'],2)}%</b> (<b>{fmt_vi(pb_blk_ctu['track_pct'],2)}%</b> do xếp hàng sau AGV dừng 100 s/thùng trên hành lang 1 làn + <b>{fmt_vi(pb_blk_ctu['minor_stop_pct'],2)}%</b> lỗi nhỏ); AGV chịu chờ <b>{fmt_vi(pb_blk_agv['total_pct'],2)}%</b> (<b>{fmt_vi(pb_blk_agv['track_pct'],2)}%</b> kẹt đường + <b>{fmt_vi(pb_blk_agv['batch_wait_pct'],2)}%</b> chờ gom trong 300 s).</p>
+      <p class="muted">CTU chịu chờ tổng <b>{fmt_vi(pb_blk_ctu['total_pct'],2)}%</b> (<b>{fmt_vi(pb_blk_ctu['track_pct'],2)}%</b> do xếp hàng sau AGV dừng 100 s/thùng trên hành lang 1 làn + <b>{fmt_vi(pb_blk_ctu['minor_stop_pct'],2)}%</b> lỗi nhỏ); AGV chịu chờ <b>{fmt_vi(pb_blk_agv['total_pct'],2)}%</b> (<b>{fmt_vi(pb_blk_agv['track_pct'],2)}%</b> kẹt đường + <b>{fmt_vi(pb_blk_agv['batch_wait_pct'],2)}%</b> chờ gom trong cửa sổ <code>2×Takt = 230 s</code>).</p>
 
       <h3>C. So sánh 3 kịch bản tồn kho đầu Ngày 1 (thử trên Phương án B — 59 xe)</h3>
       <div class="tbl-wrap">
@@ -2096,7 +2095,7 @@ def build_html() -> None:
     </div>
 
     <div class="callout" style="margin-top:12px">
-      <b>Kiểm chứng trực quan đồng bộ:</b> Toàn bộ kết quả bảng trên được xuất chung từ cùng 1 bộ dữ liệu với trình xem 2D/3D ngoại tuyến <code>bao-cao/replay_des_4lines.html</code> (80 trạm K + 80 công nhân + vòng băng tải kho 1 chiều sống) và bộ slide thuyết trình song ngữ Việt–Nhật 10 trang.
+      <b>Kiểm chứng trực quan đồng bộ:</b> Toàn bộ kết quả bảng trên được xuất chung từ cùng 1 bộ dữ liệu với trình xem 2D/3D ngoại tuyến <code>bao-cao/replay_des_4lines.html</code> (80 ca thao tác + 80 công nhân + vòng băng tải kho 1 chiều sống) và bộ slide thuyết trình song ngữ Việt–Nhật 10 trang.
     </div>
   </section>
 
@@ -2134,8 +2133,8 @@ def build_html() -> None:
         <option value="vl">VLOOKUP ngoài (0 ở bản v2)</option>
         <option value="sd">Lỗi chính tả SDT19 (0 ở bản v2)</option>
         <option value="ni">10 dòng 入数 lẻ</option>
-        <option value="interp">Trạm nội suy (0 ở bản v2)</option>
-        <option value="conf">1 trạm sửa KC (DLP STD16)</option>
+        <option value="interp">Vị trí nội suy (0 ở bản v2)</option>
+        <option value="conf">1 vị trí sửa KC (DLP STD16)</option>
       </select>
       <select id="f-limit" aria-label="Số dòng hiển thị">
         <option value="25">25 dòng/trang</option>
@@ -2172,7 +2171,7 @@ def build_html() -> None:
         <ul style="margin:4px 0 0; padding-left:16px; font-size:12px">
           <li><b>Lượng nhập kho dùng chung ACR:</b> tách ngoài giờ SX (<code>0 th/ngày → 9 ACR</code>) hay nhập song song (<code>300 → 14 ACR</code>, <code>516 → 18 ACR</code>).</li>
           <li><b>Kế hoạch giảm lỗi CTU:</b> nâng từ mức chạy thử <code>27,3%</code> lên ổn định <code>90–95%</code>.</li>
-          <li><b>Băng tải xuất kho (<code>97 s</code> hay <code>194 s</code>)</b> &amp; quy tắc gom tức thời cùng nhánh của AGV/AMM (<code>100/200/300 s</code> theo thời điểm, không chờ <code>300 s</code>).</li>
+          <li><b>Băng tải xuất kho (<code>97 s</code> hay <code>194 s</code>)</b> &amp; quy tắc gom cùng nhánh của AGV (cửa sổ <code>2×Takt = 230 s</code>, <code>k×100 s</code> thực tế) / AMM (chủ động <code>≤6 mã</code>), tốc độ <code>30 m/phút</code> đồng nhất CTU/AGV/AMM.</li>
           <li><b>Rà lại 3 điểm số đo trong <code>(2).xlsx</code>:</b> 2 nhánh AGV, <code>AMM IMAGE STD18</code>, <code>AMM FUSER STD11–18</code>.</li>
           <li><b>Duyệt tăng sức chứa cho 4 mã vỏ lớn</b> (<code>5–9</code> thùng) &amp; bổ sung báo giá <code>ACR, CTU, AMM</code>.</li>
         </ul>
@@ -2188,7 +2187,7 @@ def build_html() -> None:
         <h4>3. Khởi động ca &amp; nghiệm thu trực quan</h4>
         <ul style="margin:4px 0 0; padding-left:16px; font-size:12px">
           <li><b>Bắt buộc bố trí tồn kho ban đầu trước 07:45 Ngày 1:</b> tránh chờ khởi động <code>336,5 phút</code> và đầy băng tải xuất kho <code>20/20</code> thùng.</li>
-          <li><b>Mở nghiệm thu trực tiếp:</b> trình mô phỏng 2D/3D song ngữ (80 trạm K, 80 công nhân, băng tải 1 chiều sống) và bộ slide thuyết trình 10 trang VI / JP.</li>
+          <li><b>Mở nghiệm thu trực tiếp:</b> trình mô phỏng 2D/3D song ngữ (80 ca thao tác, 80 công nhân, băng tải 1 chiều sống) và bộ slide thuyết trình 10 trang VI / JP.</li>
         </ul>
       </div>
     </div>

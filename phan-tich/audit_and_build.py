@@ -82,6 +82,7 @@ CHARGE_ALLOW_S = dr.CHARGE_ALLOW_S
 # AGV parameters from điều kiện mục 2 & A32 (Excel v2)
 AGV_BATCH_WINDOW_S = dr.AGV_BATCH_WINDOW_S
 AGV_LOAD_PER_BOX_S = dr.AGV_LOAD_PER_BOX_S
+AGV_SINGLE_PREP_S = dr.AGV_SINGLE_PREP_S
 AGV_MAX_BATCH = dr.AGV_MAX_BATCH
 AGV_DROP_PER_BOX_S = dr.AGV_LINE_OP_S  # điều kiện A32: Thời gian cấp và thu hồi thùng rỗng là 100s / thùng
 AGV_LAYOUT_DELTA_RT_M = 0.0  # Excel v2 cols V/W already measured directly from AGV origin 'A'
@@ -586,10 +587,10 @@ def _enrich_bom_and_build_summaries(
             lead_stress = lead0 + ACR_PICK_S  # +1 box ahead at ACR
             cycle_s = CTU_PICK_S + row["P_s"] + CTU_DROP_S + row["T_s"] + CHARGE_ALLOW_S
         elif row["mode"] == "AGV":
-            # Excel v2 measured V_s (from AGV origin A) + 300s prep window + 100s line supply/collect
-            lead0 = AGV_BATCH_WINDOW_S + row["V_s"] + AGV_DROP_PER_BOX_S
+            # Excel v2 measured V_s (from AGV origin A at 30 m/min) + 100s single-SKU prep + 100s line supply/collect
+            lead0 = AGV_SINGLE_PREP_S + row["V_s"] + AGV_DROP_PER_BOX_S
             lead_stress = lead0 + AGV_BATCH_WINDOW_S  # +1 batch window waiting for free AGV
-            cycle_s = AGV_BATCH_WINDOW_S + row["V_s"] + row["W_s"] + AGV_DROP_PER_BOX_S + CHARGE_ALLOW_S
+            cycle_s = AGV_SINGLE_PREP_S + row["V_s"] + row["W_s"] + AGV_DROP_PER_BOX_S + CHARGE_ALLOW_S
         else:  # AMM
             lead0 = row["Q_s"] + row["amm_op_s"]
             lead_stress = lead0 + 1800.0  # +30 min Cellcon consolidation window
@@ -1920,14 +1921,14 @@ def _write_sheet_executive_summary(
         ("Sản lượng mỗi line / ca", MACHINES_PER_DAY, "cụm/ca"),
         ("Thời lượng ca chuẩn (chính xác)", "=B6*B7", "s (= 7,6028 h)"),
         ("Thời lượng ca danh nghĩa", SHIFT_NOMINAL_H, "giờ"),
-        ("Tốc độ di chuyển xe (AGV/AMM)", SPEED_M_PER_MIN, "m/phút (= 2,4 s/m)"),
+        ("Tốc độ di chuyển xe (AGV/AMM)", SPEED_M_PER_MIN, "m/phút (= 2,0 s/m)"),
         ("ACR cấp 1 thùng lên băng tải", ACR_PICK_S, "s"),
         ("Băng tải đến cổng xuất", CONV_TO_EXIT_S, "s"),
         ("Băng tải đến vị trí chờ CTU", CONV_TO_CTU_S, "s"),
         ("CTU lấy Oricon từ băng tải", CTU_PICK_S, "s"),
         ("CTU cấp Oricon vào STD", CTU_DROP_S, "s"),
         ("Thời gian sạc phân bổ / vòng", CHARGE_ALLOW_S, "s"),
-        ("Biên gom tức thời AGV (tối đa 3 thùng)", AGV_BATCH_WINDOW_S, "s (100/200/300 s)"),
+        ("Chuẩn bị ngưỡng 1 mã AGV (thực tế k×100 s)", AGV_SINGLE_PREP_S, "s (thực tế 100/200/300 s)"),
         ("Cấp & thu hồi thùng rỗng AGV (điều kiện A32)", AGV_DROP_PER_BOX_S, "s/thùng"),
         ("Thao tác trọn gói AMM (điều kiện A33 & cột Z)", AMM_ARM_HANDLE_PER_BOX_S, "s/cellcon"),
         ("Tốc độ di chuyển CTU (TB thẳng+cua)", CTU_SPEED_M_PER_MIN, "m/phút (= 2,0 s/m)"),
@@ -2205,7 +2206,7 @@ def _write_sheet_cleaned_bom(
             lt0_exact = ACR_PICK_S + CONV_TO_EXIT_S + CONV_TO_CTU_S + CTU_PICK_S + ps_exact + CTU_DROP_S
             lts_exact = lt0_exact + ACR_PICK_S
         elif r["mode"] == "AGV":
-            lt0_exact = AGV_BATCH_WINDOW_S + vs_exact + AGV_DROP_PER_BOX_S
+            lt0_exact = AGV_SINGLE_PREP_S + vs_exact + AGV_DROP_PER_BOX_S
             lts_exact = lt0_exact + AGV_BATCH_WINDOW_S
         else:
             lt0_exact = qs_exact + r["amm_op_s"]
@@ -2236,7 +2237,7 @@ def _write_sheet_cleaned_bom(
             f"=AB{i}/Q{i}",
             (
                 f'=IF(L{i}="CTU",AB{i}+Executive_Summary!$B$11,'
-                f'IF(L{i}="AGV",AB{i}+Executive_Summary!$B$17,AB{i}+1800))'
+                f'IF(L{i}="AGV",AB{i}+300,AB{i}+1800))'
             ),
             f"=AD{i}/Q{i}",
             f'=MAX(IF(L{i}="CTU",3,2),ROUNDUP(AE{i},0)+1)',

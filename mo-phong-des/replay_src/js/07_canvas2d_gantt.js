@@ -91,7 +91,7 @@ function drawMeasurements2D(cw, ch) {
   if (tots2d.lenCount >= 2 && tots2d.lastLenItem) {
     const ui2d = tUI();
     const [tx, ty] = worldTo2d(tots2d.lastLenItem.x2, tots2d.lastLenItem.z2, cw, ch);
-    const sec2d = Math.round(tots2d.totalLenM * (60.0 / 25.0));
+    const sec2d = Math.round(tots2d.totalLenM * (60.0 / 30.0));
     drawPill(tx, ty - 24, ui2d.measFloorTotal(tots2d.lenCount, fmtMeasNum(tots2d.totalLenM), sec2d), 'rgba(6,95,70,0.96)', '#ffffff', '#6ee7b7');
   }
   ctx2d.restore();

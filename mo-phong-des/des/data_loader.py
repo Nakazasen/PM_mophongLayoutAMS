@@ -109,7 +109,7 @@ def run_excel_diff() -> dict[str, Any]:
         "conclusion": (
             "Nguồn chuẩn duy nhất: Dữ liệu mô phỏng 4 line 1 (2).xlsx — 0 lỗi #, 0 link ngoài, 0 cờ trùng, 0 lỗi STD19; "
             f"đủ 488/488 quãng đường riêng (Q/T CTU từ gốc C, U/V AMM từ gốc A, W/X AGV từ gốc A, cột L Số lượng thùng trên line) và điều kiện A31–A33 "
-            f"(CTU {dr.CTU_SPEED_M_PER_MIN:.0f} m/phút [{dr.CTU_SPEED_M_S:.2f} m/s], AGV/AMM {dr.SPEED_M_PER_MIN:.0f} m/phút [{dr.SPEED_M_S:.4f} m/s], sạc 20 s, AGV gom tức thời 100+100 s/thùng, AMM 127 s/cellcon)."
+            f"(CTU/AGV/AMM {dr.SPEED_M_PER_MIN:.0f} m/phút [{dr.SPEED_M_S:.2f} m/s], sạc 20 s, AGV ngưỡng 100 s & gom 2×Takt cùng hành lang, AMM ngưỡng 127 s & gom ≤{dr.AMM_MAX_BATCH} hộp)."
         ),
     }
 

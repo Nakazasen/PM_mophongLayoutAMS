@@ -27,11 +27,11 @@ MACHINES_PER_DAY: int = 238
 SHIFT_EXACT_S: float = MACHINES_PER_DAY * TAKT_S  # 27,370 s = 7.602778 h
 SHIFT_NOMINAL_H: float = 7.6
 
-SPEED_M_PER_MIN: float = 25.0
+SPEED_M_PER_MIN: float = 30.0
 SPEED_M_S: float = SPEED_M_PER_MIN / 60.0
-SEC_PER_METER: float = 60.0 / SPEED_M_PER_MIN  # 2.4 s/m (AGV & AMM)
+SEC_PER_METER: float = 60.0 / SPEED_M_PER_MIN  # 2.0 s/m (all moving vehicles: CTU, AGV, AMM)
 
-# CTU average speed (30 m/min = average of fast straight & slower cornering, confirmed 2026-12-18)
+# CTU average speed (30 m/min = unified average speed across CTU, AGV, AMM)
 CTU_SPEED_M_PER_MIN: float = 30.0
 CTU_SPEED_M_S: float = CTU_SPEED_M_PER_MIN / 60.0
 CTU_SEC_PER_METER: float = 60.0 / CTU_SPEED_M_PER_MIN  # 2.0 s/m
@@ -42,7 +42,7 @@ OPERATOR_ESCAPE_WIDTH_M: float = 0.60
 STATION_CELLCON_AVE: int = 2
 STATION_CELLCON_MAX: int = 3
 STATION_NON_CELLCON_AVE: int = 9
-STATION_NON_CELLCON_MAX: int = 11
+STATION_NON_CELLCON_MAX: int = 10
 
 # CTU / ACR fixed durations
 ACR_CYCLE_S: float = 340.0
@@ -54,17 +54,21 @@ CTU_SWAP_S: float = 13.0
 CTU_EMPTY_DROP_S: float = 13.0
 CHARGE_ALLOW_S: float = 20.0
 
-# AGV parameters (instantaneous dispatch snapshot: 1/2/3 simultaneous triggers -> 100/200/300 s, zero post-pick wait)
-AGV_BATCH_WINDOW_S: float = 300.0
+# AGV parameters (single-SKU threshold uses 100 s prep; runtime batches same-corridor items within 2xTakt = 230 s, max 3)
+AGV_BATCH_WINDOW_S: float = 300.0  # legacy waiting-window comparison only
 AGV_LOAD_PER_BOX_S: float = 100.0
+AGV_SINGLE_PREP_S: float = AGV_LOAD_PER_BOX_S  # 100.0 s for single-SKU threshold formula
 AGV_MAX_BATCH: int = 3
 AGV_INSTANT_BATCH: bool = True
+AGV_DIFFERENT_PROCESS_ONLY: bool = False  # 2026-12-18/19: same corridor, any K allowed
+AGV_LOOKAHEAD_TAKTS: float = 2.0  # 2 x Takt = 230 s corridor batching window
 AGV_XYZ_DWELL_S: float = 43.0
 AGV_UNDER_TABLE_TRAVEL_S: float = 14.0
 AGV_LINE_OP_S: float = 2.0 * AGV_XYZ_DWELL_S + AGV_UNDER_TABLE_TRAVEL_S  # 100.0 s
 
-# AMM parameters
-AMM_MAX_BATCH: int = 5
+# AMM parameters (single-SKU threshold uses 1 x 127 s; runtime proactively batches same-corridor items up to 6)
+AMM_MAX_BATCH: int = 6
+AMM_PROACTIVE_BATCH: bool = True
 AMM_OPEN_LID_S: float = 12.0
 AMM_COLLECT_EMPTY_S: float = 35.0
 AMM_SUPPLY_FULL_S: float = 35.0
@@ -77,6 +81,7 @@ AMM_OP_PER_BOX_S: float = (
     + AMM_COLLECT_EMPTY_S
     + AMM_SUPPLY_FULL_S
 )  # 127.0 s / cellcon
+AMM_SINGLE_OP_S: float = AMM_OP_PER_BOX_S  # 127.0 s for single-SKU threshold formula
 
 # Agreed congestion / error delay margin (+2 x Takt = 230 s)
 DELAY_MARGIN_TAKTS: float = 2.0
@@ -193,7 +198,7 @@ def compute_sku_pull_policy(
     trigger_mode: str = "box_place",
     rack_policy: str = "auto",
     acr_cycle_s: float = ACR_CYCLE_S,
-    prep_est_s: float = AGV_BATCH_WINDOW_S,
+    prep_est_s: float = AGV_SINGLE_PREP_S,
     enable_blocking: bool = True,
     ctu_availability: float = 0.95,
     delay_margin_takts: float = DELAY_MARGIN_TAKTS,
@@ -334,10 +339,15 @@ def export_js_policy_params() -> dict[str, Any]:
         "agv_max_batch": AGV_MAX_BATCH,
         "agv_batch_window_s": AGV_BATCH_WINDOW_S,
         "agv_load_per_box_s": AGV_LOAD_PER_BOX_S,
+        "agv_single_prep_s": AGV_SINGLE_PREP_S,
         "agv_instant_batch": AGV_INSTANT_BATCH,
+        "agv_different_process_only": AGV_DIFFERENT_PROCESS_ONLY,
+        "agv_lookahead_takts": AGV_LOOKAHEAD_TAKTS,
         "agv_xyz_dwell_s": AGV_XYZ_DWELL_S,
         "agv_under_table_travel_s": AGV_UNDER_TABLE_TRAVEL_S,
         "amm_max_batch": AMM_MAX_BATCH,
+        "amm_proactive_batch": AMM_PROACTIVE_BATCH,
+        "amm_single_op_s": AMM_SINGLE_OP_S,
         "amm_open_lid_s": AMM_OPEN_LID_S,
         "amm_collect_empty_s": AMM_COLLECT_EMPTY_S,
         "amm_supply_full_s": AMM_SUPPLY_FULL_S,

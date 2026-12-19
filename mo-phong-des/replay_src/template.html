@@ -62,7 +62,7 @@ __STYLE_CSS__
               <button type="button" class="chip-btn" data-cam="upper" aria-pressed="false">FUSER và CONV</button>
               <button type="button" class="chip-btn" data-cam="lower" aria-pressed="false">DLP và IMAGE</button>
               <button type="button" class="chip-btn" data-cam="hanc" aria-pressed="false">Kệ Cellcon</button>
-              <button type="button" class="chip-btn" data-cam="station" aria-pressed="false">Cận cảnh trạm K</button>
+              <button type="button" class="chip-btn" data-cam="station" aria-pressed="false">Cận cảnh ca thao tác</button>
               <button type="button" class="chip-btn" id="btn-hud-tour" aria-pressed="false" title="Mở chế độ quay Tour video 8 phân cảnh tự động bám luồng hàng giống video mẫu (phím 4 khi ẩn giao diện)">▶ Tour video</button>
               <button type="button" class="chip-btn" id="btn-hud-follow" aria-pressed="false" title="Soi camera góc nhìn thứ 1 / thứ 3 của xe ACR, CTU, AGV, AMM (phím 5 · đổi góc V · đổi xe [ ])">🎥 Theo xe (1/3)</button>
             </div>
@@ -291,19 +291,17 @@ __STYLE_CSS__
         <h2 id="hdr-sens">2. Thử thay đổi từng điều kiện để xem số xe đổi ra sao</h2>
         <p class="lead" id="lead-sens">Chọn từng thẻ bên dưới. Mỗi dòng là kết quả máy chạy thử 5 lượt độc lập (mỗi lượt 5 ngày liên tiếp = 136.850 giây) cho cả 4 line đi chung 1 cửa cuốn.</p>
         <div class="tablist" role="tablist" aria-label="Chọn nhóm điều kiện so sánh" id="sens-tablist">
-          <button type="button" role="tab" id="stab-grids" aria-selected="true" tabindex="0">Tăng giảm từng loại xe</button>
+          <button type="button" role="tab" id="stab-meeting17" aria-selected="true" tabindex="0">Sản lượng, Thời gian cấp &amp; Mã gây dừng</button>
+          <button type="button" role="tab" id="stab-grids" aria-selected="false" tabindex="-1">Tăng giảm từng loại xe</button>
           <button type="button" role="tab" id="stab-q1" aria-selected="false" tabindex="-1">Nhập kho ACR</button>
           <button type="button" role="tab" id="stab-q2" aria-selected="false" tabindex="-1">Băng tải 97 s hay 194 s</button>
           <button type="button" role="tab" id="stab-q3" aria-selected="false" tabindex="-1">Cách gom AGV và bãi đỗ</button>
           <button type="button" role="tab" id="stab-q4" aria-selected="false" tabindex="-1">Tỷ lệ lỗi và sạc CTU</button>
           <button type="button" role="tab" id="stab-amm" aria-selected="false" tabindex="-1">Thao tác tay gắp AMM</button>
           <button type="button" role="tab" id="stab-init" aria-selected="false" tabindex="-1">Tồn đầu Ngày 1</button>
-          <button type="button" role="tab" id="stab-meeting17" aria-selected="false" tabindex="-1">Đối chiếu 1 line FUSER &amp; Sản lượng (17/12)</button>
         </div>
         <div class="sub-panels" id="sens-panels"></div>
       </div>
-      <div class="card" id="card-calibration"></div>
-      <div class="card" id="card-diff"></div>
     </div>
   </section>
 

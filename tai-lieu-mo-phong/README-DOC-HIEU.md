@@ -16,10 +16,10 @@ Thư mục `tai-lieu-mo-phong/` tập hợp đầy đủ **2 file dữ liệu đ
 ## Lộ trình đọc hiểu nhanh theo 4 bước (khuyên dùng khi tự nghiên cứu)
 
 ### Bước 1 — Nắm đề bài, mặt bằng 4 line & dữ liệu BOM (`00-du-lieu-khach-hang/`)
-1. **`Dữ liệu mô phỏng 4 line 1 (2).xlsx`** *(SHA-256: `954482a84ecc1325` — nguồn chuẩn duy nhất)*:
-   - Sheet `Total纏め`: quy mô 4 line độc lập (`FUSER`, `CONVEYING ASSY`, `DLP`, `IMAGE`), mỗi line 20 người, `Takt = 115 s`, `238 máy/ngày`, tốc độ xe **`25 m/phút`**.
-   - Sheet `Data`: đủ 488 mã linh kiện (`189 CTU + 75 AMM + 224 AGV`), quãng đường riêng cho từng loại xe (`P/S` CTU, `T/U` AMM, `V/W` AGV), thời gian sạc **`20 s`** (cột `R`), thao tác AMM **`127 s/cellcon`** (cột `X`).
-   - Sheet `điều kiện`: quy tắc gom hàng AMM (2 thùng nền + ngưỡng tồn), AGV (`100 s/thùng` nhận tại kho trong cửa sổ `300 s`, `100 s/thùng` vừa cấp vừa thu tại line), CTU 1–1, ACR **`340 s`** + băng tải **`97 s`**.
+1. **`Dữ liệu mô phỏng 4 line 1 (2).xlsx`** *(SHA-256: `17818b9016ade741` — nguồn chuẩn duy nhất, 8 sheet)*:
+   - Sheet `Total纏め`: quy mô 4 line độc lập (`FUSER`, `CONVEYING ASSY`, `DLP`, `IMAGE`), mỗi line 20 người, `Takt = 115 s`, `238 máy/ngày`, tốc độ đồng nhất **`30 m/phút`** cho cả `CTU`, `AGV` và `AMM`.
+   - Sheet `Data`: đủ 488 mã linh kiện (`189 CTU + 75 AMM + 224 AGV`), quãng đường riêng cho từng loại xe, thời gian sạc **`20 s`**, thao tác `AMM` **`127 s/cellcon`**; cột `M = 500` thùng (ngưỡng cơ sở 1 mã), cột `AB = 537` thùng (`1 line FUSER` đạt `238 máy/ca`), cột `AC = 843` thùng (`4 line PA B` đạt `238 máy/ca`).
+   - Sheet `Tổng hợp`, `điều kiện` & `điều kiện ngưỡng và gom`: quy tắc ngưỡng 1 mã (`AGV 100 s`, `AMM 127 s`, `+2×Takt`), `AMM ≤ 6` cùng hành lang (cộng dồn phần phát sớm), `AGV ≤ 3` cùng hành lang trong cửa sổ `2×Takt = 230 s`, sức chứa ca thao tác `TB 2/9 · Tối đa 3/10`, bảng mở rộng ALL 80 công đoạn `G26:V113` (và đã sửa mốc giờ `10:45` / `11:20`).
    - Sheet `Detail layout` & `Total layout.2`: sơ đồ 3 tầng cấp/thu vỏ tại bàn thao tác, mặt bằng kho AMS đặt dọc Bắc–Nam, trục `EV`, **3 điểm sạc khoanh đỏ** (`CTU C`, `AMM A`, `AGV A`), điểm trả vỏ Oricon `32`, và hành lang 1 làn chạy xuyên giữa lòng 4 line.
 2. **`Ảnh FlexSim.xlsx`** *(SHA-256: `fecd29d4998373c2`)*:
    - 6 ảnh chụp mô hình FlexSim 2025 cũ (chỉ chạy 23 mã Oricon của riêng `FUSER`, `Trigger = 8`) dùng để đối chuẩn cơ chế dừng line (`1 ACR + 1 CTU`) và hiện tượng tắc hàng chờ `Blocked Before Home Point` (`3 ACR + 5 CTU`).
@@ -61,8 +61,8 @@ Thư mục `tai-lieu-mo-phong/` tập hợp đầy đủ **2 file dữ liệu đ
 
 | Tham số trong mô phỏng | Giá trị khóa | Tài liệu gốc tương ứng |
 |---|---|---|
-| Sản lượng, Takt, tốc độ 3 xe | `238 máy/ngày`, `115 s`, `25 m/phút` | `00-du-lieu-khach-hang/Dữ liệu mô phỏng 4 line 1 (2).xlsx` (`Total纏め`) |
-| Quãng đường từng trạm STD | CTU `P/S`, AMM `T/U`, AGV `V/W` | `00-du-lieu-khach-hang/Dữ liệu mô phỏng 4 line 1 (2).xlsx` (`Data` & `Total layout.2`) |
+| Sản lượng, Takt, tốc độ 3 xe | `238 máy/ngày`, `115 s`, **`30 m/phút` (CTU, AGV, AMM)** | `00-du-lieu-khach-hang/Dữ liệu mô phỏng 4 line 1 (2).xlsx` (`Total纏め!K4`) |
+| Quãng đường từng vị trí giá STD | CTU `P/S`, AMM `T/U`, AGV `V/W` | `00-du-lieu-khach-hang/Dữ liệu mô phỏng 4 line 1 (2).xlsx` (`Data` & `Total layout.2`) |
 | Thời gian sạc 3 đội xe & vị trí sạc | `20 s` tại `C` (CTU), `A` (AMM), `A` (AGV) | `Data!R` + `Total layout.2` + `CTUマップ修正207s.xlsx` |
 | ACR + Băng tải xuất kho | `340 s` + `97 s` (độ nhạy `194 s`) | `điều kiện!A26–A27` + `Tổng quan về AMS Flow...pdf` |
 | CTU 1–1 & điểm trả vỏ `32` | `13 s` lấy + `13 s` đổi + `13 s` trả tại `32` | `Copy of Bấm giờ Xuất kho.xlsx` + `CTUマップ修正207s.xlsx` + `PULL...20261109.pptx` |

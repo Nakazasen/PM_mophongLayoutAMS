@@ -85,11 +85,53 @@ def _gzip_b64_json(obj: object) -> str:
     return base64.b64encode(gzip.compress(raw, compresslevel=9)).decode("ascii")
 
 
+def _clean_replay_label(text: object) -> object:
+    if not isinstance(text, str):
+        return text
+    s = text
+    replacements = (
+        ("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", "Phương án A — Xuất hàng ngoài giờ (Nhập kho 0, CTU 100%)"),
+        ("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", "Phương án B — Đề xuất thực tế (Nhập kho 300 thùng/ngày, CTU 95%)"),
+        ("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", "Phương án C — Dự phòng cao (Nhập kho 516 thùng/ngày, CTU 90%)"),
+        ("Gói A", "Phương án A"),
+        ("Gói B", "Phương án B"),
+        ("Gói C", "Phương án C"),
+        ("Excel (2)", "chuẩn hiện trường"),
+        ("Excel 2", "chuẩn hiện trường"),
+        ("Inbound", "Nhập kho"),
+        ("th/ngày", "thùng/ngày"),
+        ("th/K", "thùng/công đoạn"),
+        ("+1 th cục bộ", "+1 thùng cục bộ"),
+        ("+169 th AGV", "+169 thùng AGV"),
+        ("+308 th AGV", "+308 thùng AGV"),
+        ("(+6 th)", "(+6 thùng)"),
+        ("(+10 th)", "(+10 thùng)"),
+        ("PA A", "Phương án A"),
+        ("PA B", "Phương án B"),
+        ("PA C", "Phương án C"),
+        ("Đủ ngưỡng PULL ổn định", "Đủ tồn kho theo ngưỡng chuẩn"),
+        (" · 6 cặp K tắc", " · 6 cặp công đoạn K tắc"),
+    )
+    for old, new in replacements:
+        s = s.replace(old, new)
+    s = re.sub(r"\b10 th\b", "10 thùng", s)
+    s = re.sub(r"\s*·\s*CTU A=", " · CTU ", s)
+    return s
+
+
 def _prune_report_for_replay(report: dict[str, object]) -> dict[str, object]:
-    """Strip unused per-SKU stop logs & per-vehicle lists from non-displayed grid/Q1-Q7 rows."""
+    """Strip legacy FlexSim/audit clutter & unused per-SKU stop logs for the user-facing HTML."""
     import copy
 
     rep = copy.deepcopy(report)
+    rep.pop("calibration_fuser23", None)
+    rep.pop("excel_diff", None)
+
+    pkgs = rep.get("packages")
+    if isinstance(pkgs, list):
+        keep_pkgs = ("4line_lean", "4line_recommended", "4line_robust")
+        rep["packages"] = [r for r in pkgs if isinstance(r, dict) and r.get("key") in keep_pkgs]
+
     keep_sens = {"q8_fuser_vs_4line", "q9_meeting1217_kaizen"}
 
     def _trim_row(row: dict[str, object]) -> None:
@@ -98,6 +140,14 @@ def _prune_report_for_replay(report: dict[str, object]) -> dict[str, object]:
         if isinstance(aux, dict):
             aux.pop("root_cause", None)
 
+    def _clean_rows(rows: list[object]) -> None:
+        for row in rows:
+            if isinstance(row, dict) and "label" in row:
+                row["label"] = _clean_replay_label(row["label"])
+
+    if isinstance(rep.get("packages"), list):
+        _clean_rows(rep["packages"])
+
     grids = rep.get("grids")
     if isinstance(grids, dict):
         for rows in grids.values():
@@ -105,14 +155,44 @@ def _prune_report_for_replay(report: dict[str, object]) -> dict[str, object]:
                 for row in rows:
                     if isinstance(row, dict):
                         _trim_row(row)
+                _clean_rows(rows)
+
     sens = rep.get("sensitivity")
     if isinstance(sens, dict):
+        sens.pop("q6_fast11_racks", None)
+        sens.pop("q7_hanazaki_pull", None)
+        if isinstance(sens.get("q2_conveyor"), list):
+            sens["q2_conveyor"] = sens["q2_conveyor"][:2]
+        if isinstance(sens.get("q3_agv"), list):
+            sens["q3_agv"] = [
+                r for r in sens["q3_agv"]
+                if isinstance(r, dict) and "cũ" not in str(r.get("label", "")).lower()
+            ]
+        if isinstance(sens.get("q4_ctu_availability"), list):
+            sens["q4_ctu_availability"] = [
+                r for r in sens["q4_ctu_availability"]
+                if isinstance(r, dict)
+                and "27,3%" not in str(r.get("label", ""))
+                and "0,50/0,164" not in str(r.get("label", ""))
+            ]
+        if isinstance(sens.get("amm_details"), list):
+            sens["amm_details"] = [
+                r for r in sens["amm_details"]
+                if isinstance(r, dict) and "KDC" not in str(r.get("label", ""))
+            ]
+        if isinstance(sens.get("q8_fuser_vs_4line"), list):
+            sens["q8_fuser_vs_4line"] = [
+                r for r in sens["q8_fuser_vs_4line"]
+                if isinstance(r, dict) and r.get("key") != "4line_rec_no_wait"
+            ]
         for skey, rows in sens.items():
-            if skey in keep_sens or not isinstance(rows, list):
+            if not isinstance(rows, list):
                 continue
-            for row in rows:
-                if isinstance(row, dict):
-                    _trim_row(row)
+            if skey not in keep_sens:
+                for row in rows:
+                    if isinstance(row, dict):
+                        _trim_row(row)
+            _clean_rows(rows)
     return rep
 
 
@@ -209,8 +289,9 @@ def build_replay() -> Path:
         raise FileNotFoundError("Run mo-phong-des/des_engine.py first to generate des_traces.json.gz.")
 
     all_scenarios = traces.get("scenarios", {})
-    # Keep only real 4-line scenarios in the user-facing replay dropdown (FlexSim 23-part benchmark stays in report table)
-    scenarios = {k: sc for k, sc in all_scenarios.items() if not k.startswith("fuser23_")}
+    # Keep only the 4 official scenarios in the user-facing replay HTML
+    official_scenarios = ("4line_recommended", "4line_lean", "4line_robust", "fuser_only_lean")
+    scenarios = {k: sc for k, sc in all_scenarios.items() if k in official_scenarios}
 
     # Export exact ControlPoint topology (4-line & 1-line FUSER shifted return) & 488-SKU distances for in-browser DES
     _spec, skus_bom, _stations = de.load_inputs()

@@ -883,7 +883,10 @@ class BrowserDesSim {
     this.inboundPerShift = Math.max(0, Number(cfg.inbound || 0));
     this.inboundPattern = this.inboundPerShift >= 450 ? 'two_wave_peak' : 'uniform';
     this.ctuAvail = Math.max(0.25, Math.min(1.0, Number(cfg.ctu_avail ?? 0.95)));
-    this.ammMaxBatch = Math.max(1, Math.min(6, Math.round(cfg.amm_max_batch ?? (polP.amm_max_batch ?? 5))));
+    this.ammMaxBatch = Math.max(1, Math.min(6, Math.round(cfg.amm_max_batch ?? (polP.amm_max_batch ?? 6))));
+    this.ammProactiveBatch = cfg.amm_proactive_batch !== undefined
+      ? Boolean(cfg.amm_proactive_batch)
+      : (polP.amm_proactive_batch !== undefined ? Boolean(polP.amm_proactive_batch) : true);
     this.convTotalS = Math.max(50, Math.min(400, Number(cfg.conv_s ?? (polP.conv_total_s ?? 194))));
     this.convOutCap = 20;
     this.initStockMode = cfg.init_stock_mode || 'steady';
@@ -895,13 +898,19 @@ class BrowserDesSim {
     this.agvBypassLineLock = Boolean(cfg.agv_bypass_line_lock);
     this.morningPrestageMap = new Map();
 
-    this.speedMPerMin = Number(polP.speed_m_per_min ?? 25.0);
+    this.speedMPerMin = Number(polP.speed_m_per_min ?? 30.0);
     this.ctuSpeedMPerMin = Number(polP.ctu_speed_m_per_min ?? 30.0);
     this.baseSPerM = 60.0 / this.speedMPerMin;
     this.ctuSPerM = 60.0 / this.ctuSpeedMPerMin;
     this.agvInstantBatch = cfg.agv_instant_batch !== undefined
       ? Boolean(cfg.agv_instant_batch)
       : (polP.agv_instant_batch !== undefined ? Boolean(polP.agv_instant_batch) : true);
+    this.agvDiffProcOnly = cfg.agv_different_process_only !== undefined
+      ? Boolean(cfg.agv_different_process_only)
+      : (polP.agv_different_process_only !== undefined ? Boolean(polP.agv_different_process_only) : false);
+    this.agvLookaheadTakts = cfg.agv_lookahead_takts !== undefined
+      ? Number(cfg.agv_lookahead_takts)
+      : Number(polP.agv_lookahead_takts ?? 2.0);
     this.acrSPerM = 1.0 / ACR_SPEED_M_S_JS;
     this.acrCycleS = Number(polP.acr_cycle_s ?? 340.0);
     this.ctuPickS = Number(polP.ctu_pick_s ?? 13.0);
@@ -912,6 +921,7 @@ class BrowserDesSim {
     this.agvMaxBatch = Number(polP.agv_max_batch ?? 3);
     this.agvBatchWinS = Number(polP.agv_batch_window_s ?? 300.0);
     this.agvLoadBoxS = Number(polP.agv_load_per_box_s ?? 100.0);
+    this.agvSinglePrepS = Number(polP.agv_single_prep_s ?? this.agvLoadBoxS);
     this.agvXyzDwellS = Number(polP.agv_xyz_dwell_s ?? 43.0);
     this.agvUtTravelS = Number(polP.agv_under_table_travel_s ?? 14.0);
     this.agvChargeS = Number(polP.charge_allow_s ?? 20.0);
@@ -1081,7 +1091,7 @@ class BrowserDesSim {
     const policyOpts = {
       taktS: this.taktS, pullTriggerMode: this.pullTriggerMode, rackPolicy: this.rackPolicy,
       delayMarginTakts: this.delayMarginTakts, acrCycleS: this.acrCycleS,
-      agvBatchWinS: this.agvBatchWinS, ctuAvail: this.ctuAvail,
+      agvBatchWinS: this.agvInstantBatch ? this.agvSinglePrepS : this.agvBatchWinS, ctuAvail: this.ctuAvail,
     };
     for (let i = 0; i < nSkus; i++) {
       const r = rawSkus[i];
@@ -1095,14 +1105,18 @@ class BrowserDesSim {
       const backS = backM * sPerM;
       const secPerBox = (qtyBox / usage) * this.taktS;
       let baseLt = 0.0;
+      let ammPrecallLtEst = 0.0;
       if (modeIdx === 0) {
         baseLt = this.acrCycleS + this.convTotalS + this.ctuPickS + goS + this.ctuSwapS;
       } else if (modeIdx === 1) {
         const agvLineOpS = 2.0 * this.agvXyzDwellS + this.agvUtTravelS;
-        baseLt = this.agvBatchWinS + goS + agvLineOpS;
+        const prepEst = this.agvInstantBatch ? this.agvSinglePrepS : this.agvBatchWinS;
+        baseLt = prepEst + goS + agvLineOpS;
       } else {
-        const tripHandle = this.ammMaxBatch * (this.ammWhLoadS + this.ammWhDropS + this.ammOpenLidS + this.ammCollectS + this.ammSupplyS);
-        baseLt = goS + tripHandle + this.ammSafetyS;
+        const oneBoxHandle = this.ammWhLoadS + this.ammWhDropS + this.ammOpenLidS + this.ammCollectS + this.ammSupplyS;
+        baseLt = goS + oneBoxHandle + this.ammSafetyS;
+        const tripHandleBatch = this.ammMaxBatch * oneBoxHandle;
+        ammPrecallLtEst = goS + tripHandleBatch + this.ammSafetyS;
       }
       const skuDelayTakts = this.faultDelayMap.has(partNo) ? Number(this.faultDelayMap.get(partNo)) : this.delayMarginTakts;
       const pol = computeSkuPullPolicyJS(modeIdx, usage, qtyBox, secPerBox, baseLt, {
@@ -1130,9 +1144,14 @@ class BrowserDesSim {
         maxB += preB;
         initH += preB * qtyBox;
       }
+      let ammPrecallParts = 0.0;
+      if (modeIdx === 2) {
+        const preLtTot = ammPrecallLtEst + skuDelayTakts * this.taktS;
+        ammPrecallParts = Math.min(maxB * qtyBox - usage, Math.max(rop, Math.ceil(preLtTot / this.taktS) * usage));
+      }
       const sk = {
         idx: i, partNo, unit, std, stdNum, modeIdx, mode, corr, usage, qtyBox,
-        processK: sm[2], cellconMat: sm[3], goS, backS, rop, maxB, onHand: initH,
+        processK: sm[2], cellconMat: sm[3], goS, backS, rop, maxB, ammPrecallParts, onHand: initH,
         delayTakts: skuDelayTakts,
         onOrder: 0, inTransitDeliv: 0, stockoutEvents: 0,
       };
@@ -1529,6 +1548,48 @@ class BrowserDesSim {
     return ((sk.onHand + sk.inTransitDeliv * sk.qtyBox) / sk.usage) * this.taktS - sk.goS;
   }
 
+  _pullAgvLookahead(corr, now) {
+    const q = this.agvPending[corr];
+    const usedProcs = new Set();
+    let eligibleCnt = 0;
+    if (this.agvDiffProcOnly) {
+      for (let k = 0; k < q.length; k++) {
+        const skQ = this.liveSkus[q[k][1]];
+        usedProcs.add(`${skQ.unit}|${skQ.processK}`);
+      }
+      eligibleCnt = usedProcs.size;
+    } else {
+      eligibleCnt = q.length;
+    }
+    if (eligibleCnt >= this.agvMaxBatch) return;
+    const cands = [];
+    for (let i = 0; i < this.nSkus; i++) {
+      const sk2 = this.liveSkus[i];
+      if (sk2.modeIdx !== 1 || sk2.corr !== corr) continue;
+      if (!this.activeUnitSet.has(sk2.unit) || this.lineStopped[sk2.unit]) continue;
+      if (sk2.onOrder > 0) continue;
+      const gapTakts = (sk2.onHand - sk2.rop) / Math.max(1e-9, sk2.usage);
+      if (gapTakts <= this.agvLookaheadTakts + 1e-9 && (sk2.onHand + sk2.qtyBox <= sk2.maxB * sk2.qtyBox + 2.0 * sk2.usage + 1e-9)) {
+        cands.push([gapTakts, sk2.idx, sk2]);
+      }
+    }
+    if (!cands.length) return;
+    cands.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+    let added = false;
+    for (let i = 0; i < cands.length && eligibleCnt < this.agvMaxBatch; i++) {
+      const sk2 = cands[i][2];
+      const pk2 = `${sk2.unit}|${sk2.processK}`;
+      if (this.agvDiffProcOnly && usedProcs.has(pk2)) continue;
+      this._fireSkuOrder(sk2, now);
+      usedProcs.add(pk2);
+      eligibleCnt += 1;
+      added = true;
+    }
+    if (added && q.length > 1) {
+      q.sort((a, b) => (this._agvUrgency(a[1]) - this._agvUrgency(b[1])) || (a[0] - b[0]));
+    }
+  }
+
   _assignAgvPending(now) {
     for (const cn of ['UPPER', 'LOWER']) {
       if (this.agvPending[cn].length > 1) {
@@ -1544,7 +1605,7 @@ class BrowserDesSim {
           const [reqT, sidx] = q[i];
           const sk = this.liveSkus[sidx];
           const pKey = `${sk.unit}|${sk.processK}`;
-          if (st.usedProcs.has(pKey)) { i++; continue; }
+          if (this.agvDiffProcOnly && st.usedProcs.has(pKey)) { i++; continue; }
           const candStart = Math.max(now, st.loaderFree);
           const candDone = candStart + this.agvLoadBoxS;
           if (candDone > st.startT + this.agvBatchWinS + 1e-9) break;
@@ -1570,6 +1631,9 @@ class BrowserDesSim {
       const uLen = this.agvPending.UPPER.length, lLen = this.agvPending.LOWER.length;
       if (!uLen && !lLen) break;
       const corr = (uLen && (!lLen || this._agvUrgency(this.agvPending.UPPER[0][1]) <= this._agvUrgency(this.agvPending.LOWER[0][1]))) ? 'UPPER' : 'LOWER';
+      if (this.agvInstantBatch && this.agvLookaheadTakts > 0.0 && this.agvMaxBatch > 1) {
+        this._pullAgvLookahead(corr, now);
+      }
       const [vid, depotLane] = picked;
       const [, bayXy] = this.agvDepot.markStaging(vid);
       const v = this.agvs[vid];
@@ -1593,7 +1657,7 @@ class BrowserDesSim {
         const [rq2, s2] = q[i];
         const sk2 = this.liveSkus[s2];
         const pk2 = `${sk2.unit}|${sk2.processK}`;
-        if (stRec.usedProcs.has(pk2)) { i++; continue; }
+        if (this.agvDiffProcOnly && stRec.usedProcs.has(pk2)) { i++; continue; }
         const cStart = stRec.loaderFree, cDone = cStart + this.agvLoadBoxS;
         if (!this.agvInstantBatch && cDone > stRec.startT + this.agvBatchWinS + 1e-9) break;
         q.splice(i, 1);
@@ -1696,6 +1760,29 @@ class BrowserDesSim {
       const chosen = sameC.slice(0, this.ammMaxBatch);
       const chosenSet = new Set(chosen);
       this.ammPending = this.ammPending.filter(x => !chosenSet.has(x));
+      if (this.ammProactiveBatch && chosen.length < this.ammMaxBatch) {
+        const otherUrgent = this.nAmm === 1 && this.ammPending.some(x => this.liveSkus[x[2]].corr !== leadCorr && x[0] <= now + 600.0);
+        if (!otherUrgent) {
+          const needFill = this.ammMaxBatch - chosen.length;
+          const proCands = [];
+          for (let i = 0; i < this.nSkus; i++) {
+            const skP = this.liveSkus[i];
+            if (skP.modeIdx !== 2 || skP.corr !== leadCorr) continue;
+            if (!this.activeUnitSet.has(skP.unit) || this.lineStopped[skP.unit]) continue;
+            if (skP.onOrder > 0 || skP.inTransitDeliv > 0) continue;
+            if (skP.onHand <= skP.qtyBox + 1e-9) {
+              const tDepP = (skP.onHand / Math.max(1e-9, skP.usage)) * this.taktS - skP.goS;
+              proCands.push([tDepP, skP.idx, skP]);
+            }
+          }
+          proCands.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+          for (let i = 0; i < Math.min(needFill, proCands.length); i++) {
+            const [tDepP, , skP] = proCands[i];
+            this._fireSkuOrderProactiveAmm(skP, now);
+            chosen.push([now + Math.max(0.0, tDepP), now, skP.idx]);
+          }
+        }
+      }
       const items = chosen.slice().sort((a, b) =>
         stationRouteOrderJS(this.liveSkus[a[2]].unit, this.liveSkus[a[2]].stdNum) - stationRouteOrderJS(this.liveSkus[b[2]].unit, this.liveSkus[b[2]].stdNum)
       );
@@ -1768,6 +1855,16 @@ class BrowserDesSim {
       const ammTargetBkS = Math.max(60.0, lastSk.backS - 27.0);
       const steps = this.net.buildScaledSteps(seq, firstStIdx, lastStIdx, firstSk.goS, ammTargetBkS, dm, cg, null);
       this._startMover(v, steps, now, [BDES_EV.AMM_DEPOT_ENTER, [vid, whDrop > 0 ? [] : matsReturned]], true, true);
+    }
+  }
+
+  _fireSkuOrderProactiveAmm(sk, now) {
+    sk.onOrder += 1;
+    this.invOrders.push([Math.round(now * 10) * 0.1, sk.idx]);
+    this.cellconSinceHancon += 1;
+    if (this.cellconSinceHancon >= 6) {
+      this.cellconSinceHancon -= 6;
+      this.acrQueues[0].push([now, 1, this.hanconSupplied, null]);
     }
   }
 
@@ -1857,7 +1954,7 @@ class BrowserDesSim {
           if (this.invStockouts.length < 5000) this.invStockouts.push([Math.round(now * 10) * 0.1, sk.idx]);
           if (this.stockoutLog.length < 50) this.stockoutLog.push({ t: Math.round(now * 10) * 0.1, mode: sk.mode, part_no: sk.partNo, unit: sk.unit, std: sk.std });
         }
-        while (sk.onHand + sk.onOrder * sk.qtyBox <= sk.rop + 1e-9) this._fireSkuOrder(sk, now);
+        while (sk.onHand + sk.onOrder * sk.qtyBox <= ((sk.modeIdx === 2 && this.ammProactiveBatch && sk.ammPrecallParts > sk.rop) ? sk.ammPrecallParts : sk.rop) + 1e-9) this._fireSkuOrder(sk, now);
       }
       this._tryDispatchAcr(now);
       this._tryDispatchCtu(now);
@@ -1881,7 +1978,7 @@ class BrowserDesSim {
         const bAft = Math.ceil(Math.max(0, sk.onHand) / sk.qtyBox - 1e-9);
         if (bAft < bBef) this.opSwaps.push([sk.modeIdx, Math.round(now * 10), this.stCodeOfSku[sk.idx]]);
       }
-      while (sk.onHand + sk.onOrder * sk.qtyBox <= sk.rop + 1e-9) this._fireSkuOrder(sk, now);
+      while (sk.onHand + sk.onOrder * sk.qtyBox <= ((sk.modeIdx === 2 && this.ammProactiveBatch && sk.ammPrecallParts > sk.rop) ? sk.ammPrecallParts : sk.rop) + 1e-9) this._fireSkuOrder(sk, now);
     }
     this._tryDispatchAcr(now);
     this._tryDispatchCtu(now);
@@ -1924,7 +2021,7 @@ class BrowserDesSim {
         if (this.stockoutLog.length < 50) this.stockoutLog.push({ t: Math.round(now * 10) * 0.1, mode: sk.mode, part_no: sk.partNo, unit: sk.unit, std: sk.std });
         sk.onHand = 0.0;
       }
-      while (sk.onHand + sk.onOrder * sk.qtyBox <= sk.rop + 1e-9) this._fireSkuOrder(sk, now);
+      while (sk.onHand + sk.onOrder * sk.qtyBox <= ((sk.modeIdx === 2 && this.ammProactiveBatch && sk.ammPrecallParts > sk.rop) ? sk.ammPrecallParts : sk.rop) + 1e-9) this._fireSkuOrder(sk, now);
     }
     const shIdx = Math.min(this.nShifts - 1, Math.max(0, Math.floor((now - 1e-6) / this.shiftS)));
     for (const u of this.activeUnits) {
@@ -2363,7 +2460,10 @@ class BrowserDesSim {
         ctu_avail: this.ctuAvail,
         conv_s: this.convTotalS,
         amm_max_batch: this.ammMaxBatch,
-        agv_batch_win_s: this.agvBatchWinS,
+        agv_batch_win_s: this.agvSinglePrepS,
+        agv_lookahead_takts: this.agvLookaheadTakts,
+        agv_different_process_only: this.agvDiffProcOnly,
+        amm_proactive_batch: this.ammProactiveBatch,
         ctu_speed_m_per_min: this.ctuSpeedMPerMin,
         speed_m_per_min: this.speedMPerMin,
         agv_instant_batch: this.agvInstantBatch,

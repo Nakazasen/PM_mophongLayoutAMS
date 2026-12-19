@@ -28,7 +28,7 @@ sys.path.insert(0, OUT_DIR)
 import project_paths as pp  # noqa: E402
 
 EXPECTED_SOURCE_HASH_PREFIXES = {
-    str(pp.EXCEL_SRC.relative_to(pp.ROOT_DIR)): "58fd0720b39bcaf3",
+    str(pp.EXCEL_SRC.relative_to(pp.ROOT_DIR)): "e1fc988b38132522",
     str(pp.FLEXSIM_XLSX.relative_to(pp.ROOT_DIR)): "fecd29d4998373c2",
     str(pp.HTML_V1_LEGACY.relative_to(pp.ROOT_DIR)): "12031f0380e70038",
 }
@@ -255,7 +255,7 @@ class TestCleanedExcel(unittest.TestCase):
         self.assertEqual(wb_v["Total_Summary_Dynamic"]["Q9"].value, 115.0)
         self.assertAlmostEqual(float(wb_v["STD_80_Matrix"]["M85"].value), 1095.0690, places=3)
         risk_cnt = Counter(wb_v["Cleaned_BOM"].cell(r, 33).value for r in range(2, 490))
-        self.assertEqual(dict(risk_cnt), {"SAFE": 480, "WATCH": 4, "CRITICAL": 2, "HIGH": 2})
+        self.assertEqual(dict(risk_cnt), {"SAFE": 482, "WATCH": 3, "CRITICAL": 2, "HIGH": 1})
 
     def test_executive_summary_headers_and_amm_stop_style(self):
         ws_ex = self.wb["Executive_Summary"]
@@ -264,13 +264,13 @@ class TestCleanedExcel(unittest.TestCase):
         self.assertEqual(ws_ex["J12"].value, "Sau làm sạch")
         self.assertEqual(ws_ex["L12"].value, "Trạng thái")
 
-        # AMM 1 hộp/chuyến (1 AMM) stops 5/5 seeds -> must have red fill_crit (FEE2E2)
+        # AMM 1 hộp/chuyến (1 AMM) stops 2/5 seeds (at 30 m/min) -> must have red fill_crit (FEE2E2)
         ws_d = self.wb["DES_Fleet_Sizing"]
         found = False
         for r in range(1, ws_d.max_row + 1):
             if ws_d.cell(r, 1).value == "1 hộp/chuyến (1 AMM)":
                 found = True
-                self.assertEqual(ws_d.cell(r, 11).value, "5/5")
+                self.assertEqual(ws_d.cell(r, 11).value, "2/5")
                 self.assertTrue(str(ws_d.cell(r, 11).fill.fgColor.rgb).endswith("FEE2E2"))
         self.assertTrue(found, "AMM 1-box 1-vehicle row not found in DES_Fleet_Sizing")
 
@@ -286,14 +286,14 @@ class TestCleanedExcel(unittest.TestCase):
         self.assertEqual(ws_ex["B6"].value, 115.0)    # Takt
         self.assertEqual(ws_ex["B7"].value, 238)      # Machines/day
         self.assertEqual(ws_ex["B9"].value, 7.6)      # Nominal shift hours
-        self.assertEqual(ws_ex["B10"].value, 25.0)    # AGV/AMM speed m/min
-        self.assertEqual(ws_ex["B20"].value, 30.0)    # CTU speed m/min (updated 2026-12-18)
+        self.assertEqual(ws_ex["B10"].value, 30.0)    # Unified speed m/min (CTU, AGV, AMM)
+        self.assertEqual(ws_ex["B20"].value, 30.0)    # CTU speed m/min
         self.assertEqual(ws_ex["B11"].value, 340.0)   # ACR pick
         self.assertEqual(ws_ex["B12"].value, 97.0)    # Conv exit
         self.assertEqual(ws_ex["B13"].value, 97.0)    # Conv CTU
         self.assertEqual(ws_ex["B14"].value, 13.0)    # CTU pick
         self.assertEqual(ws_ex["B15"].value, 13.0)    # CTU drop
-        self.assertEqual(ws_ex["B17"].value, 300.0)   # AGV batch window
+        self.assertEqual(ws_ex["B17"].value, 100.0)   # AGV single-SKU prep time (dynamic k x 100 s)
         self.assertEqual(ws_ex["B18"].value, 100.0)   # AGV drop+empty (Excel v2 điều kiện A32)
         self.assertEqual(ws_ex["B19"].value, 127.0)   # AMM total handling (Excel v2 điều kiện A33 & Data!X)
 
@@ -560,6 +560,139 @@ class TestHtmlV2Playwright(unittest.TestCase):
 
         self.assertEqual(console_errs, [], f"Browser console errors: {console_errs}")
         self.assertEqual(page_errs, [], f"Browser page errors: {page_errs}")
+
+
+class TestWorkflowSlidesAndMax10(unittest.TestCase):
+    def test_max10_rule_and_workflow_pptx_jargon_free(self):
+        import domain_rules as dr
+        from pathlib import Path
+        from pptx import Presentation
+
+        self.assertEqual(dr.STATION_NON_CELLCON_MAX, 10)
+        banned_jargon = ("KDC", "ROP", "SKU", "ControlPoint", "PTHTCT", "WG-5", "Gói ")
+        banned_ai = (
+            "\u2014", "\u2013",
+            "①", "②", "③", "④", "⑤", "•", "■", "⚠", "★", "✔",
+            "toàn diện", "then chốt", "cốt lõi", "đột phá", "hệ sinh thái", "ròng",
+        )
+        tram_pat = re.compile(r"\btrạm\b", re.IGNORECASE)
+        for p in (pp.WORKFLOW_SLIDES_VI_PPTX, pp.WORKFLOW_SLIDES_JP_PPTX):
+            self.assertTrue(p.exists(), f"Missing workflow deck: {p}")
+            prs = Presentation(str(p))
+            self.assertEqual(len(prs.slides), 5, f"Expected 5 slides in {p.name}")
+            chunks = []
+            for sl in prs.slides:
+                for sh in sl.shapes:
+                    if sh.has_text_frame:
+                        chunks.append(sh.text_frame.text)
+                    if sh.has_table:
+                        for row in sh.table.rows:
+                            for cell in row.cells:
+                                chunks.append(cell.text)
+                if sl.has_notes_slide:
+                    chunks.append(sl.notes_slide.notes_text_frame.text)
+            full_txt = "\n".join(chunks)
+            full_low = full_txt.lower()
+            for b in banned_jargon:
+                self.assertNotIn(b, full_txt, f"Forbidden jargon {b!r} found in {p.name}")
+            for b in banned_ai:
+                self.assertNotIn(b.lower(), full_low, f"Humanizer violation {b!r} found in {p.name}")
+            if p == pp.WORKFLOW_SLIDES_VI_PPTX:
+                self.assertIsNone(tram_pat.search(full_txt), f"Forbidden term 'trạm' found in {p.name}")
+                for must in ("6 mã", "3 mã", "12 pcs", "100s", "340s", "194s", "127s", "10:45", "11:20", "10:42", "10:51", "2 × tact"):
+                    self.assertIn(must, full_low, f"Missing key fact {must!r} in {p.name}")
+                for wrong_hh in ("11:45", "12:45", "13:45", "14:45"):
+                    self.assertNotIn(wrong_hh, full_txt, f"Stale AutoFill +1h time {wrong_hh!r} found in {p.name}")
+
+        # Ensure SLIDES_VI_PPTX and HTML_V2 also stay free of 'trạm'
+        prs_vi = Presentation(str(pp.SLIDES_VI_PPTX))
+        vi_chunks = []
+        for sl in prs_vi.slides:
+            for sh in sl.shapes:
+                if sh.has_text_frame:
+                    vi_chunks.append(sh.text_frame.text)
+                if sh.has_table:
+                    for row in sh.table.rows:
+                        for cell in row.cells:
+                            vi_chunks.append(cell.text)
+            if sl.has_notes_slide:
+                vi_chunks.append(sl.notes_slide.notes_text_frame.text)
+        self.assertIsNone(tram_pat.search("\n".join(vi_chunks)), f"Forbidden term 'trạm' found in {pp.SLIDES_VI_PPTX.name}")
+        html_v2_txt = Path(HTML_V2).read_text(encoding="utf-8")
+        html_v2_no_uri = re.sub(r"data:image/[^\"']+", "", html_v2_txt)
+        self.assertIsNone(tram_pat.search(html_v2_no_uri), f"Forbidden term 'trạm' found in {Path(HTML_V2).name}")
+
+    def test_ooxml_strict_row_and_cell_order(self):
+        import xml.etree.ElementTree as ET
+        from openpyxl.utils.cell import column_index_from_string, coordinate_from_string
+
+        for x_path in (pp.EXCEL_SRC, pp.FILLED_COL_L_XLSX, pp.CLEAN_XLSX, pp.LINE_BOXES_BY_K_XLSX):
+            self.assertTrue(x_path.exists(), f"Missing workbook: {x_path}")
+            with zipfile.ZipFile(x_path, "r") as zf:
+                self.assertIsNone(zf.testzip(), f"Corrupt ZIP entry in {x_path.name}")
+                for nm in sorted(zf.namelist()):
+                    if nm.startswith("xl/worksheets/sheet") and nm.endswith(".xml"):
+                        root = ET.fromstring(zf.read(nm))
+                        prev_r = 0
+                        for row_el in root.iter():
+                            if not row_el.tag.endswith("}row"):
+                                continue
+                            r_attr = row_el.attrib.get("r")
+                            if r_attr is not None:
+                                r_num = int(r_attr)
+                                self.assertGreater(r_num, prev_r, f"{x_path.name}:{nm} row {r_num} out of order after {prev_r}")
+                                prev_r = r_num
+                            prev_col = 0
+                            for c_el in row_el:
+                                if not c_el.tag.endswith("}c"):
+                                    continue
+                                cref = c_el.attrib.get("r", "")
+                                col_let, c_row = coordinate_from_string(cref)
+                                col_idx = column_index_from_string(col_let)
+                                if r_attr is not None:
+                                    self.assertEqual(c_row, int(r_attr), f"{x_path.name}:{nm} cell {cref} in wrong row {r_attr}")
+                                self.assertGreater(col_idx, prev_col, f"{x_path.name}:{nm} cell {cref} out of order in row {r_attr}")
+                                prev_col = col_idx
+
+    def test_excel_clean_wording_and_zero_dashes(self):
+        banned_pats = (
+            re.compile(r"\bth\b"),
+            re.compile(r"30m/ph", re.I),
+            re.compile(r"ngoài CC", re.I),
+            re.compile(r"Ngoài Ori\b", re.I),
+            re.compile(r"Ori\+", re.I),
+            re.compile(r"\b4L\s", re.I),
+            re.compile(r"\b1L\s", re.I),
+        )
+        wb = openpyxl.load_workbook(pp.EXCEL_SRC, data_only=True)
+        ws_th = wb["Tổng hợp"]
+        for r in range(26, 140):
+            for c in range(7, 22):
+                v = ws_th.cell(r, c).value
+                if isinstance(v, str):
+                    self.assertNotEqual(v.strip(), "—", f"Placeholder dash at Tổng hợp!{openpyxl.utils.get_column_letter(c)}{r}")
+                    for pat in banned_pats:
+                        self.assertIsNone(pat.search(v), f"Abbreviation {pat.pattern!r} in Tổng hợp!{openpyxl.utils.get_column_letter(c)}{r}: {v!r}")
+        for r_hdr in (wb["Data"]["AB1"].value, wb["Data"]["AC1"].value, wb["Total纏め"]["K3"].value, wb["Total纏め"]["K4"].value):
+            for pat in banned_pats:
+                self.assertIsNone(pat.search(str(r_hdr or "")), f"Abbreviation {pat.pattern!r} in header: {r_hdr!r}")
+        for r in range(1, 31):
+            v = wb["điều kiện"].cell(r, 1).value
+            if isinstance(v, str):
+                for pat in banned_pats:
+                    self.assertIsNone(pat.search(v), f"Abbreviation {pat.pattern!r} in điều kiện!A{r}: {v!r}")
+        wb.close()
+
+        wb_k = openpyxl.load_workbook(pp.LINE_BOXES_BY_K_XLSX, data_only=True)
+        for sname in wb_k.sheetnames:
+            ws = wb_k[sname]
+            for row in ws.iter_rows(values_only=True):
+                for v in row:
+                    if isinstance(v, str):
+                        self.assertNotEqual(v.strip(), "—", f"Placeholder dash in {pp.LINE_BOXES_BY_K_XLSX.name}:{sname}")
+                        for pat in banned_pats:
+                            self.assertIsNone(pat.search(v), f"Abbreviation {pat.pattern!r} in {sname}: {v!r}")
+        wb_k.close()
 
 
 if __name__ == "__main__":

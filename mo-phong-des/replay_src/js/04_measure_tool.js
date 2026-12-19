@@ -81,7 +81,7 @@ function updateMeasureHint() {
   if (totEl) {
     const parts = [];
     if (tots.lenCount > 0) {
-      const sec = tots.totalLenM * (60.0 / 25.0);
+      const sec = tots.totalLenM * (60.0 / 30.0);
       parts.push(ui.measTotalLen(
         tots.lenCount,
         fmtMeasNum(tots.totalLenM),
@@ -222,7 +222,7 @@ function rebuildMeasure3D() {
   const tots3d = computeMeasureTotals();
   if (tots3d.lenCount >= 2 && tots3d.lastLenItem) {
     const ui3d = tUI();
-    const sec3d = Math.round(tots3d.totalLenM * (60.0 / 25.0));
+    const sec3d = Math.round(tots3d.totalLenM * (60.0 / 30.0));
     measureLabelAnchors3d.push({
       pos: new THREE.Vector3(tots3d.lastLenItem.x2, 1.55, tots3d.lastLenItem.z2),
       cls: 'lbl-3d is-meas-total',

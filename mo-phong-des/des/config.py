@@ -165,20 +165,21 @@ class SimConfig:
     # Open Question #2: Conveyor transit 97 s (1-way) vs 194 s (97+97 s) + finite accumulating conveyor capacity
     conv_total_s: float = 194.0
     conv_out_capacity: int = 20  # 4 zones on VirtualExitConveyor spur + 16 zones on East main belt (0.75 m pitch); 0 = unlimited
-    # Open Question #3: AGV instantaneous snapshot batching (or legacy 300 s window), PULL different-process rule, Under Table stop, 100 s/box (A32)
+    # Open Question #3: AGV corridor 2xTakt (230 s) batching (or legacy 300 s window), same corridor any K (default), Under Table stop, 100 s/box (A32)
     agv_max_batch: int = dr.AGV_MAX_BATCH
     agv_batch_window_s: float = dr.AGV_BATCH_WINDOW_S
     agv_load_per_box_s: float = dr.AGV_LOAD_PER_BOX_S
     agv_instant_batch: bool = dr.AGV_INSTANT_BATCH
+    agv_lookahead_takts: float = dr.AGV_LOOKAHEAD_TAKTS
     agv_strict_window: bool = True
-    agv_different_process_only: bool = True
+    agv_different_process_only: bool = dr.AGV_DIFFERENT_PROCESS_ONLY
     agv_separate_under_table: bool = True
     agv_under_table_travel_s: float = 14.0  # part of 100 s/box total (43 + 14 + 43 = 100 s)
     agv_xyz_dwell_s: float = 43.0  # 43 s supply @ STD + 14 s ->Under Table + 43 s collect empty = 100 s/box (điều kiện A32)
     agv_wh_empty_unload_s: float = 0.0  # Empty return included in 100 s/box line+empty spec (A32); passes Point 32 without stop
     agv_charge_s: float = 20.0  # Data!R = 20 s
     agv_rt_delta_m: float = 0.0
-    # Open Question #4: CTU steady-state availability, speed (30 m/min = 0.50 m/s), & charge time (20 s)
+    # Open Question #4: CTU steady-state availability, speed (30 m/min = 0.50 m/s for ALL moving vehicles), & charge time (20 s)
     ctu_availability: float = 1.0
     ctu_mttr_s: float = 180.0
     ctu_charge_s: float = 20.0  # Data!R = 20 s (vs 30 s RFID map sensitivity)
@@ -187,9 +188,10 @@ class SimConfig:
     ctu_empty_drop_s: float = 13.0  # CTU drops empty Oricon @ Point 32 (空オリコン 引き取り口)
     ctu_speed_m_per_min: float = dr.CTU_SPEED_M_PER_MIN  # 30.0 m/min = 0.50 m/s (2.0 s/m)
     ctu_speed_straight_m_s: float = 0.500
-    ctu_use_excel_speed: bool = True  # True -> CTU uses ctu_speed_m_per_min (30 m/min = 0.50 m/s), AGV/AMM use 25 m/min (0.4167 m/s)
-    # AMM customer spec (điều kiện A33 & Data!Y = 127 s / 1 cellcon total: 35 WH load + 12 lid + 35 collect + 35 supply + 10 WH drop)
-    amm_max_batch: int = 5
+    ctu_use_excel_speed: bool = True  # True -> CTU, AGV, AMM all use 30 m/min (0.50 m/s)
+    # AMM customer spec (điều kiện A33 & Data!Z = 127 s / 1 cellcon total: 35 WH load + 12 lid + 35 collect + 35 supply + 10 WH drop)
+    amm_max_batch: int = dr.AMM_MAX_BATCH
+    amm_proactive_batch: bool = dr.AMM_PROACTIVE_BATCH
     amm_open_lid_s: float = 12.0
     amm_lid_per_stop: bool = False
     amm_lid_per_box: bool = True  # True -> 12 s/cellcon so total handling == exact 127 s/cellcon
@@ -234,6 +236,7 @@ class LiveSku:
     max_boxes: int
     rop_parts: float
     on_hand: float
+    amm_precall_parts: float = 0.0
     lead_time_s: float = 0.0
     delay_takts: float = dr.DELAY_MARGIN_TAKTS
     scheduled_disp_t: float = float("inf")

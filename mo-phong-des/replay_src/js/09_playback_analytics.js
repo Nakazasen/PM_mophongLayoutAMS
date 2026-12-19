@@ -979,8 +979,8 @@ function _buildMeeting17RootCauseHtml() {
   const isJa = currentLang === 'ja';
   const f1 = v => isJa ? Number(v || 0).toFixed(1) : Number(v || 0).toFixed(1).replace('.', ',');
   const f2 = v => isJa ? Number(v || 0).toFixed(2) : Number(v || 0).toFixed(2).replace('.', ',');
-  const unitBox = isJa ? '箱' : ' th';
-  const unitM = isJa ? '分' : ' ph';
+  const unitBox = isJa ? '箱' : ' thùng';
+  const unitM = isJa ? '分' : ' phút';
 
   const planDefs = [
     { key: '4line_recommended', vi: 'Phương án B · 59 xe (Đề xuất)', ja: '案B · 59台（推奨）' },
@@ -1038,7 +1038,7 @@ function _buildMeeting17RootCauseHtml() {
   if (filteredSkus.length === 0) {
     summaryTxt = isJa
       ? '選択中の案・ラインではライン停止を起こした品番はありません（0品番・0.0分/日）。'
-      : 'Không có mã linh kiện nào gây dừng dây chuyền trong phương án / bộ lọc đang chọn (0 mã · 0,0 ph/ngày).';
+      : 'Không có mã linh kiện nào gây dừng dây chuyền trong phương án / bộ lọc đang chọn (0 mã · 0,0 phút/ngày).';
   } else if (showAll) {
     summaryTxt = isJa
       ? `全 <b>${filteredSkus.length} / ${filteredSkus.length} 品番</b>を表示中（停止時間 <b>100%</b> · 合計 ${f1(totalStopMin)}${unitM}/日）`
@@ -1055,23 +1055,23 @@ function _buildMeeting17RootCauseHtml() {
       : (isJa ? `全 ${filteredSkus.length} 品番をすべて表示（100%）` : `Xem đủ tất cả ${filteredSkus.length} mã gây dừng (100%)`)}</button>`
     : '';
 
-  const capMax = 11;
+  const capMax = 10;
   const cellconMax = 3;
   const cSkuTrs = visibleSkus.length
     ? visibleSkus.map(sk => {
       const stB = Number(sk.station_ctu_agv_boxes || 0);
       const curL = Number(sk.cur_boxes_col_L || 1);
-      const spare11 = Math.max(0, capMax - stB);
-      const maxB11 = sk.mode === 'AMM'
+      const spareCap = Math.max(0, capMax - stB);
+      const maxBCap = sk.mode === 'AMM'
         ? cellconMax
-        : (sk.max_boxes_cap11 !== undefined
-          ? Number(sk.max_boxes_cap11)
-          : curL + spare11);
+        : (sk.max_boxes_cap10 !== undefined
+          ? Number(sk.max_boxes_cap10)
+          : curL + spareCap);
       const canTxt = sk.mode === 'AMM'
-        ? (isJa ? `台上可（Cellcon最大 ${cellconMax}箱）` : `Trên bàn (tối đa ${cellconMax} Cellcon)`)
+        ? (isJa ? `台上可（Cellcon最大 ${cellconMax}箱）` : `Trên bàn (tối đa ${cellconMax} hộp Cellcon)`)
         : (stB < capMax
-          ? (isJa ? `上限11箱内で可（残 +${spare11}箱）` : `Tăng được trong trần 11 th (còn +${spare11} th)`)
-          : (isJa ? '11箱/K上限到達（代替策要）' : 'Chạm trần 11 th/K (cần đối sách)'));
+          ? (isJa ? `上限10箱内で可（残 +${spareCap}箱）` : `Tăng được trong giới hạn 10 thùng (còn +${spareCap} thùng)`)
+          : (isJa ? '10箱/K上限到達（代替策要）' : 'Chạm giới hạn 10 thùng/công đoạn (cần đối sách)'));
       const canCls = (sk.mode === 'AMM' || stB < capMax) ? 'pill-ok' : 'pill-warn';
       const stKey = `${sk.unit}|${sk.std}`;
       return `<tr>
@@ -1082,7 +1082,7 @@ function _buildMeeting17RootCauseHtml() {
         <td>${f1(sk.stop_min_5d)}</td>
         <td>${curL}${unitBox}</td>
         <td>${stB} / ${capMax}</td>
-        <td><b>${maxB11}${unitBox}</b></td>
+        <td><b>${maxBCap}${unitBox}</b></td>
         <td><span class="pill ${canCls}">${escapeHtml(canTxt)}</span></td>
         <td><button type="button" class="btn-jump-3d" data-m17-jump-st="${escapeHtml(stKey)}" data-m17-part="${escapeHtml(sk.part_no)}" data-m17-scen="${escapeHtml(rcKey)}">${isJa ? '3D確認' : 'Soi 3D'}</button></td>
       </tr>`;
@@ -1100,7 +1100,7 @@ function _buildMeeting17RootCauseHtml() {
         <td><b>${f1(st.block_min_day)}</b></td>
         <td>${f1(st.agv_boxes_day)}</td>
         <td>${f1(st.ctu_boxes_day)}</td>
-        <td>${st.hot_agv_part ? `${escapeHtml(st.hot_agv_part)} (${escapeHtml(st.hot_agv_k || '')} · ${f1(st.hot_agv_boxes_day)} ${isJa ? '箱/日' : 'th/ngày'})` : '—'}</td>
+        <td>${st.hot_agv_part ? `${escapeHtml(st.hot_agv_part)} (${escapeHtml(st.hot_agv_k || '')} · ${f1(st.hot_agv_boxes_day)} ${isJa ? '箱/日' : 'thùng/ngày'})` : '—'}</td>
         <td><button type="button" class="btn-jump-3d" data-m17-jump-st="${escapeHtml(stKey)}" data-m17-part="${escapeHtml(st.hot_agv_part || '')}" data-m17-scen="${escapeHtml(rcKey)}">${isJa ? '3D確認' : 'Soi 3D'}</button></td>
       </tr>`;
     }).join('')
@@ -1184,20 +1184,20 @@ function _renderDistCalcResult() {
   const qtyBox = Math.max(1, Number((document.getElementById('dc-qty') && document.getElementById('dc-qty').value) || 20));
   const mult = Math.max(0, Math.min(12, Number((document.getElementById('dc-mult') && document.getElementById('dc-mult').value) || 2)));
   const taktS = 115.0;
-  const speedMPerMin = mode === 'CTU' ? 30.0 : 25.0;
+  const speedMPerMin = 30.0;
   const spd = speedMPerMin / 60.0;
   const goS = (mode === 'AGV' ? Math.max(40, distM) : distM) / spd;
   const baseLt = mode === 'CTU'
     ? (340.0 + 194.0 + 13.0 + goS + 13.0)
-    : (mode === 'AGV' ? (300.0 + goS + 100.0) : (goS + 5.0 * 127.0));
+    : (mode === 'AGV' ? (100.0 + goS + 100.0) : (goS + 127.0));
   const modeIdx = mode === 'CTU' ? 0 : (mode === 'AGV' ? 1 : 2);
   const secPerBox = (qtyBox / usage) * taktS;
   const pol = computeSkuPullPolicyJS(modeIdx, usage, qtyBox, secPerBox, baseLt, {
     taktS, pullTriggerMode: 'box_place', rackPolicy: 'flexible', delayMarginTakts: mult,
-    acrCycleS: 340.0, agvBatchWinS: 300.0, ctuAvail: 0.95,
+    acrCycleS: 340.0, agvBatchWinS: 100.0, ctuAvail: 0.95,
   });
   const trigLt = baseLt + mult * taktS;
-  const unitMin = isJa ? '分' : ' ph';
+  const unitMin = isJa ? '分' : ' phút';
   const unitBox = isJa ? '箱' : ' thùng';
   const unitPcs = isJa ? '個' : ' pcs';
   outEl.innerHTML = isJa
@@ -1232,8 +1232,8 @@ function buildMeeting17Panel() {
   const pkgB = pkgs.find(p => p.key === '4line_recommended');
   const pkgC = pkgs.find(p => p.key === '4line_robust');
   const fuser15 = q8.find(r => r.key === 'fuser_only_lean') || q8[1] || q8[0];
-  const unitM = isJa ? '分' : ' ph';
-  const unitBox = isJa ? '箱' : ' th';
+  const unitM = isJa ? '分' : ' phút';
+  const unitBox = isJa ? '箱' : ' thùng';
 
   // Table A1: 1-line FUSER vs 4-line real Line-Stop production
   const compRows = [];
@@ -1286,13 +1286,13 @@ function buildMeeting17Panel() {
   const activeM17 = _resolveActiveMeeting17Record();
   const activeRec = activeM17.rec || pkgB;
   const activeKey = activeM17.scenKey || '4line_recommended';
-  const activeLbl = activeM17.label || (isJa ? '案B · 59台' : 'PA B · 59 xe');
+  const activeLbl = activeM17.label || (isJa ? '案B · 59台' : 'Phương án B · 59 xe');
   const rc = (activeRec && activeRec.aux && activeRec.aux.root_cause) || { top_stop_skus: [], top_blocking_stations: [], line_stop_log: [] };
   const stopLog = (rc.line_stop_log || []).filter(ev => !activeM17.isFuser || ev.unit === 'FUSER');
   const shiftSRef = 27370;
   const a2SummaryTitle = isJa
     ? `具体的なライン停止イベント履歴（${activeLbl} · 5日間 · 行クリックで3Dの該当秒・工程へジャンプ）`
-    : `Nhật ký từng đợt dừng dây chuyền cụ thể (${activeLbl} · 5 ngày · bấm vào dòng để nhảy tới đúng giây & trạm trên 3D)`;
+    : `Nhật ký từng đợt dừng dây chuyền cụ thể (${activeLbl} · 5 ngày · bấm vào dòng để nhảy tới đúng giây & ca thao tác trên 3D)`;
   const a2Trs = stopLog.slice(0, 40).map(ev => {
     const sh = Math.max(0, (ev.day || 1) - 1);
     const inSh = Math.max(0, Number(ev.t_start_s || 0) - sh * shiftSRef);
@@ -1388,7 +1388,7 @@ function buildMeeting17Panel() {
 
   // Table E: Full Kaizen Tree + Countermeasures 1 & 2 Comparison
   const eRows = [];
-  if (pkgB) eRows.push({ ...pkgB, _tierLabel: isJa ? '段階0 — 現行基準（+2×タクト維持 · 案B 59台）' : 'Tầng 0 — Chuẩn hiện tại (+2×Takt · PA B 59 xe)' });
+  if (pkgB) eRows.push({ ...pkgB, _tierLabel: isJa ? '段階0 — 現行基準（+2×タクト維持 · 案B 59台）' : 'Tầng 0 — Chuẩn hiện tại (+2×Takt · Phương án B 59 xe)' });
   for (const r of q9) eRows.push(r);
   const eTrs = eRows.map(r => {
     const lp = r.line_production || {};
@@ -1479,7 +1479,7 @@ function buildMeeting17Panel() {
         </table>
       </div>` : ''}
       <div class="dist-calc-box" id="m17-dist-calc">
-        <div style="font-size:12px;font-weight:700;margin-block-end:6px;">${isJa ? '距離・入数 → 発注基準＆箱数 簡易試算（CTU 30 m/分・AGV/AMM 25 m/分・タクト115秒）' : 'Tính thử nhanh: Quãng đường & đóng gói → Ngưỡng gọi hàng & số thùng trên line (CTU 30 m/phút · AGV/AMM 25 m/phút · Takt 115 s)'}</div>
+        <div style="font-size:12px;font-weight:700;margin-block-end:6px;">${isJa ? '距離・入数 → 発注基準＆箱数 簡易試算（全車種 30 m/分・タクト115秒・1品番基準）' : 'Tính thử nhanh: Quãng đường & đóng gói → Ngưỡng gọi hàng & số thùng trên line (tất cả xe 30 m/phút · Takt 115 s · ngưỡng 1 mã)'}</div>
         <div class="dist-calc-grid">
           <div class="whatif-field"><label for="dc-mode">${isJa ? '車種' : 'Loại xe'}</label><select id="dc-mode"><option value="CTU">CTU</option><option value="AGV">AGV</option><option value="AMM">AMM</option></select></div>
           <div class="whatif-field"><label for="dc-dist">${isJa ? '往路距離 (m)' : 'Quãng đường đi (m)'}</label><input type="number" id="dc-dist" value="145" min="10" max="350" step="5"></div>
@@ -1507,8 +1507,6 @@ function buildMeeting17Panel() {
 
 function populateAnalytics() {
   const ui = tUI();
-  const prevDetails = document.querySelector('#card-diff details');
-  const diffOpen = prevDetails ? prevDetails.open : false;
 
   document.getElementById('card-packages').innerHTML = `
     <h2>${ui.pkgTitle}</h2>
@@ -1519,6 +1517,7 @@ function populateAnalytics() {
   const g = DES_REPORT.grids;
   const sn = DES_REPORT.sensitivity;
   const subDefs = [
+    ['stab-meeting17', 'spanel-meeting17', buildMeeting17Panel()],
     ['stab-grids', 'spanel-grids',
       buildScenarioTable('g-acr', ui.caps.acr, g.acr, 'ACR')
       + '<br>' + buildScenarioTable('g-ctu', ui.caps.ctu, g.ctu, 'CTU')
@@ -1534,18 +1533,7 @@ function populateAnalytics() {
     ['stab-init', 'spanel-init',
       buildScenarioTable('s-init', ui.caps.q5Init, sn.q5_init_stock || [], 'CTU', 'q5_init_steady')
       + '<br>' + buildStartupTable(sn.q5_init_stock || [])
-      + (Array.isArray(sn.q7_hanazaki_pull) && sn.q7_hanazaki_pull.length
-        ? '<br>' + buildScenarioTable(
-            's-q7-pull',
-            currentLang === 'ja'
-              ? '作業台への箱配置トリガー検証（ORI-CON・非ORI-CON・CELL-CON 全3種統一）'
-              : 'Đối chiếu cơ chế gọi hàng khi đặt thùng lên bàn thao tác (áp dụng cả 3 loại ORI-CON / 非ORI-CON / CELL-CON)',
-            sn.q7_hanazaki_pull,
-            'CTU'
-          )
-        : '')
       + `<p class="table-note">${ui.caps.q5Note}</p>`],
-    ['stab-meeting17', 'spanel-meeting17', buildMeeting17Panel()],
   ];
   const spWrap = document.getElementById('sens-panels');
   spWrap.innerHTML = subDefs.map(([tid, pid, content]) =>
@@ -1666,51 +1654,5 @@ function populateAnalytics() {
     });
     meeting17Wired = true;
   }
-
-  const cRows = DES_REPORT.calibration_fuser23.map(c => {
-    const ref = c.flexsim_reference;
-    const refTxt = ref.first_stop_s
-      ? ui.calRefStop(ref.first_stop_s, ref.ctu_util_pct, ref.acr_util_pct)
-      : ui.calRefOk(ref.trips_5d_log, ref.ctu_util_range_pct, ref.acr_util_range_pct);
-    const equivTxt = c.ctu.flexsim_equiv_total_pct !== undefined
-      ? ui.calEquiv(c.ctu.flexsim_equiv_total_pct, c.ctu.serial_home_cp_blocked_est_pct, c.acr.flexsim_equiv_total_pct)
-      : ui.calNa;
-    return `<tr>
-      <th>${escapeHtml(friendlyRowLabel(c.label))}</th>
-      <td>${c.n_acr} ACR, ${c.n_ctu} CTU</td>
-      <td>${c.first_stop_s !== null ? ui.calStop(c.first_stop_s, escapeHtml(c.first_stop_part)) : ui.calNoStop}</td>
-      <td>${ui.calTrips(c.trips_completed_5d, c.trips_per_shift)}</td>
-      <td>CTU ${c.ctu.active_util_pct}%, ACR ${c.acr.active_util_pct}%</td>
-      <td>${equivTxt}</td>
-      <td>${escapeHtml(refTxt)}</td>
-    </tr>`;
-  }).join('');
-  const cc = ui.calCols;
-  document.getElementById('card-calibration').innerHTML = `
-    <h2>${ui.calTitle}</h2>
-    <p class="lead">${ui.calLead}</p>
-    <div tabindex="0" role="region" aria-labelledby="cal-cap" class="table-wrapper">
-      <table class="cal-table">
-        <caption id="cal-cap">${ui.calCap}</caption>
-        <thead><tr><th>${cc[0]}</th><th>${cc[1]}</th><th>${cc[2]}</th><th>${cc[3]}</th><th>${cc[4]}</th><th>${cc[5]}</th><th>${cc[6]}</th></tr></thead>
-        <tbody>${cRows}</tbody>
-      </table>
-    </div>`;
-
-  const d = DES_REPORT.excel_diff;
-  const diffText = d.clean_verified ? ui.diffFixed : (d.conclusion || d.reason || '');
-  document.getElementById('card-diff').innerHTML = `
-    <details class="tech-details"${diffOpen ? ' open' : ''}>
-      <summary>
-        <span>${ui.diffTitle}</span>
-        <span class="toggle-hint">${ui.diffToggle}</span>
-      </summary>
-      <div class="diff-banner">${escapeHtml(diffText)}</div>
-      <div class="meta-row">
-        <span>${ui.diffFile}: ${escapeHtml(d.new_file || '-')} (${(d.new_bytes || 0).toLocaleString('en-US')} byte)</span>
-        <span>${ui.diffHash}: ${escapeHtml(d.new_sha256_16 || '-')}</span>
-        <span>${ui.diffClean}: ${d.clean_verified ? 'OK (488 / 0 err / 0 ext)' : 'CHECK'}</span>
-      </div>
-    </details>`;
 }
 

@@ -1512,10 +1512,10 @@ def build_workbench_3tier() -> tuple[SceneNode, dict[str, Any]]:
     for dx in (-0.085, 0.085):
         kit_slot.box("chassis_mid", 0.012, 0.056, 0.260, (dx, 0.036, 0.0))
     kit_slot.box("label_white", 0.16, 0.036, 0.006, (0.0, 0.044, 0.152))
-    cargo_meta.append({"name": "cargo_slot_5", "pos_m": [0.0, round(y_t3 + 0.018, 3), round(t3_z, 3)], "note": "Tầng 3 (2 dãy con lăn trắng nghiêng): khay KIT đen trượt liên trạm"})
+    cargo_meta.append({"name": "cargo_slot_5", "pos_m": [0.0, round(y_t3 + 0.018, 3), round(t3_z, 3)], "note": "Tầng 3 (2 dãy con lăn trắng nghiêng): khay KIT đen trượt giữa các ca thao tác"})
 
     meta = {
-        "role": "Bàn thao tác lắp ráp 3 tầng khung ống nhôm (mặt trước +Z công nhân, mặt sau -Z xe AMM cấp/thu Cellcon, tầng 3 ray con lăn trượt khay KIT liên trạm, gầm y = 200 mm trả vỏ AGV Under Table)",
+        "role": "Bàn thao tác lắp ráp 3 tầng khung ống nhôm (mặt trước +Z công nhân, mặt sau -Z xe AMM cấp/thu Cellcon, tầng 3 ray con lăn trượt khay KIT giữa các ca thao tác, gầm y = 200 mm trả vỏ AGV Under Table)",
         "capacity": "Tầng 1 DANPLA (y = 771,5 mm) thu vỏ Cellcon · Tầng 2 (1.019–1.050 mm) đặt hộp Cellcon · Tầng 3 (1.237,5–1.264,5 mm) ray con lăn trắng trượt khay KIT đen giữa các công đoạn K",
         "reference": "BVL-BTT-001-A 3.pdf · BTT2+BOX.PNG · Ảnh thực tế xưởng KDTVN",
         "animatable_nodes": ["cargo_slot_1", "cargo_slot_2", "cargo_slot_3", "cargo_slot_4", "cargo_slot_5", "cargo_slot_empty"],
@@ -2235,7 +2235,7 @@ def build_cellcon_sorter() -> tuple[SceneNode, dict[str, Any]]:
     _add_hancon_empty_tote(ev_packed, sx=0.434, sy=0.183, sz=0.639, base_y=0.0, filled_cellcon=True)
 
     meta = {
-        "role": "Trạm phân loại vỏ Cellcon rỗng 空CELL-C分類位置 đặt cạnh thang máy Elevator — robot cam 6 trục + máng 2 làn P (nhựa) / S (kim loại) + băng tải đệm Baffa",
+        "role": "Vị trí phân loại vỏ Cellcon rỗng 空CELL-C分類位置 đặt cạnh thang máy Elevator — robot cam 6 trục + máng 2 làn P (nhựa) / S (kim loại) + băng tải đệm Baffa",
         "capacity": "Đủ 6 hộp P hoặc 6 hộp S cùng loại → đóng thùng HAN-C đẩy vào Elevator; chưa đủ 6 → hồi vỏ 空HAN-C qua Baffa cho AMM tái sử dụng ngay",
         "reference": "運搬設備説明資料2026.11.18.pptx Slide 2, 3, 5, 8, 9",
         "animatable_nodes": ["sorter_robot"],
@@ -2629,7 +2629,7 @@ def write_preview_html(manifest: dict[str, Any], glb_files: list[str]) -> None:
       <button data-key="amm.glb">AMM (Tay 6 trục)</button>
       <button data-key="agv.glb">AGV 3 tầng</button>
       <button class="full" data-key="cargo">3 loại thùng rời (Oricon / Cellcon / Carton)</button>
-      <button class="full" data-key="station" style="border-color:#0ea5e9">Cụm trạm mẫu cạnh line (tỷ lệ 1:1)</button>
+      <button class="full" data-key="station" style="border-color:#0ea5e9">Cụm mẫu cạnh line (tỷ lệ 1:1)</button>
       <button data-key="workbench_3tier.glb">Bàn 3 tầng</button>
       <button data-key="std_rack.glb">Giá STD 2 tầng</button>
       <button data-key="ams_rack_5tier.glb">Kệ AMS 5 tầng</button>
@@ -2637,7 +2637,7 @@ def write_preview_html(manifest: dict[str, Any], glb_files: list[str]) -> None:
       <button data-key="han_c_rack.glb">Giá HAN_C棚 7 m (PA 2 · 8 tầng)</button>
       <button data-key="cellcon_rack_12tier.glb">Giá CELL-CON 12 tầng (×4)</button>
       <button data-key="cell_in_robot.glb">Robot xám CELL-入庫 (ray)</button>
-      <button data-key="cellcon_sorter.glb">Trạm phân loại P/S + Baffa</button>
+      <button data-key="cellcon_sorter.glb">Vị trí phân loại P/S + Baffa</button>
     </div>
   </div>
   <div>
@@ -2881,7 +2881,7 @@ function showModel(key) {{
       stage.add(g);
       activeRoots.push(g);
     }}
-    hud.innerHTML = '<b>Cụm trạm mẫu AMS (tỷ lệ 1:1)</b> — sau: Kệ AMS 5 tầng + ACR #42 + Băng tải 2 m · trước: Giá STD + 2 Bàn 3 tầng ↔ CTU #128 · AMM · AGV 3 tầng';
+    hud.innerHTML = '<b>Cụm mẫu AMS (tỷ lệ 1:1)</b> — sau: Kệ AMS 5 tầng + ACR #42 + Băng tải 2 m · trước: Giá STD + 2 Bàn 3 tầng ↔ CTU #128 · AMM · AGV 3 tầng';
     info.innerHTML = 'Hành lang chung (phía trước <code>+Z</code>): CTU #128 phục vụ giá STD (1–1), AMM áp sát mặt sau bàn 3 tầng (cấp Cellcon), AGV 3 tầng căn khoang thang nâng vào giá STD/gầm bàn.<br>Mặt bàn xanh ESD quay vào phía trong line (<code>-Z</code>) cho công nhân lắp ráp.';
   }} else if (key === 'cargo') {{
     const items = [['oricon_box.glb', -0.75], ['cellcon_box.glb', 0.0], ['non_oricon_carton.glb', 0.75]];

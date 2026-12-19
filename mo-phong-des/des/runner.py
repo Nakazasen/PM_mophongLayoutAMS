@@ -52,15 +52,15 @@ def _compute_delivery_theory_minutes(skus: list[BomSku]) -> dict[str, dict[str, 
                 elif mode == "AGV":
                     go_s = max(40.0, b.agv_go_m) / spd
                     bk_s = max(40.0, b.agv_back_m - ret_save) / spd
-                    lt_s = dr.AGV_BATCH_WINDOW_S + go_s + dr.AGV_LINE_OP_S
-                    # Theoretical 1-trip cycle (avg ~2.1 boxes/trip): batch window + travel + 2.1*line_op + charge
-                    ct_s = dr.AGV_BATCH_WINDOW_S + go_s + 2.1 * dr.AGV_LINE_OP_S + bk_s + dr.CHARGE_ALLOW_S
+                    lt_s = dr.AGV_SINGLE_PREP_S + go_s + dr.AGV_LINE_OP_S
+                    # Theoretical 1-trip cycle (avg ~2.1 boxes/trip): k*100s load + travel + 2.1*line_op + charge
+                    ct_s = 2.1 * dr.AGV_LOAD_PER_BOX_S + go_s + 2.1 * dr.AGV_LINE_OP_S + bk_s + dr.CHARGE_ALLOW_S
                 else:
                     go_s = b.amm_go_m / spd
                     bk_s = max(40.0, b.amm_back_m - ret_save) / spd
-                    # Excel formula for AMM lead time (max 5 cellcon/trip = 5 x 127 s = 635 s)
-                    lt_s = go_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
-                    # Typical 1-box / 2-box / 5-box cycle range
+                    # Single-SKU threshold formula: 1 x 127 s
+                    lt_s = go_s + dr.AMM_SINGLE_OP_S
+                    # Full-batch cycle estimate (max 6 cellcon/trip = 6 x 127 s = 762 s)
                     ct_s = go_s + bk_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S + dr.CHARGE_ALLOW_S
                 lts.append((lt_s, b.boxes_day))
                 cts.append((ct_s, b.boxes_day))
@@ -105,11 +105,11 @@ def _compute_distance_policy_by_line(skus: list[BomSku]) -> dict[str, dict[str, 
                 elif mode == "AGV":
                     gm = max(40.0, b.agv_go_m)
                     go_s = gm / spd
-                    base_lt = dr.AGV_BATCH_WINDOW_S + go_s + dr.AGV_LINE_OP_S
+                    base_lt = dr.AGV_SINGLE_PREP_S + go_s + dr.AGV_LINE_OP_S
                 else:
                     gm = b.amm_go_m
                     go_s = gm / spd
-                    base_lt = go_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
+                    base_lt = go_s + dr.AMM_SINGLE_OP_S
                 pol = dr.compute_sku_pull_policy(mode=mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt)
                 go_ms.append(gm)
                 lts.append(base_lt)
@@ -231,10 +231,10 @@ def _select_ds2_fault_delay_overrides(
             base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + go_s + dr.CTU_SWAP_S
         elif b.mode == "AGV":
             go_s = max(40.0, b.agv_go_m) / spd
-            base_lt = dr.AGV_BATCH_WINDOW_S + go_s + dr.AGV_LINE_OP_S
+            base_lt = dr.AGV_SINGLE_PREP_S + go_s + dr.AGV_LINE_OP_S
         else:
             go_s = b.amm_go_m / spd
-            base_lt = go_s + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
+            base_lt = go_s + dr.AMM_SINGLE_OP_S
         p2 = dr.compute_sku_pull_policy(mode=b.mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt, delay_margin_takts=dr.DELAY_MARGIN_TAKTS)
         pk = dr.compute_sku_pull_policy(mode=b.mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt, delay_margin_takts=target_takts)
         overrides.append((part_no, float(target_takts)))
@@ -273,7 +273,7 @@ def _select_tier1_local_buffer_overrides(
     max_skus: int = 20,
     rear_cap_upgraded: int = dr.STATION_NON_CELLCON_MAX,
 ) -> tuple[tuple[tuple[str, int], ...], list[dict[str, Any]]]:
-    """Select targeted +1 box local buffer overrides for top stopping SKUs strictly within station capacity (Max 11 rear / Max 3 Cellcon)."""
+    """Select targeted +1 box local buffer overrides for top stopping SKUs strictly within station capacity (Max 10 rear / Max 3 Cellcon)."""
     spd = dr.SPEED_M_S
     ctu_spd = dr.CTU_SPEED_M_S
     st_boxes: dict[tuple[str, str], int] = {}
@@ -282,9 +282,9 @@ def _select_tier1_local_buffer_overrides(
         if b.mode == "CTU":
             base_lt = dr.ACR_CYCLE_S + dr.CONV_TOTAL_S + dr.CTU_PICK_S + (b.ctu_go_m / ctu_spd) + dr.CTU_SWAP_S
         elif b.mode == "AGV":
-            base_lt = dr.AGV_BATCH_WINDOW_S + (max(40.0, b.agv_go_m) / spd) + dr.AGV_LINE_OP_S
+            base_lt = dr.AGV_SINGLE_PREP_S + (max(40.0, b.agv_go_m) / spd) + dr.AGV_LINE_OP_S
         else:
-            base_lt = (b.amm_go_m / spd) + dr.AMM_MAX_BATCH * dr.AMM_OP_PER_BOX_S
+            base_lt = (b.amm_go_m / spd) + dr.AMM_SINGLE_OP_S
         pol = dr.compute_sku_pull_policy(mode=b.mode, usage=b.usage, qty_box=b.qty_box, sec_per_box=b.sec_per_box, base_lt=base_lt)
         if b.mode == "AMM":
             st_amm_boxes[(b.unit, b.std)] = st_amm_boxes.get((b.unit, b.std), 0) + pol.max_boxes
@@ -346,9 +346,9 @@ def run_all() -> dict[str, Any]:
     for n in (20, 21, 22, 23, 24, 25, 26, 27, 28):
         batch_items.append(("ctu_grid", None, SimConfig(f"CTU={n} (1-1, CTU 30 m/phút, sạc 20s, A=100%)", n_acr=12, n_ctu=n, n_agv=20, n_amm=2)))
     for n in (12, 13, 14, 15, 16, 17, 18, 19):
-        batch_items.append(("agv_grid", None, SimConfig(f"AGV={n} (V/W gốc A, AGV gom tức thời ≤3 khác CĐ, 100+100s)", n_acr=12, n_ctu=28, n_agv=n, n_amm=2)))
+        batch_items.append(("agv_grid", None, SimConfig(f"AGV={n} (30 m/phút, gom 2×Takt ≤3 cùng nhánh, 100+100s)", n_acr=12, n_ctu=28, n_agv=n, n_amm=2)))
     for n in (1, 2, 3):
-        batch_items.append(("amm_grid", None, SimConfig(f"AMM={n} (≤5 Cellcon cùng nhánh, 127s/hộp, sạc 20s)", n_acr=12, n_ctu=28, n_agv=20, n_amm=n)))
+        batch_items.append(("amm_grid", None, SimConfig(f"AMM={n} (30 m/phút, ≤6 Cellcon cùng nhánh, 127s/hộp, sạc 20s)", n_acr=12, n_ctu=28, n_agv=20, n_amm=n)))
 
     # 3. Sensitivity Sweeps
     q1_specs = [
@@ -376,25 +376,26 @@ def run_all() -> dict[str, Any]:
     ])
 
     q3_specs = [
-        ("Gom tự do cũ (chờ 300s, cùng CĐ, gộp trả vỏ, cấp+thu 74s) · 13 AGV", 13, False, False, False, 37.0, 0.0, False),
-        ("Thêm luật ≠ công đoạn (chờ 300s, gộp trả vỏ, cấp+thu 74s) · 13 AGV", 13, False, True, False, 37.0, 0.0, False),
-        ("Cắt cứng 300s cũ, ≠ CĐ, tách Under Table, cấp+thu 74s · 15 AGV", 15, True, True, True, 30.0, 0.0, False),
-        ("Đối chiếu chờ gom 300s cũ: gốc A, ≠ CĐ, cấp+thu 100s · 16 AGV", 16, True, True, True, 43.0, 0.0, False),
-        ("Chuẩn AGV gom tức thời: gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 15 AGV", 15, True, True, True, 43.0, 0.0, True),
-        ("Chuẩn AGV gom tức thời: gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 16 AGV", 16, True, True, True, 43.0, 0.0, True),
-        ("Chuẩn AGV gom tức thời: gốc A, ≠ CĐ, cấp+thu 100s (43+14+43) · 17 AGV", 17, True, True, True, 43.0, 0.0, True),
-        ("Dự phòng thao tác AGV chậm (AGV gom tức thời, cấp+thu 120s) · 17 AGV", 17, True, True, True, 53.0, 0.0, True),
-        ("Đối chiếu bãi xa cũ (+86 m/vòng như AMM), cấp+thu 100s · 19 AGV", 19, True, True, True, 43.0, -86.0, True),
-        ("Chạy lẻ 1 thùng/chuyến, gốc A, cấp+thu 100s · 27 AGV", 27, True, True, True, 43.0, 0.0, True),
+        ("Gom tự do cũ (chờ 300s, cùng CĐ, gộp trả vỏ, cấp+thu 74s) · 13 AGV", 13, False, False, False, 37.0, 0.0, False, 0.0),
+        ("Thêm luật ≠ công đoạn (chờ 300s, gộp trả vỏ, cấp+thu 74s) · 13 AGV", 13, False, True, False, 37.0, 0.0, False, 0.0),
+        ("Cắt cứng 300s cũ, ≠ CĐ, tách Under Table, cấp+thu 74s · 15 AGV", 15, True, True, True, 30.0, 0.0, False, 0.0),
+        ("Đối chiếu chờ gom 300s cũ: gốc A, ≠ CĐ, cấp+thu 100s · 16 AGV", 16, True, True, True, 43.0, 0.0, False, 0.0),
+        ("Đối chiếu tức thời 0s cũ: gốc A, ≠ CĐ, cấp+thu 100s · 16 AGV", 16, True, True, True, 43.0, 0.0, True, 0.0),
+        ("Chuẩn AGV gom 2×Takt (230s) cùng nhánh, 30 m/phút · 15 AGV", 15, True, False, True, 43.0, 0.0, True, 2.0),
+        ("Chuẩn AGV gom 2×Takt (230s) cùng nhánh, 30 m/phút · 16 AGV", 16, True, False, True, 43.0, 0.0, True, 2.0),
+        ("Chuẩn AGV gom 2×Takt (230s) cùng nhánh, 30 m/phút · 17 AGV", 17, True, False, True, 43.0, 0.0, True, 2.0),
+        ("Dự phòng thao tác AGV chậm (gom 2×Takt, cấp+thu 120s) · 17 AGV", 17, True, False, True, 53.0, 0.0, True, 2.0),
+        ("Đối chiếu bãi xa cũ (+86 m/vòng như AMM), cấp+thu 100s · 19 AGV", 19, True, False, True, 43.0, -86.0, True, 2.0),
+        ("Chạy lẻ 1 thùng/chuyến, gốc A, 30 m/phút, cấp+thu 100s · 27 AGV", 27, True, False, True, 43.0, 0.0, True, 0.0),
     ]
-    for lbl, ng, strict_w, diff_p, sep_ut, dwell, delta_m, inst_b in q3_specs:
+    for lbl, ng, strict_w, diff_p, sep_ut, dwell, delta_m, inst_b, look_t in q3_specs:
         mb = 1 if "Chạy lẻ 1" in lbl else 3
         batch_items.append((
             "q3_agv",
             None,
             SimConfig(
                 lbl, n_acr=12, n_ctu=28, n_agv=ng, n_amm=2,
-                agv_max_batch=mb, agv_instant_batch=inst_b, agv_strict_window=strict_w,
+                agv_max_batch=mb, agv_instant_batch=inst_b, agv_lookahead_takts=look_t, agv_strict_window=strict_w,
                 agv_different_process_only=diff_p, agv_separate_under_table=sep_ut,
                 agv_xyz_dwell_s=dwell, agv_rt_delta_m=delta_m,
             ),
@@ -461,7 +462,7 @@ def run_all() -> dict[str, Any]:
         ("packages", "4line_rigid_fail", SimConfig("Stress test: Kệ cứng 3-thùng CTU / 2-thùng AGV (9 ACR, 25 CTU, 16 AGV, 2 AMM)", n_acr=9, n_ctu=25, n_agv=16, n_amm=2, rigid_buffers=True, line_wait_on_stockout=True)),
         ("packages", "4line_lean", SimConfig("Gói A — Tối thiểu Outbound (Inbound 0, CTU A=100%, Excel 2)", n_acr=9, n_ctu=25, n_agv=15, n_amm=2, inbound_boxes_per_shift=0.0, ctu_availability=1.0, line_wait_on_stockout=True, record_trace_shift1=True)),
         ("packages", "4line_recommended", SimConfig("Gói B — Khuyến nghị thực tế (Inbound 300, CTU A=95%, Excel 2)", n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95, line_wait_on_stockout=True, record_trace_shift1=True)),
-        ("packages", "4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, amm_max_batch=5, line_wait_on_stockout=True, record_trace_shift1=True)),
+        ("packages", "4line_robust", SimConfig("Gói C — Bền vững cân bằng 1:1 (Inbound 516, 2 sóng, CTU A=90%, Excel 2)", n_acr=18, n_ctu=30, n_agv=17, n_amm=2, inbound_boxes_per_shift=516.0, inbound_pattern="two_wave_peak", ctu_availability=0.90, line_wait_on_stockout=True, record_trace_shift1=True)),
     ])
 
     # Run lightweight summary-only scenarios across worker processes, and run the 5 heavy trace-recording
@@ -515,7 +516,7 @@ def run_all() -> dict[str, Any]:
     # 4b. Meeting 2026-12-17 Row-13 Diagnostic 3-Tier Kaizen Tree + Dedicated Line-Stop Countermeasures (DS1 & DS2)
     #     (Built strictly from PA B's actual root-cause metrics; never alters locked +2xTakt baseline in domain_rules.py)
     rec_pkg = next(p for p in packages if p["key"] == "4line_recommended")
-    tier1_overrides, tier1_plan = _select_tier1_local_buffer_overrides(rec_pkg, skus, max_skus=15, rear_cap_upgraded=11)
+    tier1_overrides, tier1_plan = _select_tier1_local_buffer_overrides(rec_pkg, skus, max_skus=15, rear_cap_upgraded=dr.STATION_NON_CELLCON_MAX)
     ds1_half_ov, ds1_half_plan = _select_ds1_morning_prestage(rec_pkg, skus, hours_cov=3.8, top_n_pairs=6, modes=("AGV",))
     ds1_full_ov, ds1_full_plan = _select_ds1_morning_prestage(rec_pkg, skus, hours_cov=7.6, top_n_pairs=6, modes=("AGV",))
     ds2_x4_ov, ds2_x4_plan = _select_ds2_fault_delay_overrides(rec_pkg, skus, target_takts=4.0)
@@ -524,7 +525,7 @@ def run_all() -> dict[str, Any]:
         (
             "kaizen_tier1_local_buf",
             SimConfig(
-                f"Tầng 1 — Thêm +1 th cục bộ trong trần tối đa 11 th/K ({len(tier1_overrides)} mã nóng) · PA B (59 xe)",
+                f"Tầng 1 — Thêm +1 th cục bộ trong trần tối đa 10 th/K ({len(tier1_overrides)} mã nóng) · PA B (59 xe)",
                 n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
                 line_wait_on_stockout=True, hot_sku_extra_boxes=tier1_overrides,
             ),
@@ -540,7 +541,7 @@ def run_all() -> dict[str, Any]:
         (
             "kaizen_tier2_combo",
             SimConfig(
-                f"Tầng 2b — Kết hợp Thêm cục bộ trần tối đa 11 th/K ({len(tier1_overrides)} mã) + Hốc tránh AGV · PA B (59 xe)",
+                f"Tầng 2b — Kết hợp Thêm cục bộ trần tối đa 10 th/K ({len(tier1_overrides)} mã) + Hốc tránh AGV · PA B (59 xe)",
                 n_acr=14, n_ctu=27, n_agv=16, n_amm=2, inbound_boxes_per_shift=300.0, ctu_availability=0.95,
                 line_wait_on_stockout=True, hot_sku_extra_boxes=tier1_overrides, agv_bypass_line_lock=True,
             ),
@@ -676,7 +677,7 @@ def run_all() -> dict[str, Any]:
         "=" * 92,
         f"Runtime: {elapsed_s:.2f} s ({n_workers} workers) | Horizon: 5 shifts = 136,850 s active x 5 seeds (11,22,33,44,55)",
         f"ControlPoint Network: {len(cp_check.cells)} cells (~2.0 m, cap=1) | Min clearance: {min_cp_m:.3f} m ({min_cp_pair[0]}<->{min_cp_pair[1]})",
-        "Specs: CTU 30 m/min (0.50 m/s), AGV/AMM 25 m/min (0.4167 m/s) | Charge 20 s | AGV instant batch & 100+100 s/box (1-lane lock) | CTU Pt32 13 s | AMM 127 s/cellcon (same-corridor) | Cap Ave 2/9 Max 3/11",
+        "Specs: ALL moving vehicles (CTU/AGV/AMM) 30 m/min (0.50 m/s) | Charge 20 s | Threshold 1-SKU: AGV 100 s prep, AMM 1x127 s | Runtime batching: AGV 2xTakt (230 s) same-corridor any-K, AMM <=6 same-corridor proactive | Cap Ave 2/9 Max 3/10",
         "",
         "1. SINGLE-SOURCE EXCEL v2 CHECK (Dữ liệu mô phỏng 4 line 1 (2).xlsx):",
         f"   {excel_diff.get('conclusion', excel_diff.get('reason'))}",

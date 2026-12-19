@@ -385,7 +385,7 @@ function renderTelemetryStatic() {
     const linesStr = lineShort.map(([u, tag]) => `${tag} ${((lr[u] || 0) / 60).toFixed(0)}m`).join(' / ');
     const missStr = lineShort.map(([u, tag]) => `${tag} ${mm[u] || 0}`).join(' / ');
     const readyLine = (activeUnitsArr.length === 1 && (stInfo.all_lines_ready_s || 0) <= 0)
-      ? (currentLang === 'ja' ? 'FUSER ライン 07:45 即稼働（待ち0分）' : 'Line FUSER sẵn sàng chạy ngay tại 07:45 (0 ph chờ)')
+      ? (currentLang === 'ja' ? 'FUSER ライン 07:45 即稼働（待ち0分）' : 'Line FUSER sẵn sàng chạy ngay tại 07:45 (0 phút chờ)')
       : ui.startupReady((stInfo.all_lines_ready_s || 0) / 60, linesStr);
     stBox.className = 'startup-box' + ((mode === 'zero' || rPol === 'rigid_3_2' || pMode === 'box_place_1box') ? ' is-crit' : '');
     stBox.innerHTML = `<strong>${escapeHtml(ui.startupTitle(mode, rPol, pMode))}</strong><div>${escapeHtml(readyLine)}</div><div class="startup-meta">${escapeHtml(ui.startupMissed(missStr, stInfo.day1_stops || 0, stInfo.day2to5_stops || 0, stInfo.short_skus_cnt || 0))}</div>`;
@@ -539,11 +539,11 @@ function renderStdInspector(sc) {
         : (isJa ? 'STD上段：非ORI（AGV）' : 'Tầng trên STD: 非ORI (AGV)'));
     const rearLbl = stMeta.hasCtu
       ? (isJa
-        ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜ORI対応工程はSTD下段・改良段差棚の高段1階（1・2・3）を空オリコン返却用に常時空け'
-        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Trạm có Oricon: luôn để trống vị trí 1, 2, 3 (tầng dưới STD & bên cao T1 giá cải tiến) để trả vỏ cho CTU')
+        ? '両側ラック（左右・避難通路600mm）：平均9・最大10箱（Cellcon除く）｜作業台：Cellcon最大3箱｜ORI対応工程はSTD下段・改良段差棚の高段1階（1・2・3）を空オリコン返却用に常時空け'
+        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 10 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Ca thao tác có Oricon: luôn để trống vị trí 1, 2, 3 (tầng dưới STD & bên cao T1 giá cải tiến) để trả vỏ cho CTU')
       : (isJa
-        ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜非ORI専用工程は改良段差棚の高段1階・STD下段奥（2・3）に収納可（空箱は作業台下へ返却）'
-        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Trạm chỉ có hàng ngoài Oricon: được để thùng ở bên cao T1 giá cải tiến & tầng dưới STD khoang trong (trả vỏ dưới gầm bàn)');
+        ? '両側ラック（左右・避難通路600mm）：平均9・最大10箱（Cellcon除く）｜作業台：Cellcon最大3箱｜非ORI専用工程は改良段差棚の高段1階・STD下段奥（2・3）に収納可（空箱は作業台下へ返却）'
+        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 10 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Ca thao tác chỉ có hàng ngoài Oricon: được để thùng ở bên cao T1 giá cải tiến & tầng dưới STD khoang trong (trả vỏ dưới gầm bàn)');
     const f11 = stMeta.fast11_codes || [];
     const f11Pill = f11.length
       ? `<span class="std-rack-pill is-hot">${isJa ? `高消費品番（${f11.length}件）` : `Nhóm mã nhanh (${f11.length})`}</span>`
@@ -690,11 +690,11 @@ function renderStationPop(sc) {
       : (sm === 'ORI' ? (isJa ? 'STD上段: ORI (CTU)' : 'STD: ORI (CTU)') : (isJa ? 'STD上段: 非ORI (AGV)' : 'STD: 非ORI (AGV)'));
     const rearLbl = stMeta.hasCtu
       ? (isJa
-        ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜ORI対応工程はSTD下段・改良段差棚の高段1階（1・2・3）を空オリコン返却用に常時空け'
-        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Trạm có Oricon: luôn để trống vị trí 1, 2, 3 (tầng dưới STD & bên cao T1 giá cải tiến) để trả vỏ cho CTU')
+        ? '両側ラック（左右・避難通路600mm）：平均9・最大10箱（Cellcon除く）｜作業台：Cellcon最大3箱｜ORI対応工程はSTD下段・改良段差棚の高段1階（1・2・3）を空オリコン返却用に常時空け'
+        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 10 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Ca thao tác có Oricon: luôn để trống vị trí 1, 2, 3 (tầng dưới STD & bên cao T1 giá cải tiến) để trả vỏ cho CTU')
       : (isJa
-        ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜非ORI専用工程は改良段差棚の高段1階・STD下段奥（2・3）に収納可（空箱は作業台下へ返却）'
-        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Trạm chỉ có hàng ngoài Oricon: được để thùng ở bên cao T1 giá cải tiến & tầng dưới STD khoang trong (trả vỏ dưới gầm bàn)');
+        ? '両側ラック（左右・避難通路600mm）：平均9・最大10箱（Cellcon除く）｜作業台：Cellcon最大3箱｜非ORI専用工程は改良段差棚の高段1階・STD下段奥（2・3）に収納可（空箱は作業台下へ返却）'
+        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 10 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Ca thao tác chỉ có hàng ngoài Oricon: được để thùng ở bên cao T1 giá cải tiến & tầng dưới STD khoang trong (trả vỏ dưới gầm bàn)');
     const f11 = stMeta.fast11_codes || [];
     const f11Pill = f11.length
       ? `<span class="std-rack-pill is-hot">${isJa ? `高消費品番 (${f11.length})` : `Nhóm mã nhanh (${f11.length})`}</span>`
@@ -725,13 +725,9 @@ function renderStationPop(sc) {
     const modeCls = sk.mode === 'AGV' ? 'm-agv' : sk.mode === 'AMM' ? 'm-amm' : 'm-ctu';
     const pModeCard = (sc && sc.pull_trigger_mode) || 'box_place';
     const trigCls = (pModeCard === 'box_place_1box' || sk.max_boxes <= 1) ? 'is-lean' : 'is-box';
-    const trigTxt = pModeCard === 'box_place_1box'
-      ? (isJa ? '1箱固定' : 'Ép 1 thùng')
-      : pModeCard === 'legacy_piece'
-        ? (isJa ? `旧方式 (${sk.max_boxes}箱)` : `Cách cũ (${sk.max_boxes} th)`)
-        : sk.max_boxes <= 1
-          ? (isJa ? '1箱補充' : 'Gọi bù 1 thùng')
-          : (isJa ? `予備保持 (${sk.max_boxes}箱)` : `Dự phòng (${sk.max_boxes} th)`);
+    const trigTxt = sk.max_boxes <= 1
+      ? (isJa ? '1箱補充' : 'Gọi bù 1 thùng')
+      : (isJa ? `予備保持 (${sk.max_boxes}箱)` : `Dự phòng (${sk.max_boxes} thùng)`);
     const stBadgeCls = ev.status === 2 ? 'b-crit' : ev.status === 1 ? 'b-warn' : ev.status === 3 ? 'b-deliv' : 'b-ok';
     const stBadgeTxt = ev.status === 2
       ? (isJa ? '欠品' : 'Cạn tồn')
@@ -768,7 +764,7 @@ function renderStationPop(sc) {
     if (ev.onOrder > 0) {
       const ordStr = ev.lastOrderT !== null ? fmtSimWallShort(ev.lastOrderT, sc, isJa) : '-';
       const delStr = ev.nextDelivT !== null ? fmtSimWallShort(ev.nextDelivT, sc, isJa) : '?';
-      const ltStr = ev.actualLtS !== null ? `${(ev.actualLtS / 60).toFixed(1)}${isJa ? '分' : ' ph'}` : '';
+      const ltStr = ev.actualLtS !== null ? `${(ev.actualLtS / 60).toFixed(1)}${isJa ? '分' : ' phút'}` : '';
       timingLeft = isJa
         ? `呼出 ${ordStr} → 到着 ${delStr}${ltStr ? ` (所要 ${ltStr})` : ''}`
         : `Gọi ${ordStr} → Giao ${delStr}${ltStr ? ` (mất ${ltStr})` : ''}`;
@@ -781,13 +777,13 @@ function renderStationPop(sc) {
       const nextDelClk = ev.nextOrderDelivT !== null ? fmtSimWallShort(ev.nextOrderDelivT, sc, isJa) : '';
       timingLeft = isJa
         ? `次回呼出: 約${minWait.toFixed(1)}分後 (${nextOrdClk}${nextDelClk ? ` → 着${nextDelClk}` : ''})`
-        : `Gọi sau ~${minWait.toFixed(1)} ph (${nextOrdClk}${nextDelClk ? ` → giao ${nextDelClk}` : ''})`;
+        : `Gọi sau ~${minWait.toFixed(1)} phút (${nextOrdClk}${nextDelClk ? ` → giao ${nextDelClk}` : ''})`;
       timingRight = `<button type="button" class="st-jump-call" data-st-jump-t="${ev.nextOrderT.toFixed(1)}" title="${isJa ? 'この呼出時刻へ移動' : 'Nhảy đến đúng thời điểm gọi xe này'}">${isJa ? '呼出時点へ →' : 'Đến lúc gọi →'}</button>`;
     } else {
-      const nextMinTxt = ev.minToCall > 0 ? `${ev.minToCall.toFixed(0)} ${isJa ? '分後' : 'ph nữa'}` : (isJa ? '5日間呼出なし' : 'Chưa gọi trong 5 ngày');
+      const nextMinTxt = ev.minToCall > 0 ? `${ev.minToCall.toFixed(0)} ${isJa ? '分後' : 'phút nữa'}` : (isJa ? '5日間呼出なし' : 'Chưa gọi trong 5 ngày');
       timingLeft = isJa
         ? `次回呼出目安: ${nextMinTxt}（空まで ${ev.minLeft.toFixed(0)}分）`
-        : `Dự kiến gọi: ${nextMinTxt} (cạn sau ${ev.minLeft.toFixed(0)} ph)`;
+        : `Dự kiến gọi: ${nextMinTxt} (cạn sau ${ev.minLeft.toFixed(0)} phút)`;
       timingRight = `<span>${isJa ? '5日間内は余裕' : 'Đủ dùng cả 5 ngày'}</span>`;
     }
     const locHtml = slInfo
@@ -846,10 +842,10 @@ function renderStationPop(sc) {
       nAcr: Number(fcObj.ACR || 14),
       ctuAvail: 0.95,
       convS: Number(polP.conv_total_s ?? 194),
-      ammMaxBatch: Number(polP.amm_max_batch ?? 5),
-      agvBatchWinS: Number(polP.agv_batch_window_s ?? 300),
+      ammMaxBatch: Number(polP.amm_max_batch ?? 6),
+      agvBatchWinS: Number(polP.agv_single_prep_s ?? 100),
       ctuSpeedMPerMin: Number(polP.ctu_speed_m_per_min ?? 30),
-      speedMPerMin: Number(polP.speed_m_per_min ?? 25),
+      speedMPerMin: Number(polP.speed_m_per_min ?? 30),
       agvInstantBatch: polP.agv_instant_batch !== undefined ? Boolean(polP.agv_instant_batch) : true,
       delayMarginTakts: Number(polP.delay_margin_takts ?? 2),
       faultDelayMap: new Map(),
@@ -886,7 +882,7 @@ function renderStationPop(sc) {
       if (mp.ctu_availability !== undefined) out.ctuAvail = Number(mp.ctu_availability);
       if (mp.conv_total_s !== undefined) out.convS = Number(mp.conv_total_s);
       if (mp.amm_max_batch !== undefined) out.ammMaxBatch = Number(mp.amm_max_batch);
-      if (mp.agv_batch_window_s !== undefined) out.agvBatchWinS = Number(mp.agv_batch_window_s);
+      if (mp.agv_batch_window_s !== undefined) out.agvBatchWinS = Number(mp.agv_instant_batch ? (polP.agv_single_prep_s ?? 100) : mp.agv_batch_window_s);
       if (mp.ctu_speed_m_per_min !== undefined) out.ctuSpeedMPerMin = Number(mp.ctu_speed_m_per_min);
       if (mp.speed_m_per_min !== undefined) out.speedMPerMin = Number(mp.speed_m_per_min);
       if (mp.agv_instant_batch !== undefined) out.agvInstantBatch = Boolean(mp.agv_instant_batch);
@@ -921,14 +917,14 @@ function renderStationPop(sc) {
     const goMRaw = sm ? Number(sm[0]) : 120;
     const goM = sk.mode === 'AGV' ? Math.max(40, goMRaw) : goMRaw;
     const ctuSpdMin = fp.ctuSpeedMPerMin || 30;
-    const agvAmmSpdMin = fp.speedMPerMin || 25;
+    const agvAmmSpdMin = fp.speedMPerMin || 30;
     const modeSpdMin = sk.mode === 'CTU' ? ctuSpdMin : agvAmmSpdMin;
     const goS = goM * (60.0 / modeSpdMin);
     const skuDelayTakts = fp.faultDelayMap.has(sk.part_no) ? Number(fp.faultDelayMap.get(sk.part_no)) : fp.delayMarginTakts;
     const multLbl = Number.isInteger(skuDelayTakts) ? String(skuDelayTakts) : skuDelayTakts.toFixed(1);
     const isDs2Active = skuDelayTakts > fp.delayMarginTakts + 0.05;
     const fmtS = v => Math.round(v).toLocaleString(isJaLang ? 'ja-JP' : 'vi-VN') + 's';
-    const fmtM = v => (v / 60).toFixed(1).replace('.', isJaLang ? '.' : ',') + (isJaLang ? '分' : ' ph');
+    const fmtM = v => (v / 60).toFixed(1).replace('.', isJaLang ? '.' : ',') + (isJaLang ? '分' : ' phút');
     const fmtD = v => v.toFixed(1).replace('.', isJaLang ? '.' : ',') + 'm';
     const pcsUnit = isJaLang ? '個' : 'pcs';
     const boxUnit = isJaLang ? '箱' : 'thùng';
@@ -964,25 +960,25 @@ function renderStationPop(sc) {
       let tripEq = '';
       if (sk.mode === 'AGV') {
         tripMeta = isJaLang
-          ? `即時混載 ${batchK}箱（同一系統）· 訪問順 #${stopRank}/${batchK} · ${reqClk} → ${delClk}`
-          : `Gom tức thời ${batchK} thùng (cùng nhánh) · Thứ tự #${stopRank}/${batchK} · ${reqClk} → ${delClk}`;
+          ? `同一系統 ${batchK}箱（2×タクト）· 訪問順 #${stopRank}/${batchK} · ${reqClk} → ${delClk}`
+          : `Gom ${batchK} thùng cùng nhánh (cửa sổ 2×Takt) · Thứ tự #${stopRank}/${batchK} · ${reqClk} → ${delClk}`;
         tripEq = isJaLang
           ? `準備 ${batchK}×100s (${fmtS(prepS)}) + 往路 ${fmtD(goM)}÷${agvAmmSpdMin}m/分 (${fmtS(travelS)}) + 供給 ${stopRank}箇所 (${fmtS(opS)}) + 渋滞 (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`
-          : `Nhận/chuẩn bị ${batchK}×100s (${fmtS(prepS)}) + Đi ${fmtD(goM)}÷${agvAmmSpdMin}m/ph (${fmtS(travelS)}) + Giao ${stopRank} điểm (${fmtS(opS)}) + Kẹt đường (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`;
+          : `Nhận/chuẩn bị ${batchK}×100s (${fmtS(prepS)}) + Đi ${fmtD(goM)}÷${agvAmmSpdMin} m/phút (${fmtS(travelS)}) + Giao ${stopRank} điểm (${fmtS(opS)}) + Kẹt đường (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`;
       } else if (sk.mode === 'AMM') {
         tripMeta = isJaLang
           ? `同一系統 ${batchK}個 · 訪問順 #${stopRank}/${batchK} · ${reqClk} → ${delClk}`
           : `Mẻ ${batchK} hộp cùng nhánh · Thứ tự #${stopRank}/${batchK} · ${reqClk} → ${delClk}`;
         tripEq = isJaLang
           ? `準備 ${batchK}個 (${fmtS(prepS)}) + 往路 ${fmtD(goM)}÷${agvAmmSpdMin}m/分 (${fmtS(travelS)}) + 実荷役 ${batchK}個 (${fmtS(opS)}) + 渋滞 (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`
-          : `Chuẩn bị ${batchK} hộp (${fmtS(prepS)}) + Đi ${fmtD(goM)}÷${agvAmmSpdMin}m/ph (${fmtS(travelS)}) + Thao tác thực tế ${batchK} hộp (${fmtS(opS)}) + Kẹt đường (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`;
+          : `Chuẩn bị ${batchK} hộp (${fmtS(prepS)}) + Đi ${fmtD(goM)}÷${agvAmmSpdMin} m/phút (${fmtS(travelS)}) + Thao tác thực tế ${batchK} hộp (${fmtS(opS)}) + Kẹt đường (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`;
       } else {
         tripMeta = isJaLang
           ? `1対1搬送 · ${reqClk} → ${delClk}`
           : `1 đổi 1 · ${reqClk} → ${delClk}`;
         tripEq = isJaLang
           ? `ACR 340s + コンベア ${fp.convS}s + CTU受取 13s [実績 ${fmtS(prepS)}] + 往路 ${fmtD(goM)}÷${ctuSpdMin}m/分 (${fmtS(travelS)}) + 交換 ${fmtS(opS)} + 渋滞/異常 (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`
-          : `ACR 340s + Băng tải ${fp.convS}s + CTU nhận 13s [thực tế ${fmtS(prepS)}] + Đi ${fmtD(goM)}÷${ctuSpdMin}m/ph (${fmtS(travelS)}) + Đổi thùng ${fmtS(opS)} + Kẹt/lỗi (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`;
+          : `ACR 340s + Băng tải ${fp.convS}s + CTU nhận 13s [thực tế ${fmtS(prepS)}] + Đi ${fmtD(goM)}÷${ctuSpdMin} m/phút (${fmtS(travelS)}) + Đổi thùng ${fmtS(opS)} + Kẹt/lỗi (${fmtS(blockS)}) = ${fmtS(totS)} (${fmtM(totS)})`;
       }
       actualTripHtml = `<div class="st-actual-box">
         <div class="st-actual-hdr">
@@ -1005,75 +1001,44 @@ function renderStationPop(sc) {
       const baseLt = 340 + fp.convS + 13 + goS + 13;
       step1Eq = isJaLang
         ? `ACR 340s + コンベア ${fp.convS}s + CTU交換 26s + 往路 ${fmtD(goM)}÷${ctuSpdMin}m/分(${fmtS(goS)}) = ${fmtS(baseLt)}`
-        : `ACR 340s + Băng tải ${fp.convS}s + CTU đổi thùng 26s + Đi ${fmtD(goM)}÷${ctuSpdMin}m/ph(${fmtS(goS)}) = ${fmtS(baseLt)}`;
-      if (isLegacy) {
-        const availPad = fp.ctuAvail < 0.999 ? 450 : 0;
-        targetLtS = baseLt + 680 + 450 + availPad;
-        step2Eq = isJaLang
-          ? `${fmtS(baseLt)} + 2×ACR 680s + 1車線 450s${availPad ? ` + 停止 450s` : ''} = ${fmtS(targetLtS)}`
-          : `${fmtS(baseLt)} + 2×ACR 680s + 1 làn 450s${availPad ? ` + Lỗi 450s` : ''} = ${fmtS(targetLtS)}`;
-        ropRaw = Math.ceil(targetLtS / taktS) * usage;
-      } else {
-        const delayBuf = skuDelayTakts * taktS;
-        targetLtS = baseLt + delayBuf;
-        step2Eq = isJaLang
-          ? `${fmtS(baseLt)} + ${multLbl}×タクト(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`
-          : `${fmtS(baseLt)} + ${multLbl}×Takt(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`;
-        ropRaw = Math.max(usage, Math.ceil(targetLtS / taktS) * usage);
-      }
+        : `ACR 340s + Băng tải ${fp.convS}s + CTU đổi thùng 26s + Đi ${fmtD(goM)}÷${ctuSpdMin} m/phút (${fmtS(goS)}) = ${fmtS(baseLt)}`;
+      const delayBuf = skuDelayTakts * taktS;
+      targetLtS = baseLt + delayBuf;
+      step2Eq = isJaLang
+        ? `${fmtS(baseLt)} + ${multLbl}×タクト(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`
+        : `${fmtS(baseLt)} + ${multLbl}×Takt(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`;
+      ropRaw = Math.max(usage, Math.ceil(targetLtS / taktS) * usage);
     } else if (sk.mode === 'AGV') {
       const baseLt = fp.agvBatchWinS + goS + 100;
       step1Eq = isJaLang
-        ? `準備 k×100s (k=1..3、安全上限 ${fp.agvBatchWinS}s) + 往路 ${fmtD(goM)}÷${agvAmmSpdMin}m/分(${fmtS(goS)}) + 供給回収 100s = ${fmtS(baseLt)}`
-        : `Soạn k×100s (k=1..3, biên an toàn ${fp.agvBatchWinS}s) + Đi ${fmtD(goM)}÷${agvAmmSpdMin}m/ph(${fmtS(goS)}) + Cấp & thu vỏ 100s = ${fmtS(baseLt)}`;
-      if (isLegacy) {
-        targetLtS = baseLt + 420 + 350;
-        step2Eq = isJaLang
-          ? `${fmtS(baseLt)} + 混載余裕 420s + 1車線 350s = ${fmtS(targetLtS)}`
-          : `${fmtS(baseLt)} + Dự phòng gom 420s + 1 làn 350s = ${fmtS(targetLtS)}`;
-        ropRaw = Math.max(qtyBox, Math.ceil(targetLtS / taktS) * usage);
-      } else {
-        const delayBuf = skuDelayTakts * taktS;
-        targetLtS = baseLt + delayBuf;
-        step2Eq = isJaLang
-          ? `${fmtS(baseLt)} + ${multLbl}×タクト(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`
-          : `${fmtS(baseLt)} + ${multLbl}×Takt(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`;
-        ropRaw = Math.max(usage, Math.ceil(targetLtS / taktS) * usage);
-      }
+        ? `準備 ${fp.agvBatchWinS}s (実運行 k×100s) + 往路 ${fmtD(goM)}÷${agvAmmSpdMin}m/分(${fmtS(goS)}) + 供給回収 100s = ${fmtS(baseLt)}`
+        : `Chuẩn bị ${fp.agvBatchWinS}s (thực tế k×100s) + Đi ${fmtD(goM)}÷${agvAmmSpdMin} m/phút (${fmtS(goS)}) + Cấp & thu vỏ 100s = ${fmtS(baseLt)}`;
+      const delayBuf = skuDelayTakts * taktS;
+      targetLtS = baseLt + delayBuf;
+      step2Eq = isJaLang
+        ? `${fmtS(baseLt)} + ${multLbl}×タクト(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`
+        : `${fmtS(baseLt)} + ${multLbl}×Takt(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`;
+      ropRaw = Math.max(usage, Math.ceil(targetLtS / taktS) * usage);
     } else {
-      const tripHandle = fp.ammMaxBatch * 127;
+      const tripHandle = 127;
       const baseLt = goS + tripHandle;
       step1Eq = isJaLang
-        ? `往路 ${fmtD(goM)}÷${agvAmmSpdMin}m/分(${fmtS(goS)}) + 荷役 k×127s (k=1..${fp.ammMaxBatch} 同一系統、上限 ${fmtS(tripHandle)}) = ${fmtS(baseLt)}`
-        : `Đi ${fmtD(goM)}÷${agvAmmSpdMin}m/ph(${fmtS(goS)}) + Thao tác k×127s (k=1..${fp.ammMaxBatch} cùng nhánh, biên ${fmtS(tripHandle)}) = ${fmtS(baseLt)}`;
-      if (isLegacy) {
-        targetLtS = baseLt + 1200;
-        step2Eq = isJaLang
-          ? `${fmtS(baseLt)} + 期限集約 1,200s = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`
-          : `${fmtS(baseLt)} + Chờ gom chuyến 1.200s = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`;
-        ropRaw = Math.max(qtyBox, Math.ceil(targetLtS / taktS) * usage);
-      } else {
-        const delayBuf = skuDelayTakts * taktS;
-        targetLtS = baseLt + delayBuf;
-        step2Eq = isJaLang
-          ? `${fmtS(baseLt)} + ${multLbl}×タクト(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`
-          : `${fmtS(baseLt)} + ${multLbl}×Takt(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`;
-        ropRaw = Math.max(usage, Math.ceil(targetLtS / taktS) * usage);
-      }
+        ? `往路 ${fmtD(goM)}÷${agvAmmSpdMin}m/分(${fmtS(goS)}) + 作業 127s (実運行 k×127s、最大${fp.ammMaxBatch}個同一系統) = ${fmtS(baseLt)}`
+        : `Đi ${fmtD(goM)}÷${agvAmmSpdMin} m/phút (${fmtS(goS)}) + Thao tác 127s (thực tế k×127s, tối đa ${fp.ammMaxBatch} hộp cùng nhánh) = ${fmtS(baseLt)}`;
+      const delayBuf = skuDelayTakts * taktS;
+      targetLtS = baseLt + delayBuf;
+      step2Eq = isJaLang
+        ? `${fmtS(baseLt)} + ${multLbl}×タクト(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`
+        : `${fmtS(baseLt)} + ${multLbl}×Takt(${fmtS(delayBuf)}) = ${fmtS(targetLtS)} (${fmtM(targetLtS)})`;
+      ropRaw = Math.max(usage, Math.ceil(targetLtS / taktS) * usage);
     }
 
     const needMachines = Math.ceil(targetLtS / taktS);
     const calcPcs = Math.max(usage, needMachines * usage);
     const ceilLbl = isJaLang ? '切上げ' : 'Làm tròn lên';
-    const ropStep3Eq = (isLegacy && sk.mode !== 'CTU' && qtyBox > calcPcs)
-      ? `max(${qtyBox}, ${ceilLbl}(${fmtS(targetLtS)} ÷ ${taktS}s) × ${usage}${isJaLang ? '個/台' : 'pcs/máy'}) = ${Math.round(ropRaw)} ${pcsUnit}`
-      : `${ceilLbl}(${fmtS(targetLtS)} ÷ ${taktS}s) × ${usage}${isJaLang ? '個/台' : 'pcs/máy'} = ${needMachines} × ${usage} = ${Math.round(calcPcs)} ${pcsUnit}`;
+    const ropStep3Eq = `${ceilLbl}(${fmtS(targetLtS)} ÷ ${taktS}s) × ${usage}${isJaLang ? '個/台' : 'pcs/máy'} = ${needMachines} × ${usage} = ${Math.round(calcPcs)} ${pcsUnit}`;
     let capNote = '';
-    if (pModeForm === 'box_place_1box' && ropRaw > ropAct) {
-      capNote = isJaLang
-        ? ` → <span class="st-f-res is-warn">1箱固定の上限適用: 発注点 ${ropAct}${pcsUnit}（最大1箱）</span>`
-        : ` → <span class="st-f-res is-warn">Ép cứng 1 thùng: giới hạn ngưỡng = ${ropAct} ${pcsUnit} (tối đa 1 thùng)</span>`;
-    } else if (Math.abs(ropRaw - ropAct) >= 0.5) {
+    if (Math.abs(ropRaw - ropAct) >= 0.5) {
       capNote = isJaLang
         ? ` → <span class="st-f-res is-warn">棚上限(${sk.max_boxes}箱)適用: 発注点 ${ropAct}${pcsUnit}</span>`
         : ` → <span class="st-f-res is-warn">Giới hạn kệ (${sk.max_boxes} thùng): Ngưỡng = ${ropAct} ${pcsUnit}</span>`;
@@ -1091,28 +1056,16 @@ function renderStationPop(sc) {
           ? `${ceilLbl}(${ropAct} ÷ ${qtyBox}個/箱) + 使用中1箱 = <span class="st-f-res">${sk.max_boxes}箱</span>`
           : `${ceilLbl}(${ropAct} ÷ ${qtyBox}pcs/thùng) + 1 thùng đang dùng = <span class="st-f-res">${sk.max_boxes} ${boxUnit}</span>`));
 
-    const ruleBadge = pModeForm === 'box_place_1box'
-      ? (isJaLang ? '1箱固定テスト' : 'Ép cứng ≤1 thùng')
-      : isLegacy
-        ? (isJaLang ? '旧方式対照' : 'Đối chiếu cách cũ')
-        : isDs2Active
-          ? (isJaLang ? `対策2 · +${multLbl}×タクト` : `Đối sách 2 · +${multLbl}×Takt`)
-          : (isJaLang ? `基準時間 + ${multLbl}×タクト` : `Đường thông + ${multLbl}×Takt`);
+    const ruleBadge = isDs2Active
+      ? (isJaLang ? `対策2 · +${multLbl}×タクト` : `Đối sách 2 · +${multLbl}×Takt`)
+      : (isJaLang ? `基準時間 + ${multLbl}×タクト` : `Đường thông + ${multLbl}×Takt`);
     const ruleBadgeTitle = isJaLang
       ? `要求条件の基本供給時間に渋滞・異常余裕として ${multLbl}×タクト（${Math.round(skuDelayTakts * taktS)}秒）を加算した基準`
       : `Lấy thời gian cấp đường thông theo dữ liệu chuẩn, cộng thêm ${multLbl}×Takt (${Math.round(skuDelayTakts * taktS)} giây) dự phòng kẹt đường & lỗi`;
-    const ruleBadgeCls = (pModeForm === 'box_place_1box' || rPol === 'rigid_3_2' || isDs2Active) ? ' is-warn' : '';
+    const ruleBadgeCls = isDs2Active ? ' is-warn' : '';
 
-    const formNoteJa = pModeForm === 'box_place_1box'
-      ? '全488品番を1箱上限へ固定'
-      : isLegacy
-        ? '旧方式対照・CTU端数呼出'
-        : '作業台に箱を配置→115s/台ごとに減算';
-    const formNoteVi = pModeForm === 'box_place_1box'
-      ? 'ép cứng ≤1 thùng · không giữ thêm thùng dự phòng'
-      : isLegacy
-        ? 'đối chiếu cách cũ · gọi theo pcs lẻ'
-        : 'đặt thùng lên bàn → đếm ngược 115s/máy';
+    const formNoteJa = '作業台に箱を配置→115s/台ごとに減算';
+    const formNoteVi = 'đặt thùng lên bàn → đếm ngược 115s/máy';
     const callNowTag = ev.hand <= sk.rop
       ? (isJaLang ? ' <span class="st-f-res is-warn">→ 発注点到達・呼出中</span>' : ' <span class="st-f-res is-warn">→ Đã chạm ngưỡng, đang gọi xe</span>')
       : '';
@@ -1299,7 +1252,7 @@ function renderMateconPop(evalMap) {
       : 'CTU出庫口から各工程への供給・32番空箱返却のCTU運行を制御。出庫指示（T_PARTS_OUT）と工程在庫（ProcessInventoryControl）からコース01〜12を割当し、払出許可確認・PLC（SLMP）連携・MQTT TLS（8883）制御を1秒周期で監視。')
     : (isAcr
       ? 'Điều phối đội xe ACR nhập/xuất kho AMS (Block 2 & 3). Do ACR dùng 1 càng gắp cố định bên phải, khi thao tác mặt sau giá xe chạy xuyên lối 3 lượt và chỉ quay 180° tại 2 đầu lối thoáng ngoài dãy kệ (khóa độc quyền từng lối interSect). Nhận lệnh T_PARTS_RECEIVE / T_PARTS_OUT, đồng bộ PLC băng tải qua SLMP & điều khiển qua MQTT TLS (8883) chu kỳ 1 giây.'
-      : 'Điều phối đội xe CTU nhận thùng tại Cửa xuất CTU, cấp ra các trạm công đoạn và trả vỏ tại điểm 32. Đọc lệnh T_PARTS_OUT & tồn công đoạn (ProcessInventoryControl), chọn tuyến Course 01–12, kiểm tra yêu cầu/cho phép cấp hàng, đồng bộ PLC qua SLMP & điều khiển xe qua MQTT TLS (8883).');
+      : 'Điều phối đội xe CTU nhận thùng tại Cửa xuất CTU, cấp ra các ca thao tác và trả vỏ tại điểm 32. Đọc lệnh T_PARTS_OUT & tồn công đoạn (ProcessInventoryControl), chọn tuyến Course 01–12, kiểm tra yêu cầu/cho phép cấp hàng, đồng bộ PLC qua SLMP & điều khiển xe qua MQTT TLS (8883).');
   const zoomLbl = isJa ? 'マテコンを拡大' : 'Soi cận cảnh 2 máy';
   const switchLbl = isJa
     ? (isAcr ? '右のCTU機を見る' : '左のACR機を見る')
@@ -1518,7 +1471,7 @@ function updateTelemetryLive(evalMap, invSnap, forceDom = false) {
       const stg = normalizeVehStageMin(vs);
       vStatHtml = isJa
         ? `<div class="insp-vstats">便数/日: <b>${f1(vs.trips_day)}</b> · 平均積載: <b>${f2(vs.avg_batch)}</b><br>1周 (平均 / 95% / 最大): <b>${f1(vs.cycle_avg_min)} / ${f1(vs.cycle_p95_min)} / ${f1(vs.cycle_max_min)} 分</b><br>渋滞待機: <b>${f2(stg.bk)} 分/便</b></div>`
-        : `<div class="insp-vstats">Chuyến/ngày: <b>${f1(vs.trips_day)}</b> · Cỡ mẻ TB: <b>${f2(vs.avg_batch)}</b><br>1 vòng (TB / 95% / Max): <b>${f1(vs.cycle_avg_min)} / ${f1(vs.cycle_p95_min)} / ${f1(vs.cycle_max_min)} ph</b><br>Kẹt đường: <b>${f2(stg.bk)} ph/chuyến</b></div>`;
+        : `<div class="insp-vstats">Chuyến/ngày: <b>${f1(vs.trips_day)}</b> · Cỡ mẻ trung bình: <b>${f2(vs.avg_batch)}</b><br>1 vòng (Trung bình / 95% / Max): <b>${f1(vs.cycle_avg_min)} / ${f1(vs.cycle_p95_min)} / ${f1(vs.cycle_max_min)} phút</b><br>Kẹt đường: <b>${f2(stg.bk)} phút/chuyến</b></div>`;
     }
     insp.innerHTML = ui.inspHtml(
       escapeHtml(sv.id), sv.fleet, STATE_COLORS[ev.stateIdx], escapeHtml(stateLabel(ev.stateIdx)),

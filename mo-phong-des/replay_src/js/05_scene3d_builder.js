@@ -870,7 +870,7 @@ function _build3DAmsConveyorLoop(wh) {
       }
       addProjectedLabel(
         new THREE.Vector3(fc.x + 0.45, 2.05, fc.z + 0.35),
-        () => (currentLang === 'ja' ? 'NG排出口 (2箱) & NGパレット' : 'Cổng xuất NG (2 th) & Pallet NG'),
+        () => (currentLang === 'ja' ? 'NG排出口 (2箱) & NGパレット' : 'Cổng xuất NG (2 thùng) & Pallet NG'),
         'is-zone'
       );
     } else {

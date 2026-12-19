@@ -44,6 +44,8 @@ HTML_V2 = REPORT_DIR / "ban-do-lien-ket-v2.html"
 HTML_V1_LEGACY = ARCHIVE_DIR / "ban-do-lien-ket.html"
 SLIDES_VI_PPTX = REPORT_DIR / "TinhtoanthietbiCTU_AMM_AGV-4 line AMS.pptx"
 SLIDES_JP_PPTX = REPORT_DIR / "TinhtoanthietbiCTU_AMM_AGV-4 line AMS - JP.pptx"
+WORKFLOW_SLIDES_VI_PPTX = REPORT_DIR / "Bao_cao_nguong_ton_kho_va_gom_nhom_cap_phat.pptx"
+WORKFLOW_SLIDES_JP_PPTX = REPORT_DIR / "Bao_cao_nguong_ton_kho_va_gom_nhom_cap_phat - JP.pptx"
 FILLED_COL_L_XLSX = REPORT_DIR / "Dữ liệu mô phỏng 4 line 1 (2) - Đã điền cột L.xlsx"
 LINE_BOXES_BY_K_XLSX = REPORT_DIR / "Bang_so_luong_thung_tren_line_theo_K.xlsx"
 

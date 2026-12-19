@@ -97,7 +97,7 @@ def _compute_station_rack_configs(
                 phys_b = 1 if rop < b.qty_box else (math.ceil(rop / b.qty_box) + 1)
             else:
                 go_s = max(40.0, b.agv_go_m) / spd
-                base_lt = 300.0 + go_s + 100.0
+                base_lt = dr.AGV_SINGLE_PREP_S + go_s + dr.AGV_LINE_OP_S
                 design_lt = base_lt + 300.0 + 550.0 + 350.0
                 thresh_lt = base_lt + 420.0 + 350.0
                 thresh_pcs = max(b.qty_box, math.ceil(thresh_lt / takt) * b.usage)
@@ -115,7 +115,7 @@ def _compute_station_rack_configs(
                 peak_need = phys_b
         # Workstation capacity standard (Sheet "Tổng hợp" & KDTVN layout):
         #   Cellcon (AMM): Ave 2 / Max 3 boxes per K-station
-        #   Non-Cellcon (CTU + AGV rear rack): Ave 9 / Max 11 boxes per K-station
+        #   Non-Cellcon (CTU + AGV rear rack): Ave 9 / Max 10 boxes per K-station
         aux_rack = False
         if peak_need >= 4 or total_phys >= 9:
             rear_tiers = 3
