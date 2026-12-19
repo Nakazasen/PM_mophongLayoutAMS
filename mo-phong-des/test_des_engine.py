@@ -2000,6 +2000,74 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
           poolKitTray.parts[0].im.getMatrixAt(4, m111);
           const x111 = new THREE.Vector3().setFromMatrixPosition(m111).x;
           const grnCnt = poolGreenTote ? poolGreenTote.parts[0].im.count : -1;
+          simTime = 0; renderFrame(true);
+          const getPoolPts = (pool) => {
+            const pts = [];
+            if (!pool || !pool.parts || !pool.parts.length) return pts;
+            const im = pool.parts[0].im;
+            const m = new THREE.Matrix4();
+            const p = new THREE.Vector3();
+            for (let i = 0; i < im.count; i++) {
+              im.getMatrixAt(i, m);
+              p.setFromMatrixPosition(m);
+              pts.push([p.x, p.y, p.z]);
+            }
+            return pts;
+          };
+          const fullPts = getPoolPts(poolOriFull);
+          const storedPts = [
+            ...getPoolPts(poolOriRack),
+            ...getPoolPts(poolAgvBlue),
+            ...getPoolPts(poolGreenTote),
+          ];
+          const nonOriPts = [...getPoolPts(poolAgvBlue), ...getPoolPts(poolGreenTote)];
+          let stdTopOccupied = 0;
+          let oriCount = 0;
+          let oriBadSlots = 0;
+          let oriBlockedRender = 0;
+          let nonOriCount = 0;
+          let nonOriMissingPos2 = 0;
+          let nonOriMissingPos3 = 0;
+          let nonOriTooCloseAisle = 0;
+          const hasPtNear = (pts, tx, ty, tz) => pts.some(pt => Math.abs(pt[0] - tx) < 0.09 && Math.abs(pt[1] - ty) < 0.06 && Math.abs(pt[2] - tz) < 0.09);
+          const sampleChecks = {};
+          for (const st of stationList3d) {
+            const dFromCz = (ptZ) => st.dir * (ptZ - st.z);
+            for (const pt of [...fullPts, ...storedPts]) {
+              if (Math.abs(pt[0] - st.stdX) < 0.25 && pt[1] > 0.70 && dFromCz(pt[2]) >= 0.43 && dFromCz(pt[2]) <= 1.25) {
+                stdTopOccupied++;
+              }
+            }
+            const sMap = Object.values(getStationSkuSlotMap(st.stKey) || {});
+            const halfOff = st.compactGia ? 0.185 : 0.21;
+            const tallOff = st.stdSide === 'E' ? halfOff : -halfOff;
+            const tallX = st.oriX + tallOff;
+            const stdLowZ = st.stdZ + st.dir * 0.17;
+            if (st.hasCtu) {
+              oriCount++;
+              if (sMap.some(sl => Math.abs(sl.x - st.stdX) < 0.25 && sl.y < 0.55 && dFromCz(sl.z) >= 0.43 && dFromCz(sl.z) <= 1.90)) {
+                oriBadSlots++;
+              }
+              if (storedPts.some(pt => Math.abs(pt[0] - st.stdX) < 0.25 && pt[1] < 0.55 && dFromCz(pt[2]) >= 0.43 && dFromCz(pt[2]) <= 1.90)) {
+                oriBlockedRender++;
+              }
+            } else if (st.hasAgv && !st.skipBridge) {
+              nonOriCount++;
+              const hasPos2 = sMap.some(sl => Math.abs(sl.x - tallX) < 0.06 && Math.abs(sl.y - 0.34) < 0.05 && Math.abs(sl.z - st.oriZ) < 0.06);
+              const hasPos3 = sMap.some(sl => Math.abs(sl.x - st.stdX) < 0.06 && Math.abs(sl.y - 0.40) < 0.05 && Math.abs(sl.z - stdLowZ) < 0.06);
+              if (!hasPos2) nonOriMissingPos2++;
+              if (!hasPos3) nonOriMissingPos3++;
+              if (sMap.some(sl => Math.abs(sl.x - st.stdX) < 0.25 && sl.y < 0.55 && dFromCz(sl.z) < 0.75)) {
+                nonOriTooCloseAisle++;
+              }
+              if (st.stKey === 'IMAGE|STD2' || st.stKey === 'FUSER|STD5') {
+                sampleChecks[st.stKey] = {
+                  pos2Rendered: hasPtNear(nonOriPts, tallX, 0.34, st.oriZ),
+                  pos3Rendered: hasPtNear(nonOriPts, st.stdX, 0.40, stdLowZ),
+                };
+              }
+            }
+          }
           simTime = prevT; renderFrame(true);
           return {
             r1: instRear1T ? instRear1T.parts[0].im.count : -1,
@@ -2023,8 +2091,16 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
             k5FlushDiff: Math.abs((Math.abs(stationByKey['FUSER|STD5'].stdZ - stationByKey['FUSER|STD5'].z) - 0.410) - (Math.abs(stationByKey['FUSER|STD5'].wbZ - stationByKey['FUSER|STD5'].z) - 0.425)),
             k5AisleHalf: Math.abs(stationByKey['FUSER|STD5'].stdZ - stationByKey['FUSER|STD5'].z) - 0.410,
             k5ClearEscapeX: Math.abs(stationByKey['FUSER|STD6'].stdX - stationByKey['FUSER|STD5'].stdX) - 0.84,
-            k5HasStdSlot: Object.values(getStationSkuSlotMap('FUSER|STD5') || {}).some(sl => /STD/i.test(sl.locVi || '')),
             k5LowWingClear: Object.values(getStationSkuSlotMap('FUSER|STD5') || {}).every(sl => !(/Bên thấp/i.test(sl.locVi || '') && sl.y > 0.50)),
+            stdTopOccupied,
+            oriCount,
+            oriBadSlots,
+            oriBlockedRender,
+            nonOriCount,
+            nonOriMissingPos2,
+            nonOriMissingPos3,
+            nonOriTooCloseAisle,
+            sampleChecks,
           };
         }""")
         # Real-factory side-column racks: 78 stations x (1x2T Giá Ori + 1x3T Giá AGV) = Ave 9 / Max 11 non-Cellcon, 600mm open escape
@@ -2048,7 +2124,17 @@ class TestReplayPlaywrightE2E(unittest.TestCase):
         self.assertLessEqual(rack3d_chk["k5FlushDiff"], 0.015, f"STD must sit dead-flush with workbench front: {rack3d_chk}")
         self.assertAlmostEqual(rack3d_chk["k5AisleHalf"], 0.43, delta=0.01, msg=f"Center aisle must be 0.86 m (half=0.43 m): {rack3d_chk}")
         self.assertGreaterEqual(rack3d_chk["k5ClearEscapeX"], 0.60, f"Operator escape walkway must be >= 600 mm clear: {rack3d_chk}")
-        self.assertFalse(rack3d_chk["k5HasStdSlot"], "STD top tier must stay EMPTY at rest (no resting SKU slot on STD)")
+        self.assertEqual(rack3d_chk["stdTopOccupied"], 0, f"STD top tier must stay EMPTY at rest across all 80 stations: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["oriCount"], 55, f"Expected 55 K-stations with Oricon (37 mixed + 18 ORI-only): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["oriBadSlots"], 0, f"Oricon stations must reserve positions 1, 2, 3 EMPTY in slot map: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["oriBlockedRender"], 0, f"Oricon stations must render ZERO stored boxes in positions 1, 2, 3: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["nonOriCount"], 23, f"Expected 23 non-Oricon-only K-stations with side racks: {rack3d_chk}")
+        self.assertEqual(rack3d_chk["nonOriMissingPos2"], 0, f"Non-Oricon-only stations must allow position 2 (tall T1): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["nonOriMissingPos3"], 0, f"Non-Oricon-only stations must allow position 3 (STD lower rear bay): {rack3d_chk}")
+        self.assertEqual(rack3d_chk["nonOriTooCloseAisle"], 0, f"STD lower rear slot must stay clear of front aisle edge (|z-cz| >= 0.75 m): {rack3d_chk}")
+        for sample_k in ("IMAGE|STD2", "FUSER|STD5"):
+            self.assertTrue(rack3d_chk["sampleChecks"][sample_k]["pos2Rendered"], f"{sample_k} must render box at position 2: {rack3d_chk}")
+            self.assertTrue(rack3d_chk["sampleChecks"][sample_k]["pos3Rendered"], f"{sample_k} must render box at position 3: {rack3d_chk}")
         self.assertTrue(rack3d_chk["k5LowWingClear"], "L-stepped improved rack low wing must stay 1-tier open above y=0.50m")
 
         page.click("#tab-issues")

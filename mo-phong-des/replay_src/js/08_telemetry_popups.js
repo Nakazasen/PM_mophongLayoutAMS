@@ -537,9 +537,13 @@ function renderStdInspector(sc) {
       : (sm === 'ORI'
         ? (isJa ? 'STD上段：ORI（CTU）' : 'Tầng trên STD: ORI (CTU)')
         : (isJa ? 'STD上段：非ORI（AGV）' : 'Tầng trên STD: 非ORI (AGV)'));
-    const rearLbl = isJa
-      ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜STD・STD下は受渡・空箱返却用に空け'
-      : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | STD & gầm STD để trống giao/trả vỏ';
+    const rearLbl = stMeta.hasCtu
+      ? (isJa
+        ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜ORI対応工程はSTD下段・改良段差棚の高段1階（1・2・3）を空オリコン返却用に常時空け'
+        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Trạm có Oricon: luôn để trống vị trí 1, 2, 3 (tầng dưới STD & bên cao T1 giá cải tiến) để trả vỏ cho CTU')
+      : (isJa
+        ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜非ORI専用工程は改良段差棚の高段1階・STD下段奥（2・3）に収納可（空箱は作業台下へ返却）'
+        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Trạm chỉ có hàng ngoài Oricon: được để thùng ở bên cao T1 giá cải tiến & tầng dưới STD khoang trong (trả vỏ dưới gầm bàn)');
     const f11 = stMeta.fast11_codes || [];
     const f11Pill = f11.length
       ? `<span class="std-rack-pill is-hot">${isJa ? `高消費品番（${f11.length}件）` : `Nhóm mã nhanh (${f11.length})`}</span>`
@@ -684,9 +688,13 @@ function renderStationPop(sc) {
     const supLbl = sm === 'ORI+NON_ORI'
       ? (isJa ? 'STD上段: ORI＋非ORI' : 'STD: ORI + 非ORI')
       : (sm === 'ORI' ? (isJa ? 'STD上段: ORI (CTU)' : 'STD: ORI (CTU)') : (isJa ? 'STD上段: 非ORI (AGV)' : 'STD: 非ORI (AGV)'));
-    const rearLbl = isJa
-      ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜STD・STD下は受渡・空箱返却用に空け'
-      : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | STD & gầm STD để trống giao/trả vỏ';
+    const rearLbl = stMeta.hasCtu
+      ? (isJa
+        ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜ORI対応工程はSTD下段・改良段差棚の高段1階（1・2・3）を空オリコン返却用に常時空け'
+        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Trạm có Oricon: luôn để trống vị trí 1, 2, 3 (tầng dưới STD & bên cao T1 giá cải tiến) để trả vỏ cho CTU')
+      : (isJa
+        ? '両側ラック（左右・避難通路600mm）：平均9・最大11箱（Cellcon除く）｜作業台：Cellcon最大3箱｜非ORI専用工程は改良段差棚の高段1階・STD下段奥（2・3）に収納可（空箱は作業台下へ返却）'
+        : 'Giá hông (trái/phải, lối thoát 600 mm): TB 9 · Tối đa 11 thùng ngoài Cellcon | Bàn: tối đa 3 Cellcon | Trạm chỉ có hàng ngoài Oricon: được để thùng ở bên cao T1 giá cải tiến & tầng dưới STD khoang trong (trả vỏ dưới gầm bàn)');
     const f11 = stMeta.fast11_codes || [];
     const f11Pill = f11.length
       ? `<span class="std-rack-pill is-hot">${isJa ? `高消費品番 (${f11.length})` : `Nhóm mã nhanh (${f11.length})`}</span>`

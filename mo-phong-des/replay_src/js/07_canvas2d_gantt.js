@@ -527,9 +527,9 @@ function rebuild2DBgCache(cw, ch, dpr) {
       const skipBridge = (specEq === 'k7_clean_glue' || specEq === 'k20_final_chk');
       const stdX = compactGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
       const wbX = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
-      const rawSideX = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
+      const rawSideX = compactGia ? (st.x - 0.22) : (isEastStd ? (st.x + 0.50) : (st.x - 0.50));
       const oriX = Math.max(ln.x + 0.46, Math.min(ln.x + ln.length - 0.46, rawSideX));
-      const rackW = compactGia ? 0.44 : 0.84;
+      const rackW = compactGia ? 0.74 : 0.84;
 
       const drawRect2d = (cxW, czW, wM, dM, fill, stroke, lwPx = 0.65) => {
         const [rx, ry] = worldTo2d(cxW - wM * 0.5, czW - dM * 0.5, cw, ch);

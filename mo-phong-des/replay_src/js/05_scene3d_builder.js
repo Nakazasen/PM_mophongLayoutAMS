@@ -1581,9 +1581,9 @@ function _buildLineFloorOverlayTexture3d(ln, lineStations) {
     const isSkipBr = (specEq === 'k7_clean_glue' || specEq === 'k20_final_chk');
     const sx = isCompGia ? (st.x - 0.38) : (isEastStd ? (st.x + 0.70) : (st.x - 0.70));
     const wx = isEastStd ? (st.x - 0.48) : (st.x + 0.48);
-    const rawSideX = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
+    const rawSideX = isCompGia ? (st.x - 0.22) : (isEastStd ? (st.x + 0.50) : (st.x - 0.50));
     const oriX = Math.max(ln.x + 0.46, Math.min(ln.x + ln.length - 0.46, rawSideX));
-    const rackW = isCompGia ? 0.44 : 0.84;
+    const rackW = isCompGia ? 0.74 : 0.84;
 
     // 100% OPEN 600 mm (0.60 m) pale-green operator standing & escape corridor directly behind workbench (|z - cz| = 1.28 -> 2.58 m)
     const escX0 = px(wx - 0.30), escX1 = px(wx + 0.30);
@@ -2373,7 +2373,7 @@ function _build3DStationsAndHighlights(geo) {
     //   - Outer side rack (Giá AGV, open-pipe 3T, 0.84 x 0.56 m):        z = st.z + dir * 2.26 (|z - cz| = 1.98 -> 2.54 m)
     // Center side-storage column symmetrically between adjacent operators (pitch 1.95 m, wbX = st.x ± 0.48 -> midpoint st.x ∓ 0.50):
     // leaves 0.56 m left + 0.55 m right = 1.11 m symmetric open clearance (>= 600 mm escape aisle) with 0 shoulder clipping!
-    const rawSideX = isEastStd ? (st.x + 0.50) : (st.x - 0.50);
+    const rawSideX = compactGia ? (st.x - 0.22) : (isEastStd ? (st.x + 0.50) : (st.x - 0.50));
     const oriX = !lnInfo
       ? rawSideX
       : Math.max(lnInfo.x + 0.46, Math.min(lnInfo.x + lnInfo.length - 0.46, rawSideX));
@@ -2432,7 +2432,7 @@ function _build3DStationsAndHighlights(geo) {
     if (stRec.hasAgv && !skipBridge) {
       const bay = new THREE.Mesh(agvBayGeo, agvBayMat);
       bay.position.set(agvRackX, 0.072, agvRackZ);
-      if (compactGia) bay.scale.set(0.52, 1, 1);
+      if (compactGia) bay.scale.set(0.88, 1, 1);
       lGrp.add(bay);
     }
     if (specEquip) {
@@ -2453,7 +2453,7 @@ function _commitStationsForActiveUnits() {
     instOperator.setAt(sIdx, st.opX, 0.08, st.opZ, st.opYaw);
     sIdx++;
     if (!st.skipBridge) {
-      const sxPair = st.compactGia ? 0.52 : 1.0;
+      const sxPair = st.compactGia ? 0.88 : 1.0;
       // Side-storage column aligned between adjacent operators (Photo 1 L-stepped improved rack + Photo 5 3T AGV rack):
       //   - Inner side rack Giá cải tiến / Giá Ori (L-stepped: tall 2T on STD side [-fx..0], low 1T step on operator side [0..+fx]): |z - cz| = 1.62 m
       //   - Outer side rack Giá AGV (open-pipe 3T, 0.84 x 0.56 m):                                                               |z - cz| = 2.26 m

@@ -596,43 +596,76 @@ function getStationSkuSlotMap(stKey) {
   });
 
   // Non-Cellcon (Oricon CTU + AGV): NEVER on STD top tier or under workbench!
-  // Mapped strictly onto Photo-1 L-stepped Giá cải tiến (3 slots: 2 on tall side T1/T2 + 1 on low stepped side T1, OPEN above!)
-  // + outer 3-tier Giá AGV (6 slots: 3T x 2 cols) = 9 Ave; +2 overflow on tall sides (shared adjacent improved racks) = Max 11.
-  const colOffs = st.compactGia ? [0] : [-0.21, 0.21];
-  const tallOff = st.compactGia ? 0 : (st.stdSide === 'E' ? 0.21 : -0.21);
+  // Rule by K-station supply type:
+  //   - Stations WITH Oricon (ORI or ORI+NON_ORI): slots 1, 2 (both STD lower bays) and 3 (L-stepped Giá cải tiến tall T1)
+  //     ALWAYS stay EMPTY so the operator can slide empty Oricon totes straight back to CTU (3 -> 2 -> 1).
+  //   - Stations with NON-Oricon ONLY (!hasOricon): AGV only supplies STD top tier & empties return under workbench,
+  //     so Giá cải tiến tall T1 (Image 2 slot 2) and STD lower rear bay (Image 2 slot 3) MAY hold non-Oricon boxes.
+  const hasOricon = Boolean(st.hasCtu || boxIds.some(sk => sk.mode === 'CTU'));
+  const halfOff = st.compactGia ? 0.185 : 0.21;
+  const colOffs = [-halfOff, halfOff];
+  const tallOff = st.stdSide === 'E' ? halfOff : -halfOff;
   const lowOff = -tallOff;
   const oriX = st.oriX !== undefined ? st.oriX : st.stdX;
   const oriZ = st.oriZ !== undefined ? st.oriZ : (st.z + st.dir * 1.62);
   const agvRackX = st.agvRackX !== undefined ? st.agvRackX : oriX;
   const agvRackZ = st.agvRackZ !== undefined ? st.agvRackZ : (st.z + st.dir * 2.26);
+  const stdLowZ = st.stdZ + st.dir * 0.17;
   const oriSlots = [];
   const agvSlots = [];
   if (!st.skipBridge) {
-    // 1) L-stepped Giá cải tiến / Giá Ori (3 slots: Tall T2, Tall T1, Low Step T1 — ZERO box above low step!)
-    oriSlots.push({ x: oriX + tallOff, y: 0.78, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao T2', locJa: '改良段差棚・高段2階' });
-    oriSlots.push({ x: oriX + tallOff, y: 0.34, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao T1', locJa: '改良段差棚・高段1階' });
-    if (!st.compactGia) {
+    if (hasOricon) {
+      // 1) L-stepped Giá cải tiến / Giá Ori (2 slots: Tall T2, Low Step T1 — Tall T1 kept EMPTY for empty Oricon return!)
+      oriSlots.push({ x: oriX + tallOff, y: 0.78, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao T2', locJa: '改良段差棚・高段2階' });
       oriSlots.push({ x: oriX + lowOff, y: 0.34, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên thấp T1', locJa: '改良段差棚・低段1階' });
+      // 2) Outer 3-tier Giá AGV (6 slots: 3T x 2 cols -> 2 + 6 = 8 flat slots; overflow strictly on upper tiers!)
+      colOffs.forEach((ox, ci) => {
+        const sVi = ci === 0 ? ' (trái)' : ' (phải)';
+        const sJa = ci === 0 ? '(左)' : '(右)';
+        agvSlots.push({ x: agvRackX + ox, y: 0.82, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T2${sVi}`, locJa: `外側AGV棚・2段目${sJa}` });
+      });
+      colOffs.forEach((ox, ci) => {
+        const sVi = ci === 0 ? ' (trái)' : ' (phải)';
+        const sJa = ci === 0 ? '(左)' : '(右)';
+        agvSlots.push({ x: agvRackX + ox, y: 0.36, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T1${sVi}`, locJa: `外側AGV棚・1段目${sJa}` });
+      });
+      colOffs.forEach((ox, ci) => {
+        const sVi = ci === 0 ? ' (trái)' : ' (phải)';
+        const sJa = ci === 0 ? '(左)' : '(右)';
+        agvSlots.push({ x: agvRackX + ox, y: 1.28, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T3${sVi}`, locJa: `外側AGV棚・3段目${sJa}` });
+      });
+      // 3) Upper-tier overflow slots only (NEVER floating over low stepped wing or blocking return slots 1/2/3!)
+      oriSlots.push({ x: oriX + tallOff, y: 1.13, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao (xếp chồng #9)', locJa: '改良段差棚・高段上積' });
+      agvSlots.push({ x: agvRackX + tallOff, y: 1.62, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá AGV · T3 (mượn giá bên cạnh #10)', locJa: '外側AGV棚・隣棚併用' });
+      agvSlots.push({ x: agvRackX + lowOff, y: 1.62, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá AGV · T3 (mượn giá bên cạnh #11)', locJa: '外側AGV棚・隣棚併用' });
+    } else {
+      // Non-Oricon ONLY (!hasOricon): Tall T2, Tall T1 (Image 2 slot 2), STD lower rear bay (Image 2 slot 3), Low Step T1, then Giá AGV 6 slots
+      agvSlots.push({ x: oriX + tallOff, y: 0.78, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao T2', locJa: '改良段差棚・高段2階' });
+      agvSlots.push({ x: oriX + tallOff, y: 0.34, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao T1', locJa: '改良段差棚・高段1階' });
+      agvSlots.push({ x: st.stdX, y: 0.400, z: stdLowZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.36, 0.32, 0.48], locVi: 'Giá STD · Tầng dưới (khoang trong)', locJa: 'STD棚・下段（作業者側）' });
+      agvSlots.push({ x: oriX + lowOff, y: 0.34, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên thấp T1', locJa: '改良段差棚・低段1階' });
+      colOffs.forEach((ox, ci) => {
+        const sVi = ci === 0 ? ' (trái)' : ' (phải)';
+        const sJa = ci === 0 ? '(左)' : '(右)';
+        agvSlots.push({ x: agvRackX + ox, y: 0.82, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T2${sVi}`, locJa: `外側AGV棚・2段目${sJa}` });
+      });
+      colOffs.forEach((ox, ci) => {
+        const sVi = ci === 0 ? ' (trái)' : ' (phải)';
+        const sJa = ci === 0 ? '(左)' : '(右)';
+        agvSlots.push({ x: agvRackX + ox, y: 0.36, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T1${sVi}`, locJa: `外側AGV棚・1段目${sJa}` });
+      });
+      colOffs.forEach((ox, ci) => {
+        const sVi = ci === 0 ? ' (trái)' : ' (phải)';
+        const sJa = ci === 0 ? '(左)' : '(右)';
+        agvSlots.push({ x: agvRackX + ox, y: 1.28, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T3${sVi}`, locJa: `外側AGV棚・3段目${sJa}` });
+      });
+      agvSlots.push({ x: oriX + tallOff, y: 1.13, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao (xếp chồng #11)', locJa: '改良段差棚・高段上積' });
+      agvSlots.push({ x: agvRackX + tallOff, y: 1.62, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá AGV · T3 (mượn giá bên cạnh)', locJa: '外側AGV棚・隣棚併用' });
     }
-    // 2) Outer 3-tier Giá AGV (6 slots: 3T x 2 cols -> 3 + 6 = 9 Ave)
-    colOffs.forEach((ox, ci) => {
-      const sVi = colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : '';
-      const sJa = colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : '';
-      agvSlots.push({ x: agvRackX + ox, y: 0.82, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T2${sVi}`, locJa: `外側AGV棚・2段目${sJa}` });
-    });
-    colOffs.forEach((ox, ci) => {
-      const sVi = colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : '';
-      const sJa = colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : '';
-      agvSlots.push({ x: agvRackX + ox, y: 0.36, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T1${sVi}`, locJa: `外側AGV棚・1段目${sJa}` });
-    });
-    colOffs.forEach((ox, ci) => {
-      const sVi = colOffs.length > 1 ? (ci === 0 ? ' (trái)' : ' (phải)') : '';
-      const sJa = colOffs.length > 1 ? (ci === 0 ? '(左)' : '(右)') : '';
-      agvSlots.push({ x: agvRackX + ox, y: 1.28, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: `Giá AGV · T3${sVi}`, locJa: `外側AGV棚・3段目${sJa}` });
-    });
-    // 3) Slots 10-11 (Max 11 using tall side / adjacent improved rack — NEVER floating over low stepped wing!)
-    oriSlots.push({ x: oriX + tallOff, y: 1.13, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá cải tiến · Bên cao (xếp chồng #10)', locJa: '改良段差棚・高段上積' });
-    agvSlots.push({ x: agvRackX + tallOff, y: 1.62, z: agvRackZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Giá AGV · T3 (mượn giá bên cạnh #11)', locJa: '外側AGV棚・隣棚併用' });
+  } else if (!hasOricon) {
+    // FUSER K7 / K20 (non-Oricon only, special equipment occupies rear rack area)
+    agvSlots.push({ x: st.stdX, y: 0.400, z: stdLowZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.36, 0.32, 0.48], locVi: 'Giá STD · Tầng dưới (khoang trong)', locJa: 'STD棚・下段（作業者側）' });
+    agvSlots.push({ x: st.wbX - 0.24, y: 0.34, z: st.z + st.dir * 2.15, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Khu phụ cạnh bàn thao tác', locJa: '作業台横補助エリア' });
   } else {
     oriSlots.push({ x: oriX, y: 0.34, z: oriZ, yaw: st.oriLongYaw, tilt: 0, dims: [0.38, 0.34, 0.54], locVi: 'Khu phụ cạnh bàn thao tác', locJa: '作業台横補助エリア' });
   }
@@ -936,6 +969,15 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
     const agvRackX = st.agvRackX !== undefined ? st.agvRackX : oriX;
     const agvRackZ = st.agvRackZ !== undefined ? st.agvRackZ : (st.z + st.dir * 2.26);
 
+    const halfOff = st.compactGia ? 0.185 : 0.21;
+    const colOff = [-halfOff, halfOff];
+    const tallOff = st.stdSide === 'E' ? halfOff : -halfOff;
+    const lowOff = -tallOff;
+    const tallX = oriX + tallOff;
+    const boxSx = st.compactGia ? 0.88 : 0.94;
+    const stdLowZ = st.stdZ + st.dir * 0.17;
+    const hasOricon = Boolean(st.hasCtu || (info ? info.ctuBoxes : 0) > 0);
+
     let opYaw = st.opYaw;
     let opX = st.opX, opZ = st.opZ;
     if (opAct && opAct.mode === 0) {
@@ -949,7 +991,7 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
         const p = opAct.frac * 2;
         const empDstZ = st.stdZ - st.dir * 0.13;
         poolOriEmpty.push(
-          oriX + (st.stdX - oriX) * p,
+          tallX + (st.stdX - tallX) * p,
           0.398,
           oriZ + (empDstZ - oriZ) * p,
           st.oriLongYaw
@@ -957,8 +999,8 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
       } else if (ctuB >= 1 && !(vAct && vAct.has(0))) {
         const p = (opAct.frac - 0.5) * 2;
         poolOriFull.push(
-          st.stdX + (oriX - st.stdX) * p,
-          0.848 + (0.82 - 0.848) * p,
+          st.stdX + (tallX - st.stdX) * p,
+          0.848 + (0.78 - 0.848) * p,
           st.stdZ + (oriZ - st.stdZ) * p,
           st.oriLongYaw
         );
@@ -973,59 +1015,91 @@ function _update3DStationBoxesAndSkuBeacon(sc, invSnap, pulse, tDs, activeVehSwa
     const hideStdBot = Boolean((vAct && vAct.has(0)) || (opAct && opAct.mode === 0 && opAct.frac < 0.5));
 
     // A) STD Upper Deck (y = 0.848 m): ALWAYS EMPTY at rest! Transient box ONLY rendered during active vAct CTU/AGV handover.
-    // B) STD Lower Deck (local 318 mm -> world 0.398 m): show empty Oricon in front bay ONLY when emp.ctuEmp is active!
+    // B) STD Lower Deck (local 318 mm -> world 0.398 m):
+    //    - With Oricon (hasOricon): slots 1, 2, 3 stay EMPTY at rest; show empty Oricon ONLY in front bay 1 when emp.ctuEmp is active.
     if (st.hasCtu && emp.ctuEmp && !hideStdBot) {
       poolOriEmpty.push(st.stdX, 0.398, st.stdZ - st.dir * 0.13, st.oriLongYaw, 0.94, 0.92, 0.94);
     }
 
-    // C) Side-column storage racks between adjacent operators (Photo 1 L-stepped improved rack + Photo 5 3T AGV rack):
-    //    - Inner side rack Giá cải tiến / Giá Ori (L-stepped @ |z - cz| = 1.62 m):
-    //        * Tall side (STD side): T2 (y = 0.78) + T1 (y = 0.34) = 2 slots
-    //        * Low stepped side (operator side): T1 (y = 0.34) ONLY = 1 slot (100% OPEN above!)
-    //    - Outer side rack Giá AGV (3T open-pipe @ |z - cz| = 2.26 m): 3 tiers x 2 cols = 6 slots (3 + 6 = 9 Ave!)
-    //    - Overflow #10-11 (Max 11 using adjacent improved racks): tall sides only, NEVER floating over the low stepped side!
+    // C) Side-column storage racks between adjacent operators (L-stepped Giá cải tiến + 3T Giá AGV):
+    //    - With Oricon (hasOricon): Tall T1 (slot 3) is reserved EMPTY for empty Oricon return!
+    //      Only Tall T2 & Low Step T1 on Giá cải tiến + 6 slots on Giá AGV + upper-tier overflow hold stored boxes.
+    //    - Non-Oricon ONLY (!hasOricon): Tall T2, Tall T1 (Image 2 slot 2), STD lower rear bay (Image 2 slot 3),
+    //      Low Step T1, 6 slots on Giá AGV, then upper-tier overflow.
     if (!st.skipBridge) {
-      const colOff = st.compactGia ? [0] : [-0.21, 0.21];
-      const tallOff = st.compactGia ? 0 : (st.stdSide === 'E' ? 0.21 : -0.21);
-      const lowOff = -tallOff;
-      // 1) Inner L-stepped Giá cải tiến (3 physical bays: Tall T2, Tall T1, Low Step T1 — ZERO box above low step!)
-      const stepBays = st.compactGia
-        ? [[oriX, 0.78, true], [oriX, 0.34, false]]
-        : [[oriX + tallOff, 0.78, true], [oriX + tallOff, 0.34, false], [oriX + lowOff, 0.34, false]];
-      for (const [bx, ty, isTop] of stepBays) {
-        if (ctuRem >= 1) {
-          poolOriRack.push(bx, ty, oriZ, st.oriLongYaw, 0.94, 0.92, 0.94);
-          ctuRem -= 1;
-        } else if (agvRem >= 1) {
-          if (!isTop && bx === oriX + tallOff) poolGreenTote.push(bx, ty, oriZ, st.oriLongYaw, 0.92, 0.90, 0.92);
-          else poolAgvBlue.push(bx, ty, oriZ, st.oriLongYaw, 0.94, 0.92, 0.94);
+      if (hasOricon) {
+        const stepBays = [[tallX, 0.78], [oriX + lowOff, 0.34]];
+        for (const [bx, ty] of stepBays) {
+          if (ctuRem >= 1) {
+            poolOriRack.push(bx, ty, oriZ, st.oriLongYaw, boxSx, 0.92, 0.94);
+            ctuRem -= 1;
+          } else if (agvRem >= 1) {
+            poolAgvBlue.push(bx, ty, oriZ, st.oriLongYaw, boxSx, 0.92, 0.94);
+            agvRem -= 1;
+          }
+        }
+        // Outer side rack Giá AGV (y = 0.82 mid, y = 0.36 bottom, y = 1.28 top — 6 slots)
+        for (const ty of [0.82, 0.36, 1.28]) {
+          for (let ci = 0; ci < colOff.length; ci++) {
+            const bx = agvRackX + colOff[ci];
+            if (agvRem >= 1) {
+              if (ty < 0.5 && ci === 0) poolGreenTote.push(bx, ty, agvRackZ, st.oriLongYaw, boxSx * 0.98, 0.90, 0.92);
+              else poolAgvBlue.push(bx, ty, agvRackZ, st.oriLongYaw, boxSx, 0.92, 0.94);
+              agvRem -= 1;
+            } else if (ctuRem >= 1) {
+              poolOriRack.push(bx, ty, agvRackZ, st.oriLongYaw, boxSx, 0.92, 0.94);
+              ctuRem -= 1;
+            }
+          }
+        }
+        // Overflow boxes (upper tiers only — NEVER over low stepped wing or blocking return slots 1/2/3!)
+        for (const [ox, oy, oz] of [[tallX, 1.13, oriZ], [agvRackX + tallOff, 1.62, agvRackZ], [agvRackX + lowOff, 1.62, agvRackZ]]) {
+          if (ctuRem >= 1) {
+            poolOriRack.push(ox, oy, oz, st.oriLongYaw, boxSx, 0.92, 0.94);
+            ctuRem -= 1;
+          } else if (agvRem >= 1) {
+            poolAgvBlue.push(ox, oy, oz, st.oriLongYaw, boxSx, 0.92, 0.94);
+            agvRem -= 1;
+          }
+        }
+      } else {
+        // Non-Oricon ONLY: fill Tall T2 -> Tall T1 (Image 2 slot 2) -> STD lower rear (Image 2 slot 3) -> Low Step T1 -> Giá AGV
+        if (agvRem >= 1) {
+          poolAgvBlue.push(tallX, 0.78, oriZ, st.oriLongYaw, boxSx, 0.92, 0.94);
           agvRem -= 1;
         }
-      }
-      // 2) Outer side rack Giá AGV (y = 0.82 mid, y = 0.36 bottom, y = 1.28 top — 6 slots)
-      for (const ty of [0.82, 0.36, 1.28]) {
-        for (let ci = 0; ci < colOff.length; ci++) {
-          const bx = agvRackX + colOff[ci];
+        if (agvRem >= 1) {
+          poolGreenTote.push(tallX, 0.34, oriZ, st.oriLongYaw, boxSx * 0.98, 0.90, 0.92);
+          agvRem -= 1;
+        }
+        if (agvRem >= 1) {
+          poolAgvBlue.push(st.stdX, 0.400, stdLowZ, st.oriLongYaw, 0.92, 0.90, 0.92);
+          agvRem -= 1;
+        }
+        if (agvRem >= 1) {
+          poolAgvBlue.push(oriX + lowOff, 0.34, oriZ, st.oriLongYaw, boxSx, 0.92, 0.94);
+          agvRem -= 1;
+        }
+        for (const ty of [0.82, 0.36, 1.28]) {
+          for (let ci = 0; ci < colOff.length; ci++) {
+            const bx = agvRackX + colOff[ci];
+            if (agvRem >= 1) {
+              if (ty < 0.5 && ci === 0) poolGreenTote.push(bx, ty, agvRackZ, st.oriLongYaw, boxSx * 0.98, 0.90, 0.92);
+              else poolAgvBlue.push(bx, ty, agvRackZ, st.oriLongYaw, boxSx, 0.92, 0.94);
+              agvRem -= 1;
+            }
+          }
+        }
+        for (const [ox, oy, oz] of [[tallX, 1.13, oriZ], [agvRackX + tallOff, 1.62, agvRackZ]]) {
           if (agvRem >= 1) {
-            if (ty < 0.5 && ci === 0) poolGreenTote.push(bx, ty, agvRackZ, st.oriLongYaw, 0.92, 0.90, 0.92);
-            else poolAgvBlue.push(bx, ty, agvRackZ, st.oriLongYaw, 0.94, 0.92, 0.94);
+            poolAgvBlue.push(ox, oy, oz, st.oriLongYaw, boxSx, 0.92, 0.94);
             agvRem -= 1;
-          } else if (ctuRem >= 1) {
-            poolOriRack.push(bx, ty, agvRackZ, st.oriLongYaw, 0.94, 0.92, 0.94);
-            ctuRem -= 1;
           }
         }
       }
-      // 3) Overflow boxes #10-11 (Max 11): strictly on TALL side only (NEVER floating over low stepped wing!)
-      for (const [ox, oy, oz] of [[oriX + tallOff, 1.13, oriZ], [agvRackX + tallOff, 1.62, agvRackZ]]) {
-        if (ctuRem >= 1) {
-          poolOriRack.push(ox, oy, oz, st.oriLongYaw, 0.94, 0.92, 0.94);
-          ctuRem -= 1;
-        } else if (agvRem >= 1) {
-          poolAgvBlue.push(ox, oy, oz, st.oriLongYaw, 0.94, 0.92, 0.94);
-          agvRem -= 1;
-        }
-      }
+    } else if (!hasOricon && agvRem >= 1) {
+      // FUSER K7 / K20 (non-Oricon only, special equipment occupies rear rack area): place first box in STD lower rear bay
+      poolAgvBlue.push(st.stdX, 0.400, stdLowZ, st.oriLongYaw, 0.92, 0.90, 0.92);
     }
 
     // E) Under Green Workbench (gầm bàn dưới chân người thao tác): NEVER full AGV boxes!
